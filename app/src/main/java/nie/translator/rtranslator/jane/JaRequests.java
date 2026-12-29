@@ -123,7 +123,7 @@ final class JaRequests {
         if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
-        if (t.contains("あけないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
+        if (t.contains("ないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
         if (t.contains("酸素")) t = OXYGEN_NOW.matcher(OXYGEN_SET.matcher(t).replaceAll("酸素の流量は毎分$1リットルにしてください")).replaceAll("酸素の流量は毎分$1リットルです");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }
@@ -147,11 +147,11 @@ final class JaRequests {
     // 目薬は右目だけで、左目にはささないでください came out reversed (not the right eye, the left); 右目だけです。 is read right
     // Not 一人だけで、トイレには行かないでください, 片手だけで、持ち上げないでください, where だけで is how it is done
     // 痛み止めは6時間あけないと次を飲めません came out garbled ("not resting 6 hours"); 6時間あけてから次を飲みます is read right
-    private static final Pattern NEXT_DOSE = Patterns.of("([0-9０-９一二三四五六七八九十]+時間)(?:を)?あけないと、?次(?:を|は|の(?:薬|分)(?:を|は)?)?飲めません");
+    private static final Pattern NEXT_DOSE = Patterns.of("([0-9０-９一二三四五六七八九十]+時間)(?:を)?(?:あけ|空け|たた|経た)ないと、?次(?:を|は|の(?:薬|分)(?:を|は)?)?飲め(?:ません|ないです)");
     private static final Pattern ONLY_HERE = Patterns.of("(?<!(?:人|ひとり|自分|職員|スタッフ|家族|手|力|勘|見た目|言葉|それ|これ))だけで、(?=[^。]{1,12}(?:は|に)[^。]{0,16}(?:ないでください|ないで下さい|ません))");
     // 酸素は二リットルで流しています: "discharges oxygen every 2 litres"; 酸素の流量は毎分二リットルです is the flow
     private static final String LITRES = "([0-9０-９.．一二三四五六七八九十]+)リットル";
-    private static final Pattern OXYGEN_NOW = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で)?流しています"),
+    private static final Pattern OXYGEN_NOW = Patterns.of("酸素(?:は|を|、)" + LITRES + "(?:で)?流して(?:い)?ます"),
             OXYGEN_SET = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で流して|にして)ください");
     // the same with what is told of the one in care: 夕食は半分食べました, 同じことを何度も聞いてきます, 着替えは自分でできるので, 疲れたら車いすに乗せて,
     // お風呂に入らず, 体操には参加しませんでした, うがいはできませんでした, 入浴は控えるように言われました, 財布を盗まれたと言っています
@@ -303,6 +303,8 @@ final class JaRequests {
         ja = youMay(ja);
         if (ja.contains("立たないようにして")) ja = NOT_IN_FRONT.matcher(ja).replaceAll("前に立たないで");
         if (ja.contains("置いたままにしないで")) ja = LEFT_OUT.matcher(ja).replaceAll("$1出しっぱなしにしないで");
+        // 酸素、2リットル流してます came out as "oxygen in plenty"
+        if (ja.contains("酸素")) ja = OXYGEN_NOW.matcher(ja).replaceAll("酸素の流量は毎分$1リットルです");
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
         String all = ja;
         if (ja.contains("羽")) ja = BIRDS.matcher(ja).replaceAll(m -> (m.group(1).matches("[0-9０-９]+") ? m.group(1) : Long.toString(KanjiNumber.parse(m.group(1)))) + "羽の鳥"
