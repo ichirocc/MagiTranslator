@@ -36,3 +36,4 @@ While the Java is still the source (until the app's default is the Rust, issue 3
    "magi-text on Android" does the same against Android's Java on every pull request that touches a rule and fails on
    a difference. Sentences of a new rule belong in a JUnit test or a table, where `tools/corpus.py` finds them.
 5. `\s` and `\d` are Unicode on the phone: a no-break or ideographic space is a space, ०-९ and ０-９ are digits.
+   `tools/space_check.sh` (in CI) fails on spaces written as ASCII by hand; write `j::space`.

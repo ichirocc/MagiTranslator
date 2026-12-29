@@ -20,6 +20,7 @@ jobs:
           cargo test --release --locked
           cargo clippy --release --locked --all-targets -- -D warnings
           cargo fmt --check
+          sh tools/space_check.sh
       # a rule changed in Java and not in the tables (or the other way) is shown here; while the Java is
       # still the source, sync_rules.sh writes the tables again
       - name: Tables written from the Java
