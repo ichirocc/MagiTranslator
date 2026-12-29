@@ -149,6 +149,23 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     }
 }
 
+/// the text from an encoder output computed elsewhere (the TPU trial): `enc` is [frames][d] frame-major as `encode`
+/// gives it, `len` its valid frames. No names, no repairs by sound: the plain decoding. Null on an error
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeTranscribeEncoded<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, enc: JFloatArray<'l>, d: jni::sys::jint, len: jni::sys::jint) -> jstring {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return std::ptr::null_mut() };
+    let size = env.get_array_length(&enc).unwrap_or(0) as usize;
+    let (d, len) = (d.max(0) as usize, len.max(0) as usize);
+    if d == 0 || len == 0 || len * d > size { return std::ptr::null_mut(); }
+    let mut a = vec![0f32; size];
+    if env.get_float_array_region(&enc, 0, &mut a).is_err() { return std::ptr::null_mut(); }
+    match catch_unwind(AssertUnwindSafe(|| n.p.decode(&a, d, len, None))) {
+        Ok(Ok(o)) => env.new_string(o.0).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut()),
+        Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native transcribe encoded: {e}")); std::ptr::null_mut() }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeFree(_: JNIEnv, _: JClass, handle: jlong) {
     crate::handles::remove(handle);

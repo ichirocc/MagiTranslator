@@ -363,6 +363,34 @@ final class ParakeetJa {
     }
 
     private static native void nativeFree(long handle);
+    private static native String nativeTranscribeEncoded(long handle, float[] enc, int d, int len);
+
+    /**
+     * Trial screens only (the encoder on the TPU): the text the installed model's decoder writes from encoder outputs
+     * computed elsewhere, each [frames][d] frame-major with its valid frames. Plain decoding: no names, no repairs.
+     * Null when the model or the native library is not there; a null entry where one output could not be decoded.
+     */
+    @Nullable
+    static String[] textsFromEncoded(Context c, float[][] enc, int d, int[] frames) {
+        File dir = dir(c);
+        if (!split(dir) || !nie.translator.rtranslator.tools.NativeLibs.isRust()) return null;
+        long handle;
+        try {
+            handle = nativeLoad(dir.getPath());
+        } catch (UnsatisfiedLinkError e) {
+            return null;
+        }
+        if (handle == 0) return null;
+        try {
+            String[] out = new String[enc.length];
+            for (int i = 0; i < enc.length; i++) out[i] = nativeTranscribeEncoded(handle, enc[i], d, frames[i]);
+            return out;
+        } catch (UnsatisfiedLinkError e) {   //a native library of before
+            return null;
+        } finally {
+            nativeFree(handle);
+        }
+    }
     private volatile long nativeHandle = 0;
 
     boolean isNative() { return nativeHandle != 0; }

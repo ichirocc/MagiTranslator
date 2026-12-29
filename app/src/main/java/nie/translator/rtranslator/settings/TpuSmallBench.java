@@ -78,6 +78,9 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     private AlertDialog progress;
 
     private final String base;
+    /** the model being measured has stored inputs with the output a CPU gave for them (manifest "expect"), or null */
+    @Nullable
+    private JSONArray expect;
     private final int title;
 
     private TpuSmallBench(Fragment fragment, String base, int title) {
@@ -259,6 +262,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 if (stopped) return null;
                 if (e != null) { line(out, "  " + e); continue; }
                 try {
+                    expect = m.optJSONArray("expect");
                     one(out, env, m.getJSONArray("signatures"), tpu, cpu, name, checkInputs(out, d, m.optJSONObject("check")),
                             m.optJSONObject("check") == null ? 0.3f : (float) m.getJSONObject("check").optDouble("threshold", 0.3));
                 } catch (Throwable t) {   // one model failing must not hide the others
@@ -329,6 +333,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 line(out, String.format(Locale.ROOT, "  本物のページ %s: 文字と見た画素 CPU %d、TPU %d、重なり %.1f%%、%s",
                         checks.get(i).getName().replaceAll("\\..*", ""), na, nb, either == 0 ? 100.0 : 100.0 * both / either, near(a, b)));
             }
+            expected(out, tpu, sigs.getJSONObject(0));
             line(out, "  メモリ（TPU で動かした後） " + GpuEncoderBench.memory());
         } finally {
             tpu.close();
@@ -473,6 +478,83 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
             files.add(to);
         }
         return files;
+    }
+
+    /** stored real inputs through the TPU model against the output the same weights gave on a CPU (the part that holds speech) */
+    private void expected(StringBuilder out, CompiledModel tpu, JSONObject sig) throws Exception {
+        JSONArray clips = expect;
+        if (clips == null) return;
+        File d = dir(global);
+        String s = sig.getString("sig"), outName = sig.getJSONArray("outputs").getString(0);
+        double worst = 1;
+        int done = 0;
+        List<float[]> outs = new ArrayList<>();
+        List<JSONObject> read = new ArrayList<>();
+        for (int i = 0; i < clips.length() && !stopped; i++) {
+            JSONObject clip = clips.getJSONObject(i), ins = clip.getJSONObject("inputs"), of = clip.getJSONObject("output");
+            File want = new File(d, of.getString("name"));
+            String e = fetch(base + want.getName(), want, of);
+            Map<String, TensorBuffer> in = new HashMap<>(), o = new HashMap<>();
+            try {
+                for (java.util.Iterator<String> k = ins.keys(); e == null && k.hasNext(); ) {
+                    String name = k.next();
+                    JSONObject f = ins.getJSONObject(name);
+                    File file = new File(d, f.getString("name"));
+                    e = fetch(base + file.getName(), file, f);
+                    if (e != null) break;
+                    TensorBuffer b = tpu.createInputBuffer(name, s);
+                    in.put(name, b);
+                    b.writeFloat(floats(file));
+                }
+                if (e != null) { line(out, "  " + e); continue; }
+                o.put(outName, tpu.createOutputBuffer(outName, s));
+                tpu.run(in, o, s);
+                float[] got = o.get(outName).readFloat(), ref = floats(want);
+                int n = Math.min(clip.getInt("out_n"), Math.min(got.length, ref.length));
+                double ab = 0, aa = 0, bb = 0;
+                for (int j = 0; j < n; j++) { ab += got[j] * (double) ref[j]; aa += got[j] * (double) got[j]; bb += ref[j] * (double) ref[j]; }
+                double cos = ab / (Math.sqrt(aa * bb) + 1e-12);
+                worst = Math.min(worst, cos);
+                done++;
+                if (clip.has("text") && clip.has("d")) { outs.add(got); read.add(clip); }
+                line(out, String.format(Locale.ROOT, "  本物の声 %s: CPU の出力との cos %.4f", clip.getString("name"), cos));
+            } finally {
+                for (TensorBuffer b : in.values()) b.close();
+                for (TensorBuffer b : o.values()) b.close();
+            }
+        }
+        if (done > 0) line(out, String.format(Locale.ROOT, "  本物の声 %d 本: いちばん低い cos %.4f", done, worst));
+        if (outs.isEmpty() || stopped) return;
+        // the installed Japanese model's decoder writes the text from the TPU's output: the same words as from the CPU's?
+        int[] frames = new int[outs.size()];
+        for (int i = 0; i < frames.length; i++) frames[i] = read.get(i).getInt("out_frames");
+        String[] texts = nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTrial.textsFromEncoded(
+                global, outs.toArray(new float[0][]), read.get(0).getInt("d"), frames);
+        if (texts == null) { line(out, "  文字: 日本語の聞き取りモデルが入っていないので、文字までは出していません"); return; }
+        int same = 0;
+        for (int i = 0; i < texts.length; i++) {
+            String want = read.get(i).getString("text");
+            boolean eq = want.equals(texts[i]);
+            same += eq ? 1 : 0;
+            if (!eq) {
+                line(out, "  " + read.get(i).getString("name") + " CPU: " + want);
+                line(out, "  " + read.get(i).getString("name") + " TPU: " + texts[i]);
+            }
+        }
+        line(out, "  TPU の出力から書いた文字が CPU のときと同じ: " + same + " / " + texts.length);
+    }
+
+    /** a gzip of little-endian float32 */
+    private static float[] floats(File gz) throws IOException {
+        try (InputStream in = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(gz), 1 << 16)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+            float[] v = new float[b.size() / 4];
+            java.nio.ByteBuffer.wrap(b.toByteArray()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(v);
+            return v;
+        }
     }
 
     /** one run of a one-input model on a stored input; its first output */
