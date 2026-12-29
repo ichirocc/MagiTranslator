@@ -425,6 +425,8 @@ final class ParakeetJa {
     private static volatile ParakeetJa onTpu;
     /** while the TPU does the encoding: when the CPU encoder was last needed, 0: let go */
     private long cpuEncoderAt;
+    /** let go and not read since */
+    private volatile boolean cpuEncoderGone;
 
     /** the recording passed LONG_PART_MS; returns at once */
     static void longPart() {
@@ -442,7 +444,9 @@ final class ParakeetJa {
             else cpuEncoderAt = 0;
         }
         try {
-            if (nativeCpuEncoder(h, needed)) Log.i(TAG, needed ? "CPU encoder ready for a long part in " + (android.os.SystemClock.elapsedRealtime() - now) + " ms"
+            boolean done = nativeCpuEncoder(h, needed);
+            if (done) cpuEncoderGone = !needed;
+            if (done) Log.i(TAG, needed ? "CPU encoder ready for a long part in " + (android.os.SystemClock.elapsedRealtime() - now) + " ms"
                     : "CPU encoder let go: the TPU does the encoding");
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before: it stays
     }
@@ -727,7 +731,19 @@ final class ParakeetJa {
             String text = t == null ? null : transcribeOnTpu(h, t, pcm, valid, st);
             boolean viaTpu = text != null;
             if (t != null) cpuEncoder(!viaTpu);
-            if (text == null) text = nativeTranscribe(h, pcm, valid, st);
+            if (text == null) {
+                boolean gone = cpuEncoderGone;
+                long asked = android.os.SystemClock.elapsedRealtime();
+                text = nativeTranscribe(h, pcm, valid, st);
+                if (text == null && gone) {   //its weights could not be read again (memory): the sentence is not given up at once
+                    Log.w(TAG, "the CPU encoder did not come back: tried once more");
+                    android.os.SystemClock.sleep(1000);
+                    text = nativeTranscribe(h, pcm, valid, st);
+                }
+                if (text != null) cpuEncoderGone = false;
+                if (gone) Log.i(TAG, "a part of " + pcm.length / 16 + " ms needed the CPU encoder, which had been let go: "
+                        + (text == null ? "lost" : "recognised") + " in " + (android.os.SystemClock.elapsedRealtime() - asked) + " ms with the reading");
+            }
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
             int sep = text.indexOf('\u001f');
