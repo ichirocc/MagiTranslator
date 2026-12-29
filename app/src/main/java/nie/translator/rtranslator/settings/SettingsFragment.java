@@ -409,17 +409,49 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (nanoCompare != null) nanoCompare.setOnPreferenceClickListener(preference -> { NanoCompare.show(this); return true; });
         Preference gpuBench = findPreference("gpuEncoderBench");   //12-28: the speech encoder on the GPU (LiteRT), random weights
         if (gpuBench != null) gpuBench.setOnPreferenceClickListener(preference -> { GpuEncoderBench.show(this); return true; });
-        Preference tpuBench = findPreference("tpuBench");   //12-29: hearing, translation, speakers and pictures, reading pages on the Tensor G5 TPU
-        if (tpuBench != null) tpuBench.setOnPreferenceClickListener(preference -> { TpuSmallBench.choose(this); return true; });
-        Preference parakeetTpu = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu.KEY);
-        if (parakeetTpu != null) parakeetTpu.setOnPreferenceChangeListener((preference, value) -> {
-            //the switch does nothing without the file the measurement above downloads and checks: said at once
-            if (Boolean.TRUE.equals(value) && !nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu.ready(requireContext()))
-                android.widget.Toast.makeText(requireContext(), R.string.parakeet_tpu_no_file, android.widget.Toast.LENGTH_LONG).show();
-            //off works at once (a run in progress is waited for, so not on this thread); on works from the next loading
-            if (Boolean.FALSE.equals(value)) new Thread(nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu::closeAll, "parakeetTpuClose").start();
+        //high-accuracy mode (off by default): the switch takes effect at once; the page is opened only from its row
+        Preference bigTr = findPreference(nie.translator.rtranslator.bigtr.keeper.BigTrMode.KEY);
+        if (bigTr != null) bigTr.setOnPreferenceChangeListener((preference, value) -> {
+            boolean on = Boolean.TRUE.equals(value);
+            //off ends the other side too (what was prepared there is gone): asked first, a tap on the switch alone ends nothing
+            if (!on && nie.translator.rtranslator.bigtr.keeper.BigTrMode.on() && nie.translator.rtranslator.bigtr.keeper.BigTrMode.connected()) {
+                new android.app.AlertDialog.Builder(requireContext()).setMessage("高精度の訳を終わりますか。準備したモデルは消え、次はもう一度準備から始まります。")
+                        .setPositiveButton("終わる", (d, w) -> {
+                            nie.translator.rtranslator.bigtr.keeper.BigTrMode.switched(requireContext(), false);
+                            if (preference instanceof androidx.preference.SwitchPreference) ((androidx.preference.SwitchPreference) preference).setChecked(false);
+                        })
+                        .setNegativeButton("戻る", null).show();
+                return false;
+            }
+            nie.translator.rtranslator.bigtr.keeper.BigTrMode.switched(requireContext(), on);
+            //the page is shown for what only the user can do there (sign in, run the cell, choose the model)
+            if (on && !nie.translator.rtranslator.bigtr.keeper.BigTrMode.connected()) {
+                startActivity(new android.content.Intent(requireContext(), nie.translator.rtranslator.bigtr.keeper.KeeperActivity.class));
+            } else if (on && nie.translator.rtranslator.bigtr.keeper.BigTrMode.chosen(requireContext()) == null) {
+                nie.translator.rtranslator.bigtr.keeper.BigTrDetailActivity.open(requireContext(), true);   //never chosen: the list first
+            }
             return true;
         });
+        if (bigTr instanceof androidx.preference.SwitchPreference) {
+            final androidx.preference.SwitchPreference row = (androidx.preference.SwitchPreference) bigTr;
+            final CharSequence about = row.getSummary();
+            Runnable show = () -> {
+                if (!isAdded()) return;
+                String state = nie.translator.rtranslator.bigtr.keeper.BigTrMode.label();
+                row.setSummary(state.isEmpty() ? about : state + "\n" + about);
+                boolean on = row.getSharedPreferences().getBoolean(row.getKey(), false);
+                if (row.isChecked() != on) row.setChecked(on);   //the mode ended by itself
+            };
+            nie.translator.rtranslator.bigtr.keeper.BigTrMode.onChange(show);
+            show.run();
+        }
+        Preference openBigTr = findPreference("openBigTr");
+        if (openBigTr != null) openBigTr.setOnPreferenceClickListener(preference -> {
+            nie.translator.rtranslator.bigtr.keeper.BigTrDetailActivity.open(requireContext(), false);
+            return true;
+        });
+        Preference tpuBench = findPreference("tpuBench");   //12-29: hearing, translation, speakers and pictures, reading pages on the Tensor G5 TPU
+        if (tpuBench != null) tpuBench.setOnPreferenceClickListener(preference -> { TpuSmallBench.choose(this); return true; });
         Preference openLicenses = findPreference("openLicenses");
         if (openLicenses != null) openLicenses.setSummary(getString(R.string.settings_licenses_summary, nie.translator.rtranslator.BuildConfig.VERSION_NAME));   //magi.502
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });

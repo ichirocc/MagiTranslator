@@ -18,6 +18,7 @@ public final class JaNumberPhrases {
     /** //magi.432 what may follow a day word: a particle, a comma, the end. */
     private static final String RB = "(?=[にのはがでまか、。]|$)";
 
+    private static final String RECORD = "(?<=^|[。！!？?\\n])(?![^。！!？?\\n]*(?:明日|あした|明朝|今夜|今晩|予定|後で|あとで|これから|来週|来月|次回|毎日|毎朝|毎晩|毎食|いつも|普段|よく|たら|れば|なら|ように|ため|かも|でしょう|つもり|週に|日に|ごと|おき|(?:午前|午後|朝|昼|夕方|夜|時)から|時(?:半|[0-9０-９〇一二三四五六七八九十]+分)?に))";
     private static final String[][] WORDS = {
             {"翌々日|翌翌日", "2日後"},
             {"再来週", "2週間後"}, {"先々週|先先週", "2週間前"},
@@ -39,6 +40,15 @@ public final class JaNumberPhrases {
             {"サチュレーション|サチュ(?=[、がはもを]|[0-9０-９〇一二三四五六七八九])", "酸素飽和度"},
             {"血圧(?:は|、|が)?上が([0-9０-９〇一二三四五六七八九十百]+)を?切って", "上の血圧が$1を下回って"},
             {"([0-9０-９一二三四五六七八九十]+)錠ずつ", "1回$1錠"},
+            // a care record in the honorific present (長女が面会される, 全量召し上がる, 良眠される): "will visit", "must eat", "sleep!" in
+            // both languages; the past (面会されました) is read right. Only at the sentence end, and not with a time ahead or a habit
+            {RECORD + "([^。！!？?\\n]*?)(?<!癒)される(?=[。．]|$)", "$1されました"},
+            {RECORD + "([^。！!？?\\n]*?)召し上がる(?=[。．]|$)", "$1召し上がりました"},
+            {RECORD + "([^。！!？?\\n]*?)(飲ま|読ま|休ま|入ら|戻ら|帰ら|行か|歩か|座ら|話さ|笑わ)れる(?=[。．]|$)", "$1$2れました"},
+            // 野菜ジュースを飲まれました, 新聞を読まれました with nobody named: "you drank" (ne तपाईंले, vi Bạn); with ご本人が both read the
+            // one in care (own sentences x ne/vi). Not with が/は/も, a person, a question, nor されました / 見られました (passives in talk)
+            {"(?<=^|[。！!？?\\n])(?![^。！!？?\\n]*(?:が|は|も|さん|様|私|僕|自分|あなた|皆|方|か[。？?]|か$))((?:[^。！!？?\\n、]{1,12}、)?)"
+                    + "(?=[^。！!？?\\n、]*(?:(?:飲ま|読ま|休ま|入ら|戻ら|帰ら|行か|歩か|座ら)れ|召し上がり)ました(?:[。．]|$))", "$1ご本人が"},
             {"(?<=て)もう([0-9０-９一二三四五六七八九十]+)(か月|ヶ月|カ月|年|週間|日)にな(?=り|る)", "から$1$2にな"},
             // 十分間に合います: "within ten minutes" in both languages (vi 2 of 3, ne 3 of 3); 余裕で間に合います is right
             {"(?<![0-9０-９一二三四五六七八九十百千])[十充]分間に(?=合|あ[いうえわ])", "余裕で間に"},
@@ -80,10 +90,27 @@ public final class JaNumberPhrases {
         String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
-            return JaSubject.givenTo(JaSubject.watched(JaSubject.foundDown(JaSubject.aloneMay(JaBans.forNepali(JaRequests.forNepali(JaSubject.onARound(t)))))));
+            return JaSubject.givenTo(JaSubject.watched(JaSubject.foundDown(JaSubject.aloneMay(JaBans.forNepali(JaRequests.forNepali(JaSubject.onARound(grouped(t))))))));
         } catch (RuntimeException e) {
             return t;
         }
+    }
+
+    // 3000万円 (made 30000000円 by KanjiNumber) came out as 300,000,000 येन, 250万円 as 250,000, 1500万円 garbled; with thousands
+    // commas (30,000,000円) all were right (own sentences, production model, 2026-12-29). An amount of four digits and more only
+    private static final Pattern UNGROUPED = Patterns.of("(?<![万億千百0-9０-９.,．，:：/\\-])[1-9][0-9]{3,}(?![0-9])(?=円|ドル|ユーロ|ウォン|ルピー|人|名)");
+
+    static String grouped(String t) {
+        if (t == null) return t;
+        Matcher m = UNGROUPED.matcher(t);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            StringBuilder g = new StringBuilder(m.group());
+            for (int i = g.length() - 3; i > 0; i -= 3) g.insert(i, ',');
+            m.appendReplacement(sb, g.toString());
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     /** 37度5分, 三十七度八分: "37 độ 5 phút" (five minutes). Body temperatures only, as in {@link KanjiNumber}; for Nepali that class has done it before */

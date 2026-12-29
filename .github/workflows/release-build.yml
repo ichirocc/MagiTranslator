@@ -393,6 +393,9 @@ jobs:
           javac -encoding UTF-8 -sourcepath rtranslator-native/java -d /tmp/jtpv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoice.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoiceTest.java
           cp -r app/src/main/resources/vad /tmp/jtpv/
           java -cp /tmp/jtpv nie.translator.rtranslator.voice_translation.neural_networks.voice.PartVoiceTest   # the frames of partVoiceCheck; its model is run after the Rust tests
+          javac -encoding UTF-8 -d /tmp/jtbt app/src/main/java/nie/translator/rtranslator/bigtr/Json.java app/src/main/java/nie/translator/rtranslator/bigtr/BigTr.java app/src/main/java/nie/translator/rtranslator/bigtr/Mode.java app/src/test/java/nie/translator/rtranslator/bigtr/BigTrTest.java app/src/test/java/nie/translator/rtranslator/bigtr/ModeTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.BigTrTest   # high-accuracy mode: the wire to the notebook (fake carrier, the shared vectors)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.ModeTest   # high-accuracy mode: when to send, stop sending, ask again, end
           javac -encoding UTF-8 -d /tmp/jtfd app/src/test/java/nie/translator/rtranslator/settings/FlagDefaultsTest.java
           java -cp /tmp/jtfd nie.translator.rtranslator.settings.FlagDefaultsTest   # magi.378: every trial switch reset, kept or adopted; the config line
           javac -encoding UTF-8 -d /tmp/jtto app/src/main/java/nie/translator/rtranslator/settings/TrialOverlap.java app/src/test/java/nie/translator/rtranslator/settings/TrialOverlapTest.java
@@ -404,6 +407,10 @@ jobs:
           javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/settings/TpuOcrRead.java app/src/test/java/nie/translator/rtranslator/settings/TpuOcrReadTest.java
           javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/settings/TpuVerdict.java app/src/test/java/nie/translator/rtranslator/settings/TpuVerdictTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtor nie.translator.rtranslator.settings.TpuVerdictTest   # pass or not of the TPU hearing measurement
+          javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TpuWindows.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TpuWindowsTest.java
+          java -cp /tmp/jtor nie.translator.rtranslator.voice_translation.neural_networks.voice.TpuWindowsTest   # long parts through the TPU encoder's 10 s windows
+          javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TpuTrust.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetTextDistance.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TpuTrustTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtor nie.translator.rtranslator.voice_translation.neural_networks.voice.TpuTrustTest   # when the TPU encoder's text is used
           java -cp /tmp/jtor nie.translator.rtranslator.settings.TpuOcrReadTest   # the steps around the picture models in the TPU reading test (boxes, windows, agreement)
           javac -encoding UTF-8 -d /tmp/jtbc app/src/main/java/nie/translator/rtranslator/tools/BusyClock.java app/src/test/java/nie/translator/rtranslator/tools/BusyClockTest.java
           javac -encoding UTF-8 -d /tmp/jtsq app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java app/src/test/java/nie/translator/rtranslator/tools/StaleQueueDropTest.java

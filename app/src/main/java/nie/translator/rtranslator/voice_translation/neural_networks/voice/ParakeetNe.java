@@ -63,8 +63,13 @@ final class ParakeetNe {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_FIRST_DUAL, true) && enabled(c);
     }
 
+    /** v2, whose encoder ParakeetTpu's file holds, told by its size */
+    static boolean fitsTpu(Context c) { return new File(dir(c), "encoder.int8.onnx").length() == 137_803_425L; }
+
     @Nullable
     static ParakeetJa load(Context c, OrtEnvironment env) {
-        return ParakeetJa.loadNative(dir(c), TAG, env);
+        ParakeetJa p = ParakeetJa.loadNative(dir(c), TAG, env);
+        if (p != null) p.openTpu(c.getApplicationContext(), true);
+        return p;
     }
 }

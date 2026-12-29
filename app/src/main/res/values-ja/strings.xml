@@ -376,10 +376,7 @@
     <string name="preference_title_tpu_bench">TPU の測定</string>
     <string name="preference_description_tpu_bench">聞き取り・翻訳・声の見分け・写真の読み取りを TPU で動かし、CPU と比べます。押すと、どれを測るかを選べます。ダウンロードの量は、始める前に出ます</string>
     <string name="preference_title_tpu_encoder_bench">TPU で聞き取りを測る</string>
-    <string name="preference_title_parakeet_tpu">日本語の聞き取りを TPU で動かす（試）</string>
-    <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU の測定」の聞き取りで入れたファイルを使い、10 秒までの声が対象です。長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直して 15 秒ほどで効き、オフはすぐ効きます</string>
-    <string name="tpu_encoder_bench_in_use">「日本語の聞き取りを TPU で動かす（試）」がオンで、聞き取りが同じモデルを開いています。このまま測ると同じモデルを 2 つ開くことになり、メモリの数字が正しく出ません。切り替えをオフにしてから測ってください</string>
-    <string name="parakeet_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU の測定」から「TPU で聞き取りを測る」を 1 回動かしてください。それまでは今までどおりです</string>
+    <string name="tpu_encoder_bench_in_use">聞き取りが同じモデルを開いているので、いったん閉じて測ります。測ったあとの聞き取りは CPU で動き、アプリを開き直すと TPU に戻ります</string>
     <string name="preference_title_tpu_ocr_bench">TPU で写真を読んで比べる</string>
     <string name="preference_title_tpu_small_bench">TPU で音声と写真を測る</string>
     <string name="preference_title_tpu_plamo_bench">TPU で翻訳を測る</string>
@@ -527,10 +524,16 @@
     <string name="heard_needs_review">⚠ 聞き違いかもしれません。もう一度聞いてください</string>
     <string name="preference_title_ctc_one_char_tail">CTC 確認で語尾1文字も足す（試）</string>
     <string name="preference_description_ctc_one_char_tail">文末の よ・ね・た・す・か・な・の を CTC だけが聞き取ったとき、その1文字を足します</string>
+    <string name="preference_title_ctc_end_trim">CTC 確認で言っていない末尾を切る（試）</string>
+    <string name="preference_description_ctc_end_trim">聞き取りが疑わしい文で、最後の区切りの後ろを CTC が1文字も聞いていないとき、その部分を切ります</string>
     <string name="preference_title_cap_part_join">長さの上限で切れた文をつなぐ（試）</string>
     <string name="preference_description_cap_part_join">長さの上限で切れた日本語の区切りは、前の文を先に訳し、最後の文は次の区切りとつなげて訳します</string>
     <string name="preference_title_cap_whole_now">上限で切れても言い切った文はすぐ訳す（試）</string>
     <string name="preference_description_cap_whole_now">上のスイッチと一緒に使います。最後の文が言い切りなら、次の区切りを待たずにすぐ訳します</string>
+    <string name="preference_title_big_tr">高精度で訳す（試）</string>
+    <string name="preference_description_big_tr">スマホの外の大きなモデルが訳し、スマホは聞き取りだけをします。聞き取った文はスマホの外へ出ます。返事が間に合わないときは、今までどおりスマホの中で訳します。準備に 10〜25 分かかります。アプリを起動し直すと切に戻ります。実機ではまだ動かしていません。</string>
+    <string name="preference_title_open_big_tr">高精度の訳のくわしい設定</string>
+    <string name="preference_description_open_big_tr">モデル、残りの時間、使わないときに終わるまでの分数、終わる、はここで行います。モデルを選ぶまで、何も準備しません。</string>
     <string name="preference_title_mid_sentence_cut">話の途中でも文の終わりで区切る（試）</string>
     <string name="preference_description_mid_sentence_cut">会話モードの日本語で、長い話を 3 秒ごとに聞き、文が終わった所で区切って先に訳し始めます。処理の負荷は増えます</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
@@ -617,6 +620,7 @@
     <string name="settings_section_vi">ベトナム語</string>
     <string name="settings_section_ne">ネパール語</string>
     <string name="settings_section_translation">翻訳の調整</string>
+    <string name="settings_section_tpu">TPU</string>
     <string name="settings_section_cpu">CPU（開発者向け）</string>
     <string name="settings_section_logs">ログ</string>
         <string name="settings_screen_trials">お試し</string>

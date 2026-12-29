@@ -92,8 +92,18 @@ public final class ModelSources {
         m.put("Speaker_campplus_tpu_g5.tflite", new String[]{
                 "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/campplus_b4_fp16_Google_Tensor_G5.tflite",
                 "dd9cae7922859ea063d132d854af2f431072950f7d262be17d479fc74bfa6393"});
+        //the encoders of the two speech models above compiled for the same TPU (TpuFiles); CC BY 4.0 / MIT as theirs
+        m.put("encoder_ja_v5_enc10_w8dq_Google_Tensor_G5.tflite", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-encja-2/encoder_ja_v5_enc10_w8dq_Google_Tensor_G5.tflite",
+                "d9165159d87b30934316a5fd4bbdd089346ddf8829ab66bea23d99bf684dcc32"});
+        m.put("encoder_ne_v2_enc10_Google_Tensor_G5.tflite", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-hearing-4/encoder_ne_v2_enc10_Google_Tensor_G5.tflite",
+                "468b842d4c377643ae06aac0d8a6f34f258da984e790cf89dd69509763f823a0"});
         DIRECT = Collections.unmodifiableMap(m);
     }
+
+    /** bytes of an encoder for the TPU */
+    public static long tpuSize(String fileName) { return fileName.startsWith("encoder_ja_") ? 609_223_536L : 235_016_672L; }
 
     /** Publisher URL (pinned revision) of a file that is not mirrored, or null. */
     public static String directUrl(String fileName) {

@@ -47,6 +47,25 @@ final class TwoLanguageRule {
         return t.length() < ("ne".equals(language) ? NE_PACE : JA_PACE) * seconds;
     }
 
+    /** a Japanese text under SHORT_LETTERS letters scoring under SHORT_FROM is a misheard word */
+    static final int SHORT_LETTERS = 7;
+    static final double SHORT_FROM = -0.6;
+
+    /**
+     * L-04 (device log of magi.627: five letters at -0.71, written for a sound beside a television, were translated):
+     * whether a short Japanese text is too unsure to be taken. AsrDoubt leaves texts under 7 letters alone, and JA_FROM
+     * lets every score through. Measured on the desk with the app's model: of 196 short replies of public speakers
+     * and 40 of one voice in quiet none scores under the line (the lowest exactly right one -0.30, that voice -0.48);
+     * with noise as loud as the voice 7 short texts fall under it (2 public, 5 of that voice), every one wrong by half
+     * of its sounds or more. Asked by Recognizer.usable behind the setting dualGuard.
+     */
+    static boolean shortUnsure(String text, double score) {
+        if (text == null || score >= SHORT_FROM) return false;
+        int letters = 0;
+        for (int i = 0; i < text.length(); i++) if (Character.isLetterOrDigit(text.charAt(i))) letters++;
+        return letters > 0 && letters < SHORT_LETTERS;
+    }
+
     /** whether the text counts as speech of the language */
     static boolean counts(String language, String text, double score, double loudSeconds) {
         if (language == null || text == null || text.trim().isEmpty() || tooFew(language, text, loudSeconds)) return false;

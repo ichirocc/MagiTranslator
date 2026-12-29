@@ -45,6 +45,43 @@ public class PlamoTest {
         }
     }
 
+    /** a pasted text of several lines (device 12-30 00:05): line breaks, list marks and ``` stay, the model reads the sentences only */
+    static void severalLines() throws Exception {
+        Fake f = new Fake("सात बजेअघि खाइसक्नुपर्छ।", "यो औषधि चाहियो।");
+        PlamoTranslator pt = new PlamoTranslator(f, new Glossary());
+        List<String> drafts = new ArrayList<>();
+        pt.setDraftListener(drafts::add);
+        String in = "\n\n**5**　では、7時前に食べ終えます。\n```\nए सात बजे\n```\n- この薬がほしいです。\n";
+        JaNeTranslator.Result r = pt.translate(in, "ja", "ne");
+        check(r.text.equals("\n\n**5**　सात बजेअघि खाइसक्नुपर्छ।\n```\nए सात बजे\n```\n- यो औषधि चाहियो।\n"), "lines kept: " + r.text.replace("\n", "|"));
+        check(f.prompts.size() == 2, "two model calls for two sentences: " + f.prompts.size());
+        check(f.prompts.stream().noneMatch(x -> x.contains("**") || x.contains("```") || x.contains("ए सात")), "no mark or Nepali line read by the model");
+        check(pt.historySize() <= 1, "one text is at most one turn: " + pt.historySize());
+
+        f = new Fake("क।", "ख।", "ग।");
+        r = new PlamoTranslator(f, new Glossary()).translate("5、6人が来ました。\n3.5度です。\n**38**度です。", "ja", "ne");
+        check(f.prompts.size() == 3 && f.prompts.get(0).contains("6人が来ました") && f.prompts.get(1).contains("3.5度") && f.prompts.get(2).contains("**38**度"),
+                "a number of the sentence is no list mark: " + f.prompts);
+
+        f = new Fake("क।");
+        new PlamoTranslator(f, new Glossary()).translate("朝食の前に、\nこの薬を飲みます。", "ja", "ne");
+        check(f.prompts.size() == 1 && f.prompts.get(0).contains("前") && f.prompts.get(0).contains("この薬を飲みます。"), "a sentence broken over two lines is read whole");
+
+        f = new Fake("薬があります。", "7時です。");
+        r = new PlamoTranslator(f, new Glossary()).translate("औषधि छ।\n१. सात बजे हो।", "ne", "ja");
+        check(r.text.equals("薬があります。\n१. 7時です。"), "ne -> ja lines: " + r.text);
+        check(nie.translator.rtranslator.jane.JaTone.fit("औषधि छ है।\nसात बजे हो।", "ne", "薬があります。\n7時です。").contains("\n"), "the tone keeps the line break");
+
+        f = new Fake("क।", "");
+        r = new PlamoTranslator(f, new Glossary()).translate("薬を飲みます。\n水を飲みます。", "ja", "ne");
+        check(r.text.isEmpty(), "a line the model left empty is not dropped silently: " + r.text);
+
+        String one = "薬を飲みました。水も飲みました。それからご飯を食べて、少し休んで、あとで外へ散歩に行ってから帰りました。```";
+        f = new Fake("क।", "ख।", "ग।");
+        r = new PlamoTranslator(f, new Glossary()).translate(one, "ja", "ne");
+        check(f.prompts.size() == 3 && f.prompts.stream().noneMatch(x -> x.contains("```")), "``` after the last sentence is not sent to the model: " + f.prompts.size() + " " + r.text);
+    }
+
     public static void main(String[] args) throws Exception {
         // ---- PFML3: the model card's glossary example, byte for byte ----
         Glossary card = new Glossary();
@@ -591,6 +628,7 @@ public class PlamoTest {
         check(!nie.translator.rtranslator.jane.PlamoTranslator.punctOnly("नमस्ते।"), "real text kept");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.punctOnly("１３"), "digits kept");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.punctOnly(""), "empty is handled elsewhere");
+        severalLines();
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }

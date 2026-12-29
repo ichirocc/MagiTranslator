@@ -624,6 +624,11 @@ public class Recognizer extends NeuralNetworkApi {
         boolean ja = "ja".equals(language);
         if (ja && (!japaneseScript(h.text) || PhraseSplit.isNoise(h.text, h.score))) return "";
         if (ja && ParakeetJa.dualGuard(global) && sparse(h.text, audioMs) && other != null && !other.text.isEmpty()) return "";
+        //L-04: a few letters the Japanese model is not sure of are a misheard word, not speech (TwoLanguageRule.shortUnsure)
+        if (ja && ParakeetJa.dualGuard(global) && TwoLanguageRule.shortUnsure(h.text, h.score)) {
+            android.util.Log.i("result", "two languages: short Japanese at " + Math.round(h.score * 100) / 100.0 + ": not taken");
+            return "";
+        }
         return madeUpAnyEngine(ja ? "parakeet" : "vi".equals(language) ? "vietasr" : "parakeet ne", h.text, d.data) ? "" : h.text;
     }
 
@@ -888,6 +893,16 @@ public class Recognizer extends NeuralNetworkApi {
                     + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
                     + " / ctc: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.ctcText.isEmpty() ? "(none)" : r.ctcText));
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
+            //setting ctcEndTrim (device magi.624): a doubtful text whose last clause the CTC head has no letter of loses that
+            //clause. Not when a CTC tail was just added: that text ends with the CTC head's own words
+            if (add == null && !r.text.isEmpty() && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)
+                    && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.END_TRIM_KEY, false)) {
+                String kept = CtcCheck.withoutUnheardEnd(r.text, r.ctcText);
+                if (!kept.equals(r.text)) {
+                    android.util.Log.i("asr_ctc", "end trimmed: " + (r.text.length() - kept.length()) + " chars only the transducer wrote");
+                    r = r.withText(kept);
+                }
+            }
             String whole = CtcCheck.whole(r.text, r.ctcText);
             if (whole != null) {
                 android.util.Log.i("asr_ctc", "the transducer wrote nothing: the CTC head's text used (" + whole.length() + " chars)");
@@ -1212,16 +1227,38 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean noiseOnly(float[] audio) {
         if (audio == null || !PhraseSplit.automatic(audio)
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
-        return !anyVoice(audio);
+        synchronized (noiseAskedLock) {
+            if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio); noiseAsked = audio; }
+            return noiseAnswer;
+        }
     }
+
+    /** any thread, before the recording is looked at for another speaker (SpeakerSplit): the same answer as the
+     *  recogniser will get for it, heard once. A recording of noise is not cut: its parts would not be checked */
+    public boolean noiseOnlyAhead(float[] audio) {
+        return noiseOnly(audio);
+    }
+
+    private final Object noiseAskedLock = new Object();
+    private float[] noiseAsked;   //the last sound asked about, by identity
+    private boolean noiseAnswer;
 
     /** whether somebody speaks in this sound (PartVoice); true when that cannot be checked */
     private boolean anyVoice(float[] audio) {
+        synchronized (noiseAskedLock) {   //asked from two threads since noiseOnlyAhead: one at a time, so the kept answer belongs to its sound
+            return anyVoiceOnce(audio);
+        }
+    }
+
+    private boolean anyVoiceOnce(float[] audio) {
         if (partVoiceFailed) return true;
+        if (audio == partVoiceAudio) return partVoiceAny;   //the same part asked again (device magi.627: twice for one part)
         try {
             long t0 = SystemClock.elapsedRealtime();
             float p = PartVoice.highest(audio);
             boolean noise = p < PartVoice.VOICE;
+            partVoiceAudio = audio;
+            partVoiceAny = !noise;
             android.util.Log.i("part_voice", "highest voice " + Math.round(p * 100) / 100.0 + " in " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])
                     + " ms of audio, " + (SystemClock.elapsedRealtime() - t0) + " ms" + (noise ? ": noise" : ""));
             return !noise;
@@ -1233,6 +1270,9 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private boolean partVoiceFailed = false;
+    /** the part last checked by anyVoice and its answer (under noiseAskedLock) */
+    private float[] partVoiceAudio = null;
+    private boolean partVoiceAny = true;
 
     /** an empty result for a chunk that is not transcribed (stop()), in the form its request expects */
     private void answerDropped(DataContainer d) {

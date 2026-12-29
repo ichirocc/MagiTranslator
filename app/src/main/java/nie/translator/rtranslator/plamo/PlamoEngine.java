@@ -83,6 +83,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public int threads() { return threads; }
     /** magi.421 (BUG-10, log only): the threads set now, and whether a call since {@link #resetContended()} ran on fewer */
     public int threadsNow() { return threadsNow; }
+    /** the threads of the last call that wrote a translation: threadsNow is also set by reading ahead and one-token calls after it */
+    private volatile int genThreads;
+    public int genThreads() { return genThreads > 0 ? genThreads : threadsNow; }
     private volatile boolean contended = false;
     public boolean contended() { return contended; }
     public void resetContended() { contended = false; }
@@ -132,6 +135,11 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             long[] st = nativeLastStats(handle);
             java.util.function.Consumer<String> log = callLog;
             if (st != null && st.length >= 5 && maxTokens > 1 && out != null) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
+            if (st != null && st.length >= 5 && maxTokens > 1) {
+                genThreads = threadsNow;
+                since[0]++; since[1] += st[0]; since[2] += st[1]; since[3] += st[2]; since[4] += st[3]; since[5] += st[4];
+                if (compareThreads && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
+            }
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
@@ -343,6 +351,23 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     /** prompt tokens, of which reused from the cache, generated tokens, prompt microseconds, generation microseconds */
     /** Receives one line per generation call (counts and times only); set by the app to its log, null in tests. */
     public static volatile java.util.function.Consumer<String> callLog;
+
+    /** generation calls since {@link #mark()}: calls, prompt tokens, reused, generated, prompt microseconds, generation microseconds */
+    private final long[] since = new long[6];
+    public synchronized void mark() { java.util.Arrays.fill(since, 0); }
+    /** a translation made in several calls (a text by sentence): the sums since {@link #mark()}; {@link #lastStats()} is the last call's only */
+    public synchronized long[] sinceMark() { return since.clone(); }
+
+    /** setting plamoThreadsCompare: tokens and microseconds of generation at the full thread count [0] and at one fewer [1] */
+    private final long[][] byThreads = new long[2][3];
+    private void compared(int now, long tokens, long us, java.util.function.Consumer<String> log) {
+        long[] b = byThreads[now == threads ? 0 : 1];
+        b[0]++; b[1] += tokens; b[2] += us;
+        long n = byThreads[0][0] + byThreads[1][0];
+        if (log == null || n % 10 != 0 || byThreads[0][1] == 0 || byThreads[1][1] == 0) return;
+        log.accept("threads compare over " + n + " calls: " + threads + " threads " + byThreads[0][2] / byThreads[0][1] / 100 / 10.0 + " ms/token ("
+                + byThreads[0][1] + " tokens), " + (threads - 1) + " threads " + byThreads[1][2] / byThreads[1][1] / 100 / 10.0 + " ms/token (" + byThreads[1][1] + " tokens)");
+    }
 
     public synchronized long[] lastStats() {
         return handle == 0 ? new long[5] : nativeLastStats(handle);

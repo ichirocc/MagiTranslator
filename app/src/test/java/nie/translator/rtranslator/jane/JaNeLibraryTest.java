@@ -187,6 +187,12 @@ public class JaNeLibraryTest {
             at.translate("झोला चाहिन्छ?", "ne", "ja");
             eq("पर्दैन, धन्यवाद।", at.translate("結構です。", "ja", "ne").text, "結構です after the bag offer is translated as a refusal");
             eq("हुन्छ।", at.translate("結構です。", "ja", "ne").text, "the question is used once only");
+            PhraseBook fineBook = new PhraseBook();
+            fineBook.add("大丈夫です", "ठिक छ");
+            at.setPhraseBook(fineBook);
+            at.translate("झोला चाहिन्छ?", "ne", "ja");
+            eq("पर्दैन, धन्यवाद।", at.translate("大丈夫です。", "ja", "ne").text, "大丈夫です after the bag offer is a refusal, not the phrase book's (Issue 195)");
+            yes(at.translate("大丈夫です。", "ja", "ne").text.contains("ठिक छ"), "with no question it is the phrase book's");
         }
         {   // Madlad as a rescue: only for a critical problem (number, negation), only with a clean translation
             TextCompletion wrongNumber = (prompt, max, stops) -> "はい、その袋を箱に33個入れてください。";
