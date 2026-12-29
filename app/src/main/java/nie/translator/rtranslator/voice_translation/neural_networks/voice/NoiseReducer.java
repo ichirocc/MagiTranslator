@@ -1,6 +1,7 @@
 package nie.translator.rtranslator.voice_translation.neural_networks.voice;
 
 import android.content.Context;
+import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -14,6 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import nie.translator.rtranslator.tools.MemoryGuard;
+import nie.translator.rtranslator.tools.NoiseGuard;
 
 /**
  * Setting noiseReducer (on by default): in a noisy place, the Japanese recognition hears the sound half as it came and
@@ -22,6 +24,8 @@ import nie.translator.rtranslator.tools.MemoryGuard;
  * (1% of the samples at the top) is heard as it came: the reducer took it for no voice. Most of the work is done while the person
  * speaks ({@link #feed}); when a phone is too slow for it, or memory is short, the sound goes on as it came.
  * Measured in ColabMagi (asr/denoise.py).
+ * Setting noiseGuard (trial, off): the work goes before the app's other threads, and other work rests before it is given up
+ * ({@link NoiseGuard}).
  */
 public final class NoiseReducer {
     private static final String TAG = "noise_reducer";
@@ -52,15 +56,54 @@ public final class NoiseReducer {
         if (!feeding.compareAndSet(false, true)) return;
         worker.execute(() -> {
             try {
-                if (enabled(c) && ParakeetJa.enabled(c) && ensureLoaded(c) && !nativeFeed(handle, pcm)) {
-                    Log.i(TAG, "too slow (" + nativePace(handle) + " of the sound's length): off for a while");
-                    close();
-                    retryAt = SystemClock.elapsedRealtime() + RETRY_MS;
-                }
+                if (!enabled(c) || !ParakeetJa.enabled(c) || !ensureLoaded(c)) return;
+                boolean guard = guarded(c);
+                long wall = SystemClock.elapsedRealtime(), cpu = SystemClock.currentThreadTimeMillis();
+                boolean fast = first(guard, () -> nativeFeed(handle, pcm));
+                wall = SystemClock.elapsedRealtime() - wall;
+                cpu = SystemClock.currentThreadTimeMillis() - cpu;
+                float pace = nativePace(handle);
+                //much less than 100%: other threads had the cores; near 100%: the core itself is slow (heat, a small core)
+                String had = "pace " + pace + ", the last piece " + wall + " ms, on a core for " + (wall > 0 ? Math.min(100, 100 * cpu / wall) : 100) + "% of it";
+                long off = RETRY_MS;
+                if (guard && (fast || pace >= TOO_SLOW)) {   //otherwise not slow but an error: as without the guard
+                    NoiseGuard.Step step = NoiseGuard.live().after(now(), pace);
+                    if (step == NoiseGuard.Step.REST_OTHERS) Log.i(TAG, "slow (" + had + "): other work rests");
+                    if (step != NoiseGuard.Step.STOP) return;
+                    off = NoiseGuard.live().offMs();
+                } else if (fast) return;
+                Log.i(TAG, "too slow (" + had + "): the sound goes on as it came for " + off / 1000 + " s");
+                close();
+                retryAt = SystemClock.elapsedRealtime() + off;
             } finally {
                 feeding.set(false);
             }
         });
+    }
+
+    /** as denoise.rs, a little under it for the rounding */
+    private static final float TOO_SLOW = 0.799f;
+
+    private static boolean guarded(Context c) {
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(NoiseGuard.KEY, false);
+        if (!on) NoiseGuard.live().forget();
+        return on;
+    }
+
+    /** the clock of {@link NoiseGuard#othersRest} */
+    private static long now() { return System.nanoTime() / 1_000_000; }
+
+    /** with {@code guard} the work on this thread goes before the others; afterwards the thread is as it was (threads
+     *  made by a thread take its priority over: the native workers must not) */
+    private static <T> T first(boolean guard, java.util.function.Supplier<T> work) {
+        if (!guard) return work.get();
+        int me = Process.myTid(), before = Process.getThreadPriority(me);
+        try { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO); } catch (SecurityException ignored) { }   //not allowed: as it is
+        try {
+            return work.get();
+        } finally {
+            try { Process.setThreadPriority(before); } catch (SecurityException ignored) { }
+        }
     }
 
     /** what the recognizer should hear: the same array when nothing is to be changed, null when nobody speaks */
@@ -68,7 +111,7 @@ public final class NoiseReducer {
     static float[] heard(Context c, @NonNull float[] pcm) {
         if (!enabled(c) || !ensureLoaded(c)) return pcm;
         long t0 = SystemClock.elapsedRealtime();
-        float[] y = nativeHeard(handle, pcm);
+        float[] y = first(guarded(c), () -> nativeHeard(handle, pcm));
         if (y == null) return pcm;
         Log.i(TAG, pcm.length / 16 + " ms of audio, " + (y.length == 0 ? "no voice" : "noise reduced") + ", "
                 + (SystemClock.elapsedRealtime() - t0) + " ms after its end, pace " + nativePace(handle));
@@ -95,6 +138,7 @@ public final class NoiseReducer {
     static synchronized void close() {
         if (handle != 0) nativeFree(handle);
         handle = 0;
+        NoiseGuard.live().forget();
     }
 
     private static native long nativeLoad(byte[] file);

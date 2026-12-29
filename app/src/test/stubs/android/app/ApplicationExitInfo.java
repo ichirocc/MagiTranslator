@@ -20,4 +20,5 @@ public class ApplicationExitInfo {
     public long getPss() { return 0; }
     public long getRss() { return 0; }
     public InputStream getTraceInputStream() throws IOException { return null; }
+    public String getProcessName() { return null; }
 }

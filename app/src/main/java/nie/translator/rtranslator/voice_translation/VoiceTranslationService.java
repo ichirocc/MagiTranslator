@@ -494,17 +494,17 @@ public abstract class VoiceTranslationService extends GeneralService {
     /** magi.326: a manual recording still running is dropped when recording stops in the background */
     protected void cancelManualInBackground() {}
 
-    /** magi.325: setting screenOffStop, minutes without voice before recording stops with the screen off (0: never) */
+    /** magi.325: setting screenOffStop, minutes without voice before recording stops with the screen off (0: never, the default since 12-29) */
     public static final String KEY_SCREEN_OFF_STOP = "screenOffStop";
     /** when a voice last began (or the service started) */
     private volatile long lastVoiceAt = android.os.SystemClock.elapsedRealtime();
 
     private long screenOffStopMillis() {
         try {
-            String v = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(KEY_SCREEN_OFF_STOP, "30");
+            String v = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(KEY_SCREEN_OFF_STOP, "0");
             return Math.max(0, Long.parseLong(v)) * 60_000L;
         } catch (RuntimeException e) {
-            return 30 * 60_000L;
+            return 0;
         }
     }
 

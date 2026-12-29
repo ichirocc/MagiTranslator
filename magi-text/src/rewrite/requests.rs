@@ -175,6 +175,24 @@ static JA: LazyLock<Ja> = LazyLock::new(|| {
             // 一度も起きませんでした about sleep: "never slept" (the meaning reversed); not when the sentence has another subject before it (発作は, 痛みは, 転倒、)
             (j::p(r"((?:^|(?<=[。！？!?]))(?:(?:昨夜|今夜|夜間|夜中|夜勤の間|夜勤中|夜|朝まで|[^、。！？!?はがも]{1,8}さん|利用者|本人|方)[はがも]?、?|[^、。！？!?はがも]|(?<=[てでくにばらとず])、){0,40}?(?:^|(?<=[、はもてでに]|まで))(?:一度も|一回も|1度も|1回も))(?<=(?:夜|眠|寝|朝まで)[^。！!？?]{0,20}(?:一度も|一回も|1度も|1回も))起きませんでした"), "$1目を覚ましませんでした"),
             (j::p(r"((?:^|(?<=[。！？!?]))(?:(?:昨夜|今夜|夜間|夜中|夜勤の間|夜勤中|夜|朝まで|[^、。！？!?はがも]{1,8}さん|利用者|本人|方)[はがも]?、?|[^、。！？!?はがも]|(?<=[てでくにばらとず])、){0,40}?(?:^|(?<=[、はもてでに]|まで))(?:一度も|一回も|1度も|1回も))(?<=(?:夜|眠|寝|朝まで)[^。！!？?]{0,20}(?:一度も|一回も|1度も|1回も))起きなかった"), "$1目を覚まさなかった"),
+            // 一人だけで、トイレには行かないで: "do not go alone; going to the toilet is not allowed"
+            (
+                j::p(r"(?:1人|一人)(?:だけ)?で、?(トイレ|お風呂|風呂|外|廊下)には行かないで"),
+                "$1には1人で行かないで",
+            ),
+            // グレープフルーツジュースで飲まないで: the medicine dropped out
+            (
+                j::p(r"(?:^|(?<=[。！!？?]))グレープフルーツジュースで飲ま(?=ないで)"),
+                "薬をグレープフルーツジュースと一緒に飲ま",
+            ),
+            (j::p(r"グレープフルーツジュースで飲(?=ま|む|み|ん)"), "グレープフルーツジュースと一緒に飲"),
+            // インスリンの前に: "before eating insulin"
+            (j::p(r"(?<=インスリン)の前に"), "を打つ前に"),
+            // この方は糖尿病なので、甘いものは控えて: "please eat fewer sweets" (said to the carer)
+            (
+                j::p(r"(?<=(?:方|さん|利用者)は[^。！!？?]{0,15}ので、?)甘いもの([はを])控えて"),
+                "甘いもの$1あまり食べさせないで",
+            ),
             // この薬を飲むと、ふらつくことがあります: "may fall and get angry"
             (
                 j::p(r"(?<=と、?|て、?)(?<!足元が)ふらつく(?=ことがあ|かもしれ|おそれ|可能性)"),
@@ -300,9 +318,9 @@ pub fn ja_for_vi(ja: &str) -> String {
 /// most" (一回に一個だけ使います is one at a time); 目薬は右目だけで、左目にはささないでください came out
 /// reversed (右目だけです。 is read right); 酸素は二リットルで流しています as "every 2 litres" (the flow is
 /// 酸素の流量は毎分二リットルです); 痛み止めは6時間あけないと次を飲めません garbled (6時間あけてから次を飲みます
-/// is read right).
+/// is read right); エアコンを一度上げました as "turned it up once" (エアコンの温度を1度上げました).
 fn doses_and_oxygen(t: &str) -> String {
-    static P: LazyLock<[Regex; 5]> = LazyLock::new(|| {
+    static P: LazyLock<[Regex; 6]> = LazyLock::new(|| {
         let p = |n: &str| tables::pattern(&format!("JaRequests.{n}"));
         [
             p("ONE_EACH"),
@@ -310,15 +328,29 @@ fn doses_and_oxygen(t: &str) -> String {
             p("OXYGEN_NOW"),
             p("OXYGEN_SET"),
             p("NEXT_DOSE"),
+            p("AIRCON"),
         ]
     });
-    let [one_each, only_here, oxygen_now, oxygen_set, next_dose] = &*P;
+    let [one_each, only_here, oxygen_now, oxygen_set, next_dose, aircon] = &*P;
     let mut t = t.to_string();
     if t.contains("まで") {
         t = j::replace_java(one_each, &t, "$1回に$2$3だけ使います", 0);
     }
     if t.contains("だけで、") {
         t = j::replace(only_here, &t, "だけです。", 0);
+    }
+    if t.contains("エアコンを") {
+        t = j::replace_all_with(aircon, &t, |c| {
+            let n = j::group(c, 1);
+            let d = if "一1１".contains(n) {
+                1
+            } else if "二2２".contains(n) {
+                2
+            } else {
+                3
+            };
+            format!("エアコンの温度を{d}度{}", j::group(c, 2))
+        });
     }
     if t.contains("ないと") {
         t = j::replace_java(next_dose, &t, "$1あけてから次を飲みます", 0);
@@ -366,10 +398,14 @@ fn fell(t: &str) -> String {
         });
         // the same with what is told of the one in care (夕食は半分食べました, お風呂に入らず)
         let m = fallen.or_else(|| cared.find(s).ok().flatten());
-        // ますが、 joins two clauses, 自分で is how the one in care does it, うがい and 歯みがき
-        // have no subject
+        // ますが、 joins two clauses (田中さんが、 names one), 自分で is how the one in care does it,
+        // うがい and 歯みがき have no subject
         let bare = s
-            .replace("が、", "、")
+            .replace("すが、", "す、")
+            .replace("たが、", "た、")
+            .replace("だが、", "だ、")
+            .replace("るが、", "る、")
+            .replace("いが、", "い、")
             .replace("自分で", "")
             .replace("うがい", "")
             .replace("みがき", "");

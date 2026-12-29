@@ -915,6 +915,7 @@ public class TranslationFragment extends Fragment {
             return;
         }
         photoReading = true;
+        global.speechModelsAway();
         photoShown = null;
         dropOverlay();   //the button of the photo before: this one may hold no Japanese
         final int number = ++photoNumber;

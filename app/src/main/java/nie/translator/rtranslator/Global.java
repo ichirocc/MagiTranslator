@@ -189,8 +189,8 @@ public class Global extends Application {
             new Thread(() -> nie.translator.rtranslator.plamo.PersonalModelCrypto.dropStaleKey(getFilesDir()), "personal-model-key").start();
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "coordinator", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "userGlossary", "myWordsSound", "fixedTerms", "neRequests", "viWords", "jaTone", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "capWholeNow", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "tvSkip", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speakerColors", "speculateAsr", "endAtSentence", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "vietAsrV2", "vietAsrV3", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
-                    "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetSentenceTerms", "noiseReducer", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "parakeetCtcCheck", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft", "photoOrder", "photoOverlay", "photoGuide", "photoAutoShutter"}) {
+            for (String k : new String[]{"micSteadyCut", "cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile", "parakeetTpu", "countingFix", "numberRepair", "jaBelowZero", "safetyCheck", "jaPhrases", "userGlossary", "myWordsSound", "fixedTerms", "neRequests", "viWords", "jaTone", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "capWholeNow", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "tvSkip", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "vietAsrV2", "vietAsrV3", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
+                    "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetSentenceTerms", "noiseReducer", "noiseGuard", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "parakeetCtcCheck", "asrDoubt", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft", "photoOrder", "photoGrid", "photoOverlay", "photoGuide", "photoAutoShutter"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
             }
@@ -201,7 +201,10 @@ public class Global extends Application {
             //load the Gemini models at start when switched on (the first part would otherwise go to Whisper / the usual path)
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
             nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.init(this);   //magi.229: power save state
-            if (sp.getBoolean("geminiJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
+            java.util.function.Predicate<String> isOn = k -> sp.getBoolean(k, false);
+            String idle = nie.translator.rtranslator.settings.TrialOverlap.line(isOn);
+            if (idle != null) android.util.Log.i("app", "on without effect: " + idle);
+            if (nie.translator.rtranslator.settings.TrialOverlap.geminiHearsJapanese(isOn)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
             if (sp.getBoolean("geminiViAsr", true)   //on by default, as in preferences_advanced.xml
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.enabled(this, "vi"))   //not loaded when VietASR hears Vietnamese
                 nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
@@ -210,7 +213,9 @@ public class Global extends Application {
             //magi.320: A/B evaluations (AbCompare): their Gemini models are loaded at start too
             if (sp.getBoolean("abCompareAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
             if (sp.getBoolean("abCompareTranslation", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
-            if (sp.getBoolean("nanoJaVi", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare();
+            if (sp.getBoolean("nanoJaVi", false)   //not loaded while Vietnamese is not chosen (its first sentence loads it then)
+                    && nie.translator.rtranslator.settings.SettingsFragment.vietnameseChosen(getSharedPreferences("default", Context.MODE_PRIVATE)))
+                nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare();
             if (sp.getBoolean("jaFixDraft", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.prepare();   //magi.176
         }
         nie.translator.rtranslator.tools.CpuSplit.init(this);  //settings trial: native worker lanes
@@ -1448,7 +1453,21 @@ public class Global extends Application {
 
 
 
+    /** setting modelSwap: a photo is read next, no speech model is needed for it */
+    public void speechModelsAway() {
+        Recognizer r = speechRecognizer;
+        if (r != null && nie.translator.rtranslator.tools.ModelMemory.swaps(this)) r.releaseForPhoto();
+    }
+
+    /** setting modelSwap: the conversation opens or its languages changed: their speech models are made ready */
+    public void speechModelsBack() {
+        Recognizer r = speechRecognizer;
+        if (r != null && nie.translator.rtranslator.tools.ModelMemory.swaps(this)) r.prepareConversation(getFirstLanguage(true).getCode(), getSecondLanguage(true).getCode());
+    }
+
     private void loadLanguagesResources(CustomLocale firstLanguage, CustomLocale secondLanguage, RTranslatorMode mode, Translator.GeneralListener listener){
+        Recognizer r = speechRecognizer;
+        if (mode == RTranslatorMode.WALKIE_TALKIE_MODE && r != null && r.inConversation()) speechModelsBack();
         if(translator != null) {
             translator.loadLanguageResources(firstLanguage, secondLanguage, mode, listener);
         }else{

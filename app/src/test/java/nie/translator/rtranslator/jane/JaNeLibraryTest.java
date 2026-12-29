@@ -475,6 +475,23 @@ public class JaNeLibraryTest {
         yes(!TranslationValidator.validateJaToNe("お薬の飲み忘れがないかダブルチェックを行いました。", "औषधि खान बिर्सनुभएको छ कि जाँच गरेँ।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "nai ka double check is whether");
         yes(!TranslationValidator.validateJaToNe("え、そうなんですか。", "ए, हो र?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "nan desu is not why");
         yes(!TranslationValidator.validateJaToNe("どのくらいかかりますか。", "कतिजति समय लाग्छ?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "dono kurai as kati");
+        // पाँचौँ is 5, 少なからず and ないがしろ are no negation (2026-12-29); what is really lost is still found
+        for (String[] p : new String[][]{
+                {"4:40より5回目のトイレに向かわれる。", "4:40 देखि पाँचौँ पटक शौचालय जानुभयो।"},
+                {"5回目のトイレです。", "शौचालय हो।", "NUMBER_LOST"},
+                {"5回目のトイレです。", "सातौँ पटक शौचालय हो।", "NUMBER_LOST"},
+                {"6回目です。", "छैटौँ पटक हो।"},
+                {"9回目です。", "नवौँ पटक हो।"},
+                {"12回目です。", "बाह्रौं पटक हो।"},
+                {"5番目の部屋です。", "पाँचौँको कोठा हो।"},
+                {"少なからず影響があります。", "केही न केही असर पर्छ।"},
+                {"家族をないがしろにしています。", "परिवारलाई बेवास्ता गरिरहेको छ।"},
+                {"家族をないがしろにしないでください。", "परिवारलाई बेवास्ता गर्नुहोस्।", "NEGATION_LOST"},
+                {"薬を飲ませないでください。", "औषधि खुवाउनुहोस्।", "NEGATION_LOST"},
+        }) {
+            String found = TranslationValidator.validateJaToNe(p[0], p[1], java.util.Collections.emptyList()).toString();
+            yes(p.length > 2 ? found.contains(p[2]) : !found.contains("NUMBER_") && !found.contains("NEGATION_"), "ordinals and 少なからず: " + p[0] + " " + p[1] + " " + found);
+        }
         // などの, ほどの: no question word (the right translation was made twice, 2026-12-29)
         for (String[] p : new String[][]{{"水やりなどの仕事は終わりましたか。", "पानी हाल्ने जस्ता कामहरू सकियो?"}, {"1時間ほどの散歩に行きますか。", "करिब 1 घण्टाको हिँडाइमा जानुहुन्छ?"}})
             yes(!TranslationValidator.validateJaToNe(p[0], p[1], java.util.Collections.emptyList()).toString().contains("WH_LOST"), "no question word: " + p[0]);

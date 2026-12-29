@@ -212,6 +212,17 @@ public class PhotoMarksTest {
         light.even(px, lh, 0);
         eq((px[5 * lw + 2] & 255) > 225 && (px[5 * lw + 97] & 255) > (px[41 * lw + 97] & 255) * 2 && (px[5 * lw + 97] & 255) > 110, true, "the shadow gets lighter, the writing stays dark");
 
+        eq(text(PhotoMarks.withoutRules(Arrays.asList(row(1, "|トイレに行く|", 0, 0, 20)))), "トイレに行く", "the rules beside a cell");
+        eq(text(PhotoMarks.withoutRules(Arrays.asList(row(1, "|3:15から", 0, 0, 20)))), "|3:15から", "beside a figure it may be a 1");
+        eq(text(PhotoMarks.withoutRules(Arrays.asList(row(1, "|_4:40より", 0, 0, 20)))), "4:40より", "with a gap it is the rule");
+        eq(text(PhotoMarks.withoutRules(Arrays.asList(row(1, "13|15", 0, 0, 20)))), "13|15", "inside it stays");
+        PhotoMarks.Row crossed = PhotoMarks.withoutRules(Arrays.asList(strike(row(1, "|あいう", 0, 0, 20), 2, 2))).get(0);
+        eq(Arrays.toString(crossed.struck) + crossed.line.left, "[false, true, false]20", "what was crossed out stays with its character");
+        int[] red = {0xFFD02020, 0xFF202020, 0xFFFFFFFF, 0xFF2040D0};
+        eq(PhotoLight.red(red, 4), 1, "one red pixel");
+        PhotoLight.darkenRed(red, 4);
+        eq((red[0] & 255) == 32 && (red[1] & 255) == 32 && (red[2] & 255) == 255, true, "red as dark as black, the paper white");
+
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }

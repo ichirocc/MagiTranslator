@@ -96,6 +96,10 @@ public final class ModelSources {
         m.put("Speaker_campplus_zh_en.onnx", new String[]{
                 "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
                 "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"});
+        //the same model compiled for the Tensor G5's TPU, four windows of 1.5 s at once (setting speakerTpu)
+        m.put("Speaker_campplus_tpu_g5.tflite", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/campplus_b4_fp16_Google_Tensor_G5.tflite",
+                "dd9cae7922859ea063d132d854af2f431072950f7d262be17d479fc74bfa6393"});
         DIRECT = Collections.unmodifiableMap(m);
     }
 
