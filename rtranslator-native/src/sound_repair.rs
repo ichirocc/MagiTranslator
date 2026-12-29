@@ -73,6 +73,8 @@ pub struct SoundTerms {
     guard: HashSet<String>,
     /// kanji with hiragana (日だまり荘) count as a spelling when they have the very sound of the term (my_words.rs)
     pub(crate) mixed: bool,
+    /// words that are not kept as they stand when written (my_words.rs: the family names of the tables)
+    pub(crate) unkept: std::collections::HashSet<String>,
     /// (written, term): what stands right after it when the term was said
     cues: HashMap<(String, String), Vec<String>>,
 }
@@ -197,7 +199,7 @@ impl SoundTerms {
     pub fn new(terms: &str, guard: &str, cues: &str, vocab: &[String]) -> SoundTerms {
         let lines = |s: &str| -> Vec<String> { s.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect() };
         let (ids, longest) = crate::parakeet::pieces(vocab);
-        let mut out = SoundTerms { terms: vec![], readings: HashMap::new(), guard: lines(guard).into_iter().collect(), mixed: false, cues: HashMap::new() };
+        let mut out = SoundTerms { terms: vec![], readings: HashMap::new(), guard: lines(guard).into_iter().collect(), mixed: false, unkept: Default::default(), cues: HashMap::new() };
         for l in lines(include_str!("../data/kanji_yomi.tsv")) {
             let Some((c, r)) = l.split_once('\t') else { continue };
             if let Some(c) = c.chars().next() { out.readings.insert(c, r.split(' ').map(phonemes).collect()); }
@@ -366,7 +368,7 @@ impl SoundTerms {
         if found.is_empty() { return vec![]; }
         let chars: Vec<char> = text.iter().map(|c| c.0).collect();
         let mut kept: Vec<(usize, usize, &str)> = vec![];
-        for w in keep.chain(self.terms.iter().map(|t| t.word.as_str())) {
+        for w in keep.chain(self.terms.iter().map(|t| t.word.as_str()).filter(|w| !self.unkept.contains(*w))) {
             let c: Vec<char> = w.chars().collect();
             if c.len() < 2 { continue; }
             for a in 0..(chars.len() + 1).saturating_sub(c.len()) { if chars[a..a + c.len()] == c[..] { kept.push((a, a + c.len(), w)); } }
