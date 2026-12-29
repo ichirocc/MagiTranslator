@@ -10,8 +10,9 @@ package nie.translator.rtranslator.tools;
 public final class HearBrake {
     /** this many translations waiting behind the running one: the text heard sooner would only wait there */
     static final int WAITING = 2;
-    /** a recording this long is a talk that goes on: its next short quiet is hardly its end, and hearing it takes seconds */
-    static final long LONG_MS = 10_000;
+    /** a recording this long is a talk that goes on: its next short quiet is hardly its end. 10 s at first; device magi.606
+     *  12-29 06:44 to 06:50: the ones used were 2 to 4 s long, those of 7 to 11 s were heard 4 to 6 times for nothing */
+    static final long LONG_MS = 5_000;
 
     private HearBrake() {}
 

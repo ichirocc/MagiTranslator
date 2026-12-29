@@ -35,4 +35,10 @@ public interface TextCompletion {
      * says so; what was read is kept. Default: false, the model has no such reading.
      */
     default boolean readAhead(int slot, String prefix, java.util.function.BooleanSupplier stop) throws Exception { return false; }
+
+    /**
+     * The tokens of {@code prefix}, the start of the slot's next prompt, that are not in its cache and would be read
+     * while someone waits. Default: -1, not known.
+     */
+    default int unread(int slot, String prefix) { return -1; }
 }

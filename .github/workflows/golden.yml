@@ -1,0 +1,65 @@
+name: golden
+# Dangerous sentences that were once translated wrong (tools/golden/golden.tsv), translated again through the app's own
+# classes with the public model. Red: a sentence that was right is wrong now. Arm: the kernels the phone runs
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'tools/golden/**'
+      - 'app/src/main/java/nie/translator/rtranslator/jane/**'
+      - 'app/src/main/java/nie/translator/rtranslator/plamo/**'
+      - 'app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java'
+      - 'app/src/main/resources/jane/**'
+      - 'app/src/main/assets/jane/**'
+      - 'rtranslator-native/src/plamo/**'
+      - '.github/workflows/golden.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+# a newer push of the same pull request stops the older run; main is always measured to the end
+concurrency:
+  group: golden-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+jobs:
+  translate:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/models/personal/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rtranslator-native -> target
+      - name: Build (the app's library for this machine, the app's translation classes)
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: |
+          (cd rtranslator-native && cargo build --release --lib --features jni) &
+          rust=$!
+          sh tools/golden/build.sh /tmp/golden
+          wait $rust
+      - name: Model (public, pfnet/plamo-3-translate-0.8b-GGUF)
+        run: |
+          curl -sSfL --retry 5 -o /tmp/plamo.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/7de4409f84a9d70e3a5e87b81e84883d49f77b58/plamo-3-translate-0.8b-Q4_K_M.gguf
+          echo "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6  /tmp/plamo.gguf" | sha256sum -c -
+      - name: Translate
+        run: java -Djava.library.path=rtranslator-native/target/release -cp /tmp/golden Golden run tools/golden/golden.tsv /tmp/plamo.gguf /tmp/result
+      - name: Result
+        if: always()
+        run: if [ -f /tmp/result.md ]; then cat /tmp/result.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: golden
+          path: /tmp/result.*
+          retention-days: 14
+          if-no-files-found: ignore

@@ -21,6 +21,12 @@
 //! Which frames are speech comes from the caller (the app's voice detector): by loudness alone the hiss after the last
 //! word counted as a second person, in 17 of 120 recordings of one voice (with the detector in none).
 
+//!
+//! With setting speakerTpu all voices of 3. come from the phone's TPU instead (`cuts_fixed`): the model compiled for it
+//! takes sound of one length only, FIXED_BATCH windows of 1.5 s at once. A longer stretch is the mean of windows spread
+//! over it, a shorter one is repeated until it fills one. The numbers below serve both: as many changes were found with
+//! them, and no more recordings of one voice cut (docs/CONSULT.md 22).
+
 use crate::onnx::par;
 use crate::onnx::tensor::Tensor;
 use crate::onnx::Session;
@@ -51,6 +57,10 @@ const DIFFERENT: f32 = 0.4;
 const INNER_EDGE: usize = 16;
 /// the upper end of the features this model was trained with (Kaldi's default: half the sampling rate)
 const HIGH: f64 = 8000.0;
+/// the shape the TPU's model was compiled for: windows at once, the frames of 10 ms of one (WINDOW), and what it gives for each
+pub const FIXED_BATCH: usize = 4;
+pub const FIXED_FRAMES: usize = 150;
+pub const VOICE: usize = 192;
 
 pub struct Speaker { model: Session, fbank: Fbank }
 
@@ -144,18 +154,93 @@ fn groups(voices: &[Option<Voice>], lengths: &[usize]) -> Vec<usize> {
     (0..of.len()).map(|i| of[i].or_else(|| (0..i).rev().find_map(|k| of[k])).or_else(|| (i..of.len()).find_map(|k| of[k])).unwrap_or(0)).collect()
 }
 
+/// the mean over the sound taken off every band
+fn levelled(mut x: Vec<f32>, bins: usize) -> Vec<f32> {
+    let frames = x.len() / bins;
+    for b in 0..bins {
+        let m = x[b..].iter().step_by(bins).sum::<f32>() / frames as f32;
+        for v in x[b..].iter_mut().step_by(bins) { *v -= m; }
+    }
+    x
+}
+
+/// The places (samples) where another voice begins, with the voices of stretches (frames from..to) given by `voices`.
+fn find(pcm: &[f32], speech: &[bool], inside: bool, mut voices: impl FnMut(&[(usize, usize)]) -> Result<Vec<Voice>, String>) -> Result<Vec<usize>, String> {
+    let frames = (pcm.len() / FRAME).min(speech.len());
+    let speech = &speech[..frames];
+    if speech.iter().filter(|&&s| s).count() < LEAST_SPEECH { return Ok(vec![]); }
+    let mut parts = parts(speech);
+    if inside && frames >= 2 * WINDOW {
+        let windows = voices(&(0..=frames - WINDOW).step_by(STEP).map(|k| (k, k + WINDOW)).collect::<Vec<_>>())?;
+        parts = parted(parts, &changes(&windows));
+    }
+    if parts.len() < 2 { return Ok(vec![]); }
+    let told: Vec<(usize, usize)> = parts.iter().copied().filter(|(a, b)| b - a >= LEAST_VOICE).collect();
+    let mut found = voices(&told)?.into_iter();
+    let of: Vec<Option<Voice>> = parts.iter().map(|(a, b)| if b - a >= LEAST_VOICE { found.next() } else { None }).collect();
+    let lengths: Vec<usize> = parts.iter().map(|(a, b)| b - a).collect();
+    let group = groups(&of, &lengths);
+    Ok((1..parts.len()).filter(|&i| group[i] != group[i - 1]).map(|i| (parts[i - 1].1 + parts[i].0) / 2 * FRAME).collect())
+}
+
+/// where the windows of `cuts_fixed` begin in a stretch of `n` samples: one for a short one, else spread evenly, STEP or less apart
+fn spread(n: usize) -> Vec<usize> {
+    let over = n.saturating_sub(WINDOW * FRAME);
+    let steps = over.div_ceil(STEP * FRAME);
+    (0..=steps).map(|i| if steps == 0 { 0 } else { over * i / steps }).collect()
+}
+
+/// the features of one window for the TPU's model; a shorter sound is repeated until it fills the window
+fn fixed_input(fbank: &Fbank, pcm: &[f32]) -> Vec<f32> {
+    let (x, frames) = fbank.features(pcm);
+    let bins = x.len() / frames.max(1);
+    levelled(x.into_iter().cycle().take(FIXED_FRAMES * bins).collect(), bins)
+}
+
+/// The voices of several stretches from windows of one length. `run` gets the features of FIXED_BATCH windows
+/// ([FIXED_BATCH][FIXED_FRAMES][80] flat) and gives FIXED_BATCH vectors of VOICE numbers, flat.
+fn fixed_voices(fbank: &Fbank, pcm: &[f32], stretches: &[(usize, usize)], run: &mut dyn FnMut(&[f32]) -> Result<Vec<f32>, String>) -> Result<Vec<Voice>, String> {
+    let mut windows: Vec<(usize, &[f32])> = Vec::new();
+    for (i, &(from, to)) in stretches.iter().enumerate() {
+        let sound = &pcm[from * FRAME..to * FRAME];
+        if sound.is_empty() { return Err("no sound".into()); }
+        windows.extend(spread(sound.len()).into_iter().map(|at| (i, &sound[at..(at + WINDOW * FRAME).min(sound.len())])));
+    }
+    let mut inputs: Vec<Vec<f32>> = vec![Vec::new(); windows.len()];
+    par::chunks(&mut inputs, 1, par::threads(), |i, o| o[0] = par::serial(|| fixed_input(fbank, windows[i].1)));
+    let mut out = vec![vec![0f32; VOICE]; stretches.len()];
+    for (inputs, windows) in inputs.chunks(FIXED_BATCH).zip(windows.chunks(FIXED_BATCH)) {
+        let mut x = inputs.concat();
+        for _ in inputs.len()..FIXED_BATCH { x.extend_from_slice(&inputs[0]); }
+        let y = run(&x)?;
+        if y.len() != FIXED_BATCH * VOICE || y.iter().any(|v| !v.is_finite()) { return Err(format!("{} numbers from the fixed model, or not numbers", y.len())); }
+        for (v, w) in y.chunks_exact(VOICE).zip(windows) {
+            for (o, x) in out[w.0].iter_mut().zip(unit(v.to_vec())) { *o += x; }
+        }
+    }
+    Ok(out.into_iter().map(unit).collect())
+}
+
+/// `Speaker::cuts` with all voices from `run` (the TPU's model, see `fixed_voices`); the model of the CPU is not needed.
+pub fn cuts_fixed(pcm: &[f32], speech: &[bool], inside: bool, run: &mut dyn FnMut(&[f32]) -> Result<Vec<f32>, String>) -> Result<Vec<usize>, String> {
+    let fbank = Fbank::new(HIGH);
+    find(pcm, speech, inside, |s| fixed_voices(&fbank, pcm, s, run))
+}
+
 impl Speaker {
     pub fn load(path: &str) -> Result<Speaker, String> { Ok(Speaker { model: Session::load(path)?, fbank: Fbank::new(HIGH) }) }
 
     /// the voice in the sound, as a vector of length 1
     pub fn voice(&self, pcm: &[f32]) -> Result<Voice, String> {
-        let (mut x, frames) = self.fbank.features(pcm);
+        let (x, frames) = self.fbank.features(pcm);
         if frames == 0 { return Err("no sound".into()); }
         let bins = x.len() / frames;
-        for b in 0..bins {
-            let m = x[b..].iter().step_by(bins).sum::<f32>() / frames as f32;
-            for v in x[b..].iter_mut().step_by(bins) { *v -= m; }
-        }
+        self.features_voice(levelled(x, bins))
+    }
+
+    /// the voice of features [frames][80] flat, their mean already taken off
+    pub fn features_voice(&self, x: Vec<f32>) -> Result<Voice, String> {
+        let (frames, bins) = (x.len() / 80, 80);
         let input = self.model.input_names().first().ok_or("the model has no input")?.clone();
         let out = self.model.run(HashMap::from([(input, Tensor::f32(vec![1, frames, bins], x))]))?;
         Ok(unit(out.first().ok_or("the model has no output")?.as_f32()?.to_vec()))
@@ -176,21 +261,19 @@ impl Speaker {
     /// at for a change without a pause. That is most of the work (a 1.5 s window twice a second, 3 s of sound for each
     /// second); without it only the pauses are, for a device that is already behind.
     pub fn cuts(&self, pcm: &[f32], speech: &[bool], inside: bool) -> Result<Vec<usize>, String> {
+        find(pcm, speech, inside, |s| self.voices(pcm, s))
+    }
+
+    /// How near the voices of `run` (see `fixed_voices`) are to this model's: the least likeness over the FIXED_BATCH
+    /// windows of the sound with the most speech. 1: the same. An error for sound shorter than one window.
+    pub fn nearness(&self, pcm: &[f32], speech: &[bool], run: &mut dyn FnMut(&[f32]) -> Result<Vec<f32>, String>) -> Result<f32, String> {
         let frames = (pcm.len() / FRAME).min(speech.len());
-        let speech = &speech[..frames];
-        if speech.iter().filter(|&&s| s).count() < LEAST_SPEECH { return Ok(vec![]); }
-        let mut parts = parts(speech);
-        if inside && frames >= 2 * WINDOW {
-            let windows = self.voices(pcm, &(0..=frames - WINDOW).step_by(STEP).map(|k| (k, k + WINDOW)).collect::<Vec<_>>())?;
-            parts = parted(parts, &changes(&windows));
-        }
-        if parts.len() < 2 { return Ok(vec![]); }
-        let told: Vec<(usize, usize)> = parts.iter().copied().filter(|(a, b)| b - a >= LEAST_VOICE).collect();
-        let mut found = self.voices(pcm, &told)?.into_iter();
-        let voices: Vec<Option<Voice>> = parts.iter().map(|(a, b)| if b - a >= LEAST_VOICE { found.next() } else { None }).collect();
-        let lengths: Vec<usize> = parts.iter().map(|(a, b)| b - a).collect();
-        let group = groups(&voices, &lengths);
-        Ok((1..parts.len()).filter(|&i| group[i] != group[i - 1]).map(|i| (parts[i - 1].1 + parts[i].0) / 2 * FRAME).collect())
+        if frames < WINDOW { return Err("too short".into()); }
+        let mut windows: Vec<(usize, usize)> = (0..=frames - WINDOW).step_by(STEP).map(|k| (k, k + WINDOW)).collect();
+        windows.sort_by_key(|&(a, b)| std::cmp::Reverse(speech[a..b].iter().filter(|&&s| s).count()));
+        windows.truncate(FIXED_BATCH);
+        let (a, b) = (self.voices(pcm, &windows)?, fixed_voices(&self.fbank, pcm, &windows, run)?);
+        Ok(a.iter().zip(&b).map(|(a, b)| dot(a, b)).fold(1.0, f32::min))
     }
 }
 
@@ -234,5 +317,49 @@ mod tests {
         assert_eq!(g[3], g[2]);
         let one = [towards(0.0), towards(0.1), towards(0.0)];
         assert!(groups(&one, &[80, 20, 80]).iter().all(|&x| x == 0));
+    }
+
+    #[test]
+    fn windows_of_one_length_cover_a_stretch() {
+        let w = WINDOW * FRAME;
+        assert_eq!(spread(LEAST_VOICE * FRAME), vec![0]);
+        assert_eq!(spread(w), vec![0]);
+        assert_eq!(spread(w + 1), vec![0, 1]);
+        let long = spread(200 * FRAME);
+        assert_eq!((long[0], *long.last().unwrap()), (0, 200 * FRAME - w));
+        assert!(long.windows(2).all(|p| p[1] > p[0] && p[1] - p[0] <= STEP * FRAME));
+    }
+
+    /// a made-up model: the first two numbers tell which of two tones the window holds
+    fn tones(x: &[f32]) -> Vec<f32> {
+        assert_eq!(x.len(), FIXED_BATCH * FIXED_FRAMES * 80);
+        x.chunks_exact(FIXED_FRAMES * 80).flat_map(|w| {
+            // the mean is off, so a tone that comes and goes shows as movement in its band
+            let moved = |from: usize, to: usize| w.chunks_exact(80).map(|r| r[from..to].iter().map(|v| v.abs()).sum::<f32>()).sum::<f32>();
+            let (low, high) = (moved(0, 30), moved(50, 80));
+            let mut v = vec![0f32; VOICE];
+            (v[0], v[1]) = if low > high { (1.0, 0.1) } else { (0.1, 1.0) };
+            v
+        }).collect()
+    }
+
+    #[test]
+    fn a_recording_is_cut_with_the_voices_of_a_fixed_model_and_not_when_it_fails() {
+        let part = 60 * FRAME;
+        // two tones at once; in each part another one comes and goes
+        let tone = |hz: f32, i: usize, moves: bool| (i as f32 * hz * std::f32::consts::TAU / 16000.0).sin() * if moves && (i / 1600) % 2 == 0 { 0.02 } else { 0.4 };
+        let mut pcm = Vec::new();
+        for low in [true, false] {
+            pcm.extend((0..part).map(|i| tone(300.0, i, low) + tone(5000.0, i, !low)));
+            pcm.extend(vec![0.0; 10 * FRAME]);
+        }
+        let speech: Vec<bool> = (0..140).map(|f| f % 70 < 60).collect();
+        let mut runs = 0;
+        let cuts = cuts_fixed(&pcm, &speech, false, &mut |x| { runs += 1; Ok(tones(x)) }).unwrap();
+        assert_eq!(cuts, vec![65 * FRAME]);
+        assert_eq!(runs, 1); // two parts of two windows each: one batch
+        assert!(cuts_fixed(&pcm, &speech, true, &mut |_| Err("the TPU is gone".into())).is_err());
+        assert!(cuts_fixed(&pcm, &speech, true, &mut |_| Ok(vec![0.0; 3])).is_err());
+        assert!(cuts_fixed(&pcm, &speech, true, &mut |_| Ok(vec![f32::NAN; FIXED_BATCH * VOICE])).is_err());
     }
 }

@@ -50,6 +50,12 @@
             android:summary="@string/preference_description_coordinator"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="noiseGuard"
+            android:defaultValue="false"
+            android:title="@string/preference_title_noise_guard"
+            android:summary="@string/preference_description_noise_guard"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="rustMic"
             android:defaultValue="false"
             android:title="@string/preference_title_rust_mic"
@@ -90,6 +96,12 @@
             android:defaultValue="false"
             android:title="@string/preference_title_parakeet_ctc_check"
             android:summary="@string/preference_description_parakeet_ctc_check"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="asrDoubt"
+            android:defaultValue="false"
+            android:title="@string/preference_title_asr_doubt"
+            android:summary="@string/preference_description_asr_doubt"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="ctcDigitFill"
@@ -134,6 +146,13 @@
             android:summary="@string/preference_description_speaker_split"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="speakerTpu"
+            android:defaultValue="false"
+            android:dependency="speakerSplit"
+            android:title="@string/preference_title_speaker_tpu"
+            android:summary="@string/preference_description_speaker_tpu"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="speakerColors"
             android:defaultValue="false"
             android:title="@string/preference_title_speaker_colors"
@@ -158,6 +177,12 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="speakerLanguage"
+            android:defaultValue="false"
+            android:title="@string/preference_title_speaker_language"
+            android:summary="@string/preference_description_speaker_language"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="speculateAsr"
             android:defaultValue="false"
             android:title="@string/preference_title_speculate_asr"
@@ -169,6 +194,12 @@
             android:dependency="speculateAsr"
             android:title="@string/preference_title_end_at_sentence"
             android:summary="@string/preference_description_end_at_sentence"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="micSteadyCut"
+            android:defaultValue="false"
+            android:title="@string/preference_title_mic_steady_cut"
+            android:summary="@string/preference_description_mic_steady_cut"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="latencyGuards"
@@ -206,6 +237,12 @@
         android:title="@string/settings_section_translation"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
+        <androidx.preference.SwitchPreference
+            android:key="safetyCheck"
+            android:defaultValue="false"
+            android:title="@string/preference_title_safety_check"
+            android:summary="@string/preference_description_safety_check"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="numberRepair"
             android:defaultValue="false"
@@ -269,6 +306,18 @@
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
+        android:title="@string/settings_section_photo"
+        android:layout="@layout/preference_category_magi"
+        app:iconSpaceReserved="false">
+        <androidx.preference.SwitchPreference
+            android:key="photoGrid"
+            android:defaultValue="false"
+            android:title="@string/preference_title_photo_grid"
+            android:summary="@string/preference_description_photo_grid"
+            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
         android:title="@string/settings_section_cpu"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
@@ -303,10 +352,33 @@
             android:summary="@string/preference_description_tpu_encoder_bench"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="parakeetTpu"
+            android:defaultValue="false"
+            android:title="@string/preference_title_parakeet_tpu"
+            android:summary="@string/preference_description_parakeet_tpu"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="tpuOcrBench"
+            android:title="@string/preference_title_tpu_ocr_bench"
+            android:summary="@string/preference_description_tpu_ocr_bench"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="cpuThreadBudget"
             android:defaultValue="false"
             android:title="@string/preference_title_cpu_thread_budget"
             android:summary="@string/preference_description_cpu_thread_budget"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="thermalProfile"
+            android:defaultValue="false"
+            android:title="@string/preference_title_thermal_profile"
+            android:summary="@string/preference_description_thermal_profile"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="modelSwap"
+            android:defaultValue="false"
+            android:title="@string/preference_title_model_swap"
+            android:summary="@string/preference_description_model_swap"
             app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 </androidx.preference.PreferenceScreen>

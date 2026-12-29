@@ -5,15 +5,20 @@ on:
   push:
     branches: [ main, 'claude/**' ]
     tags: [ 'v*' ]
+    # a push that changes only notes builds nothing new; docs/eval holds the test's translation outputs (path filters
+    # are not read for tags)
+    paths: [ '**', '!docs/**', 'docs/eval/**', '!**/*.md' ]
 
 permissions:
   contents: write
 
 # Runs of the same branch publish one at a time, in push order: two merges a few seconds apart both uploaded to the
 # same release (3.0.0-magi.28) and one failed deleting an asset the other had just replaced (run 46772946173)
+# On a working branch only the newest push is wanted: an older run of it is stopped (in 7 hours of 12-29 such runs held
+# 200 job-minutes of the 20 jobs the account runs at once)
 concurrency:
   group: release-build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build:
@@ -94,6 +99,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/UserGlossaryTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/HintWordsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NumberRepairTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/SafetyCheckTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/SameMeaningTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NePiecesTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaBelowZeroTest.java \
@@ -131,12 +137,18 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.HintWordsTest   # everyday words the model cannot translate, given as term hints
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.SameMeaningTest   # right translations the check stopped (magi.508)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NePiecesTest   # two of a medicine is not two days (magi.506)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.SafetyCheckTest   # the unit of a number, a lost "do not" (safetyCheck)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NumberRepairTest   # a number's zeros put back as said (magi.421, numberRepair)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaBelowZeroTest   # 氷点下 as minus, a minus said in Nepali, busy without examples (magi.422)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CtcDigitFillTest   # a number the TDT left out put back from CTC (magi.423, ctcDigitFill)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.DictOverlayTest   # the user's changes to the built-in dictionaries (Settings)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.AnswerDirectionTest   # a decline / consent written out by JaAnswer keeps its direction (answerDirectionCheck)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ViAnswerTest app/src/main/assets/jane/phrases_ja_vi.tsv   # ja->vi: the same, over the question asked in Vietnamese (magi.470)
+          # dangerous sentences that were once translated wrong: a right translation goes through the app unchanged and unmarked
+          # (golden.yml translates the same sentences with the model)
+          mkdir -p /tmp/jtgo && javac -encoding UTF-8 -cp /tmp/jt -d /tmp/jtgo tools/golden/Golden.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java
+          java -cp /tmp/jtgo:/tmp/jt Golden check tools/golden/golden.tsv
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.PersonalModelCryptoTest   # the encrypted personal model: format, wrong key, install keeps the previous adapter
           # the libraries in the APK are named with their licenses
           mkdir -p /tmp/jttp && javac -encoding UTF-8 -d /tmp/jttp app/src/test/java/nie/translator/rtranslator/legal/ThirdPartyTest.java
@@ -180,6 +192,8 @@ jobs:
           mkdir -p /tmp/jtng && cp -r app/src/main/resources/. /tmp/jtng/ && javac -encoding UTF-8 -d /tmp/jtng \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGateTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AutoCut.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AutoCutTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetector.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetectorTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/DecodeLoop.java \
@@ -224,6 +238,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoParts.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrder.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoRules.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGrid.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFit.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaint.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
@@ -237,6 +252,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTurnTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoMarksTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrderTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGridTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFitTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaintTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStripTest.java \
@@ -264,6 +280,8 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneFeatures.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneFeaturesTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheck.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrDoubt.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrDoubtTest.java \
             app/src/main/java/nie/translator/rtranslator/jane/text/KanjiNumber.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheckTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrTopicTerms.java \
@@ -275,8 +293,10 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeculateStability.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeculateStabilityTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AutoCutTest   # automatic recordings: begin, end, no voice (micSteadyCut)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneFeaturesTest   # background-sound scene guess (magi.362)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDoubtTest   # Japanese that may be misheard
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CtcCheckTest   # Parakeet's two heads compared (magi.365)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTopicTermsTest   # recognizer words by topic (magi.369)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControlTest   # microphone by the background sound (magi.372)
@@ -290,6 +310,9 @@ jobs:
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
           javac -encoding UTF-8 -d /tmp/jtsp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerParts.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerPartsTest.java
           java -cp /tmp/jtsp nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerPartsTest   # a recording cut where another person speaks
+          mkdir -p /tmp/jtst
+          javac -encoding UTF-8 -d /tmp/jtst app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerTpuTrust.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerTpuTrustTest.java
+          java -cp /tmp/jtst nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpuTrustTest   # when the TPU may tell the voices (speakerTpu)
           javac -encoding UTF-8 -d /tmp/jtvp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicePeople.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicePeopleTest.java app/src/main/java/nie/translator/rtranslator/tools/gui/PeopleColors.java app/src/test/java/nie/translator/rtranslator/tools/gui/PeopleColorsTest.java
           java -cp /tmp/jtvp nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicePeopleTest   # who spoke, in one conversation (speakerColors)
           java -cp /tmp/jtvp nie.translator.rtranslator.tools.gui.PeopleColorsTest   # the third and fourth person's colours
@@ -334,6 +357,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoTurnTest   # a photo upside down (magi.443)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoMarksTest   # handwriting: crossed out, corrected, slanted, columns (magi.445)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOrderTest   # a photo read in order: tables row by row, a side panel apart, vertical tiers
+          java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoGridTest   # a ruled table cell by cell: askew, broken lines, the pattern of a screen
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFitTest   # a translation put in the place of the words on a photo: kept, smaller, wrapped, cut
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoPaintTest   # the words on a photo covered with their background, ruled lines kept
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoStripTest   # a tilted line covered along its slant, the lines beside it kept
@@ -374,13 +398,25 @@ jobs:
           java -cp /tmp/jtva nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFilesTest   # the new Vietnamese speech model beside the earlier one, and back
           javac -encoding UTF-8 -d /tmp/jtfd app/src/test/java/nie/translator/rtranslator/settings/FlagDefaultsTest.java
           java -cp /tmp/jtfd nie.translator.rtranslator.settings.FlagDefaultsTest   # magi.378: every trial switch reset, kept or adopted; the config line
+          javac -encoding UTF-8 -d /tmp/jtto app/src/main/java/nie/translator/rtranslator/settings/TrialOverlap.java app/src/test/java/nie/translator/rtranslator/settings/TrialOverlapTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtto nie.translator.rtranslator.settings.TrialOverlapTest   # trial switches that are on and do nothing because of another one
+          javac -encoding UTF-8 -d /tmp/jtto app/src/main/java/nie/translator/rtranslator/settings/TrialEnd.java app/src/test/java/nie/translator/rtranslator/settings/TrialEndTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtto nie.translator.rtranslator.settings.TrialEndTest   # when a comparing trial has passed and is switched off
           javac -encoding UTF-8 -d /tmp/jtss app/src/test/java/nie/translator/rtranslator/settings/SettingsScreensTest.java
           java -cp /tmp/jtss nie.translator.rtranslator.settings.SettingsScreensTest   # magi.416: the four settings files (one key one file, dependencies, defaults of every file, null-checked lookups, colour pairs)
+          javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/settings/TpuOcrRead.java app/src/test/java/nie/translator/rtranslator/settings/TpuOcrReadTest.java
+          java -cp /tmp/jtor nie.translator.rtranslator.settings.TpuOcrReadTest   # the steps around the picture models in the TPU reading test (boxes, windows, agreement)
           javac -encoding UTF-8 -d /tmp/jtbc app/src/main/java/nie/translator/rtranslator/tools/BusyClock.java app/src/test/java/nie/translator/rtranslator/tools/BusyClockTest.java
           javac -encoding UTF-8 -d /tmp/jtsq app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java app/src/test/java/nie/translator/rtranslator/tools/StaleQueueDropTest.java
           java -cp /tmp/jtsq nie.translator.rtranslator.tools.StaleQueueDropTest   # magi.422: a stale voice sentence dropped (voiceQueueDropStale)
           javac -encoding UTF-8 -d /tmp/jthb app/src/main/java/nie/translator/rtranslator/tools/HearBrake.java app/src/test/java/nie/translator/rtranslator/tools/HearBrakeTest.java
           java -cp /tmp/jthb nie.translator.rtranslator.tools.HearBrakeTest   # nothing heard ahead while behind or in a long talk
+          javac -encoding UTF-8 -d /tmp/jttm app/src/main/java/nie/translator/rtranslator/tools/ThermalProfile.java app/src/test/java/nie/translator/rtranslator/tools/ThermalProfileTest.java
+          java -cp /tmp/jttm nie.translator.rtranslator.tools.ThermalProfileTest   # the three levels by the phone's heat (thermalProfile)
+          javac -encoding UTF-8 -d /tmp/jtng app/src/main/java/nie/translator/rtranslator/tools/NoiseGuard.java app/src/test/java/nie/translator/rtranslator/tools/NoiseGuardTest.java
+          java -cp /tmp/jtng nie.translator.rtranslator.tools.NoiseGuardTest   # the noise reduction slow: other work rests before it stops (noiseGuard)
+          javac -encoding UTF-8 -d /tmp/jtmp app/src/main/java/nie/translator/rtranslator/tools/MemoryPlan.java app/src/test/java/nie/translator/rtranslator/tools/MemoryPlanTest.java
+          java -cp /tmp/jtmp nie.translator.rtranslator.tools.MemoryPlanTest   # which speech models a conversation keeps, and an update is no lack of memory (modelSwap)
           javac -encoding UTF-8 -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/HeardPart.java app/src/main/java/nie/translator/rtranslator/tools/WaitingParts.java app/src/main/java/nie/translator/rtranslator/tools/ScreenOffStore.java app/src/test/java/nie/translator/rtranslator/tools/ScreenOffStoreTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.ScreenOffStoreTest   # speech and text kept while the screen is off
           mkdir -p /tmp/jtap && javac -encoding UTF-8 -d /tmp/jtap app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java

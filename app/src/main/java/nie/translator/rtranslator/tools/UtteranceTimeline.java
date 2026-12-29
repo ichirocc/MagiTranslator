@@ -104,6 +104,23 @@ public final class UtteranceTimeline {
         return id;
     }
 
+    /** the same for the next part of the recording {@code after}: its answer comes right after that one's, before the
+     *  answers for what was handed on while the recording was looked at (setting speakerSplit takes seconds) */
+    public synchronized int handedPart(long now, int after) {
+        int id = handedPart(now);
+        Entry part = awaiting.peekLast();
+        if (part == null || part.id != id) return id;
+        List<Entry> order = new ArrayList<>(awaiting);
+        order.remove(order.size() - 1);
+        for (int i = 0; i < order.size(); i++) if (order.get(i).id == after) {
+            order.add(i + 1, part);
+            awaiting.clear();
+            awaiting.addAll(order);
+            break;
+        }
+        return id;
+    }
+
     /** the voice ended with nothing handed on (dropped recording, silence after the last part, cancelled) */
     public synchronized void voiceDiscarded(long now, String reason) {
         if (open == null) return;
