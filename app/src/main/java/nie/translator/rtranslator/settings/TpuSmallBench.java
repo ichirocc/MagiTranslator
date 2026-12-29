@@ -137,7 +137,11 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
             new AlertDialog.Builder(c)
                     .setTitle(R.string.preference_title_tpu_encoder_bench)
                     .setMessage(R.string.tpu_encoder_bench_in_use)
-                    .setPositiveButton(android.R.string.ok, null)
+                    .setPositiveButton(android.R.string.ok, (d, w) -> new Thread(() -> {   // a run in progress is waited for
+                        ParakeetTpu.closeAll();
+                        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (fragment.isResumed()) showEncoder(fragment); });
+                    }, "parakeetTpuClose").start())
+                    .setNegativeButton(android.R.string.cancel, null)
                     .show();
             return;
         }
@@ -738,7 +742,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     private String fetch(String url, File to, JSONObject f) throws Exception {
         long size = f.getLong("size");
         // the hearing trial (setting parakeetTpu) opens the encoder only while this check stands
-        boolean hearing = to.getName().equals(ParakeetTpu.FILE);
+        boolean hearing = ParakeetTpu.isHearing(to.getName());
         // a later release can keep a file's name and size with other contents (CAM++ 148 -> 150 frames): the hash decides
         if (to.length() == size && ModelSources.sha256(to).equals(f.getString("sha256"))) {
             if (hearing) ParakeetTpu.checked(to, f.getString("sha256"));
