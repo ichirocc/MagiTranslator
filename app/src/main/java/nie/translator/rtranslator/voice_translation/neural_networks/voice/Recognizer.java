@@ -1240,6 +1240,12 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** whether somebody speaks in this sound (PartVoice); true when that cannot be checked */
     private boolean anyVoice(float[] audio) {
+        synchronized (noiseAskedLock) {   //asked from two threads since noiseOnlyAhead: one at a time, so the kept answer belongs to its sound
+            return anyVoiceOnce(audio);
+        }
+    }
+
+    private boolean anyVoiceOnce(float[] audio) {
         if (partVoiceFailed) return true;
         if (audio == partVoiceAudio) return partVoiceAny;   //the same part asked again (device magi.627: twice for one part)
         try {
@@ -1259,7 +1265,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private boolean partVoiceFailed = false;
-    /** the part last checked by anyVoice and its answer (recognition thread only) */
+    /** the part last checked by anyVoice and its answer (under noiseAskedLock) */
     private float[] partVoiceAudio = null;
     private boolean partVoiceAny = true;
 
