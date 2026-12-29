@@ -324,7 +324,13 @@ fn doses_and_oxygen(t: &str) -> String {
     if t.contains("エアコンを") {
         t = j::replace_all_with(aircon, &t, |c| {
             let n = j::group(c, 1);
-            let d = if "一1１".contains(n) { 1 } else if "二2２".contains(n) { 2 } else { 3 };
+            let d = if "一1１".contains(n) {
+                1
+            } else if "二2２".contains(n) {
+                2
+            } else {
+                3
+            };
             format!("エアコンの温度を{d}度{}", j::group(c, 2))
         });
     }
