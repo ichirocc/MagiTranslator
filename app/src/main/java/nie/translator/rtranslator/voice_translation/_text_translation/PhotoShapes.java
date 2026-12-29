@@ -62,6 +62,7 @@ final class PhotoShapes {
             times(line, start, hasTime, rooms, numbers, found);
             measures(line, start, found);
             misread(line, start, found);
+            units(line, start, found);
             Matcher yen = YEN.matcher(line);
             while (yen.find())
                 if (yen.group().indexOf('.') >= 0) found.add(change(line, start, yen.start(), yen.group(), yen.group().replace('.', ','), true));
@@ -102,6 +103,26 @@ final class PhotoShapes {
         while (m.find()) out.add(change(line, at, m.start(1), m.group(1), "/", true));
         m = BAR_TIME.matcher(line);
         while (m.find()) out.add(change(line, at, m.start(1), m.group(1), "", true));
+    }
+
+    /** ml with its l read as a figure or a mark */
+    private static final Pattern ML = Pattern.compile("[0-9][ 　]*([mｍ][1I!]|rn[l1I])(?![0-9A-Za-z])");
+    /** an amount that is drunk: "138し飲", "138m [飲"; metres are not drunk, so a lone m before these words is ml too */
+    private static final Pattern DRUNK = Pattern.compile("[0-9][ 　]*(し|レ|[mｍ][ 　]*[\\[\\]［］|｜]|[mｍ]|mi|nl)(?=[ 　]*(?:飲[みむまんめも]|摂取|注入|排尿))");
+    private static final Pattern MG = Pattern.compile("[0-9][ 　]*(mq|m9|rng|rnq)(?![0-9A-Za-z])");
+    /** 05mg: its point is gone, ten times too much */
+    private static final Pattern NO_POINT = Pattern.compile("(?<![0-9.,:：/／\\-])(0[1-9][0-9]?)(?=[ 　]*(?:mg|㎎|g|ml|mL|㎖|L|錠|単位)(?![A-Za-z]))");
+
+    /** The unit of an amount misread, or its point lost: offered, never changed without a tap. */
+    private static void units(String line, int at, List<PhotoFix.Candidate> out) {
+        Matcher m = ML.matcher(line);
+        while (m.find()) out.add(change(line, at, m.start(1), m.group(1), "ml", true));
+        m = DRUNK.matcher(line);
+        while (m.find()) out.add(change(line, at, m.start(1), m.group(1), "ml", true));
+        m = MG.matcher(line);
+        while (m.find()) out.add(change(line, at, m.start(1), m.group(1), "mg", true));
+        m = NO_POINT.matcher(line);
+        while (m.find()) out.add(change(line, at, m.start(1), m.group(1), "0." + m.group(1).substring(1), true));
     }
 
     private static final Pattern FOUR = Pattern.compile("[0-9]{4}");
