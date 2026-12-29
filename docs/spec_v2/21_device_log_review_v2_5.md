@@ -3486,5 +3486,6 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 ## §329 TPU の測定結果のファイルを共有（magi.613）
 - PR 451（TPU の担当、利用者のカード 12-29 10:39「次の版に入れる」）：「TPU で翻訳を測る」の結果画面に「ファイルを共有」。端末の `tpu_plamo_out` を zip にして共有シートへ渡す（既存の FileProvider に `cache/share/` を 1 行、権限の追加なし）。利用者が共有先を選ばない限り何も外へ出ない。中身は追加学習なしの PLaMo に公開の試験文を読ませた結果。
 - magi.612 では承認の前だったので取り消してあった。その取り消しを戻した。
+- ログ（声の大きさの担当の依頼）：Rust のマイク（rustMic）が開いたとき、`rust_mic` の行に録り方（UNPROCESSED / VOICE_RECOGNITION / MIC）と、判定用の写しにかけた倍率（UNPROCESSED は 15.85 倍＝+24 dB）を出す。`speech start` と `gate start` の level はこの倍率をかけた後の値。動きは変えない。
 - 未確認：実機。
 
