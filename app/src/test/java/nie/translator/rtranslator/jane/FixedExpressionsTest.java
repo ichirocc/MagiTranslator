@@ -518,10 +518,11 @@ public class FixedExpressionsTest {
             eq(SourceWords.vi(p[0]), p[p.length - 1], "pulse, tablets " + p[0]);
         for (String[] p : new String[][]{{"पानीमा थिकनर नहाली खुवाएँ।", "बाक्लो नबनाई पानी खुवाएँ।"}, {"चियामा थिकनर नहालेर दिएँ।", "बाक्लो नबनाई चिया दिएँ।"}, {"पानीमा थिकनर हालेर खुवाएँ।"}})
             eq(SourceWords.ne(p[0]), p[p.length - 1], "thickener " + p[0]);
-        for (String[] p : new String[][]{{"水を200ml飲ませてください。", "利用者さんに水を200ml飲ませてください。"}, {"朝も5mg、昼も5mg、夜も5mg飲ませてください。", "朝も5mg、昼も5mg、夜も利用者さんに5mg飲ませてください。"},
+        for (String[] p : new String[][]{{"水を200ml飲ませてください。", "利用者さんに水を200ml飲ませてください。"}, {"朝も5mg、昼も5mg、夜も5mg飲ませてください。", "利用者さんに、朝も5mg、昼も5mg、夜も5mg飲ませてください。"}, {"朝は2錠、夜は1錠飲ませてください。"},
                 {"水を飲ませてください。"}, {"私に水を200ml飲ませてください。"}, {"田中さんに水を200ml飲ませてください。"}, {"ろれつが回っていません。", "利用者さんはろれつが回っていません。"}, {"私はろれつが回っていません。"}, {"ろれつが回っていませんか？"}})
             eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "an amount, a sign " + p[0]);
         eq(hints("ne", "ja", "ब्रेक नलगाई ह्वीलचेयरबाट उठाएँ।"), "ब्रेक नलगाई=ブレーキをかけずに", "without the brake");
+        eq(hints("ne", "ja", "ब्रेक नलगाई नउठाउनुहोस्।"), "", "not without the brake: no hint against the rewriting");
         eq(JaNeTranslator.validate("薬を取り違えないでください。", "औषधि एकअर्कासँग नसाट्नुहोस्।", java.util.Collections.emptyList(), "ne").toString(), "[]", "नसाट्नुहोस् is a not");
         eq(String.valueOf(nie.translator.rtranslator.jane.ir.NeAnalyzer.hasNegation("नसा देखिन्छ।")), "false", "नसा is a vein");
     }
