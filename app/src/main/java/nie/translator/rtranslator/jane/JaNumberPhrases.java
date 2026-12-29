@@ -58,7 +58,7 @@ public final class JaNumberPhrases {
     }
 
     /** {@link #apply} for Nepali, with the requests that only Nepali gets wrong. Never throws. */
-    static String forNepali(String ja) { return MagiText.pick("phrne", () -> forNepaliJava(ja), ja); }
+    static String forNepali(String ja) { return MagiText.pick("whone", () -> forNepaliJava(ja), ja); }
 
     private static String forNepaliJava(String ja) {
         String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
@@ -79,7 +79,7 @@ public final class JaNumberPhrases {
             + "(?=(?:(?!ので|(?<![一-龯々ァ-ヶー])から|のに|けど|ため|ても|でも|なら)[^。、！!？?]){1,14}ないで(?:ください|下さい|ね|よ|[。！!]|$))");
 
     /** {@link #apply} for Vietnamese: also says who acts in an offer (窓を閉めましょうか -> 私が窓を閉めましょうか). Never throws. */
-    public static String forVietnamese(String ja) { return MagiText.pick("phrvi", () -> forVietnameseJava(ja), ja); }
+    public static String forVietnamese(String ja) { return MagiText.pick("whovi", () -> forVietnameseJava(ja), ja); }
 
     private static String forVietnameseJava(String ja) {
         String t = apply(ja);
