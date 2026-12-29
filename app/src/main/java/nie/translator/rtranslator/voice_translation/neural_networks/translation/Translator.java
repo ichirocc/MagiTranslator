@@ -2008,6 +2008,9 @@ public class Translator extends NeuralNetworkApi {
                     android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);
                     if (nie.translator.rtranslator.jane.MagiText.onDiff == null)
                         nie.translator.rtranslator.jane.MagiText.onDiff = (kind, in) -> android.util.Log.i("metrics", "rust_text_diff kind=" + kind);
+                    //magi.614: the comparison counts outlive the app (numbers and kinds of rules only, outside the backup)
+                    nie.translator.rtranslator.jane.MagiText.keepIn(new java.io.File(global.getNoBackupFilesDir(), "rust_text_totals"),
+                            nie.translator.rtranslator.BuildConfig.VERSION_NAME);
                     nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
                             sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)));
                 }
