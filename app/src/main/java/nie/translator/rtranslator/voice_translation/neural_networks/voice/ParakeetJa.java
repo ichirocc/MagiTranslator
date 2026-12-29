@@ -451,7 +451,7 @@ final class ParakeetJa {
         }
     }
     private volatile long nativeHandle = 0;
-    /** trial (setting parakeetTpu): the encoder on the TPU; null: every part as before */
+    /** the encoder on the TPU (Tensor G5, once its file is there); null: every part as before */
     @Nullable
     private volatile ParakeetTpu tpu;
     private boolean released;
@@ -471,7 +471,7 @@ final class ParakeetJa {
     private void cpuEncoder(boolean needed) {
         long h = nativeHandle, now = android.os.SystemClock.elapsedRealtime();
         synchronized (this) {   //not around the native call: reading takes seconds, and short parts go on meanwhile
-            if (h == 0 || tpu == null) return;
+            if (h == 0 || tpu == null || tpu.longest <= TpuWindows.T) return;   //the Nepali one stays: every part over 10 s needs it
             if (needed) cpuEncoderAt = now;
             else if (cpuEncoderAt == 0 || now - cpuEncoderAt < CPU_ENCODER_KEPT_MS) return;
             else cpuEncoderAt = 0;
@@ -485,13 +485,13 @@ final class ParakeetJa {
     }
 
     /** opened some seconds after the loading: the parts before it is open are recognised as before */
-    private void openTpu(Context app) {
-        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
+    void openTpu(Context app, boolean nepali) {
+        if (!SpeakerTpu.chip() || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
         new Thread(() -> {
             //the translation model loads at the same moment and each asks for memory alone: this one asks when they are in
             android.os.SystemClock.sleep(TPU_AFTER_MS);
             synchronized (this) { if (released) return; }
-            ParakeetTpu t = ParakeetTpu.open(app);
+            ParakeetTpu t = ParakeetTpu.open(app, nepali);
             if (t == null) return;
             synchronized (this) {
                 if (!released) {
@@ -508,19 +508,19 @@ final class ParakeetJa {
 
     /**
      * The part through the TPU's encoder: features and decoding native as ever, the encoder between them on the TPU,
-     * in overlapping windows for a part over 10 s (TpuWindows). Null when the part is over 30 s or anything failed: the caller recognises as before.
+     * in overlapping windows for a part over 10 s (TpuWindows). Null when the part is too long for it or anything failed: the caller recognises as before.
      */
     @Nullable
     private String transcribeOnTpu(long h, ParakeetTpu t, float[] pcm, int valid, double[] st) {
         try {
             long t0 = android.os.SystemClock.elapsedRealtime();
             int most = Math.max(TpuWindows.T, pcm.length / 160 + 1);
-            if (most > TpuWindows.LONGEST) return null;
+            if (most > t.longest) return null;
             float[] x = new float[most * ParakeetTpu.MELS], mask = new float[most];
             int frames = nativeFeaturesFixed(h, pcm, valid, x, mask);
             if (frames <= 0) return null;
             long t1 = android.os.SystemClock.elapsedRealtime();
-            float[] enc = TpuWindows.encode(x, frames, ParakeetTpu.MELS, ParakeetTpu.D, (w, m, n) -> t.run(w, m, n / 100.0));
+            float[] enc = TpuWindows.encode(x, frames, ParakeetTpu.MELS, t.d, t.step, (w, m, n) -> t.run(w, m, n / 100.0));
             if (enc == null) {   //failed, or closed by the switch: its memory is given back now, not at the next loading
                 synchronized (this) {
                     if (tpu == t) tpu = null;
@@ -530,7 +530,7 @@ final class ParakeetJa {
                 return null;
             }
             long t2 = android.os.SystemClock.elapsedRealtime();
-            String text = nativeTranscribeEncoded(h, enc, ParakeetTpu.D, TpuWindows.outFrames(frames), st);
+            String text = nativeTranscribeEncoded(h, enc, t.d, TpuWindows.outFrames(frames, t.step), st);
             if (text == null) return null;
             st[1] = t1 - t0;
             st[2] = t2 - t1;
@@ -545,19 +545,7 @@ final class ParakeetJa {
     }
 
     /** characters that differ between two texts (edit distance), punctuation and spaces left out */
-    static int difference(String a, String b) {
-        a = a.replaceAll("[\\s、。，．,.!?！？「」]", "");
-        b = b.replaceAll("[\\s、。，．,.!?！？「」]", "");
-        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
-        for (int j = 0; j <= b.length(); j++) prev[j] = j;
-        for (int i = 1; i <= a.length(); i++) {
-            cur[0] = i;
-            for (int j = 1; j <= b.length(); j++)
-                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
-            int[] t = prev; prev = cur; cur = t;
-        }
-        return prev[b.length()];
-    }
+    static int difference(String a, String b) { return ParakeetTextDistance.of(a, b); }
 
     private static boolean split(File d) {
         for (String f : SPLIT) if (!new File(d, f).isFile()) return false;
@@ -623,7 +611,7 @@ final class ParakeetJa {
                 p.setSoundTerms(soundTerms(c));
                 p.setSentenceTerms(c);
                 p.setMyWords(c);
-                p.openTpu(c.getApplicationContext());
+                p.openTpu(c.getApplicationContext(), false);
                 return p;
             }
             Log.w(TAG, "native not loaded: the sessions as before");
@@ -762,7 +750,20 @@ final class ParakeetJa {
             st[14] = st[15] = -1;   //a native library of before leaves them
             ParakeetTpu t = tpu;
             String text = t == null ? null : transcribeOnTpu(h, t, pcm, valid, st);
-            boolean viaTpu = text != null;
+            if (text != null && !t.trusted()) {   //the first parts: the CPU's text is used, the TPU's only compared with it
+                String byTpu = text;
+                java.util.Arrays.fill(st, 0);
+                st[14] = st[15] = -1;
+                text = nativeTranscribe(h, pcm, valid, st);
+                if (text != null && !t.compared(text.split("\u001f", -1)[0], byTpu.split("\u001f", -1)[0])) {
+                    synchronized (this) {
+                        if (tpu == t) tpu = null;
+                    }
+                    t.close();
+                }
+                t = null;
+            }
+            boolean viaTpu = t != null && text != null;
             if (t != null) cpuEncoder(!viaTpu);
             if (text == null) {
                 boolean gone = cpuEncoderGone;

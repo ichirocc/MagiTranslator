@@ -153,6 +153,7 @@ public class KeeperActivity extends Activity {
     private String guide() {
         String at = keeper == null ? null : keeper.location();
         if (at != null && at.contains("accounts.google.")) return "ログインしてください";
+        if (BigTrMode.runAgain()) return "▶ をもう 1 度押してください（前の回は終わっています）";
         return "▶ を 1 度押してください（画面の確かめが出たら押してください）";
     }
 

@@ -112,7 +112,7 @@ public class FlagDefaultsTest {
         for (String k : keys) if (!all.contains(k)) stale.add(k);
         for (String k : kept) if (!all.contains(k)) stale.add(k);
         check(stale.isEmpty(), "KEYS and KEPT name existing settings" + (stale.isEmpty() ? "" : ": not in the settings files " + stale));
-        check(hidden.containsKey("sceneControl") && keys.contains("gateDenoised") && keys.contains("plamoShortHistory") && keys.contains("asrTopicTerms"),
+        check(hidden.containsKey("sceneControl") && keys.contains("gateDenoised") && keys.contains("plamoShortHistory") && keys.contains("numberRepair"),
                 "the magi.344-376 trial switches are reset");
 
         String g = read("app/src/main/java/nie/translator/rtranslator/Global.java");

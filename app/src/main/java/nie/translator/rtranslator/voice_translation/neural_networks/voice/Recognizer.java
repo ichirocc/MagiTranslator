@@ -624,6 +624,11 @@ public class Recognizer extends NeuralNetworkApi {
         boolean ja = "ja".equals(language);
         if (ja && (!japaneseScript(h.text) || PhraseSplit.isNoise(h.text, h.score))) return "";
         if (ja && ParakeetJa.dualGuard(global) && sparse(h.text, audioMs) && other != null && !other.text.isEmpty()) return "";
+        //L-04: a few letters the Japanese model is not sure of are a misheard word, not speech (TwoLanguageRule.shortUnsure)
+        if (ja && ParakeetJa.dualGuard(global) && TwoLanguageRule.shortUnsure(h.text, h.score)) {
+            android.util.Log.i("result", "two languages: short Japanese at " + Math.round(h.score * 100) / 100.0 + ": not taken");
+            return "";
+        }
         return madeUpAnyEngine(ja ? "parakeet" : "vi".equals(language) ? "vietasr" : "parakeet ne", h.text, d.data) ? "" : h.text;
     }
 

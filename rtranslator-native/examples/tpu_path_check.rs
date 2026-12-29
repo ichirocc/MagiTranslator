@@ -3,8 +3,8 @@
 //! NAME.features.f32 ([t][80]) and NAME.mask.f32 ([t]) with a line `NAME frames`; a sound over `t` frames: `NAME long`.
 //! With PAD=<samples> that much silence is appended and the sound's own length given as valid (the app's tail padding
 //! with parakeetValidLength on); with ALLVALID too, all of it counts as sound (the app's default). NOCPU: no text as today.
-//! `decode <model dir> <d> <enc f32le file> <frames>...` (pairs): the text from an encoder output [T/8][d] computed
-//! elsewhere, its valid length taken from the frames as the phone does.
+//! `decode <model dir> <d> <enc f32le file> <frames>...` (pairs): the text from an encoder output [T/STEP][d] computed
+//! elsewhere, its valid length taken from the frames as the phone does. STEP: input frames to an output frame (8; Nepali 4).
 use rtranslator_native::parakeet::Parakeet;
 
 fn floats(path: &str) -> Vec<f32> {
@@ -39,11 +39,12 @@ fn main() {
         }
         "decode" => {
             let d: usize = a[3].parse().unwrap();
+            let step: usize = std::env::var("STEP").ok().and_then(|v| v.parse().ok()).unwrap_or(8);
             for pair in a[4..].chunks(2) {
                 let name = std::path::Path::new(&pair[0]).file_stem().unwrap().to_string_lossy().to_string();
                 let enc = floats(&pair[0]);
                 let frames: usize = pair[1].parse().unwrap();
-                let len = (frames - 1) / 8 + 1;
+                let len = (frames - 1) / step + 1;
                 let o = p.transcribe_encoded(&enc[..len * d], d, len, None).unwrap();
                 println!("tpu\t{name}\t{}", o.text);
             }
