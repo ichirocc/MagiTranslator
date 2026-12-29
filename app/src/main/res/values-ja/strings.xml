@@ -373,6 +373,8 @@
     <string name="preference_title_speed_bench">速さの測定</string>
     <string name="preference_title_gpu_encoder_bench">GPU で聞き取りを測る</string>
     <string name="preference_description_gpu_encoder_bench">聞き取りの encoder を GPU で動かしたときの速さ・メモリ・熱を、今の CPU と比べます（測る用のファイル 1.2 GB をダウンロード）</string>
+    <string name="preference_title_kaggle_trial">Kaggle の道を試す</string>
+    <string name="preference_description_kaggle_trial">作り物の例文 4 つを、あなたの Kaggle に置いて動かし、答えを受け取れるかを確かめます。GPU は使いません。話した文は送りません</string>
     <string name="preference_title_tpu_bench">TPU の測定</string>
     <string name="preference_description_tpu_bench">聞き取り・翻訳・声の見分け・写真の読み取りを TPU で動かし、CPU と比べます。押すと、どれを測るかを選べます。ダウンロードの量は、始める前に出ます</string>
     <string name="preference_title_tpu_encoder_bench">TPU で聞き取りを測る</string>
