@@ -36,12 +36,6 @@
             android:title="@string/preference_title_tpu_bench"
             android:summary="@string/preference_description_tpu_bench"
             app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetTpu"
-            android:defaultValue="false"
-            android:title="@string/preference_title_parakeet_tpu"
-            android:summary="@string/preference_description_parakeet_tpu"
-            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

@@ -26,29 +26,34 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Trial (setting parakeetTpu, off by default; 12-29): the Japanese and the Nepali model's encoder on the Tensor G5's TPU,
+ * The Japanese and the Nepali model's encoder on the Tensor G5's TPU (setting parakeetTpu, always on since 12-30),
  * each in a file and a model of its own. A file holds the installed model's own weights (Japanese: 8-bit, widened to 16
- * inside the model) compiled for the G5 with one signature of 10 s; the trial screen's
- * "hearing on the TPU" measurement downloads and checks it, and only a file it checked is opened. A part goes
+ * inside the model) compiled for the G5 with one signature of 10 s; TpuFiles or the
+ * trial screen's measurement downloads and checks it, and only a checked file is opened. The first parts are recognised
+ * on both sides and the CPU's text is used, until {@link TpuTrust} has seen the same words. A part goes
  * features (native) -> this encoder, in overlapping windows when it is over 10 s (TpuWindows) -> decoding (native) in
- * ParakeetJa; any failure here, or a part over 30 s, is recognised as before on the CPU.
+ * ParakeetJa; any failure here, or a part over 30 s (Nepali: over 10 s), is recognised as before on the CPU.
  */
 public final class ParakeetTpu implements Closeable {
     private static final String TAG = "parakeet_tpu";
     public static final String KEY = "parakeetTpu";
-    /** set while the model is being opened: found set at the next start, the opening ended the app, and the switch goes off */
-    static final String KEY_OPENING = "parakeetTpuOpening";
+    /** the name of the file being opened: found at the next start, the app ended meanwhile; after the second time that file is not opened again */
+    static final String KEY_OPENING = "parakeetTpuOpeningFile";
     /** the Japanese one */
     public static final String FILE = "encoder_ja_v5_enc10_w8dq_Google_Tensor_G5.tflite";
     /** the same weights in 16 bits (1.1 GB, up to magi.624): used until the 8-bit file is there, deleted once that passed */
     private static final String FILE_16 = "encoder_ja_v5_enc10_Google_Tensor_G5.tflite";
     /** the Nepali one: parakeet-ne v2 */
-    private static final String FILE_NE = "encoder_ne_v2_enc10_Google_Tensor_G5.tflite";
+    static final String FILE_NE = "encoder_ne_v2_enc10_Google_Tensor_G5.tflite";
     static final String SIG = "enc10", FEATURES = "features", MASK = "mask", OUT = "output_0";
     /** frames of 10 ms the signature takes, mel bands */
     static final int T = TpuWindows.T, MELS = 80;
     /** the width of an output frame, and the input frames to one */
     final int d, step;
+    /** the longest part it takes, in frames; the Nepali one no windows: joined, they made more word errors (25.9% against 24.9%) */
+    final int longest;
+    private final File file;
+    private volatile int agreed;
 
     private final Environment env;
     private final CompiledModel model;
@@ -58,9 +63,12 @@ public final class ParakeetTpu implements Closeable {
     /** the models open in this process (one, but for the moment a reload overlaps the model before) */
     private static final Set<ParakeetTpu> OPEN = ConcurrentHashMap.newKeySet();
 
-    private ParakeetTpu(boolean nepali, Environment env, CompiledModel model, TensorBuffer features, TensorBuffer mask, TensorBuffer out) {
+    private ParakeetTpu(boolean nepali, File file, Environment env, CompiledModel model, TensorBuffer features, TensorBuffer mask, TensorBuffer out) {
         d = nepali ? 512 : 1024;
         step = nepali ? 4 : 8;
+        longest = nepali ? T : TpuWindows.LONGEST;
+        this.file = file;
+        agreed = agreed(file);
         this.env = env;
         this.model = model;
         this.features = features;
@@ -82,12 +90,52 @@ public final class ParakeetTpu implements Closeable {
 
     /** the measurement, after the 8-bit file passed in {@code dir} */
     public static void passed(File dir) {
+        agreed(new File(dir, FILE), TpuTrust.NEEDED);
+        deleteBefore(dir);
+    }
+
+    private static void deleteBefore(File dir) {
         File before = new File(dir, FILE_16);
         unchecked(before);
         if (before.exists() && !before.delete()) Log.w(TAG, "the 16-bit file not deleted");
     }
 
     private static File mark(File f) { return new File(f.getPath() + ".ok"); }
+
+    /** beside the file: how far its texts were the CPU's (TpuTrust), kept over restarts */
+    private static File trust(File f) { return new File(f.getPath() + ".same"); }
+
+    private static int agreed(File f) {
+        try {
+            return trust(f).isFile() ? Integer.parseInt(new String(Files.readAllBytes(trust(f).toPath()), StandardCharsets.UTF_8).trim()) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static void agreed(File f, int n) {
+        try {
+            Files.write(trust(f).toPath(), String.valueOf(n).getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            Log.w(TAG, "trust not written", e);
+        }
+    }
+
+    /** whether its text is used; until then the part is recognised on the CPU too */
+    boolean trusted() { return TpuTrust.trusted(agreed); }
+
+    /** the same part's text from both sides; false: this model is not used any more */
+    synchronized boolean compared(String cpu, String tpu) {
+        int now = TpuTrust.next(agreed, cpu, tpu);
+        if (now != agreed) {
+            agreed = now;
+            agreed(file, now);
+            Log.i(TAG, file.getName() + ": " + (TpuTrust.refused(now) ? "its texts are not the CPU's: not used"
+                    : TpuTrust.trusted(now) ? "its texts are the CPU's: used from now on" : "compared with the CPU's text (" + now + ")"));
+            if (TpuTrust.trusted(now) && file.getName().equals(FILE)) deleteBefore(file.getParentFile());
+        }
+        return !TpuTrust.refused(now);
+    }
 
     /** the measurement, after the file's size and SHA-256 matched the release's list */
     public static void checked(File f, String sha256) {
@@ -102,20 +150,21 @@ public final class ParakeetTpu implements Closeable {
     public static void unchecked(File f) {
         File m = mark(f);
         if (m.exists() && !m.delete()) Log.w(TAG, "mark not deleted");
+        if (trust(f).exists() && !trust(f).delete()) Log.w(TAG, "trust not deleted");
     }
-
-    /** whether the file the switch needs is there, checked by the measurement */
-    public static boolean ready(Context c) { return ready(file(c)); }
 
     /** whether hearing holds the model now: a measurement beside it would open the same model twice */
     public static boolean isOpen() { return !OPEN.isEmpty(); }
 
-    /** the switch set to off: closed at once, and every part from the next one is recognised on the CPU */
+    /** for the measurement: closed at once, and every part from the next one is recognised on the CPU */
     public static void closeAll() {
         for (ParakeetTpu t : OPEN) t.close();
     }
 
-    static boolean ready(File f) {
+    static boolean ready(File f) { return there(f) && !TpuTrust.refused(agreed(f)); }
+
+    /** whether the checked file is there */
+    static boolean there(File f) {
         try {
             File m = mark(f);
             if (!f.isFile() || !m.isFile()) return false;
@@ -129,14 +178,22 @@ public final class ParakeetTpu implements Closeable {
     @Nullable
     static ParakeetTpu open(Context c) { return open(c, false); }
 
-    /** null when the switch is off, the checked file is not there, or the TPU does not take the whole model */
+    /** null when the checked file is not there, or the TPU does not take the whole model */
     @Nullable
     static synchronized ParakeetTpu open(Context c, boolean nepali) {   //one at a time: the mark of an opening under way is one for both
         SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(c);
         if (!sp.getBoolean(KEY, false)) return null;
         File f = nepali ? new File(file(c).getParentFile(), FILE_NE) : file(c);
+        String ended = sp.getString(KEY_OPENING, null);
+        if (ended != null) {
+            Log.w(TAG, "the app ended while " + ended + " was being opened");
+            File e = new File(f.getParentFile(), ended);
+            agreed(e, TpuTrust.strike(agreed(e)));
+            sp.edit().remove(KEY_OPENING).commit();
+            if (!nepali) f = file(c);
+        }
         if (!ready(f)) {
-            Log.i(TAG, "switched on, but the checked file is not there (the trial screen's measurement downloads it): hearing stays on the CPU");
+            Log.i(TAG, f.getName() + (there(f) ? ": refused before" : ": not there yet") + ", hearing stays on the CPU");
             return null;
         }
         if (nepali ? !ParakeetNe.fitsTpu(c) : !ParakeetJa.fitsTpu(c)) {
@@ -147,12 +204,7 @@ public final class ParakeetTpu implements Closeable {
             Log.w(TAG, "not enough free memory for the TPU model: hearing stays on the CPU");
             return null;
         }
-        if (sp.getBoolean(KEY_OPENING, false)) {
-            Log.w(TAG, "the app ended while the TPU model was being opened: the switch is set back to off");
-            sp.edit().putBoolean(KEY, false).putBoolean(KEY_OPENING, false).commit();
-            return null;
-        }
-        sp.edit().putBoolean(KEY_OPENING, true).commit();
+        sp.edit().putString(KEY_OPENING, f.getName()).commit();
         long t0 = SystemClock.elapsedRealtime();
         Environment env = null;
         CompiledModel m = null;
@@ -167,7 +219,7 @@ public final class ParakeetTpu implements Closeable {
             x = m.createInputBuffer(FEATURES, SIG);
             k = m.createInputBuffer(MASK, SIG);
             o = m.createOutputBuffer(OUT, SIG);
-            t = new ParakeetTpu(nepali, env, m, x, k, o);
+            t = new ParakeetTpu(nepali, f, env, m, x, k, o);
             long opened = SystemClock.elapsedRealtime();
             float[] ones = new float[T];
             Arrays.fill(ones, 1f);
@@ -188,7 +240,7 @@ public final class ParakeetTpu implements Closeable {
             }
             return null;
         } finally {
-            sp.edit().putBoolean(KEY_OPENING, false).commit();
+            sp.edit().remove(KEY_OPENING).commit();
         }
     }
 

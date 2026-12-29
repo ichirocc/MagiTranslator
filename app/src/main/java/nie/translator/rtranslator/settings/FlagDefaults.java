@@ -38,7 +38,6 @@ public final class FlagDefaults {
             "asrTopicTerms", "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "safetyCheck", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
             "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "partVoiceCheck", "vietAsrScoreFloor", "viBothDoubtful", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile",
-            "parakeetTpu",   //12-29: the Japanese encoder on the Tensor G5's TPU, off by default
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "vietAsrV2",   //the further trained Vietnamese model rather than the earlier one, on by default

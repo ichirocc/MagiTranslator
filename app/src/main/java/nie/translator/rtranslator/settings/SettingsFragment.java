@@ -452,15 +452,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         });
         Preference tpuBench = findPreference("tpuBench");   //12-29: hearing, translation, speakers and pictures, reading pages on the Tensor G5 TPU
         if (tpuBench != null) tpuBench.setOnPreferenceClickListener(preference -> { TpuSmallBench.choose(this); return true; });
-        Preference parakeetTpu = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu.KEY);
-        if (parakeetTpu != null) parakeetTpu.setOnPreferenceChangeListener((preference, value) -> {
-            //the switch does nothing without the file the measurement above downloads and checks: said at once
-            if (Boolean.TRUE.equals(value) && !nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu.ready(requireContext()))
-                android.widget.Toast.makeText(requireContext(), R.string.parakeet_tpu_no_file, android.widget.Toast.LENGTH_LONG).show();
-            //off works at once (a run in progress is waited for, so not on this thread); on works from the next loading
-            if (Boolean.FALSE.equals(value)) new Thread(nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu::closeAll, "parakeetTpuClose").start();
-            return true;
-        });
         Preference openLicenses = findPreference("openLicenses");
         if (openLicenses != null) openLicenses.setSummary(getString(R.string.settings_licenses_summary, nie.translator.rtranslator.BuildConfig.VERSION_NAME));   //magi.502
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });
