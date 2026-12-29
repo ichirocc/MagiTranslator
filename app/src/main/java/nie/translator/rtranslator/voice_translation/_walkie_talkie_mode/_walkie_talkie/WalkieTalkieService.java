@@ -804,6 +804,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
             }
 
             @Override
+            public void onMidSpeech(@NonNull float[] data, long token) {   //setting midSentenceCut
+                Recorder r = mVoiceRecorder;
+                if (r == null) return;
+                if (!isMicAutomatic && speechRecognizer != null && hearsJapaneseNow() && screenIsOn()) speechRecognizer.hearMid(data, token, r::midToken, r::midHeard);
+                else r.midHeard(token, -1);
+            }
+
+            @Override
             public void onSpeculate(@NonNull float[] data, long token) {   //magi.409
                 Recorder r = mVoiceRecorder;
                 if (isMicAutomatic && speechRecognizer != null && r != null)

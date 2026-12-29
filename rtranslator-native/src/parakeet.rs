@@ -70,6 +70,9 @@ pub struct Output {
     /// how sure the CTC head was of its own best path: its log probability over the whole part for each piece the
     /// transducer wrote (silence adds nothing to it). None: no CTC head, its output not needed, or nothing written
     pub ctc_sure: Option<f64>,
+    /// a cut between two sentences of the part (flow::cut::sentence_cut): where the audio is cut in ms, and where the
+    /// text of the first of the two parts ends, in UTF-16 units of `text`
+    pub sentence_cut: Option<(i64, usize)>,
 }
 
 /// magi.365: the CTC head read as a second opinion on every part (setting parakeetCtcCheck, off by default). The
@@ -424,11 +427,22 @@ impl Parakeet {
             }
             _ => (None, String::new(), None),
         };
+        let sentence_cut = {
+            let pieces: Vec<(&str, u32)> = written.iter().map(|&(k, t)| (self.vocab[k].as_str(), t as u32)).collect();
+            crate::flow::cut::sentence_cut(&pieces, FRAME_MS).and_then(|c| {
+                let names: Vec<&str> = pieces.iter().map(|p| p.0).collect();
+                let (ends, all) = crate::flow::cut::sentence_ends(&names, c.tokens);
+                crate::flow::cut::text_prefix(&text, ends, all).map(|units| (c.at_ms, units))
+            })
+        };
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: 0, enc_ms: 0, dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, tail_at, fixes, fix_ms, vietnamese, ctc_sure })
+        Ok(Output { text, log_prob, feat_ms: 0, enc_ms: 0, dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, tail_at, fixes, fix_ms, vietnamese, ctc_sure, sentence_cut })
     }
 }
+
+/// the length of an encoder frame (10 ms hop, subsampled by 8)
+pub const FRAME_MS: i64 = 80;
 
 /// magi.267: a name is put in when its best CTC alignment is within SPOT_GAP of the greedy CTC path over the same
 /// frames (measured: the spoken name -1.1, the other 33 recordings' best -12.7)

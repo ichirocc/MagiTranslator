@@ -141,7 +141,8 @@ fn written<'l>(env: JNIEnv<'l>, n: &Native, r: std::thread::Result<Result<crate:
         Ok(Ok(o)) => {
             *n.fixes.lock().unwrap_or_else(|e| e.into_inner()) = o.fixes.iter().map(|f| format!("{}\t{}\t{:.1}\t{:.2}{}\n", f.from, f.to, f.gap, f.distance, if f.read { "\tear" } else { "" })).collect();
             let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64, o.spotted as f64, o.fix_ms, o.vietnamese.map_or(f64::NAN, |v| v as f64),
-                o.tail_at.map_or(-1.0, |a| a.0 as f64), o.tail_at.map_or(-1.0, |a| a.1 as f64), o.ctc_sure.unwrap_or(f64::NAN)];
+                o.tail_at.map_or(-1.0, |a| a.0 as f64), o.tail_at.map_or(-1.0, |a| a.1 as f64), o.ctc_sure.unwrap_or(f64::NAN),
+                o.sentence_cut.map_or(-1.0, |c| c.0 as f64), o.sentence_cut.map_or(-1.0, |c| c.1 as f64)];
             if !stats.is_null() {
                 let m = (env.get_array_length(&stats).unwrap_or(0) as usize).min(s.len());
                 let _ = env.set_double_array_region(&stats, 0, &s[..m]);
