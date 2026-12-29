@@ -54,6 +54,20 @@ final class TalkLook {
         badge.setTextColor(ink);
     }
 
+    /** the colour of the name beside the badge */
+    static int nameInk(Context c, boolean mine, int person) {
+        if (person >= 3) return AccentPalette.person(c, person == 3 ? 3 : 4)[2];
+        if (person == 0) return GuiTools.getColor(c, R.attr.colorTextLevel4);
+        return GuiTools.getColor(c, (person == GuiMessage.BY_LANGUAGE ? mine : person == 1) ? R.attr.magiSpeakerAText : R.attr.magiSpeakerBText);
+    }
+
+    /** the number of the person beside a badge without a name: colours alone do not tell everybody */
+    static void person(TextView view, GuiMessage m) {
+        view.setVisibility(m.getPerson() > 0 ? View.VISIBLE : View.GONE);
+        view.setText(String.valueOf(m.getPerson()));
+        view.setTextColor(nameInk(view.getContext(), m.isMine(), m.getPerson()));
+    }
+
     static String time(long time) {
         Calendar a = Calendar.getInstance();
         a.setTimeInMillis(time);

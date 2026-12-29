@@ -855,6 +855,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             pressLanguageMic(first ? leftMicrophone : rightMicrophone, first ? Global.LanguageNumber.FIRST : Global.LanguageNumber.SECOND);
         }
         @Override public CustomLocale language(boolean first) { return first ? global.getFirstLanguage(true) : global.getSecondLanguage(true); }
+        @Override public boolean group() { return getArguments() != null && getArguments().getBoolean("group", false); }
     };
 
     private void createStage(View view) {

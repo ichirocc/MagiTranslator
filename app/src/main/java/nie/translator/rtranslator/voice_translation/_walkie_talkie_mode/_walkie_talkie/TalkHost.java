@@ -24,4 +24,6 @@ interface TalkHost {
     boolean micOpen(boolean first);
     void languageMic(boolean first);
     CustomLocale language(boolean first);
+    /** several people talk (グループ), not two */
+    boolean group();
 }
