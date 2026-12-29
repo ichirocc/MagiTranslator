@@ -27,11 +27,10 @@ jobs:
           curl -sSL -o p.zip https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ja-v5/Parakeet_ja_v5.zip
           mkdir model && unzip -q p.zip -d model
           ./rtranslator-native/target/release/examples/both_bench "$(dirname "$(find model -name encoder.int8.onnx | head -1)")" /tmp/plamo.gguf 4 12
-          # a cpuset, as Android's: with taskset alone a thread widens its own mask again when it pins itself
           echo "== the system allows 3 of the 4 cores (as the Pixel not in front: 5 of 6), 4 threads asked: as before"
-          sudo systemd-run --quiet --scope -p AllowedCPUs=1-3 env MODES="hearing first" RTRANSLATOR_NO_CORE_CAP=1 ./rtranslator-native/target/release/examples/both_bench "$(dirname "$(find model -name encoder.int8.onnx | head -1)")" /tmp/plamo.gguf 4 12
+          MODES="hearing first" RTRANSLATOR_NO_CORE_CAP=1 taskset -c 1-3 ./rtranslator-native/target/release/examples/both_bench "$(dirname "$(find model -name encoder.int8.onnx | head -1)")" /tmp/plamo.gguf 4 12
           echo "== the same, threads held to the cores allowed"
-          sudo systemd-run --quiet --scope -p AllowedCPUs=1-3 env MODES="hearing first" ./rtranslator-native/target/release/examples/both_bench "$(dirname "$(find model -name encoder.int8.onnx | head -1)")" /tmp/plamo.gguf 4 12
+          MODES="hearing first" taskset -c 1-3 ./rtranslator-native/target/release/examples/both_bench "$(dirname "$(find model -name encoder.int8.onnx | head -1)")" /tmp/plamo.gguf 4 12
       - name: Speed, new prompt GEMM against the old one
         working-directory: rtranslator-native
         run: |
