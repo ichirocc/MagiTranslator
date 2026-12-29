@@ -428,7 +428,14 @@ final class ParakeetJa {
             if (frames <= 0) return null;
             long t1 = android.os.SystemClock.elapsedRealtime();
             float[] enc = t.run(x, mask);
-            if (enc == null) return null;
+            if (enc == null) {   //failed, or closed by the switch: its memory is given back now, not at the next loading
+                synchronized (this) {
+                    if (tpu == t) tpu = null;
+                }
+                t.close();
+                Log.i(TAG, "the encoder on the TPU is let go: parts are recognised on the CPU from here");
+                return null;
+            }
             long t2 = android.os.SystemClock.elapsedRealtime();
             String text = nativeTranscribeEncoded(h, enc, ParakeetTpu.D, (frames - 1) / 8 + 1, st);
             if (text == null) return null;

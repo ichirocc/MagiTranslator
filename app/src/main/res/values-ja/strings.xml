@@ -372,7 +372,8 @@
     <string name="preference_title_tpu_encoder_bench">TPU で聞き取りを測る</string>
     <string name="preference_description_tpu_encoder_bench">日本語の聞き取りの encoder（アプリと同じ重み、10 秒の音）を TPU で動かし、開く時間・1 回の時間・メモリを測って、書ける文字が今と同じか確かめます（約 1.1 GB をダウンロード）</string>
     <string name="preference_title_parakeet_tpu">日本語の聞き取りを TPU で動かす（試）</string>
-    <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU で聞き取りを測る」で入れたファイルを使い、10 秒までの声が対象です。長い声や、うまく動かないときは今までどおりです。次に聞き取りを読み込むときから効きます</string>
+    <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU で聞き取りを測る」で入れたファイルを使い、10 秒までの声が対象です。長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直すと効き、オフはすぐ効きます</string>
+    <string name="tpu_encoder_bench_in_use">「日本語の聞き取りを TPU で動かす（試）」がオンで、聞き取りが同じモデルを開いています。このまま測ると同じモデルを 2 つ開くことになり、メモリの数字が正しく出ません。切り替えをオフにしてから測ってください</string>
     <string name="parakeet_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU で聞き取りを測る」を 1 回動かしてください。それまでは今までどおりです</string>
     <string name="preference_title_tpu_ocr_bench">TPU で写真を読んで比べる</string>
     <string name="preference_description_tpu_ocr_bench">作り物のお知らせ 6 枚を、写真を読むモデルの TPU 版と CPU 版、今の読み取りで読み、読めた文字と時間を並べます（約 40 MB をダウンロード）</string>

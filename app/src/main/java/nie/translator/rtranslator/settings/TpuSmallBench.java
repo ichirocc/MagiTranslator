@@ -113,6 +113,14 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
 
     static void showEncoder(Fragment fragment) {
         Context c = fragment.requireContext();
+        if (ParakeetTpu.isOpen()) {   // the same model twice: the memory lines would count both, and 2 GB more is held
+            new AlertDialog.Builder(c)
+                    .setTitle(R.string.preference_title_tpu_encoder_bench)
+                    .setMessage(R.string.tpu_encoder_bench_in_use)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
         AlertDialog.Builder b = new AlertDialog.Builder(c)
                 .setTitle(R.string.preference_title_tpu_encoder_bench)
                 .setMessage("日本語の聞き取りの encoder（アプリと同じ重み、10 秒ぶんの音）を TPU で動かし、開く時間・1 回の時間・メモリを測ります。"

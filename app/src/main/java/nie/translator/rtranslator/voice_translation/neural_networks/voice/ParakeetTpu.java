@@ -20,6 +20,8 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Trial (setting parakeetTpu, off by default; 12-29): the Japanese model's encoder on the Tensor G5's TPU. The file holds
@@ -43,6 +45,8 @@ public final class ParakeetTpu implements Closeable {
     private final TensorBuffer features, mask, out;
     private final Map<String, TensorBuffer> ins = new HashMap<>(), outs = new HashMap<>();
     private boolean closed, broken;
+    /** the models open in this process (one, but for the moment a reload overlaps the model before) */
+    private static final Set<ParakeetTpu> OPEN = ConcurrentHashMap.newKeySet();
 
     private ParakeetTpu(Environment env, CompiledModel model, TensorBuffer features, TensorBuffer mask, TensorBuffer out) {
         this.env = env;
@@ -77,6 +81,14 @@ public final class ParakeetTpu implements Closeable {
 
     /** whether the file the switch needs is there, checked by the measurement */
     public static boolean ready(Context c) { return ready(file(c)); }
+
+    /** whether hearing holds the model now: a measurement beside it would open the same model twice */
+    public static boolean isOpen() { return !OPEN.isEmpty(); }
+
+    /** the switch set to off: closed at once, and every part from the next one is recognised on the CPU */
+    public static void closeAll() {
+        for (ParakeetTpu t : OPEN) t.close();
+    }
 
     static boolean ready(File f) {
         try {
@@ -130,6 +142,8 @@ public final class ParakeetTpu implements Closeable {
             float[] first = t.run(new float[T * MELS], ones);   // the first run is several times slower: kept out of the first part
             if (first == null || first.length != T / 8 * D) throw new IllegalStateException("unexpected output" + (first == null ? "" : " of " + first.length + " values"));
             Log.i(TAG, "encoder on the TPU: opened in " + (opened - t0) + " ms, first run " + (SystemClock.elapsedRealtime() - opened) + " ms");
+            OPEN.add(t);
+            if (!sp.getBoolean(KEY, false)) throw new IllegalStateException("switched off while opening");   // closeAll came before the model was in OPEN
             return t;
         } catch (Throwable e) {   // the NPU library fails in ways of its own
             Log.w(TAG, "not opened, hearing stays on the CPU", e);
@@ -148,7 +162,7 @@ public final class ParakeetTpu implements Closeable {
 
     /**
      * The encoder's output [T / 8][D] frame-major for features [T][MELS] frame-major and the mask [T] (1 where there is
-     * sound). Null after a failure: the TPU is then left alone until the model is loaded again.
+     * sound). Null after a failure or once closed: the caller lets go of this model and recognises on the CPU.
      */
     @Nullable
     synchronized float[] run(float[] x, float[] k) {
@@ -169,6 +183,7 @@ public final class ParakeetTpu implements Closeable {
     public synchronized void close() {
         if (closed) return;
         closed = true;
+        OPEN.remove(this);
         for (TensorBuffer b : new TensorBuffer[]{features, mask, out}) try { b.close(); } catch (Throwable ignored) { }
         try { model.close(); } catch (Throwable ignored) { }
         try { env.close(); } catch (Throwable ignored) { }

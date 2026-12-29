@@ -412,6 +412,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             //the switch does nothing without the file the measurement above downloads and checks: said at once
             if (Boolean.TRUE.equals(value) && !nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu.ready(requireContext()))
                 android.widget.Toast.makeText(requireContext(), R.string.parakeet_tpu_no_file, android.widget.Toast.LENGTH_LONG).show();
+            //off works at once (a run in progress is waited for, so not on this thread); on works from the next loading
+            if (Boolean.FALSE.equals(value)) new Thread(nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu::closeAll, "parakeetTpuClose").start();
             return true;
         });
         Preference tpuOcr = findPreference("tpuOcrBench");   //12-29: made-up pages read by PP-OCRv5 on the TPU and the CPU, and by ML Kit
