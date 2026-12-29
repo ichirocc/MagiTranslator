@@ -179,6 +179,7 @@ public final class ParakeetTpu implements Closeable {
             mask.writeFloat(k);
             model.run(ins, outs, SIG);
             float[] y = out.readFloat();
+            for (float v : y) if (!Float.isFinite(v)) throw new IllegalStateException("broken values");   // the decoder would write nothing, or anything
             if (turn != null) turn.done();
             return y;
         } catch (Throwable e) {
