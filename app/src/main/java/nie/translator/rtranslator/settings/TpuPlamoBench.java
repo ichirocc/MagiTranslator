@@ -193,7 +193,56 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                     ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("MagiTranslator TPU", text));
                 })
+                .setNegativeButton(R.string.tpu_bench_share, (d, w) -> shareOut(c.getApplicationContext(), fragment))
                 .show();
+    }
+
+    /** The files a PC compares with its own run are only reachable over USB: zip them and hand the zip to the share sheet. */
+    private static void shareOut(Context app, Fragment fragment) {
+        File outDir = new File(app.getExternalFilesDir(null), "tpu_plamo_out");
+        File zip = new File(new File(app.getCacheDir(), "share"), "tpu_plamo_out.zip");
+        Handler h = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                File[] kids = outDir.listFiles();
+                File parent = zip.getParentFile();
+                if (kids != null && kids.length > 0 && parent != null && (parent.isDirectory() || parent.mkdirs())) {
+                    Arrays.sort(kids);
+                    byte[] buf = new byte[1 << 16];
+                    try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new FileOutputStream(zip))) {
+                        z.setLevel(1);
+                        for (File k : kids) {
+                            if (!k.isFile()) continue;
+                            z.putNextEntry(new java.util.zip.ZipEntry(k.getName()));
+                            try (InputStream in = new java.io.FileInputStream(k)) {
+                                for (int n; (n = in.read(buf)) > 0; ) z.write(buf, 0, n);
+                            }
+                            z.closeEntry();
+                        }
+                    }
+                    ok = true;
+                }
+            } catch (IOException e) {
+                Log.w(TAG, "share zip", e);
+            }
+            boolean made = ok;
+            h.post(() -> {
+                if (!fragment.isAdded()) return;
+                Context c = fragment.requireContext();
+                if (!made) {
+                    android.widget.Toast.makeText(c, R.string.tpu_bench_share_none, android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(c, c.getPackageName() + ".photos", zip);
+                android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("application/zip")
+                        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri("tpu_plamo_out.zip", uri));
+                fragment.startActivity(android.content.Intent.createChooser(send, null));
+            });
+        }, "tpu-share").start();
     }
 
     private void say(String text) {
@@ -234,7 +283,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             StringBuilder refl = new StringBuilder();
             List<float[]> firsts = new ArrayList<>();
             int same = 0, sameTpu = 0, n0 = 0;
-            List<Long> handOver = new ArrayList<>(), tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>();
+            List<Long> handOver = new ArrayList<>(), tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>(), tpuStepNpu = new ArrayList<>();
             List<Integer> lens = new ArrayList<>();
             double worstK = 1, worstV = 1;
             for (int s = 0; s < SENTENCES.length && !stopped; s++) {
@@ -277,7 +326,9 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
 
                 // the TPU writes too (a few tokens), to see its own speed per token and whether it starts like the CPU
                 List<Long> steps = new ArrayList<>();
+                long npuBefore = tpu.npuNs;
                 int[] tg = tpu.greedy(ids[n], n, TPU_STEPS, steps);
+                tpuStepNpu.add((tpu.npuNs - npuBefore) / TPU_STEPS / 1_000_000);
                 String tpuText = cpu.detokenize(tg);
                 int cut = tpuText.indexOf("<|plamo:");
                 if (cut >= 0) tpuText = tpuText.substring(0, cut);
@@ -305,7 +356,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             line(out, "読む時間 中央値: TPU " + median(tpuRead) + " ms（うち TPU の計算 " + median(tpuNpu) + "）、受け渡し " + median(handOver) + " ms、CPU " + median(cpuRead) + " ms");
             line(out, String.format(Locale.ROOT, "キャッシュの近さ（最悪の層）: K %.4f、V %.4f（PC の目安 K 0.997〜0.999、V 0.992〜）", worstK, worstV));
             line(out, "TPU で読み CPU で書いた訳が CPU だけの訳と同じ: " + same + " / " + m + "（受け渡しが全部使われた " + n0 + "）");
-            line(out, "TPU が自分で書いた頭が CPU と同じ: " + sameTpu + " / " + m + "、1 語ごと " + (tpuStep.isEmpty() ? "?" : median(tpuStep) + " ms") + "（キャッシュの写しを含む）");
+            line(out, "TPU が自分で書いた頭が CPU と同じ: " + sameTpu + " / " + m + "、1 語ごと " + (tpuStep.isEmpty() ? "?" : median(tpuStep) + " ms") + "（キャッシュの写しを含む。うち TPU の計算 " + (tpuStepNpu.isEmpty() ? "?" : median(tpuStepNpu) + " ms") + "）");
             if (stopped) return null;
             line(out, "");
             line(out, "長い文（文をつないで読む長さを伸ばす。TPU は 128 語ずつ、CPU は書かずに読むだけ）");

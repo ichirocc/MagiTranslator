@@ -55,6 +55,11 @@ final class ExitReasons {
             case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: return "使いすぎで終了";
             case ApplicationExitInfo.REASON_USER_REQUESTED: return "利用者が終了";
             case ApplicationExitInfo.REASON_EXIT_SELF: return "自分で終了";
+            //magi.614: read as kills for memory in a log review (12-29); these are the system's ordinary ends of a process
+            case 16: return "アプリの更新";   //REASON_PACKAGE_UPDATED (API 34)
+            case 11: return "利用者が止めた";   //REASON_USER_STOPPED (numbers: the plain-Java test has its own small ApplicationExitInfo)
+            case 12: return "頼っていた処理が終了";   //REASON_DEPENDENCY_DIED
+            case 8: return "権限の変更";   //REASON_PERMISSION_CHANGE
             default: return "理由 " + reason;
         }
     }

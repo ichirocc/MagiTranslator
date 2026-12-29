@@ -120,10 +120,11 @@ final class JaRequests {
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
         if (t.contains("電気ショック")) t = SHOCK.matcher(t).replaceAll("患者さんに");
         t = fell(t);
+        if (t.contains("と言")) t = SAYS_IF.matcher(t).replaceAll("利用者さんが$1");
         if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
-        if (t.contains("あけないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
+        if (t.contains("ないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
         if (t.contains("酸素")) t = OXYGEN_NOW.matcher(OXYGEN_SET.matcher(t).replaceAll("酸素の流量は毎分$1リットルにしてください")).replaceAll("酸素の流量は毎分$1リットルです");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }
@@ -147,11 +148,11 @@ final class JaRequests {
     // 目薬は右目だけで、左目にはささないでください came out reversed (not the right eye, the left); 右目だけです。 is read right
     // Not 一人だけで、トイレには行かないでください, 片手だけで、持ち上げないでください, where だけで is how it is done
     // 痛み止めは6時間あけないと次を飲めません came out garbled ("not resting 6 hours"); 6時間あけてから次を飲みます is read right
-    private static final Pattern NEXT_DOSE = Patterns.of("([0-9０-９一二三四五六七八九十]+時間)(?:を)?あけないと、?次(?:を|は|の(?:薬|分)(?:を|は)?)?飲めません");
+    private static final Pattern NEXT_DOSE = Patterns.of("([0-9０-９一二三四五六七八九十]+時間)(?:を)?(?:あけ|空け|たた|経た)ないと、?次(?:を|は|の(?:薬|分)(?:を|は)?)?飲め(?:ません|ないです)");
     private static final Pattern ONLY_HERE = Patterns.of("(?<!(?:人|ひとり|自分|職員|スタッフ|家族|手|力|勘|見た目|言葉|それ|これ))だけで、(?=[^。]{1,12}(?:は|に)[^。]{0,16}(?:ないでください|ないで下さい|ません))");
     // 酸素は二リットルで流しています: "discharges oxygen every 2 litres"; 酸素の流量は毎分二リットルです is the flow
     private static final String LITRES = "([0-9０-９.．一二三四五六七八九十]+)リットル";
-    private static final Pattern OXYGEN_NOW = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で)?流しています"),
+    private static final Pattern OXYGEN_NOW = Patterns.of("酸素(?:は|を|、)" + LITRES + "(?:で)?流して(?:い)?ます"),
             OXYGEN_SET = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で流して|にして)ください");
     // the same with what is told of the one in care: 夕食は半分食べました, 同じことを何度も聞いてきます, 着替えは自分でできるので, 疲れたら車いすに乗せて,
     // お風呂に入らず, 体操には参加しませんでした, うがいはできませんでした, 入浴は控えるように言われました, 財布を盗まれたと言っています
@@ -161,8 +162,13 @@ final class JaRequests {
             + "|(?:お?風呂|シャワー)(?:に|には)入らず|(?:体操|レク|レクリエーション|行事|散歩|集まり|カラオケ)(?:に|には|にも)参加(?:しませんでした|しなかった|されませんでした)"
             + "|うがい(?:は|が)(?:でき|し)ませんでした|(?:入浴|お風呂|食事|水分|運動|散歩|外出)(?:は|を)控えるように言われ"
             + "|(?:財布|お金|物|眼鏡|メガネ|通帳|指輪|服)を盗まれたと言っ"
+            // 寝る前の薬は、もう飲みました: "I took it", and the one in care may be given it again
+            + "|(?:朝|昼|夜|夕方?|寝る前|食前|食後|朝食後|昼食後|夕食後)のお?薬は、?(?:もう|すでに)?飲(?:みました|んでいます|んだ)"
             // 頭を打ったので、動かさないで看護師を呼んでください: "I hit my head"; in Nepali it is read right, and with 利用者さんが as "shook his head"
             + "|頭を(?:強く)?(?:打っ|ぶつけ)(?:た|ている|ています)(?:ので|から)" + SourceWords.CARE_FOR);
+
+    // 息が苦しいと言ったら、すぐに私を呼んでください: "if you say"; a sentence that names someone (私が, 田中さんが) does not start with the complaint
+    private static final Pattern SAYS_IF = Patterns.of("(?<=^|[。、！!？?\\s])((?:息が苦しい|苦しい|胸が痛い|お腹が痛い|おなかが痛い|頭が痛い|気分が悪い|気持ちが悪い|吐きそう|めまいがする)と言(?:ったら|えば))");
 
     // 離れてください。電気ショックをします: "I will give you a shock" (public model, 2026-12-28)
     private static final Pattern SHOCK = Patterns.of("(?<=^|[。！!？?\\s])(?=(?:今から|これから)?、?電気ショックを(?:し|行い|かけ)ます)");
@@ -240,6 +246,23 @@ final class JaRequests {
             {Patterns.of("(?<=(?:呼んでも|声をかけても|話しかけても)、?)(?:意識が)?ぼんやりしていました"), "反応がはっきりしませんでした"},
             // 足がむくんで、靴がはけなくなりました: "I could not put on"; 靴が入らなく is right
             {Patterns.of("(?<=むくんで、?|むくみで、?)靴がはけなく"), "靴が入らなく"},
+            // 一度も起きませんでした about sleep: "never slept" (the meaning reversed); 一度も目を覚ましませんでした is right; a sentence with any other subject before it (発作は, 痛みは, 転倒、) stays (reading round 6, 2026-12-29)
+            {Patterns.of("((?:^|(?<=[。！？!?]))(?:(?:昨夜|今夜|夜間|夜中|夜勤の間|夜勤中|夜|朝まで|[^、。！？!?はがも]{1,8}さん|利用者|本人|方)[はがも]?、?|[^、。！？!?はがも]|(?<=[てでくにばらとず])、){0,40}?(?:^|(?<=[、はもてでに]|まで))(?:一度も|一回も|1度も|1回も))(?<=(?:夜|眠|寝|朝まで)[^。！!？?]{0,20}(?:一度も|一回も|1度も|1回も))起きませんでした"), "$1目を覚ましませんでした"},
+            {Patterns.of("((?:^|(?<=[。！？!?]))(?:(?:昨夜|今夜|夜間|夜中|夜勤の間|夜勤中|夜|朝まで|[^、。！？!?はがも]{1,8}さん|利用者|本人|方)[はがも]?、?|[^、。！？!?はがも]|(?<=[てでくにばらとず])、){0,40}?(?:^|(?<=[、はもてでに]|まで))(?:一度も|一回も|1度も|1回も))(?<=(?:夜|眠|寝|朝まで)[^。！!？?]{0,20}(?:一度も|一回も|1度も|1回も))起きなかった"), "$1目を覚まさなかった"},
+            // 一人だけで、トイレには行かないで: "do not go alone; going to the toilet is not allowed" (PC version, MPtranslation Issue 68)
+            {Patterns.of("(?:1人|一人)(?:だけ)?で、?(トイレ|お風呂|風呂|外|廊下)には行かないで"), "$1には1人で行かないで"},
+            // グレープフルーツジュースで飲まないで: the medicine dropped out ("do not drink grapefruit juice")
+            {Patterns.of("(?:^|(?<=[。！!？?]))グレープフルーツジュースで飲ま(?=ないで)"), "薬をグレープフルーツジュースと一緒に飲ま"},
+            {Patterns.of("グレープフルーツジュースで飲(?=ま|む|み|ん)"), "グレープフルーツジュースと一緒に飲"},
+            // インスリンの前に: "before eating insulin"; インスリンを打つ前に is read right (reading round 7, 2026-12-29)
+            {Patterns.of("(?<=インスリン)の前に"), "を打つ前に"},
+            // この方は糖尿病なので、甘いものは控えて: "please eat fewer sweets" (said to the carer); 食べさせないで is right
+            {Patterns.of("(?<=(?:方|さん|利用者)は[^。！!？?]{0,15}ので、?)甘いもの([はを])控えて"), "甘いもの$1あまり食べさせないで"},
+            // この薬を飲むと、ふらつくことがあります: "may fall and get angry"; 足元がふらつく is read right (with its hint)
+            {Patterns.of("(?<=と、?|て、?)(?<!足元が)ふらつく(?=ことがあ|かもしれ|おそれ|可能性)"), "足元がふらつく"},
+            // 目薬と塗り薬を間違えないで: "do not forget the eye drops and the ointment" (also for two people's medicines);
+            // 取り違えないで with its hint is read right
+            {Patterns.of("(?<=と[^。、！!？?]{1,20}を、?)間違えない(?=で|よう)"), "取り違えない"},
             // 夜は眠れなかったのではなく、トイレが近かった: "the toilet was near"; said of the night or sleep, where the place is not meant
             {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近かった"), "$1何度もトイレに行きたくなった"},
             {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近くて"), "$1何度もトイレに行きたくなって"},
@@ -293,6 +316,8 @@ final class JaRequests {
         ja = youMay(ja);
         if (ja.contains("立たないようにして")) ja = NOT_IN_FRONT.matcher(ja).replaceAll("前に立たないで");
         if (ja.contains("置いたままにしないで")) ja = LEFT_OUT.matcher(ja).replaceAll("$1出しっぱなしにしないで");
+        // 酸素、2リットル流してます came out as "oxygen in plenty"
+        if (ja.contains("酸素")) ja = OXYGEN_NOW.matcher(ja).replaceAll("酸素の流量は毎分$1リットルです");
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
         String all = ja;
         if (ja.contains("羽")) ja = BIRDS.matcher(ja).replaceAll(m -> (m.group(1).matches("[0-9０-９]+") ? m.group(1) : Long.toString(KanjiNumber.parse(m.group(1)))) + "羽の鳥"
