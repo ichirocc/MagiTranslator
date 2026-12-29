@@ -10,7 +10,11 @@ import java.util.List;
 final class TpuVerdict {
     static final long RUN_MS = 300, OPEN_MS = 60_000, REOPEN_MS = 5_000, HELD_MB = 1536, PEAK_MB = 3072;
 
+    private static final String PASS = "判定: 合格。";
+
     private TpuVerdict() {}
+
+    static boolean passed(String verdict) { return verdict.startsWith(PASS); }
 
     /** same / clips: texts equal to the CPU's; heldMb: memory taken while the model is open; peakMb: at most, on the way */
     static String hearing(int same, int clips, long runMs, long openMs, long reopenMs, long heldMb, long peakMb) {
@@ -24,7 +28,7 @@ final class TpuVerdict {
         over(bad, unknown, "いちばん多いときのメモリ", peakMb, PEAK_MB, "MB");
         if (!bad.isEmpty()) return "判定: まだ使えません（" + String.join("、", bad) + "）。この結果を貼ってください";
         if (!unknown.isEmpty()) return "判定: 決められません（" + String.join("、", unknown) + "を測れませんでした）。この結果を貼ってください";
-        return "判定: 合格。「日本語の聞き取りを TPU で動かす（試）」をオンにして試せます";
+        return PASS + "「日本語の聞き取りを TPU で動かす（試）」をオンにして試せます";
     }
 
     private static void over(List<String> bad, List<String> unknown, String what, long got, long line, String unit) {

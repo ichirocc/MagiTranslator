@@ -31,6 +31,8 @@ public final class PlamoTranslator {
     public static final int SLOT_RETRY = 2;
     /** true while the calls after the first (history) one run: they go to {@link #SLOT_RETRY} */
     private boolean retrying;
+    /** why the call goes to the retry slot, for the parts log line (no text of the conversation in it) */
+    private String slotWhy = "";
     static final int MAX_TERMS = 24;
     /** longest input sent in one piece; longer texts are translated sentence by sentence. About 2.9 Nepali tokens
      *  per Japanese char, so 150 chars stay under maxTokens' 512 (device magi.90: 170 chars hit 509 tokens, cut off,
@@ -200,6 +202,8 @@ public final class PlamoTranslator {
      *  CPU) was never read. Set by a fallback after Nano, cleared by a ja -> ne translation PLaMo makes on its own */
     private volatile boolean nanoHandlesJaNe;
     private boolean skipConversation;
+    /** skipConversation set here because the conversation was not read ahead, not by the caller (busy, long, after Nano) */
+    private boolean coldSkip;
     /** magi.422: no examples for the next translation / this one (as noHistoryNext / skipConversation) */
     private volatile boolean noExamplesNext;
     private boolean skipExamples;
@@ -337,10 +341,12 @@ public final class PlamoTranslator {
         noteHistoryUse("ja".equals(src), skipConversation);
         if ("ja".equals(src)) { sinceJaNe = 0; sinceNeJa++; } else { sinceNeJa = 0; sinceJaNe++; }
         historyUnread = -1;
+        coldSkip = false;
         if (coldNoHistory && !skipConversation) {   //counted as a use: read ahead again from here
             int unread = unread(src);
             if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX) {   //-1: not known, by the busy ones before it
                 skipConversation = true;
+                coldSkip = true;
                 lastTurnOnly = text.length() < LONG_CHARS;   //with nothing before it "has the medicine been taken?" became "forgotten?" (tools/plamo_cold)
                 historyUnread = Math.max(0, unread);
             }
@@ -525,6 +531,7 @@ public final class PlamoTranslator {
         //magi.212: in the retry slot (a call without history in the direction's slot dropped its cached conversation)
         JaNeTranslator.Candidate c;
         retrying = true;
+        slotWhy = "subject";
         try { c = candidate("plamo+subject", "ne", "ja", "मैले " + t, Collections.emptyList(), terms, required); } finally { retrying = false; }
         String out = JaNeTranslator.finishJa(LEADING_WATASHI.matcher(c.output).replaceFirst(""));
         if (out.isEmpty() || tenseLost(t, out)) return first;
@@ -541,6 +548,7 @@ public final class PlamoTranslator {
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
         JaNeTranslator.Candidate c;
         retrying = true;   //in the retry slot, as withSubject
+        slotWhy = "pieces";
         try { c = candidate("plamo+pieces", "ne", "ja", written, Collections.emptyList(), terms, required); } finally { retrying = false; }
         String out = NePieces.unnamed(t, c.output);
         if (out.isEmpty() || NePieces.lost(t, out) != null) return first;
@@ -562,6 +570,7 @@ public final class PlamoTranslator {
         //magi.212: in the retry slot (a call without history in the direction's slot dropped its cached conversation)
         JaNeTranslator.Candidate c;
         retrying = true;
+        slotWhy = "subject";
         try { c = candidate("plamo+subject", "ja", "ne", explicit, Collections.emptyList(), terms, required); } finally { retrying = false; }
         if (c.output.isEmpty() || JaPerson.contradicts(who, c.output)) return first;
         JaNeTranslator.Candidate fixed = new JaNeTranslator.Candidate("plamo+subject", ja, c.output, null, Double.NaN,
@@ -779,6 +788,7 @@ public final class PlamoTranslator {
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
         JaNeTranslator.Candidate no;
         retrying = true;
+        slotWhy = "noExamples";
         try {
             no = retry(src, tgt, text, terms, required, Collections.emptyList(), null);
         } catch (java.io.IOException tooLong) {
@@ -837,6 +847,9 @@ public final class PlamoTranslator {
             }
         }
         retrying = !conversation.isEmpty() || skipConversation;   // the direction's slot keeps the conversation for the next sentence
+        //a true retry (the first translation had a problem, copied a turn, or was too long), or a first call sent here
+        slotWhy = first != null ? "hard" + first.hard() : historyCopied ? "copied" : !conversation.isEmpty() ? "tooLong"
+                : coldSkip ? "notReadAhead" : text.length() >= LONG_CHARS ? "long" : "noHistory";
         try {
             List<PlamoPrompt.Turn> last = lastTurn(src);
             if (last.isEmpty()) return retry(src, tgt, text, terms, required, ex, first);
@@ -1146,7 +1159,7 @@ public final class PlamoTranslator {
             //magi.428: the log line never stops a translation; the retry slot holds no conversation
             try {
                 String line = partsLine(slot, history, slot == SLOT_RETRY ? 0 : conversationTurns(src, history), terms, text, prompt);
-                parts.accept(slot == SLOT_RETRY ? line + " retry=1" : line);
+                parts.accept(slot == SLOT_RETRY ? line + " retry=1 why=" + slotWhy : line);
             } catch (RuntimeException ignored) {
             }
         }

@@ -25,7 +25,10 @@ pub struct Parakeet {
     pub mel_fb: Vec<f32>,
     pub window: Vec<f32>,
     pub vocab: Vec<String>,
-    pub encoder: Session,
+    /// The CPU encoder (about 640 MB of weights). None after release_encoder (the TPU does the encoding): encode()
+    /// loads it again from `enc_path` when a part needs it.
+    encoder: std::sync::RwLock<Option<std::sync::Arc<Session>>>,
+    enc_path: String,
     pub pred_net: Session,
     pub joint: Session,
     /// magi.267: the CTC head (ctc_w.bin [V+1][D] f32, ctc_b.bin), optional: CTC word spotting of the names
@@ -124,7 +127,8 @@ impl Parakeet {
         let vocab: Vec<String> = std::fs::read_to_string(d.join("vocab.txt")).map_err(|e| format!("vocab.txt: {e}"))?.split('\n').map(|s| s.to_string()).collect();
         let durations = json_ints(&cfg, "durations").filter(|v| !v.is_empty()).unwrap_or(vec![0, 1, 2, 3, 4]);
         let path = |f: &str| d.join(f).to_string_lossy().into_owned();
-        let encoder = Session::load_packed(&path("encoder.int8.onnx"), 1)?;
+        let enc_path = path("encoder.int8.onnx");
+        let encoder = std::sync::RwLock::new(Some(std::sync::Arc::new(Session::load_packed(&enc_path, 1)?)));
         let pred_net = Session::load_with_level(&path("decoder.int8.onnx"), 1)?;
         let joint = Session::load_with_level(&path("joint.int8.onnx"), 1)?;
         let ctc = match (floats(&d.join("ctc_w.bin")), floats(&d.join("ctc_b.bin"))) {
@@ -147,6 +151,7 @@ impl Parakeet {
             window,
             vocab,
             encoder,
+            enc_path,
             pred_net,
             joint,
             ctc,
@@ -251,16 +256,37 @@ impl Parakeet {
         Some((x, mask, frames))
     }
 
+    /// The CPU encoder, loaded again if it was let go.
+    pub fn need_encoder(&self) -> Result<std::sync::Arc<Session>, String> {
+        if let Some(e) = self.encoder.read().unwrap_or_else(|e| e.into_inner()).as_ref() { return Ok(e.clone()); }
+        let mut g = self.encoder.write().unwrap_or_else(|e| e.into_inner());
+        if let Some(e) = g.as_ref() { return Ok(e.clone()); }
+        let t = std::time::Instant::now();
+        let e = std::sync::Arc::new(Session::load_packed(&self.enc_path, 1)?);
+        crate::log::info("parakeet", &format!("CPU encoder loaded again in {} ms", t.elapsed().as_millis()));
+        *g = Some(e.clone());
+        Ok(e)
+    }
+
+    /// Lets the CPU encoder's weights go (a run under way keeps them until it ends) and gives the memory back to the
+    /// system; false when it was not loaded.
+    pub fn release_encoder(&self) -> bool {
+        let had = self.encoder.write().unwrap_or_else(|e| e.into_inner()).take().is_some();
+        if had { crate::MEMORY.trim(); }
+        had
+    }
+
     /// the encoder output transposed to frame-major [t][d] and its valid length
     pub fn encode(&self, mel: Vec<f32>, frames: usize) -> Result<(Vec<f32>, usize, usize), String> {
         let mut inp = HashMap::new();
-        let names = self.encoder.input_names();
+        let encoder = self.need_encoder()?;
+        let names = encoder.input_names();
         let pick = |want: &str, pos: usize| names.iter().find(|n| *n == want).cloned().unwrap_or_else(|| names[pos].clone());
         inp.insert(pick("audio_signal", 0), Tensor::f32(vec![1, self.features, frames], mel));
         inp.insert(pick("length", 1), Tensor::i64(vec![1], vec![frames as i64]));
         // run_outputs: a run over 300 ms logs its slowest operators (rt_profile), as the sessions did through jni_ort
-        let mut all = crate::onnx::pool::while_hearing(|| self.encoder.run_outputs(inp))?;
-        let g = &self.encoder.model.graph;
+        let mut all = crate::onnx::pool::while_hearing(|| encoder.run_outputs(inp))?;
+        let g = &encoder.model.graph;
         let out: Vec<Tensor> = g.outputs.iter().map(|o| all.remove(o).or_else(|| g.initializers.get(o).cloned()).ok_or_else(|| format!("output {o} not produced"))).collect::<Result<_, _>>()?;
         drop(all);
         let e = &out[0];
