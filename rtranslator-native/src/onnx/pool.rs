@@ -108,11 +108,17 @@ static OWN_CORES: AtomicUsize = AtomicUsize::new(0);
 pub fn set_own_cores(hearing: usize) { OWN_CORES.store(hearing, Ordering::Release); }
 pub fn own_cores() -> usize { OWN_CORES.load(Ordering::Acquire) }
 
+/// When a thread could not be put on its side (out of front the system does not allow the fastest core): no split
+/// for anybody for REFUSED_NS, thread counts as without it, then it is tried again.
+static REFUSED_AT: AtomicU64 = AtomicU64::new(0);
+const REFUSED_NS: u64 = 2_000_000_000;
+fn split_refused() -> bool { let t = REFUSED_AT.load(Ordering::Acquire); t != 0 && now_ns().saturating_sub(t) < REFUSED_NS }
+
 /// The cores of work `w` now: (which side, its cores). Side 0: no split now, the cores in use.
 fn side_cpus(w: usize) -> (u8, Vec<usize>) {
     let all = active_cpus();
     let h = own_cores();
-    if h == 0 || screen_off() || HEARING_NOW.load(Ordering::Acquire) == 0 || all.len() < h + 1 { return (0, all); }
+    if h == 0 || screen_off() || HEARING_NOW.load(Ordering::Acquire) == 0 || all.len() < h + 1 || split_refused() { return (0, all); }
     // the fastest first (cpufreq max; the same order as the core numbers where they are alike)
     let f = max_freqs();
     let mut by_speed = all.clone();
@@ -331,25 +337,31 @@ fn allowed_mask() -> Option<u64> {
 #[cfg(not(any(target_os = "android", target_os = "linux")))]
 fn allowed_mask() -> Option<u64> { None }
 
-thread_local! {
-    /// a caller of run() put on its side of the cores (own cores): the side, and the cores it was allowed before
-    static CALLER_SIDE: std::cell::Cell<(u8, u64)> = const { std::cell::Cell::new((0, 0)) };
+fn mask_of(cpus: &[usize]) -> u64 { cpus.iter().filter(|&&c| c < 64).fold(0, |m, &c| m | 1 << c) }
+
+/// Puts this thread on exactly `cpus`. The system narrows a mask to the cores it allows without an error, so the
+/// mask is read back: false (and no split for a while) unless it is the one asked for.
+fn pin_side(cpus: &[usize]) -> bool {
+    let ok = pin_to(cpus) && allowed_mask() == Some(mask_of(cpus));
+    if !ok { REFUSED_AT.store(now_ns(), Ordering::Release); }
+    ok
 }
 
-/// The caller works in its job too: it goes to the job's side of the cores, and back to where it was allowed with
-/// the first job after the split ended. A caller that cannot be put there stays where it is.
-fn caller_side(work: usize) {
-    let (now, before) = CALLER_SIDE.with(|c| c.get());
-    let (want, cpus) = side_cpus(work);
-    if want == now { return; }
-    if want == 0 {
-        let back: Vec<usize> = (0..64).filter(|c| before >> c & 1 == 1).collect();
-        pin_to(&back);
-        CALLER_SIDE.with(|c| c.set((0, 0)));
-        return;
+/// The caller works in its job too: on the job's side of the cores while run() lasts, then where it was allowed
+/// before (its other work is not a part of the split).
+struct CallerSide(u64);
+impl CallerSide {
+    fn enter(work: usize) -> Option<CallerSide> {
+        if own_cores() == 0 { return None; }
+        let (side, cpus) = side_cpus(work);
+        if side == 0 { return None; }
+        let before = CallerSide(allowed_mask()?);
+        // refused: `before` is dropped here and puts the thread back
+        pin_side(&cpus).then_some(before)
     }
-    let Some(allowed) = (if now == 0 { allowed_mask() } else { Some(before) }) else { return };
-    if pin_to(&cpus) { CALLER_SIDE.with(|c| c.set((want, allowed))); }
+}
+impl Drop for CallerSide {
+    fn drop(&mut self) { pin_to(&(0..64).filter(|c| self.0 >> c & 1 == 1).collect::<Vec<_>>()); }
 }
 
 fn worker(sh: &'static Shared) {
@@ -384,7 +396,7 @@ fn worker(sh: &'static Shared) {
             let (want, cpus) = side_cpus(st.work);
             if want != side {
                 side = want;
-                if !pin_to(&cpus) && want != 0 { side = 0; pin_to(&active_cpus()); }
+                if want == 0 { pin_to(&cpus); } else if !pin_side(&cpus) { side = 0; pin_to(&active_cpus()); }
             }
         }
         seated = st.seats.fetch_sub(1, Ordering::AcqRel) > 0;
@@ -437,9 +449,10 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     p.work.store(WORK.with(|c| c.get()) as usize, Ordering::Release);
     p.last_ns.store(u64::MAX, Ordering::Release);
     let _in_use = InUse(&p.last_ns);
+    // before the share: a refused split counts threads as without it
+    let _side = CallerSide::enter(WORK.with(|c| c.get()) as usize);
     let threads = share(li, threads);
     p.seats_now.store(threads, Ordering::Release);
-    if own_cores() != 0 || CALLER_SIDE.with(|c| c.get().0) != 0 { caller_side(WORK.with(|c| c.get()) as usize); }
     if threads <= 1 { for i in 0..n { f(i); } return; }
     {
         let mut w = p.workers.lock().unwrap_or_else(|e| e.into_inner());
@@ -481,6 +494,27 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// own cores off: every kind of work has all the cores in use, also while an encoder runs, and run() leaves
+    /// the caller where it was; on: a caller is back where it was when run() returns
+    #[test]
+    fn own_cores_off_pins_nothing_and_callers_come_back() {
+        let all = super::active_cpus();
+        let before = super::allowed_mask();
+        super::while_hearing(|| {
+            assert_eq!(super::own_cores(), 0);
+            for w in 0..3 { assert_eq!(super::side_cpus(w), (0, all.clone())); }
+            assert!(super::CallerSide::enter(0).is_none());
+            super::run(64, 4, &|_| {});
+            assert_eq!(super::allowed_mask(), before);
+            super::set_own_cores(1);
+            for w in [super::Work::Hearing, super::Work::Translation] {
+                super::working_on(w, || super::run(64, 4, &|_| {}));
+                assert_eq!(super::allowed_mask(), before);
+            }
+            super::set_own_cores(0);
+        });
+    }
 
     /// every index runs exactly once and run() returns only after all of them, whether the workers spin or sleep
     /// between jobs and whether the caller spins or sleeps for completion (short and long tasks, short and long gaps)
