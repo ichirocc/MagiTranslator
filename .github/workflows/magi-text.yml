@@ -3,9 +3,9 @@ name: magi-text
 on:
   push:
     branches: [main]
-    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', '.github/workflows/magi-text.yml']
+    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', 'rtranslator-native/src/jni_text.rs', '.github/workflows/magi-text.yml']
   pull_request:
-    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', '.github/workflows/magi-text.yml']
+    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', 'rtranslator-native/src/jni_text.rs', '.github/workflows/magi-text.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -28,7 +28,7 @@ jobs:
           sh magi-text/tools/sync_rules.sh
           git diff --stat -I '^# Written by' -- magi-text/src/rules
           git diff --quiet -I '^# Written by' -- magi-text/src/rules || echo "::warning::magi-text/src/rules differ from the Java; run magi-text/tools/sync_rules.sh"
-      # every text of the repository through both sides. A warning: a rule changed in Java first is not held up here,
-      # but nothing is switched over to Rust while this shows a difference
+      # every text of the repository through both sides, and through the app's own entry to the Rust as the setting
+      # rustTextCompare runs it (tools/jni-host). Fails on a difference, as "magi-text on Android" does
       - name: The same answers as the Java
-        run: sh magi-text/tools/parity.sh || echo "::warning::magi-text and the Java differ (above); see magi-text/tools/parity.sh"
+        run: sh magi-text/tools/parity.sh
