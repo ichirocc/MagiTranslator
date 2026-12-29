@@ -84,6 +84,18 @@ public class UtteranceTimelineTest {
         int j = t.translationStarts("古田さんをお風呂に連れて行ってください。", "ja-ne", t0 + 104_010);
         yes(j == h1 && out.size() == 1 && ("u=" + h2).equals(out.get(0).split(" ")[0]) && "joined".equals(field(out.get(0), "outcome")), "joined parts: " + out);
         t.translated(j, t0 + 105_000, false, false);
+        // a short held part heard again by the next part's lead-in: the text is the next part's, the held one ends "joined"
+        out.clear();
+        t.voiceStart(t0 + 200_000);
+        int k1 = t.handedToRecogniser(t0 + 201_000);
+        t.voiceStart(t0 + 201_100);
+        int k2 = t.handedToRecogniser(t0 + 203_000);
+        t.recognised(t0 + 202_000, "parakeet", "お茶を。");
+        t.recognised(t0 + 204_000, "parakeet", "お茶を飲みたいです。");
+        int kj = t.translationStarts("お茶を飲みたいです。", "ja-ne", t0 + 204_010);
+        yes(kj == k2 && out.size() == 1 && ("u=" + k1).equals(out.get(0).split(" ")[0]) && "joined".equals(field(out.get(0), "outcome")), "held part heard again: " + out);
+        t.translated(kj, t0 + 205_000, false, false);
+
         // a sentence held at the cap joined to the first sentence of the next part: the next part's own utterance
         out.clear();
         t.voiceStart(t0 + 105_100);

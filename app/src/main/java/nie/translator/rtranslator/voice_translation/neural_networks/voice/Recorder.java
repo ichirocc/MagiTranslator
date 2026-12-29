@@ -207,6 +207,8 @@ public class Recorder {
     private volatile boolean midBusy = false;
     /** a cut found by it: {token, samples from the start of the part}; taken by the audio thread */
     private volatile long[] midCutFound = null;
+    /** samples of silence trimmed from the front of the audio of the last hearing mid-speech */
+    private volatile int midLead;
     /** the voice time (voiceToken) after which a whole sentence had been said; 0: none */
     private volatile long sentenceSaid = 0;
     /** conversation mode: the token of the part heard ahead (speechToken) */
@@ -944,7 +946,12 @@ public class Recorder {
                             midToken = now;
                             midStartIndex = startVoiceIndex;
                             midBusy = true;
-                            mCallback.onMidSpeech(copyVoice(startVoiceIndex, tailIndex), now);
+                            //the silence kept before the speech is trimmed as for a hearing ahead (device magi.624 12-29:
+                            //four hearings with 4 to 5 s of it in front wrote nothing; the same speech trimmed was heard)
+                            float[] soFar = copyVoice(startVoiceIndex, tailIndex);
+                            float[] heard = PhraseSplit.trimLead(soFar, sampleRate, now - partSpeechStartMillis);
+                            midLead = soFar.length - heard.length;
+                            mCallback.onMidSpeech(heard, now);
                         }
                         if (isManualMode && aheadToken != 0 && manualLastSpeechMillis > aheadToken) {
                             aheadToken = 0;   // somebody spoke after it: not the part any more
@@ -1171,7 +1178,7 @@ public class Recorder {
      *  its start; -1: nowhere (or it was not heard) */
     public void midHeard(long token, long cutMillis) {
         if (token != midToken) return;
-        if (cutMillis > 0) midCutFound = new long[]{token, cutMillis * sampleRate / 1000};
+        if (cutMillis > 0) midCutFound = new long[]{token, midLead + cutMillis * sampleRate / 1000};
         midBusy = false;
     }
 
@@ -1268,7 +1275,9 @@ public class Recorder {
         float[] cutData = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
         //magi.219: the silence kept before the first speech (up to SILENCE_KEEP_MILLIS) is trimmed to LEAD_SILENCE_MILLIS:
         //Gemini's time grows with the audio (12-09 17:54:17: 「こんにちは。」 in 12.2 s, Gemini 3.56 s, Whisper 1.18 s)
-        if (!atCap && cutAt <= 0) cutData = PhraseSplit.trimLead(cutData, sampleRate, partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1);
+        //12-29: at the cap and at a cut between two sentences as well (device magi.624: a 13.8 s part with 3.8 s of it)
+        long afterCut = (all.length - cut) * 1000L / Math.max(1, sampleRate);
+        cutData = PhraseSplit.trimLead(cutData, sampleRate, partSpeechStartMillis > 0 ? now - partSpeechStartMillis - afterCut : -1);
         final float[] data = cutData;
         if (atCap) Log.d(TAG, "phrase cut at the cap: at " + (cut * 1000L / Math.max(1, sampleRate)) + " ms, "
                 + ((all.length - cut) * 1000L / Math.max(1, sampleRate)) + " ms go to the next part");
@@ -1283,7 +1292,7 @@ public class Recorder {
         //12-09 04:28: five parts of rustling recognised) from a short real word (はい) before any part is dropped for it
         //magi.216: why and when it was cut, to trace a sentence cut at 「〜と、」 or a part sent twice from the log alone
         Log.d(TAG, "phrase cut (" + reason + "): " + data.length + " samples (" + data.length * 1000L / Math.max(1, sampleRate)
-                + " ms), quiet " + (manualLastSpeechMillis > 0 ? now - manualLastSpeechMillis : -1) + " ms before the cut, speech from "
+                + " ms), quiet " + (manualLastSpeechMillis > 0 ? Math.max(0, now - manualLastSpeechMillis) : -1) + " ms before the cut, speech from "
                 + (partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1) + " ms before, "
                 + (previousCut > 0 ? (now - previousCut) + " ms after the last cut" : "first part") + ", lead-in " + keep * 1000L / Math.max(1, sampleRate)
                 + " ms to the next, speech reads " + partSpeechReads
