@@ -123,7 +123,7 @@ final class JaRequests {
         if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
-        if (t.contains("あけないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
+        if (t.contains("ないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
         if (t.contains("酸素")) t = OXYGEN_NOW.matcher(OXYGEN_SET.matcher(t).replaceAll("酸素の流量は毎分$1リットルにしてください")).replaceAll("酸素の流量は毎分$1リットルです");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }
@@ -147,7 +147,7 @@ final class JaRequests {
     // 目薬は右目だけで、左目にはささないでください came out reversed (not the right eye, the left); 右目だけです。 is read right
     // Not 一人だけで、トイレには行かないでください, 片手だけで、持ち上げないでください, where だけで is how it is done
     // 痛み止めは6時間あけないと次を飲めません came out garbled ("not resting 6 hours"); 6時間あけてから次を飲みます is read right
-    private static final Pattern NEXT_DOSE = Patterns.of("([0-9０-９一二三四五六七八九十]+時間)(?:を)?あけないと、?次(?:を|は|の(?:薬|分)(?:を|は)?)?飲めません");
+    private static final Pattern NEXT_DOSE = Patterns.of("([0-9０-９一二三四五六七八九十]+時間)(?:を)?(?:あけ|空け|たた|経た)ないと、?次(?:を|は|の(?:薬|分)(?:を|は)?)?飲め(?:ません|ないです)");
     private static final Pattern ONLY_HERE = Patterns.of("(?<!(?:人|ひとり|自分|職員|スタッフ|家族|手|力|勘|見た目|言葉|それ|これ))だけで、(?=[^。]{1,12}(?:は|に)[^。]{0,16}(?:ないでください|ないで下さい|ません))");
     // 酸素は二リットルで流しています: "discharges oxygen every 2 litres"; 酸素の流量は毎分二リットルです is the flow
     private static final String LITRES = "([0-9０-９.．一二三四五六七八九十]+)リットル";

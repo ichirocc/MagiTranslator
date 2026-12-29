@@ -305,7 +305,7 @@ fn doses_and_oxygen(t: &str) -> String {
     if t.contains("だけで、") {
         t = j::replace(only_here, &t, "だけです。", 0);
     }
-    if t.contains("あけないと") {
+    if t.contains("ないと") {
         t = j::replace_java(next_dose, &t, "$1あけてから次を飲みます", 0);
     }
     if t.contains("酸素") {
