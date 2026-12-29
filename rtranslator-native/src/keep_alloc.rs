@@ -138,6 +138,24 @@ unsafe impl GlobalAlloc for KeepAlloc {
     }
 }
 
+/// Asks the system's allocator to give freed memory back now (it keeps some for the next request). false: not known here.
+pub fn purge() -> bool {
+    #[cfg(target_os = "android")]
+    {
+        extern "C" { fn mallopt(param: i32, value: i32) -> i32; }
+        const M_PURGE: i32 = -101;       // Android 9
+        const M_PURGE_ALL: i32 = -104;   // Android 14: also what M_PURGE leaves for speed
+        return unsafe { mallopt(M_PURGE_ALL, 0) == 1 || mallopt(M_PURGE, 0) == 1 };
+    }
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" { fn malloc_trim(pad: usize) -> i32; }
+        return unsafe { malloc_trim(0) == 1 };
+    }
+    #[allow(unreachable_code)]
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
