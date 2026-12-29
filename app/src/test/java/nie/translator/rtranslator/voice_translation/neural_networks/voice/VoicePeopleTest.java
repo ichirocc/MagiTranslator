@@ -17,6 +17,46 @@ public class VoicePeopleTest {
         return v;
     }
 
+    /** setting speakerLanguage: who has spoken one language only */
+    static void languages() {
+        VoicePeople p = new VoicePeople();
+        float[] a = voice(0, 0.1f), b = voice(1, 0f);
+        check(p.onlyLanguage(a, 3000, 0) == null && !p.speaksOnly("ja", 0), "nobody heard yet: nothing rests");
+        p.heard(1, a, 3000, 0);
+        p.spoke(1, "ja");
+        p.spoke(1, "ja");
+        check(p.onlyLanguage(a, 3000, 0) == null, "one utterance is not enough, also when it had two sentences");
+        p.expected(2);
+        p.spoke(2, "ja");
+        check(p.onlyLanguage(a, 3000, 0) == null, "the voice of the second one is not told yet");
+        p.heard(2, a, 3000, 0);
+        check("ja".equals(p.onlyLanguage(a, 3000, 0)) && p.speaksOnly("ja", 0) && !p.speaksOnly("ne", 0), "two in a row: only Japanese");
+        check(p.onlyLanguage(b, 3000, 0) == null, "the first words of a new person, whose turn it is now: both languages are heard");
+        check(p.onlyLanguage(a, 1400, 0) == null && p.onlyLanguage(null, 0, 0) == null, "a short answer or no voice: both");
+        float[] between = voice(0, 0f);
+        between[1] = 1;
+        p.heard(3, b, 3000, 0);
+        p.spoke(3, "ne");
+        check(p.onlyLanguage(b, 3000, 0) == null && p.onlyLanguage(between, 3000, 0) == null, "one Nepali sentence, or a voice between two people: both");
+        p.heard(4, b, 3000, 0);
+        p.spoke(4, "ne");
+        check("ne".equals(p.onlyLanguage(b, 3000, 0)) && "ja".equals(p.onlyLanguage(a, 3000, 0)), "each person has a language of their own");
+        p.heard(5, a, 3000, 0);
+        p.spoke(5, "ne");
+        check(p.onlyLanguage(a, 3000, 0) == null, "the Japanese speaker says something in Nepali: both from now on");
+        for (int i = 0; i < VoicePeople.AFTER_ANOTHER; i++) {
+            check(p.onlyLanguage(a, 3000, 0) == null, "not yet one language again: " + i);
+            p.heard(10 + i, a, 3000, 0);
+            p.spoke(10 + i, "ja");
+        }
+        check("ja".equals(p.onlyLanguage(a, 3000, 0)), "a long run of one language after it");
+        p.spoke(99, "ja");
+        check(p.utteranceOf(99, "x") == 0, "an unknown utterance adds nothing");
+        check(p.onlyLanguage(a, 3000, VoicePeople.IDLE_MS + 1) == null && !p.speaksOnly("ja", VoicePeople.IDLE_MS + 1), "after a long silence nobody is known");
+        p.forget();
+        check(p.onlyLanguage(a, 3000, 0) == null, "the conversation is left: nothing is kept");
+    }
+
     public static void main(String[] args) {
         VoicePeople p = new VoicePeople();
         p.heard(1, voice(0, 0.1f), 3000, 0);
@@ -64,6 +104,8 @@ public class VoicePeopleTest {
         check(p.count() == 1 && p.number(300, true) == 1, "after a long silence the voices are forgotten");
         p.forget();
         check(p.count() == 0 && p.number(300, true) == 0, "the conversation is left: nothing is kept");
+
+        languages();
 
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("VoicePeopleTest: all passed");

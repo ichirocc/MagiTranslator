@@ -34,8 +34,24 @@ public final class VoicePeople {
     static final long IDLE_MS = 30 * 60_000L;
     private static final int KEEP = 32;
 
-    private static final class Person { final float[] sum; int number; Person(int n) { sum = new float[n]; } }
-    private static final class Said { Person person; boolean told; String[] texts = new String[0]; }
+    private static final class Person {
+        final float[] sum;
+        int number;
+        /** the language of this person's last sentences, how many in a row, and whether another one came before */
+        String language;
+        int inARow;
+        boolean mixed;
+        Person(int n) { sum = new float[n]; }
+        String only() { return language != null && inARow >= (mixed ? AFTER_ANOTHER : IN_A_ROW) ? language : null; }
+    }
+    private static final class Said { Person person; boolean told; String[] texts = new String[0]; String language; }
+
+    /** setting speakerLanguage: a person speaks one language when this many sentences in a row were in it, */
+    static final int IN_A_ROW = 2;
+    /** ...and this many once the person has spoken another one: somebody who changes between two is heard in both */
+    static final int AFTER_ANOTHER = 8;
+    /** speech a voice needs to be told by for that: a short Nepali reply is often written as sure Japanese */
+    static final int LANGUAGE_MS = 1500;
 
     private final List<Person> people = new ArrayList<>();
     private final LinkedHashMap<Integer, Said> said = new LinkedHashMap<>();
@@ -60,7 +76,7 @@ public final class VoicePeople {
             if (speechMs < NEW_MS || people.size() >= MOST) return;
             people.add(who = new Person(voice.length));
         } else if (best - next < CLEARLY) return;
-        s.person = who;
+        if (s.person == null) { s.person = who; count(s); }
         if (speechMs >= NEW_MS) {
             int w = Math.min(speechMs, MOST_WEIGHT_MS);
             for (int i = 0; i < who.sum.length; i++) who.sum[i] += w * voice[i];
@@ -73,6 +89,44 @@ public final class VoicePeople {
         List<String> kept = new ArrayList<>();
         for (String t : texts) if (!squash(t).isEmpty()) kept.add(squash(t));
         of(id).texts = kept.toArray(new String[0]);
+    }
+
+    /** the sentence of utterance {@code id} was in this language (a bare code) */
+    public synchronized void spoke(int id, String language) {
+        if (id == 0 || language == null || language.isEmpty() || !said.containsKey(id)) return;
+        Said s = said.get(id);
+        if (s.language != null) return;   //several sentences of one utterance count once
+        s.language = language;
+        count(s);
+    }
+
+    /** the voice comes before or after the language: counted when both are there */
+    private static void count(Said s) {
+        Person p = s.person;
+        if (p == null || s.language == null) return;
+        if (s.language.equals(p.language)) { p.inARow++; return; }
+        p.mixed |= p.language != null;
+        p.language = s.language;
+        p.inARow = 1;
+    }
+
+    /** whether somebody heard in this conversation speaks only this language: else no voice needs to be worked out for it */
+    public synchronized boolean speaksOnly(String language, long now) {
+        if (now - lastVoice > IDLE_MS) return false;
+        for (Person p : people) if (language.equals(p.only())) return true;
+        return false;
+    }
+
+    /** the only language of the person whose voice this surely is; null: not surely known, or more than one. Nothing is kept */
+    public synchronized String onlyLanguage(float[] voice, int speechMs, long now) {
+        if (voice == null || speechMs < LANGUAGE_MS || now - lastVoice > IDLE_MS) return null;
+        float best = -2, next = -2;
+        Person who = null;
+        for (Person p : people) {
+            float like = likeness(p.sum, voice);
+            if (like > best) { next = best; best = like; who = p; } else if (like > next) next = like;
+        }
+        return who == null || best < SAME || best - next < CLEARLY ? null : who.only();
     }
 
     /** the utterance {@code text} was said in: {@code id} itself when it is known here, else the one that shares most with it; 0: none */

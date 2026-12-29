@@ -2303,14 +2303,14 @@ public class Recognizer extends NeuralNetworkApi {
         String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
         boolean first = "ne".equals(one) && "ja".equals(two);
         if (!first && !("ja".equals(one) && "ne".equals(two)) || !ParakeetNe.firstInDual(global) || !ensureParakeetNe()) return false;
-        if (startFirst) {
+        if (startFirst && d.nepaliEarly == null) {
             ParakeetJa.Result start = hearNepali(java.util.Arrays.copyOf(d.data, PhraseSplit.NEPALI_START_MS * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000)));
             if (start != null && start.text.isEmpty()) {
                 android.util.Log.i(ParakeetNe.TAG, "first (two languages): nothing in the start of a long Japanese part: not Nepali");
                 return false;
             }
         }
-        ParakeetJa.Result r = hearNepali(d.data);
+        ParakeetJa.Result r = d.nepaliEarly != null ? d.nepaliEarly : hearNepali(d.data);
         if (r == null) return false;
         d.nepaliFirst = r;
         if (r.text.isEmpty()) return false;
@@ -2429,7 +2429,7 @@ public class Recognizer extends NeuralNetworkApi {
         String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
         boolean first = "vi".equals(one) && "ja".equals(two);
         if (!first && !("ja".equals(one) && "vi".equals(two)) || !VietAsr.firstInDual(global) || !ensureVietAsr()) return false;
-        VietAsr.Result r = hearVietnamese(d);
+        VietAsr.Result r = d.vietnameseEarly != null ? d.vietnameseEarly : hearVietnamese(d);
         if (r == null) return false;
         d.vietnameseFirst = r;
         if (r.text.isEmpty()) return false;
@@ -3235,9 +3235,56 @@ public class Recognizer extends NeuralNetworkApi {
         }
     }
 
+    // ---- setting speakerLanguage: who speaks one language only is not heard by the model of the other ----
+    /** what the conversation knows of its voices; asked on the recognizer thread, for automatic two-language parts only */
+    public interface VoiceLanguage {
+        /** whether somebody speaks only this language; quick, asked before {@link #only} */
+        boolean anybody(String language);
+        /** the only language of the person who speaks in the sound; null: not surely known, or more than one */
+        String only(float[] sound);
+    }
+
+    private volatile VoiceLanguage voiceLanguage;
+
+    public void setVoiceLanguage(VoiceLanguage v) { voiceLanguage = v; }
+
+    public void clearVoiceLanguage(VoiceLanguage v) { if (voiceLanguage == v) voiceLanguage = null; }
+
+    private boolean speaksOnly(DataContainer d, String language) {
+        VoiceLanguage v = voiceLanguage;
+        return v != null && compareData != d && v.anybody(language) && language.equals(v.only(d.data));
+    }
+
+    /**
+     * The person has spoken only Nepali (Vietnamese) in this conversation: that model hears the part before the Japanese one,
+     * and a clear sentence of it is the result. Anything less, and Japanese, for which the Nepali model writes nothing: all
+     * goes on as without the setting, with what was heard here, so the first Japanese sentence of that person is not lost.
+     */
+    private boolean ownLanguageFirst(DataContainer d) {
+        if (d.neDual || d.reportAsMulti || d.gen != generation.get()) return false;
+        String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
+        String other = "ja".equals(one) ? two : "ja".equals(two) ? one : null;
+        if ("ne".equals(other) && ParakeetNe.firstInDual(global) && speaksOnly(d, other) && ensureParakeetNe()) {
+            ParakeetJa.Result r = d.nepaliEarly = hearNepali(d.data);
+            return r != null && ParakeetNe.clear(r.text, r.score) && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, false);
+        }
+        if ("vi".equals(other) && VietAsr.firstInDual(global) && speaksOnly(d, other) && ensureVietAsr()) {
+            VietAsr.Result r = d.vietnameseEarly = hearVietnamese(d);
+            return r != null && r.clear(VietAsr.TAKE_OVER_SURE) && vietnameseFirstInDual(d, false, true);
+        }
+        return false;
+    }
+
     private boolean parakeetFirstInDual(DataContainer d) {
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
+        //not when the Japanese model has heard it already (speculateAsr)
+        if (speculated == null && ownLanguageFirst(d)) {
+            if (heardAhead != null) heardAhead.clear();
+            android.util.Log.i("speaker_language", "own language first: taken, the Japanese model not run");
+            return true;
+        }
+        t0 = SystemClock.elapsedRealtime();
         parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
                 ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         //magi.404 (review of magi.401): the thread budget here too (Parakeet first, before Whisper's own budget)
@@ -3299,8 +3346,15 @@ public class Recognizer extends NeuralNetworkApi {
             notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
             return true;
         }
+        //setting speakerLanguage: sure Japanese of a person who has spoken only Japanese is not heard by the other model too
+        boolean asks = sure && (r.score < ParakeetNe.ASK_BELOW && !withVietnamese || soundsVietnamese);
+        if (asks && speaksOnly(d, "ja")) {
+            android.util.Log.i("speaker_language", "only Japanese so far from this person: the other model rests");
+            soundsVietnamese = false;
+            asks = false;
+        }
         //before the rules below: for Nepali the Japanese model writes nothing (a short word) or Japanese it is not very sure of
-        if ((!sure || r.score < ParakeetNe.ASK_BELOW)
+        if ((!sure || asks)
                 && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, PhraseSplit.askNepaliAtStart(sure, audioMs, letters(p)))) return true;
         //a short Nepali word it writes as a Japanese one, rather sure of it: the text of the Nepali model wins unless it scores clearly less
         if (sure && PhraseSplit.askNepaliWhenShort(PhraseSplit.partSpeechReads(d.data), r.score)
@@ -3700,6 +3754,9 @@ public class Recognizer extends NeuralNetworkApi {
         private boolean notNepali() { return nepaliFirst != null && nepaliFirst.text.isEmpty(); }
         /** the same of VietASR for a Japanese and Vietnamese part (vietnameseFirstInDual) */
         private VietAsr.Result vietnameseFirst = null;
+        /** setting speakerLanguage: what these models wrote before the Japanese one heard the part (ownLanguageFirst) */
+        private ParakeetJa.Result nepaliEarly = null;
+        private VietAsr.Result vietnameseEarly = null;
         private boolean notVietnamese() { return vietnameseFirst != null && vietnameseFirst.text.isEmpty(); }
         /** magi.250: Parakeet wrote nothing for this part (Whisper recognises it) */
         private boolean parakeetEmpty = false;
