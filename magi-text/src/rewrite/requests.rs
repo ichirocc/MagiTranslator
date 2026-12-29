@@ -278,6 +278,11 @@ pub fn ja_for_vi(ja: &str) -> String {
         t = j::replace(&r.shock, &t, "患者さんに", 0);
     }
     t = fell(&t);
+    if t.contains("と言") {
+        // 息が苦しいと言ったら、すぐに私を呼んでください: "if you say" (JaRequests.SAYS_IF)
+        static SAYS_IF: LazyLock<Regex> = LazyLock::new(|| tables::pattern("JaRequests.SAYS_IF"));
+        t = j::replace_java(&SAYS_IF, &t, "利用者さんが$1", 0);
+    }
     if t.contains("十分ずつ") {
         // 足踏みを十分ずつ: "evenly", "bit by bit" (JaRequests.JUPPUN_EACH)
         static JUPPUN_EACH: LazyLock<Regex> =
