@@ -13,7 +13,7 @@ public class JaCareAsrFixTest {
         newYorkIsBathing();
         decimalsHeardAsTen();
         // magi.344: the context rules (setting jaTransferContext)
-        eq("14", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        eq("17", String.valueOf(JaCareAsrFix.contextRuleCount()));
         brokenSoundsOfCareWords();
         sameSoundByWhatWasSaidBefore();
         toldByWhatWasSaidBefore();
@@ -456,6 +456,15 @@ public class JaCareAsrFixTest {
         eq("老犬の世話をしています。", JaCareAsrFix.fixWithContext("老犬の世話をしています。", "犬を飼っています。"));
         eq("移植の手術を受けました。", JaCareAsrFix.fixWithContext("移植の手術を受けました。", "肝臓が悪くなりました。"));
         eq("また施設のお祭りに行きます。", JaCareAsrFix.fixWithContext("また施設のお祭りに行きます。", "また来ます。"));
+        // 12-29: 口腔 / 移乗 heard as forms nobody uses in care talk
+        eq("口腔ケアをします。", JaCareAsrFix.fixWithContext("こうこうケアをします。", "食後に歯磨きをします。"));
+        eq("口腔ケアをお願いします。", JaCareAsrFix.fixWithContext("高校ケアをお願いします。", "入れ歯を外しました。"));
+        eq("口腔内を見ます。", JaCareAsrFix.fixWithContext("高校内を見ます。", "うがいをしました。"));
+        eq("移乗をします。", JaCareAsrFix.fixWithContext("委譲をします。", "車椅子のブレーキをかけます。"));
+        eq("高校の友達に会いました。", JaCareAsrFix.fixWithContext("高校の友達に会いました。", "歯医者の帰りです。"));
+        eq("高校野球を見ます。", JaCareAsrFix.fixWithContext("高校野球を見ます。", "食後に歯磨きをしました。"));
+        eq("こうこうと明かりがついています。", JaCareAsrFix.fixWithContext("こうこうと明かりがついています。", "入れ歯を洗いました。"));
+        eq("権限を委譲します。", JaCareAsrFix.fixWithContext("権限を委譲します。", "会議がありました。"));
     }
 
     /** 12-28 (magi.581 log): 1てん9億円 is 1.9億円; a count (2てん3回) stays */
