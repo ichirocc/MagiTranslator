@@ -303,6 +303,17 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
+        <!-- setting talkStage: over the list, which goes on under it (TalkStage) -->
+        <ViewStub
+            android:id="@+id/talkStageStub"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout="@layout/component_talk_stage"
+            app:layout_constraintBottom_toTopOf="@+id/dockDivider"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
         <View
             android:id="@+id/dockDivider"
             android:layout_width="0dp"

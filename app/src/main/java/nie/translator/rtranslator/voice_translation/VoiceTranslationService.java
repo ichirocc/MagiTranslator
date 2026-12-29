@@ -345,6 +345,7 @@ public abstract class VoiceTranslationService extends GeneralService {
 
     protected void addOrUpdateMessage(GuiMessage message) {
         nie.translator.rtranslator.tools.ScreenOffKeeper.rowsChanged();
+        nie.translator.rtranslator.tools.TalkHistory.rowsChanged();
         if(message.getMessageID() != -1) {
             for (int i = 0; i < messages.size(); i++) {
                 if (messages.get(i).getMessageID() == message.getMessageID()) {
@@ -693,6 +694,7 @@ public abstract class VoiceTranslationService extends GeneralService {
             if (messages.get(i).getMessageID() == messageID) messages.remove(i);
         }
         nie.translator.rtranslator.tools.ScreenOffKeeper.rowsChanged();
+        nie.translator.rtranslator.tools.TalkHistory.rowsChanged();
         Bundle bundle = new Bundle();
         bundle.putInt("callback", ON_MESSAGE_REMOVED);
         bundle.putLong("messageID", messageID);

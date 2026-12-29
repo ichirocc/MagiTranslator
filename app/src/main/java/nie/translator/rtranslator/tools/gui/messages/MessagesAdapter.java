@@ -128,7 +128,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             };
             messageHolder.onLongPress = callback == null ? null : callback::onRowLongPress;
             messageHolder.onReviewAgain = callback == null ? null : callback::onReviewAgain;
-            messageHolder.reviewTry = reviewTries.getOrDefault(message.getMessageID(), ReviewBox.Try.NONE);
+            messageHolder.reviewTry = getReviewTry(message.getMessageID());
             messageHolder.bind(message, playingMessageID, playListener, historyFontScale);
         }
     }
@@ -196,6 +196,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         int index = getMessageIndex(messageID);
         if (index >= 0) notifyItemChanged(index);
     }
+
+    public ReviewBox.Try getReviewTry(long messageID) { return reviewTries.getOrDefault(messageID, ReviewBox.Try.NONE); }
 
     /** another wording of a finished row, chosen by the user: shown, read aloud and opened in full screen from now on */
     public void replaceText(long messageID, String shown, String chosen) {
@@ -706,7 +708,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
     }
 
-    private static void startFullScreenTextActivity(Context context, String text, CustomLocale language) {
+    public static void startFullScreenTextActivity(Context context, String text, CustomLocale language) {
         Intent intent = new Intent(context, FullScreenTextActivity.class);
         intent.putExtra(FullScreenTextActivity.EXTRA_TEXT, text);
         intent.putExtra(FullScreenTextActivity.EXTRA_LANGUAGE, language);
