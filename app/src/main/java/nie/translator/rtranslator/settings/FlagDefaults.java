@@ -36,7 +36,7 @@ public final class FlagDefaults {
             "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
             "parakeetValidLength", "capPartJoin", "capWholeNow", "speakerSplit", "speakerColors", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
-            "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
+            "numberRepair", "jaBelowZero", "safetyCheck", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
             "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "cpuThreadBudget", "coordinator",
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",

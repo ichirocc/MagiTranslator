@@ -207,6 +207,12 @@
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
         <androidx.preference.SwitchPreference
+            android:key="safetyCheck"
+            android:defaultValue="false"
+            android:title="@string/preference_title_safety_check"
+            android:summary="@string/preference_description_safety_check"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="numberRepair"
             android:defaultValue="false"
             android:title="@string/preference_title_number_repair"
