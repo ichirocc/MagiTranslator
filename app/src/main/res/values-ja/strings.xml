@@ -442,6 +442,8 @@
     <string name="power_save_label">省電力モード</string>
     <string name="power_save_hint">省電力モードがオンです。Gemini の音声認識は使われず、Whisper で認識します。タップすると省電力の設定を開きます。</string>
     <string name="preference_title_mic_beamform">2つのマイクで声をねらう</string>
+    <string name="trial_not_working_beside">いまは働いていません（「%1$s」がオンのため）</string>
+    <string name="trial_not_working_without">いまは働いていません（「%1$s」がオフのため）</string>
     <string name="preference_title_rust_mic">マイクを Rust で読む（試し）</string>
     <string name="preference_description_rust_mic">次の録音から、マイクを Android の AudioRecord ではなく Rust の AAudio で読みます。音の処理を Rust に移す最初の段です。音と区切り方は変わりません。「2 つのマイク」「テレビだけの音を訳さない」と一緒には使いません</string>
     <string name="preference_title_plamo_read_ahead">会話を小刻みに先読みする（試し）</string>

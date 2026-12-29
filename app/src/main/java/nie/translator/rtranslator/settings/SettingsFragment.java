@@ -682,6 +682,26 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
     }
 
+    /** the summaries of the rows as the file has them, while a line of {@link #showNotWorking} stands before them */
+    private final java.util.Map<String, CharSequence> summaries = new java.util.HashMap<>();
+
+    /** under a trial that is on and does nothing: which other switch is the reason (TrialOverlap) */
+    private void showNotWorking() {
+        final android.content.SharedPreferences sp = getPreferenceManager().getSharedPreferences();
+        if (sp == null) return;
+        final java.util.function.Predicate<String> on = k -> sp.getBoolean(k, false);
+        for (String key : TrialOverlap.keys()) {
+            Preference row = rowOf(key);
+            if (row == null) continue;
+            if (!summaries.containsKey(key)) summaries.put(key, row.getSummary());
+            CharSequence own = summaries.get(key);
+            String by = TrialOverlap.blockedBy(key, on);
+            Preference other = by == null ? null : rowOf(by);
+            row.setSummary(other == null ? own : getString(TrialOverlap.blockedByOn(key, on)
+                    ? R.string.trial_not_working_beside : R.string.trial_not_working_without, other.getTitle()) + "\n" + own);
+        }
+    }
+
     /** the row of a key on the screen shown, or null (the row is on another screen or was removed) */
     @Nullable
     private Preference rowOf(String key) {
@@ -691,11 +711,12 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //a field for the same reason as languageListener; listens to the settings' own store, so the rows' own
     //change listeners are left alone
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener dependencyListener = (sp, key) -> {
+        if (TrialOverlap.about(key)) showNotWorking();
         for (String[] line : DEPENDENCIES) for (int i = 1; i < line.length; i++) if (line[i].equals(key)) { applyDependencies(); return; }
     };
 
     /** whether the user's own language or one of the conversation or text-translation languages is Vietnamese (codes as Global stores them) */
-    static boolean vietnameseChosen(android.content.SharedPreferences languages) {
+    public static boolean vietnameseChosen(android.content.SharedPreferences languages) {
         for (String k : LANGUAGE_KEYS) {
             String code = languages.getString(k, null);
             if (code != null && code.toLowerCase(java.util.Locale.ROOT).startsWith("vi")) return true;
@@ -734,6 +755,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
         showPersonalModelRow();
         applyDependencies();
+        showNotWorking();
         android.content.SharedPreferences store = getPreferenceManager().getSharedPreferences();
         if (store != null) store.registerOnSharedPreferenceChangeListener(dependencyListener);
     }

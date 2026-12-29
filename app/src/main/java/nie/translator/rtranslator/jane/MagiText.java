@@ -19,7 +19,8 @@ public final class MagiText {
     /** since the app started: rules asked of the Rust, those it had no output for, those compared, and the differences */
     private static final java.util.concurrent.atomic.AtomicLong ASKED = new java.util.concurrent.atomic.AtomicLong(),
             NONE = new java.util.concurrent.atomic.AtomicLong(), COMPARED = new java.util.concurrent.atomic.AtomicLong(),
-            DIFFERENT = new java.util.concurrent.atomic.AtomicLong();
+            DIFFERENT = new java.util.concurrent.atomic.AtomicLong(), SENTENCES = new java.util.concurrent.atomic.AtomicLong();
+    private static long comparedBefore = 0;
 
     /** kept over restarts for one version of the app (keepIn): the comparisons, the differences, and the differences of each kind */
     private static final java.util.concurrent.atomic.AtomicLong ALL_COMPARED = new java.util.concurrent.atomic.AtomicLong(),
@@ -142,8 +143,17 @@ public final class MagiText {
         int m = mode;
         if (m == OFF) return null;
         return "used=" + (m == COMPARE ? "java" : "rust") + " asked=" + ASKED + " no_output=" + NONE
-                + (m == ON ? " not compared" : " compared=" + COMPARED + " different=" + DIFFERENT);
+                + (m == ON ? " not compared" : " compared=" + COMPARED + " different=" + DIFFERENT + " sentences=" + SENTENCES);
     }
+
+    /** a translation ended: counted when rules were compared since the last one (#338 asks for 1,000 sentences without a
+     *  difference; compared= counts the rules, many to a sentence) */
+    public static synchronized void sentenceDone() {
+        long c = COMPARED.get();
+        if (c != comparedBefore) SENTENCES.incrementAndGet();
+        comparedBefore = c;
+    }
+    static long sentences() { return SENTENCES.get(); }
 
     /** whether the Rust's output {@code r} is the one to use */
     static boolean usesRust(int m, Object r) { return r != null && (m == ON || m == ON_COMPARE); }
