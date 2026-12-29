@@ -2,9 +2,9 @@
 
 [日本語](Privacy_Policy_MagiTranslator_ja.md)
 
-> This describes what the source code (`ichirocc/MagiTranslator`) does as of 2026-12-28. The Japanese version is the original; if the two differ, the Japanese version applies.
+> This describes what the source code (`ichirocc/MagiTranslator`) does as of 2026-12-29. The Japanese version is the original; if the two differ, the Japanese version applies.
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## 1. About this policy
 
@@ -32,6 +32,7 @@ The App handles the following information only on the user's device. Speech reco
 | Sound from the microphone | Speech recognition | Not saved while the screen is on. Only while the screen is off, sound waiting to be recognized is saved for a short time, encrypted (see "While the screen is off" below). Otherwise see "Only when turned on in the settings" below |
 | Recognized text and translations | Shown on the screen, and used as context for the next translation | Conversation screen: by default only in memory, while the App is in use. Only while the screen is off, also saved for a short time, encrypted (see "While the screen is off" below) |
 | Sentences translated on the text screen, and their translations | Showing the history | The newest 30 are saved on the device (in the App's data). They can be deleted on the history screen, one by one or all at once |
+| Text and translations of conversations, and translations of photos (only with the trial setting "New conversation screen" on) | Showing the history | Saved on the device, encrypted (in the App's data). Not deleted by itself, also not when the setting is turned off. It can be deleted as a whole on the history screen |
 | Photos taken for camera translation, and copies of images that were chosen, pasted or sent from another app (the original images are left as they are) | Reading the Japanese text of the photo (ML Kit, on the device) | Kept for a short time in the App's cache and deleted after reading. If the App is left before the reading ends, they are deleted when the text screen is opened next or when the next photo is taken |
 | Settings, user dictionaries (terms, phrases, words to prefer in speech recognition), name hints | Running the App | Saved on the device (in the App's data) |
 | The App's activity record (log) and the record of the last crash | Looking into problems | Saved on the device. By default it contains no text of conversations |
@@ -80,13 +81,14 @@ The log (and the text of conversations, if that setting is on) is handed to an a
 | Permission | Used for |
 |---|---|
 | Microphone | Speech recognition |
+| Camera | Taking a photo for camera translation |
 | Notifications | Showing that a download or the voice mode is running |
 | Internet | Downloading models, loading dictionaries and similar files, checking for and downloading a newer version |
 | Installing apps | Installing a newer version of the App itself (never another app) |
 
 To offer corrections of misread characters, a copy of the photo may be held in the App's memory for a short time (it is not left in a file and is not sent outside the device). The corrections are looked for by Gemini Nano on the device.
 
-Photos are taken with the device's camera app, so the App does not use the camera permission. The App receives only the saved images that the user chooses, pastes or sends from another app, and does not use the photo permission.
+The camera permission is used only to take a photo for camera translation (Android also asks for it when the device's camera app takes the photo). With the setting "Advice while taking a photo" on, what the App's own camera screen shows is looked at on the device only, to say when it is tilted and the like; those images are not kept. The App receives only the saved images that the user chooses, pastes or sends from another app, and does not use the photo permission.
 The App does not use the Bluetooth and location permissions.
 
 ## 7. Changes to this policy

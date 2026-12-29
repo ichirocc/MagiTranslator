@@ -265,6 +265,19 @@
                 android:paddingEnd="16dp"
                 android:visibility="gone" />
 
+            <!-- the record table of the photo as cards (setting recordCards), seen only when the table is certain -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/photoCardsButton"
+                style="@style/Widget.RTranslator.LangChip.Neutral"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="18dp"
+                android:layout_marginBottom="8dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/photo_cards_show"
+                android:visibility="gone" />
+
             <!-- the translation drawn back onto the photo (setting photoOverlay), seen only when a line of it goes there -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/photoOverlayButton"

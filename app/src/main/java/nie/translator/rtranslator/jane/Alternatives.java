@@ -85,6 +85,28 @@ public final class Alternatives {
         return out;
     }
 
+    /** the tries of {@link #again}, and how freely they are drawn */
+    static final int AGAIN = 3;
+    static final float AGAIN_TEMPERATURE = 0.4f;
+
+    /**
+     * A translation marked to be checked, made once more on request ("訳し直す"): the first one drawn in which the checks find
+     * nothing; "" when there is none. Not {@link #find}: there the shown translation is the measure, here it is the mistake.
+     */
+    public static String again(Model model, String src, String tgt, String text, String read, List<Glossary.Term> terms, String shown,
+                               java.util.function.BooleanSupplier stop) throws Exception {
+        if (read == null || read.trim().isEmpty()) return "";
+        boolean toJa = "ja".equals(tgt);
+        String prompt = PlamoPrompt.build(src, tgt, read, null, terms, toJa);
+        int max = PlamoTranslator.maxTokens(read, toJa, false);
+        for (int i = 1; i <= AGAIN && !stopped(stop); i++) {
+            String t = finish(model.complete(prompt, max, AGAIN_TEMPERATURE, i), tgt, read);
+            if (t.isEmpty() || shown != null && key(t).equals(key(shown)) || !numbersKept(read, t, src, tgt) || ReviewReason.of(src, tgt, text, t) != null) continue;
+            if (toJa || agrees(back(model, tgt, t), Collections.singletonList(read))) return t;
+        }
+        return "";
+    }
+
     /** longer texts would take minutes, and one wording for all of their sentences is not what is wanted */
     static final int MAX_TEXT = 120;
 

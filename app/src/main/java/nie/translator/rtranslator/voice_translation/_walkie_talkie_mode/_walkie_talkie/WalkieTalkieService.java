@@ -1246,6 +1246,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             keeping = true;
             nie.translator.rtranslator.tools.ScreenOffKeeper.Saved saved = nie.translator.rtranslator.tools.ScreenOffKeeper.takeSaved(this);
             nie.translator.rtranslator.tools.ScreenOffKeeper.begin(this, this::rowsToKeep);
+            nie.translator.rtranslator.tools.TalkHistory.begin(this, this::rowsToKeep);
             if (saved != null) goOn(saved);
         }
         return startType;
@@ -1316,7 +1317,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
     @Override
     public void onDestroy() {
         Log.i("walkieTalkie", "WalkieTalkie service destroyed");
-        if (keeping) nie.translator.rtranslator.tools.ScreenOffKeeper.end(this);   //the user ended the conversation
+        if (keeping) {   //the user ended the conversation
+            nie.translator.rtranslator.tools.ScreenOffKeeper.end(this);
+            nie.translator.rtranslator.tools.TalkHistory.end();
+        }
         //disconnect speechRecognizerCallback. The recognizer can already be gone (released when the model
         //settings changed, or never loaded): leaving the screen then crashed here (NullPointerException, 2026-11-30)
         //magi.414: the listening row is taken away while the screen can still be told (the handler is emptied below)

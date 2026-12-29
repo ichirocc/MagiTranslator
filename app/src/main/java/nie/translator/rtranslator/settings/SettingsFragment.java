@@ -452,6 +452,13 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         });
         Preference tpuBench = findPreference("tpuBench");   //12-29: hearing, translation, speakers and pictures, reading pages on the Tensor G5 TPU
         if (tpuBench != null) tpuBench.setOnPreferenceClickListener(preference -> { TpuSmallBench.choose(this); return true; });
+        Preference plamoTpu = findPreference(nie.translator.rtranslator.plamo.TpuRoute.KEY);
+        if (plamoTpu != null) plamoTpu.setOnPreferenceChangeListener((preference, value) -> {
+            if (Boolean.TRUE.equals(value) && !nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.checked(requireContext()))
+                android.widget.Toast.makeText(requireContext(), R.string.plamo_tpu_no_file, android.widget.Toast.LENGTH_LONG).show();
+            if (Boolean.FALSE.equals(value)) new Thread(nie.translator.rtranslator.plamo.tpu.PlamoTpuReader::closeAll, "plamoTpuClose").start();
+            return true;
+        });
         Preference openLicenses = findPreference("openLicenses");
         if (openLicenses != null) openLicenses.setSummary(getString(R.string.settings_licenses_summary, nie.translator.rtranslator.BuildConfig.VERSION_NAME));   //magi.502
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });
@@ -622,6 +629,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     if (which == 0) checkForUpdate();
                     else if (which == 1) askAutoUpdate();
                     else if (which - 2 < files.length) showLicense(names[which], files[which - 2]);
+                    else if (hasLicense(PLAMO_LICENSE)) showLicense(names[which], PLAMO_LICENSE);   //in the APK together with the personal model
                     else try {
                         startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(nie.translator.rtranslator.plamo.PlamoModels.LICENSE_URL)));
                     } catch (android.content.ActivityNotFoundException e) {
@@ -639,6 +647,12 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 .setPositiveButton(R.string.app_update_turn_on, (dialog, which) -> nie.translator.rtranslator.tools.AppUpdater.set(c, true))
                 .setNegativeButton(R.string.app_update_turn_off, (dialog, which) -> nie.translator.rtranslator.tools.AppUpdater.set(c, false))
                 .show();
+    }
+
+    private static final String PLAMO_LICENSE = "PLaMo-Community-License-ja.txt";
+
+    private boolean hasLicense(String file) {
+        try (java.io.InputStream in = activity.getAssets().open("licenses/" + file)) { return true; } catch (java.io.IOException e) { return false; }
     }
 
     private void showLicense(CharSequence name, String file) {
@@ -730,7 +744,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //{dependent, parent, another parent}, parents first; all rows of a line are in the same file
     //12-25: the parents of the other lines (parakeetFirstDual, parakeetSoundTerms, parakeetNe, vietAsr) are always on now
     static final String[][] DEPENDENCIES = {{"instantRowText", "instantRow"}, {"endAtSentence", "speculateAsr"}, {"myWordsSound", "userGlossary"},
-            {"speakerColor3", "speakerColors"}, {"speakerColor4", "speakerColors"}, {"speakerTpu", "speakerSplit"}};
+            {"speakerColor3", "speakerColors"}, {"speakerColor4", "speakerColors"}, {"speakerTpu", "speakerSplit"}, {"photoAutoShutter", "photoGuide"}};
 
     /** a dependent row is usable only while its parent switches are on and usable (as androidx's dependency does for one) */
     private void applyDependencies() {
@@ -904,9 +918,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                         //the key of the encrypted personal model: kept in private files (no backup), never logged or shown
                         personal = true;
                         nie.translator.rtranslator.plamo.PersonalModelCrypto.storeKey(in, a.getFilesDir());
-                        message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir()));
+                        final String bundled = bundledPersonalModel(a);
+                        message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir(), bundled, () -> a.getAssets().open("personal/" + bundled)));
                     } else if (nie.translator.rtranslator.plamo.PersonalModelCrypto.isEncryptedName(name)) {
-                        //the encrypted personal model (never in the repository or the app): stored, decrypted once the key is here
+                        //the user's own encrypted personal model (used before the one in the app): stored, decrypted once the key is here
                         personal = true;
                         nie.translator.rtranslator.plamo.PersonalModelCrypto.storeEncrypted(in, name, a.getFilesDir());
                         message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir()));
@@ -1005,6 +1020,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 });
             }
         }.start();
+    }
+
+    /** The encrypted personal model in the APK (assets/personal/, put there by copyPersonalModel), or null. */
+    private static String bundledPersonalModel(SettingsActivity a) {
+        try {
+            String[] files = a.getAssets().list("personal");
+            if (files != null) for (String f : files) if (nie.translator.rtranslator.plamo.PersonalModelCrypto.isEncryptedName(f)) return f;
+        } catch (java.io.IOException e) { /* none */ }
+        return null;
     }
 
     /** The row that goes back to the previous personal model: there only while a previous one is kept. */

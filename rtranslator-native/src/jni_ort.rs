@@ -480,6 +480,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeTrim
     crate::MEMORY.trim();
 }
 
+/// The allocator is asked to give freed memory back now (setting modelSwap, some seconds after the speech models left).
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_ModelMemory_nativePurge(_: JNIEnv, _: JClass) -> jni::sys::jboolean {
+    crate::keep_alloc::purge() as jni::sys::jboolean
+}
+
 /// The configuration in effect, for the log: threads, cores in use, cap, share mode.
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeDescribe<'l>(env: JNIEnv<'l>, _: JClass<'l>) -> jni::sys::jstring {

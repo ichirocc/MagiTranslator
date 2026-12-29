@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the head of a red box (tools.gui.ReviewBox.title), as in component_message_row -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/review_box_head"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/review_strip"
+    android:drawableStart="@drawable/review_triangle"
+    android:drawablePadding="6dp"
+    android:gravity="center_vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="6dp"
+    android:textColor="?attr/colorError"
+    android:textSize="15sp"
+    android:textStyle="bold"
+    android:visibility="gone" />
