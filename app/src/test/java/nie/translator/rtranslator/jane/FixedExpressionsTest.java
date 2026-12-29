@@ -2775,6 +2775,8 @@ public class FixedExpressionsTest {
         eq(SourceWords.ne("अहिले उहाँको बेडको बार तल नझार्नुहोस्।"), "अहिलेलाई उहाँको बेडको बार तल नझार्नुहोस्।", "not now: do not lower");
         eq(SourceWords.ne("अहिले नुहाउनुहोस्।"), "अहिले नुहाउनुहोस्।", "bathe now: no negation");
         eq(SourceWords.ne("हजुरआमाको पानी नदिनुहोस्।"), "हजुरआमालाई पानी नदिनुहोस्।", "do not give grandmother water");
+        eq(JaRequests.forNepali("4時前に食べてしまうのがとてもいいです。"), "4時前に食べてしまうのがとてもいいです。", "とても is no 〜ても: a recommendation, not a permission");
+        eq(JaRequests.forNepali("座ってもいいです。"), "座ってもかまいません。", "a permission stays");
         eq(SourceWords.ne("अहिले बिरामीको खाना नदिनुहोस्।"), "अहिलेलाई बिरामीलाई खाना नदिनुहोस्।", "not now: do not give the patient food");
         eq(SourceWords.ne("बिरामीको औषधि अरूलाई नदिनुहोस्।"), "बिरामीको औषधि अरूलाई नदिनुहोस्।", "the patient's medicine to others");
         eq(SourceWords.ne("बिरामीको पानी दिनुहोस्।"), "बिरामीको पानी दिनुहोस्।", "give: not touched");
