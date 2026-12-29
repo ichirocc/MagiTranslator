@@ -495,6 +495,9 @@
     <string name="preference_description_plamo_one_example">PLaMo に付ける似た例文を3つから1つに減らします（訳の質はほぼ同じで、入力が短くなり速く出ます）</string>
     <string name="preference_title_parakeet_valid_length">Parakeet に本当の長さを渡す（試）</string>
     <string name="preference_description_parakeet_valid_length">区切りの後ろに足した無音を、Parakeet の音の正規化に入れません</string>
+    <string name="preference_title_asr_doubt">日本語の聞き違いらしい文に印を付ける（試）</string>
+    <string name="preference_description_asr_doubt">まわりの声が大きいときなど、聞き違えたらしい文の下に知らせを出します。文も訳も変えません。正しい文にも、およそ50文に1つは付きます</string>
+    <string name="heard_needs_review">⚠ 聞き違いかもしれません。もう一度聞いてください</string>
     <string name="preference_title_ctc_one_char_tail">CTC 確認で語尾1文字も足す（試）</string>
     <string name="preference_description_ctc_one_char_tail">文末の よ・ね・た・す・か・な・の を CTC だけが聞き取ったとき、その1文字を足します</string>
     <string name="preference_title_cap_part_join">長さの上限で切れた文をつなぐ（試）</string>

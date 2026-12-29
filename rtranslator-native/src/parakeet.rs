@@ -64,6 +64,9 @@ pub struct Output {
     pub fix_ms: f64,
     /// above 0: the part sounds Vietnamese (sound_language.rs); None: no weights for this model
     pub vietnamese: Option<f32>,
+    /// how sure the CTC head was of its own best path: its log probability over the whole part for each piece the
+    /// transducer wrote (silence adds nothing to it). None: no CTC head, its output not needed, or nothing written
+    pub ctc_sure: Option<f64>,
 }
 
 /// magi.365: the CTC head read as a second opinion on every part (setting parakeetCtcCheck, off by default). The
@@ -371,6 +374,7 @@ impl Parakeet {
             }
             fix_ms = begun.elapsed().as_secs_f64() * 1e3;
         }
+        let ctc_sure = lp.as_ref().filter(|_| tokens > 0).map(|lp| ctc_best(lp, len) / tokens as f64);
         if let (Some(h), Some(lp)) = (hw.as_deref(), lp.as_ref()) { if h.names() > 0 { (text, spotted) = self.spot(lp, len, h, text); } }
         let (ctc_text, ctc_tail, tail_at) = match lp.as_ref() {
             Some(lp) if CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed) => {
@@ -382,7 +386,7 @@ impl Parakeet {
         };
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: 0, enc_ms: 0, dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, tail_at, fixes, fix_ms, vietnamese })
+        Ok(Output { text, log_prob, feat_ms: 0, enc_ms: 0, dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, tail_at, fixes, fix_ms, vietnamese, ctc_sure })
     }
 }
 
@@ -492,6 +496,24 @@ impl Parakeet {
             }
         }
         (text, n)
+    }
+}
+
+/// the log probability of the CTC head's best path: the best value of each of the `len` frames, added up
+fn ctc_best(lp: &[f32], len: usize) -> f64 {
+    lp.chunks_exact((lp.len() / len.max(1)).max(1)).map(|r| r.iter().cloned().fold(f32::NEG_INFINITY, f32::max) as f64).sum()
+}
+
+#[cfg(test)]
+mod ctc_sure_tests {
+    #[test]
+    fn silence_adds_nothing() {
+        let said = [-0.1f32, -3.0, -4.0, -2.0, -0.5, -1.5];   // two frames of three pieces
+        assert!((super::ctc_best(&said, 2) + 0.6).abs() < 1e-6);
+        let mut with_silence = said.to_vec();
+        with_silence.extend([-20.0, -20.0, 0.0].repeat(30));
+        assert!((super::ctc_best(&with_silence, 32) + 0.6).abs() < 1e-6);
+        assert_eq!(super::ctc_best(&[], 0), 0.0);
     }
 }
 
