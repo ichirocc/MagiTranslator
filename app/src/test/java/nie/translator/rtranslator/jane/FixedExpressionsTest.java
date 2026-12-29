@@ -612,7 +612,7 @@ public class FixedExpressionsTest {
                 {"薬を塗ってくださった。", "薬を塗ってくださった。"}, {"検査を行ってくださる。", "検査を行ってくださる。"}, {"着替えを手伝ってくださる。", "着替えを手伝ってくださる。"},
                 {"大丈夫、自分でできるよ。", "大丈夫、自分でできるよ。"}, {"洗濯物を届けてくださった。", "洗濯物を届けてくださった。"}, {"エプロンを着けてくださる。", "エプロンを着けてくださる。"}, {"洗濯をしてくださる。", "ご本人が洗濯をしてくれます。"}})
             eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "record " + p[0]);
-        for (String[] p : new String[][] {{"廊下で職員を手招きで呼ばれ、水が欲しいと話される。", "廊下でご本人が職員を手招きで呼び、水が欲しいと話される。"}, {"職員を呼ばれる。", "ご本人が職員を呼びます。"},
+        for (String[] p : new String[][] {{"廊下で職員を手招きで呼ばれ、水が欲しいと話される。", "廊下でご本人が職員を手招きで呼び、水が欲しいと話されました。"}, {"職員を呼ばれる。", "ご本人が職員を呼びます。"},
                 {"田中さんは大きな声で職員を呼ばれました。", "田中さんは大きな声で職員を呼びました。"}, {"職員に呼ばれました。"}, {"名前を呼ばれました。"}, {"職員を呼ばれないでください。"},
                 {"めいご様が来て下さる。", "姪御様が来て下さる。"}, {"昨日はおいごさんと話しました。", "昨日は甥御さんと話しました。"}, {"かめいごさんです。"},
                 {"私の分は部屋に取ってあるから大丈夫。", "私の分は部屋に残してあるから大丈夫。"}, {"私の分は部屋取ってあるから大丈夫。", "私の分は部屋に残してあるから大丈夫。"}, {"部屋を取ってあります。"},
@@ -1391,6 +1391,9 @@ public class FixedExpressionsTest {
                 {"電話番号は09012345678です。"}, {"2026年です。"}, {"12,000円です。"}, {"10万5000円です。"}})
             eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "grouped amount, Nepali " + p[0]);
         eq(JaNumberPhrases.forVietnamese("30000000円かかりました。"), "30000000円かかりました。", "grouped amount, not Vietnamese");
+        // a care record in the honorific present: "will visit", "must eat" in both languages; the past is read right
+        for (String[] p : new String[][] {{"午後、長女が面会される。", "午後、長女が面会されました。"}, {"昼食は全量召し上がる。", "昼食は全量召し上がりました。"}, {"夜間は良眠される。", "夜間は良眠されました。"}, {"入浴後、水分を200ml飲まれる。", "入浴後、ご本人が水分を200ml飲まれました。"}, {"明日、長女が面会される予定です。"}, {"毎朝、新聞を読まれる。"}, {"午後から面会される。"}, {"十時に入浴される。"}, {"注意される。", "注意されました。"}, {"食べられる。"}, {"むせ込みあり。昼食は8割召し上がる。", "むせ込みあり。昼食は8割召し上がりました。"}, {"こちらは田中様がよく利用される部屋です。"}, {"見ていて癒される。"}, {"野菜ジュースを飲まれました。", "ご本人が野菜ジュースを飲まれました。"}, {"昼食後、お茶を飲まれました。", "昼食後、ご本人がお茶を飲まれました。"}, {"お茶は飲まれましたか。"}, {"田中様が新聞を読まれました。"}, {"警察に保護されました。"}})
+            for (String r : new String[] {JaNumberPhrases.apply(p[0])}) eq(r, p[p.length - 1], "record present " + p[0]);
         // ja -> vi: a symptom said without a subject keeps none ("tôi" the model guessed goes); kept when the Japanese says who
         for (String[] p : new String[][] {{"頭が少し痛いです。", "Đầu tôi hơi đau một chút.", "Đầu hơi đau một chút."}, {"胸が苦しいです。", "Tôi bị tức ngực.", "Bị tức ngực."},
                 {"最近、体重が二キロ減りました。", "Dạo gần đây cân nặng của tôi giảm được 2 kg.", "Dạo gần đây cân nặng giảm được 2 kg."},
@@ -2786,6 +2789,14 @@ public class FixedExpressionsTest {
         eq(SourceWords.ne("अहिले उहाँको बेडको बार तल नझार्नुहोस्।"), "अहिलेलाई उहाँको बेडको बार तल नझार्नुहोस्।", "not now: do not lower");
         eq(SourceWords.ne("अहिले नुहाउनुहोस्।"), "अहिले नुहाउनुहोस्।", "bathe now: no negation");
         eq(SourceWords.ne("हजुरआमाको पानी नदिनुहोस्।"), "हजुरआमालाई पानी नदिनुहोस्।", "do not give grandmother water");
+        eq(SourceWords.ne("उहाँको हार्ड रेट धेरै छ।"), "उहाँको हार्ट रेट धेरै छ।", "heart rate misheard");
+        eq(SourceWords.ne("हार्ड अट्याक भयो।"), "हार्ट अट्याक भयो।", "heart attack misheard");
+        eq(SourceWords.ne("हार्ड कपी दिनुहोस्।"), "हार्ड कपी दिनुहोस्।", "hard copy stays");
+        eq(SourceWords.ne("सूची अत्यावधिक गर्नुहोस्।"), "सूची अद्यावधिक गर्नुहोस्।", "updated misheard");
+        eq(JaRequests.forNepali("麦茶を2口飲まれる。"), "麦茶を2すすり飲まれる。", "sips of a drink");
+        eq(JaRequests.forNepali("紅茶はひと口ずつ召し上がる。"), "紅茶は1すすり召し上がる。", "sips, honorific");
+        eq(JaRequests.forNepali("お茶をふた口ほど飲まれました。"), "お茶を約2すすり飲まれました。", "sips, about");
+        eq(JaRequests.forNepali("ご飯を2口食べられた。"), "ご飯を2口食べられた。", "food: mouthfuls stay");
         eq(JaRequests.forNepali("4時前に食べてしまうのがとてもいいです。"), "4時前に食べてしまうのがとてもいいです。", "とても is no 〜ても: a recommendation, not a permission");
         eq(JaRequests.forNepali("座ってもいいです。"), "座ってもかまいません。", "a permission stays");
         eq(SourceWords.ne("अहिले बिरामीको खाना नदिनुहोस्।"), "अहिलेलाई बिरामीलाई खाना नदिनुहोस्।", "not now: do not give the patient food");
