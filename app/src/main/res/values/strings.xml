@@ -586,6 +586,8 @@
     <string name="heard_needs_review">⚠ This may have been misheard. Please ask again</string>
     <string name="preference_title_ctc_one_char_tail">CTC check: one-kana endings (trial)</string>
     <string name="preference_description_ctc_one_char_tail">A sentence-final よ ね た す か な の that only the CTC head heard at the end is added</string>
+    <string name="preference_title_ctc_end_trim">CTC check: cut an ending nobody said (trial)</string>
+    <string name="preference_description_ctc_end_trim">In a doubtful text, a last clause the CTC head has no letter of is taken off</string>
     <string name="preference_title_cap_part_join">Join a sentence cut at the length cap (trial)</string>
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
     <string name="preference_title_cap_whole_now">A whole sentence at the length cap goes at once (trial)</string>

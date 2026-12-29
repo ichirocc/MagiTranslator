@@ -888,6 +888,16 @@ public class Recognizer extends NeuralNetworkApi {
                     + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
                     + " / ctc: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.ctcText.isEmpty() ? "(none)" : r.ctcText));
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
+            //setting ctcEndTrim (device magi.624): a doubtful text whose last clause the CTC head has no letter of loses that
+            //clause. Not when a CTC tail was just added: that text ends with the CTC head's own words
+            if (add == null && !r.text.isEmpty() && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)
+                    && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.END_TRIM_KEY, false)) {
+                String kept = CtcCheck.withoutUnheardEnd(r.text, r.ctcText);
+                if (!kept.equals(r.text)) {
+                    android.util.Log.i("asr_ctc", "end trimmed: " + (r.text.length() - kept.length()) + " chars only the transducer wrote");
+                    r = r.withText(kept);
+                }
+            }
             String whole = CtcCheck.whole(r.text, r.ctcText);
             if (whole != null) {
                 android.util.Log.i("asr_ctc", "the transducer wrote nothing: the CTC head's text used (" + whole.length() + " chars)");
