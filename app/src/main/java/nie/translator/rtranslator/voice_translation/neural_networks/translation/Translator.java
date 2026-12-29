@@ -604,6 +604,8 @@ public class Translator extends NeuralNetworkApi {
         return k;
     }
 
+    /** setting viBothDoubtful (trial, off): see where it is read, after PLaMo's vi->ja answer */
+    public static final String KEY_VI_BOTH_DOUBTFUL = "viBothDoubtful";
     /** magi.414 setting plamoViDraft (on by default): ja<->vi by PLaMo shows its text while it is written, as ja<->ne does */
     public static final String KEY_PLAMO_VI_DRAFT = "plamoViDraft";
 
@@ -1170,6 +1172,7 @@ public class Translator extends NeuralNetworkApi {
             jt.memory().clear();
         }
         synchronized (pendingJaNeTurns) { pendingJaNeTurns.clear(); }   //magi.214: a new conversation
+        nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.forgetRejected();
         nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
         if (pt != null) pt.clearConversation();
         viAnswer.clear();
@@ -2477,6 +2480,7 @@ public class Translator extends NeuralNetworkApi {
             }
             //magi.163, setting nanoJaVi: Japanese <-> Vietnamese by Gemini Nano before HY-MT (NanoViCheck decides)
             java.util.concurrent.Future<String> nanoViJob = null;
+            String nanoViRead = null;   //what Nano read (setting viBothDoubtful asks for its rejected answer by it)
             //desk review magi.164: a whole-sentence hit of the user's dictionaries wins, as on the HY-MT path;
             //magi.267: looked up before Nano starts (it was started on AICore and cancelled when they answered)
             final boolean jaViPair = ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()))
@@ -2518,6 +2522,7 @@ public class Translator extends NeuralNetworkApi {
                 } catch (RuntimeException e) {
                     android.util.Log.w("nano_javi", "hints left out: " + e.getClass().getSimpleName());
                 }
+                nanoViRead = nanoRead;
                 nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(nanoRead, nanoHints, inputLanguage.getCode(), outputLanguage.getCode(),
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));   //magi.165: registered names
             }
@@ -2560,6 +2565,7 @@ public class Translator extends NeuralNetworkApi {
             final boolean nanoUsed = nanoJaNe != null;
             String plamoDirect = null;
             boolean plamoViUsed = false;   //magi.300: for the engine in the log
+            boolean viDoubtNote = false;   //the result is the note of viBothDoubtful, not a translation
             //magi.378 (desk check of the A/B): PLaMo's own time, for speed_vs_nano and the A/B line. From the start of the
             //request it also held the wait for a Nano answer that did not come (ja->ne up to 6.5 s), counted as PLaMo's
             long plamoMs = -1;
@@ -2619,6 +2625,16 @@ public class Translator extends NeuralNetworkApi {
                 plamoDirect = translateJaViWithPlamo(viText, inputLanguage.getCode(), outputLanguage.getCode(), viDraft);
                 plamoMs = System.currentTimeMillis() - plamoT0;
                 plamoViUsed = plamoDirect != null;
+                //setting viBothDoubtful (trial, off): Nano's answer was rejected and PLaMo's has nothing in common with it:
+                //the recognised Vietnamese is likely broken, so a note is shown instead of a made-up sentence
+                if (plamoViUsed && "vi".equals(inputLanguage.getCode()) && nanoViRead != null
+                        && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VI_BOTH_DOUBTFUL, false)
+                        && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.bothDoubtful(
+                                nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.rejectedAnswer(nanoViRead), plamoDirect)) {
+                    Log.i("plamo_vi", "Nano rejected and PLaMo read another sentence: not shown (viBothDoubtful)");
+                    plamoDirect = global.getString(nie.translator.rtranslator.R.string.vi_both_doubtful);
+                    viDoubtNote = true;
+                }
                 if (plamoDirect == null) {
                     noteFallback(viDraftID);   //for the "timeline" line: another engine answers
                     //PLaMo's answer was not used (a sentence dropped, a number lost, empty, an error) and HY-MT translates,
@@ -2837,7 +2853,7 @@ public class Translator extends NeuralNetworkApi {
             //the tone of the Nepali / Vietnamese (है, nhé -> ね; said to a close person -> plain Japanese), whichever engine wrote it;
             //before viAnswer.asked and the bubble, so what is shown, read aloud and remembered is the same text. Setting jaTone.
             //A whole sentence of the user's word table (chosenWhole) stays as it was chosen
-            if (chosenWhole == null && finalResult != null && textToTranslate != null && "ja".equals(outputLanguage.getCode())) {
+            if (chosenWhole == null && !viDoubtNote && finalResult != null && textToTranslate != null && "ja".equals(outputLanguage.getCode())) {
                 String toned = nie.translator.rtranslator.jane.JaTone.fit(textToTranslate, inputLanguage.getCode(), finalResult);
                 if (!toned.equals(finalResult)) {
                     Log.i("ja_tone", inputLanguage.getCode() + "->ja tone carried over");
@@ -2847,7 +2863,7 @@ public class Translator extends NeuralNetworkApi {
                 finalResult = toned;
             }
             //a chosen translation of the word table is not in the result (an engine without hints, or left out): marked to be checked
-            int wordsMissing = nie.translator.rtranslator.jane.UserGlossary.missing(inputLanguage.getCode(), outputLanguage.getCode(), shownText, finalResult);
+            int wordsMissing = viDoubtNote ? 0 : nie.translator.rtranslator.jane.UserGlossary.missing(inputLanguage.getCode(), outputLanguage.getCode(), shownText, finalResult);
             if (wordsMissing > 0) {
                 Log.i("words", "chosen translations missing: " + wordsMissing);
                 nie.translator.rtranslator.jane.ReviewMarks.record(finalResult, true);
@@ -2860,11 +2876,11 @@ public class Translator extends NeuralNetworkApi {
                 finalResult = digits;
             }
             //setting safetyCheck, Japanese <-> Vietnamese, whichever engine wrote it (a photo's lines too): marked to be checked
-            if (chosenWhole == null && safetyWrong(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(), finalResult) != null) {
+            if (chosenWhole == null && !viDoubtNote && safetyWrong(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(), finalResult) != null) {
                 Log.i("translation", inputLanguage.getCode() + "->" + outputLanguage.getCode() + " safety check: marked to be checked");
                 nie.translator.rtranslator.jane.ReviewMarks.record(finalResult, true);
             }
-            if (liveTranslation && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
+            if (liveTranslation && !viDoubtNote && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
                 viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);
             android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
             //one machine-readable line per translation (key=value, lengths only, no text)
