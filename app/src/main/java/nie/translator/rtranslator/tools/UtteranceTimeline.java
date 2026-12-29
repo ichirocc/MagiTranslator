@@ -314,14 +314,17 @@ public final class UtteranceTimeline {
         e.done = true;
         if (open == e) open = null;
         e.texts = new String[0];
-        if (sink != null) sink.accept(line(e, outcome));
+        if (sink != null) sink.accept(line(e, outcome, now));
     }
 
     private static String squash(String s) {
         return s == null ? "" : s.replaceAll("[\\s、。,.!?！？「」]", "");
     }
 
-    private static String line(Entry e, String outcome) {
+    /** {@code written}: ms from the base to this line, so the log's own time minus it is when the utterance began; lines
+     *  come in the order utterances end, which is not the order they were said (a short noise ends before the
+     *  sentence being translated beside it) */
+    private static String line(Entry e, String outcome, long now) {
         long base = e.voice != NONE ? e.voice : e.end != NONE ? e.end : e.asr != NONE ? e.asr : e.changed;
         String baseName = e.voice != NONE ? "voice" : e.end != NONE ? "end" : e.asr != NONE ? "asr" : "translation";
         StringBuilder b = new StringBuilder();
@@ -331,6 +334,7 @@ public final class UtteranceTimeline {
         b.append(" draft=").append(ms(e.draft, base)).append(" final=").append(ms(e.fin, base));
         b.append(" end_to_final=").append(e.end != NONE && e.fin != NONE ? String.valueOf(e.fin - e.end) : "-");
         b.append(" withdrawn=").append(e.withdrawn ? 1 : 0).append(" outcome=").append(outcome);
+        b.append(" written=").append(Math.max(0, now - base));
         return b.toString();
     }
 
