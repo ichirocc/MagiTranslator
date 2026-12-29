@@ -2890,7 +2890,7 @@ public class Translator extends NeuralNetworkApi {
             }
             if (liveTranslation && !viDoubtNote && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
                 viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);
-            android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
+            android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms recognition cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
             //one machine-readable line per translation (key=value, lengths only, no text)
             android.util.Log.i("metrics", "translation id=" + nie.translator.rtranslator.tools.PrivacyLog.id(textToTranslate) + " pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()
                     + " ms=" + (System.currentTimeMillis() - initTime) + " in_chars=" + (textToTranslate == null ? 0 : textToTranslate.length())
