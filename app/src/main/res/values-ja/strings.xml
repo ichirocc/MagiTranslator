@@ -465,7 +465,7 @@
     <string name="preference_title_plamo_cold_no_history">会話の読み直しで待たせない（試し）</string>
     <string name="preference_description_plamo_cold_no_history">まだ読んでいない会話が多いとき（話が続いて忙しい、相手の言葉での最初の返事、本体が熱い）は、会話を全部は付けずに訳し、会話はあとの空き時間に読みます。その文の訳が 1 秒ほど早くなる見込みです。長い文でなければ、直前の 1 文は付けます。本体が熱い間は先読みを休みます。前の話を受けた文は、訳が変わることがあります</string>
     <string name="preference_title_part_voice_check">聞き取る前に声があるか確かめる（試し）</string>
-    <string name="preference_description_part_voice_check">会話モードで、声の入っていない録音（ドアや食器の音、せき）は聞き取りません。ごく短い小さな声の返事を逃すことがあります。</string>
+    <string name="preference_description_part_voice_check">声の入っていない録音（ドアや食器の音、せき）は聞き取りません。ごく短い小さな声の返事を逃すことがあります。</string>
     <string name="preference_title_viet_asr_score_floor">自信の低いベトナム語は訳さない（試し）</string>
     <string name="preference_description_viet_asr_score_floor">ベトナム語だけを聞くとき、聞き取りの点が −1.2 より低い文は訳さずに捨てます。ごく短い返事を逃すことがあります。今は点が低くても訳しています。</string>
     <string name="preference_title_vi_both_doubtful">2 つの訳が食い違うときは出さない（試し）</string>
