@@ -278,13 +278,12 @@ public class PhraseSplitTest {
                 "held: よね or a comma goes on with it");
         yes(PhraseSplit.joinHeld("午後から散歩に", "行きます。", said).equals("午後から散歩に行きます。"), "held: a sentence cut in the middle is joined as it is");
         // conversation mode: the part so far is heard ahead once per quiet, and cut when it is a whole sentence
-        yes(!PhraseSplit.hearAhead(10_200, 10_000, 5_000, 0, 0) && PhraseSplit.hearAhead(10_300, 10_000, 5_000, 0, 0), "ahead: after 300 ms of quiet");
-        yes(!PhraseSplit.hearAhead(10_400, 10_000, 5_000, 10_200, 0) && PhraseSplit.hearAhead(10_500, 10_000, 5_000, 10_200, 0), "ahead: the quiet counts from the last read over the room's level");
-        yes(!PhraseSplit.hearAhead(10_400, 10_000, 5_000, 0, 10_000) && PhraseSplit.hearAhead(11_400, 11_000, 5_000, 0, 10_000), "ahead: once for a quiet, again after more speech");
-        yes(!PhraseSplit.hearAhead(10_400, 0, 0, 0, 0) && !PhraseSplit.hearAhead(10_400, 4_000, 5_000, 0, 0) && !PhraseSplit.hearAhead(12_000, 10_000, 5_000, 0, 0),
+        yes(!PhraseSplit.hearAhead(10_200, 10_000, 5_000, 0) && PhraseSplit.hearAhead(10_300, 10_000, 5_000, 0), "ahead: after 300 ms of quiet");
+        yes(!PhraseSplit.hearAhead(10_400, 10_000, 5_000, 10_000) && PhraseSplit.hearAhead(11_400, 11_000, 5_000, 10_000), "ahead: once for a quiet, again after more speech");
+        yes(!PhraseSplit.hearAhead(10_400, 0, 0, 0) && !PhraseSplit.hearAhead(10_400, 4_000, 5_000, 0) && !PhraseSplit.hearAhead(12_000, 10_000, 5_000, 0),
                 "ahead: not without speech, not for speech before the cut, not once the usual cut is due");
-        yes(PhraseSplit.cutAtSentence(10_300, 10_300, 10_000, 10_100) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_500, 0) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_000, 10_400)
-                && !PhraseSplit.cutAtSentence(0, 0, 0, 0) && !PhraseSplit.cutAtSentence(10_300, 9_000, 10_000, 0), "ahead: cut at a whole sentence only while it stayed quiet");
+        yes(PhraseSplit.cutAtSentence(10_300, 10_300, 10_000) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_500)
+                && !PhraseSplit.cutAtSentence(0, 0, 0) && !PhraseSplit.cutAtSentence(10_300, 9_000, 10_000), "ahead: cut at a whole sentence only while nobody spoke since");
         java.util.function.Predicate<String> ended = last -> last.endsWith("でした");
         yes(PhraseSplit.capHold("今年は黒字です。昨年は赤字でした。", false, ended) == null && PhraseSplit.capHold("昨年は赤字でした。", false, ended) == null,
                 "cap: a last sentence said to its end is not held");

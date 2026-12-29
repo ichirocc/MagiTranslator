@@ -194,8 +194,6 @@ public class Recorder {
     private volatile long sentenceSaid = 0;
     /** conversation mode: the token of the part heard ahead (speechToken) */
     private volatile long aheadToken = 0;
-    /** manual mode: the last read over the room's level (PhraseSplit.TAIL_LOUD_RATIO); audio thread */
-    private long manualLastLoudMillis = 0;
     /**
      * The timestamp when the current voice is started.
      */
@@ -858,7 +856,7 @@ public class Recorder {
                                 executeEnd();
                             } else if (isManualMode && phraseSplitting && keepListening && endAtSentence
                                     && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)
-                                    && PhraseSplit.cutAtSentence(aheadToken, sentenceSaid, manualLastSpeechMillis, manualLastLoudMillis)) {
+                                    && PhraseSplit.cutAtSentence(aheadToken, sentenceSaid, manualLastSpeechMillis)) {
                                 // conversation mode: the part heard ahead is a whole sentence and nobody spoke since
                                 executePhrase(now, false, "sentence");
                             } else if (isManualMode && phraseSplitting && keepListening && manualLastSpeechMillis != 0
@@ -903,12 +901,12 @@ public class Recorder {
                                 mCallback.onSpeculate(copyVoice(startVoiceIndex, tailIndex), speculatedVoice);
                             }
                         }
-                        if (isManualMode && aheadToken != 0 && (manualLastSpeechMillis > aheadToken || manualLastLoudMillis > aheadToken)) {
-                            aheadToken = 0;   // somebody spoke after it, or the end of a word came late: not the part any more
+                        if (isManualMode && aheadToken != 0 && manualLastSpeechMillis > aheadToken) {
+                            aheadToken = 0;   // somebody spoke after it: not the part any more
                         }
                         if (isManualMode && phraseSplitting && keepListening && endAtSentence && isRecording
-                                && PhraseSplit.hearAhead(now, manualLastSpeechMillis, phraseCutMillis, manualLastLoudMillis, speculatedVoice)) {
-                            speculatedVoice = Math.max(manualLastSpeechMillis, manualLastLoudMillis);
+                                && PhraseSplit.hearAhead(now, manualLastSpeechMillis, phraseCutMillis, speculatedVoice)) {
+                            speculatedVoice = manualLastSpeechMillis;
                             aheadToken = now;
                             mCallback.onSpeculate(PhraseSplit.trimLead(copyVoice(startVoiceIndex, tailIndex), sampleRate,
                                     partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1), now);
@@ -1418,7 +1416,6 @@ public class Recorder {
             if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
             boolean near = noiseGate.isNear(level);
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
-            if (level >= PhraseSplit.TAIL_LOUD_RATIO * noiseGate.background()) manualLastLoudMillis = System.currentTimeMillis();
             //magi.292: a read the VAD hears as speech is not the room's quiet level (a speaker under the threshold next
             //to a TV raised it with their own voice: desk sim TV 450 + speaker 600, heard 4% -> 68%)
             if (micAb != null && !isSystemSpeaking) micAb.read(level, voiceHeard, near, noiseGate, true, gateDenoised);
