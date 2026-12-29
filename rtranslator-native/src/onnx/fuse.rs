@@ -465,6 +465,84 @@ fn fuse_silu(g: &mut Graph) -> bool {
     false
 }
 
+/// A one-value float constant: an initializer, or the value of a Constant node.
+fn scalar_any(g: &Graph, ix: &Index, name: &str) -> Option<f32> {
+    if let Some(v) = scalar(g, name) { return Some(v); }
+    let n = &g.nodes[*ix.prod.get(name)?];
+    if n.op_type != "Constant" || !n.domain.is_empty() { return None; }
+    match n.attrs.get("value") {
+        Some(Attr::Tensor(Tensor { data: Data::F32(v), .. })) if v.len() == 1 => Some(v[0]),
+        _ => None,
+    }
+}
+
+/// Zipformer's Swoosh activations as the exporter spells them, eleven operators each walking the whole tensor
+/// (Pixel 10 Pro XL: a third of VietASR's encoder time on tensors of 8.6 MB):
+///   t = x - c0; out = ((Max(c1, t) + Log(c3 + Exp(Neg(Abs(c2 - t))))) - x * c4) - c5
+/// become one rt.Swoosh node: the same steps per value in the same order, in one pass.
+fn fuse_swoosh(g: &mut Graph) -> bool {
+    let ix = index(g);
+    let plain = |n: &Node, op: &str, ins: usize| n.op_type == op && n.domain.is_empty() && n.inputs.len() == ins && n.outputs.len() == 1;
+    // the node making `v`, when it is an `op` whose value is read once
+    let made_by = |v: &str, op: &str, ins: usize| -> Option<usize> {
+        let i = *ix.prod.get(v)?;
+        (plain(&g.nodes[i], op, ins) && ix.uses.get(v).copied() == Some(1)).then_some(i)
+    };
+    // (constant, the other input) of a two-input node, the constant on either side
+    let with_const = |n: &Node| -> Option<(f32, String)> {
+        if let Some(c) = scalar_any(g, &ix, &n.inputs[0]) { return Some((c, n.inputs[1].clone())); }
+        scalar_any(g, &ix, &n.inputs[1]).map(|c| (c, n.inputs[0].clone()))
+    };
+    for (li, l) in g.nodes.iter().enumerate() {
+        if !plain(l, "Log", 1) { continue; }
+        let m = (|| {
+            let ai = made_by(&l.inputs[0], "Add", 2)?;
+            let (c3, e) = with_const(&g.nodes[ai])?;
+            let ei = made_by(&e, "Exp", 1)?;
+            let ni = made_by(&g.nodes[ei].inputs[0], "Neg", 1)?;
+            let bi = made_by(&g.nodes[ni].inputs[0], "Abs", 1)?;
+            let ui = made_by(&g.nodes[bi].inputs[0], "Sub", 2)?;
+            let u = &g.nodes[ui];
+            let c2 = scalar_any(g, &ix, &u.inputs[0])?;
+            // t: read by that Sub and by the Max, nothing else
+            let t = &u.inputs[1];
+            let ti = *ix.prod.get(t)?;
+            let tn = &g.nodes[ti];
+            if !plain(tn, "Sub", 2) || ix.uses.get(t).copied() != Some(2) { return None; }
+            let c0 = scalar_any(g, &ix, &tn.inputs[1])?;
+            let x = tn.inputs[0].clone();
+            let mi = g.nodes.iter().position(|n| plain(n, "Max", 2) && n.inputs.iter().any(|i| i == t))?;
+            // the constant first, as swoosh() takes the larger (the order decides between 0.0 and -0.0)
+            let c1 = scalar_any(g, &ix, &g.nodes[mi].inputs[0])?;
+            if &g.nodes[mi].inputs[1] != t || ix.uses.get(&g.nodes[mi].outputs[0]).copied() != Some(1) { return None; }
+            // y = max + log
+            let yi = sole_consumer(g, &ix, &l.outputs[0])?;
+            let y = &g.nodes[yi];
+            if !plain(y, "Add", 2) || other(y, &l.outputs[0]) != Some(g.nodes[mi].outputs[0].as_str()) { return None; }
+            // z = y - x * c4
+            let zi = sole_consumer(g, &ix, &y.outputs[0])?;
+            let z = &g.nodes[zi];
+            if !plain(z, "Sub", 2) || z.inputs[0] != y.outputs[0] { return None; }
+            let pi = made_by(&z.inputs[1], "Mul", 2)?;
+            let (c4, px) = with_const(&g.nodes[pi])?;
+            if px != x { return None; }
+            // out = z - c5
+            let oi = sole_consumer(g, &ix, &z.outputs[0])?;
+            let o = &g.nodes[oi];
+            if !plain(o, "Sub", 2) || o.inputs[0] != z.outputs[0] { return None; }
+            let c5 = scalar_any(g, &ix, &o.inputs[1])?;
+            let n = node("Swoosh", "rt", format!("{}/rt_swoosh", o.name), vec![x], o.outputs.clone(),
+                [c0, c1, c2, c3, c4, c5].iter().zip(["c0", "c1", "c2", "c3", "c4", "c5"]).map(|(c, k)| (k, Attr::Float(*c))).collect());
+            Some((vec![ti, mi, ui, bi, ni, ei, ai, li, yi, pi, zi, oi], n))
+        })();
+        if let Some((del, n)) = m {
+            replace(g, &del, n);
+            return true;
+        }
+    }
+    false
+}
+
 /// Operators whose output is a float tensor: a Mul / Add on it starts a float chain (ONNX gives both sides one type)
 const FLOAT_OUT: &[&str] = &["DynamicQuantizeMatMul", "MatMulIntegerToFloat", "QuickGelu", "LayerNormalization", "SkipLayerNormalization",
     "MatMul", "FusedMatMul", "Softmax", "Conv", "Sigmoid", "Tanh", "ElementwiseChain"];
@@ -540,6 +618,8 @@ pub fn basic(g: &mut Graph) {
     // a shared quantization whose products were all fused: nothing reads it any more
     let ix = index(g);
     g.nodes.retain(|n| !(n.op_type == "DynamicQuantizeLinear" && n.outputs.iter().all(|o| ix.uses.get(o).copied().unwrap_or(0) == 0)));
+    // before the chains: a chain would take the last two steps of a Swoosh
+    if std::env::var_os("RTRANSLATOR_NO_SWOOSH").is_none() { while fuse_swoosh(g) {} }
     if std::env::var_os("RTRANSLATOR_NO_CHAIN").is_none() { while fuse_elementwise_chain(g) {} }
 }
 
@@ -638,5 +718,60 @@ mod chain_tests {
         let (a, b) = (run(g), run(graph()));
         assert_eq!(a.shape, b.shape);
         assert!(a.as_f32().unwrap().iter().zip(b.as_f32().unwrap()).all(|(p, q)| p.to_bits() == q.to_bits()));
+    }
+}
+
+#[cfg(test)]
+mod swoosh_tests {
+    use super::super::model::{Graph, Model, Node};
+    use super::super::tensor::Tensor;
+    use std::collections::HashMap;
+
+    fn node(op: &str, ins: &[&str], outs: &[&str]) -> Node {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        Node { name: outs[0].into(), op_type: op.into(), domain: String::new(), inputs: v(ins), outputs: v(outs), attrs: HashMap::new(), const_inputs: vec![] }
+    }
+
+    /// the eleven operators of a Swoosh become one node with the same bits, also for 0.0 / -0.0 at the Max, large
+    /// values, infinities, NaN and the last values (which Log takes another way); a second reader of a value in
+    /// between keeps the operators
+    #[test]
+    fn swoosh_fused_with_the_same_values() {
+        let graph = |extra: bool| {
+            let mut nodes = vec![
+                node("Sub", &["x", "c0"], &["t"]),
+                node("Max", &["c1", "t"], &["m"]),
+                node("Sub", &["c2", "t"], &["u"]),
+                node("Abs", &["u"], &["a"]),
+                node("Neg", &["a"], &["n"]),
+                node("Exp", &["n"], &["e"]),
+                node("Add", &["c3", "e"], &["s"]),
+                node("Log", &["s"], &["l"]),
+                node("Add", &["m", "l"], &["y"]),
+                node("Mul", &["x", "c4"], &["p"]),
+                node("Sub", &["y", "p"], &["z"]),
+                node("Sub", &["z", "c5"], &["out"]),
+            ];
+            let mut outputs = vec!["out".to_string()];
+            if extra { nodes.push(node("Neg", &["y"], &["other"])); outputs.push("other".into()); }
+            let c = |v: f32| Tensor::f32(vec![], vec![v]);
+            Graph { nodes, outputs, inputs: vec!["x".into()],
+                initializers: [("c0", 4.0), ("c1", 0.0), ("c2", 0.0), ("c3", 1.0), ("c4", 0.08), ("c5", 0.035)].into_iter().map(|(k, v)| (k.to_string(), c(v))).collect() }
+        };
+        let mut g = graph(false);
+        super::basic(&mut g);
+        assert_eq!(g.nodes.iter().map(|n| n.op_type.as_str()).collect::<Vec<_>>(), ["Swoosh"]);
+        let mut kept = graph(true);
+        super::basic(&mut kept);
+        assert!(kept.nodes.iter().all(|n| n.op_type != "Swoosh"));
+        let mut seed = 5u32;
+        let mut rnd = move || { seed = seed.wrapping_mul(1103515245).wrapping_add(12345); (seed >> 9) as f32 / 4194304.0 - 1.0 };
+        let mut x: Vec<f32> = (0..3 * 7 * 11 + 3).map(|i| rnd() * [1.0, 8.0, 40.0, 300.0][i % 4]).collect();
+        x.extend([4.0, -4.0, 0.0, -0.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN, 1e-30, 3.9999998, 4.0000005, 90.0]);
+        let feeds: HashMap<String, Tensor> = [("x".to_string(), Tensor::f32(vec![x.len()], x))].into_iter().collect();
+        let run = |g: Graph| super::super::Session::new(Model { graph: g, opsets: HashMap::new() }, "t".into()).run(feeds.clone()).unwrap().remove(0);
+        let (a, b) = (run(g), run(graph(false)));
+        assert_eq!(a.shape, b.shape);
+        for (i, (p, q)) in a.as_f32().unwrap().iter().zip(b.as_f32().unwrap()).enumerate() { assert_eq!(p.to_bits(), q.to_bits(), "value {i}: {p} {q}"); }
     }
 }
