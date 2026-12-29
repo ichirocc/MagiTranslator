@@ -96,6 +96,7 @@ final class PhotoFixSearch {
             answered++;
             failed = 0;
             all.addAll(PhotoFix.candidates(photo.text, chunk, answer));
+            Log.i("photo_fix", "answer " + (i + 1) + ": " + PhotoFix.tally(photo.text, chunk, answer));
         }
         nanoAnswered = answered > 0;
         complete = answered == chunks.size() && !PhotoFix.cutShort(photo.text, chunks);

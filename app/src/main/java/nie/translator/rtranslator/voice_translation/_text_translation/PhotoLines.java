@@ -89,6 +89,7 @@ public final class PhotoLines {
     private static boolean continues(Line line, Line next, int blockRight, int blockBottom) {
         //a last column of one or two characters is not taller than wide: its shape says nothing
         if (line.vertical() != next.vertical() && !(line.vertical() && next.text.length() <= 2)) return false;
+        if (!line.vertical() && !next.vertical() && next.top + next.bottom < 2 * line.top) return false;   //above it: the heading of the column
         char last = line.text.charAt(line.text.length() - 1), first = next.text.charAt(0);
         if (SENTENCE_END.indexOf(last) >= 0 || Character.isDigit(last) || startsItem(next.text)) return false;
         for (String end : FINISHED) if (line.text.endsWith(end)) return false;

@@ -33,6 +33,8 @@ public class PlamoTest {
     static final class Fake implements TextCompletion {
         final List<String> outputs = new ArrayList<>(), prompts = new ArrayList<>();
         final List<Integer> slots = new ArrayList<>();
+        int unread = -1;   //what the cache lacks of the conversation, as the engine would say
+        @Override public int unread(int slot, String prefix) { return unread; }
         Fake(String... out) { outputs.addAll(Arrays.asList(out)); }
         @Override public String complete(String prompt, int maxTokens, String... stops) { return complete(-1, prompt, maxTokens, stops); }
         @Override public String complete(int slot, String prompt, int maxTokens, String... stops) {
@@ -252,13 +254,53 @@ public class PlamoTest {
         }
         warm.outputs.add("ठण्डा।");
         tw.translate("短い文です。", "ja", "ne");
-        check(!warm.prompts.get(warm.prompts.size() - 1).contains("混んだ文8"), "after busy sentences the next one leaves the conversation out");
+        String coldPrompt = warm.prompts.get(warm.prompts.size() - 1);
+        check(!coldPrompt.contains("混んだ文7") && coldPrompt.contains("混んだ文8"), "after busy sentences the next one leaves the conversation out but the turn before it");
         int nc = warm.prompts.size();
         tw.warmUp();
         check(warm.prompts.size() > nc && tw.warmSkips() == null, "and it is read ahead again");
         warm.outputs.add("न्यानो।");
         tw.translate("次の文です。", "ja", "ne");
         check(warm.prompts.get(warm.prompts.size() - 1).contains("短い文です。"), "the one after uses the conversation");
+        check(tw.historyUnread == -1 && !tw.restsWhenHot(), "an engine that cannot say what its cache holds: never rested, nothing to log");
+        // the engine says how much of the conversation is not read yet: over the limit it is left out whatever the reason
+        // (no idle time, the conversation cut, a hot phone), at the limit it is used
+        warm.unread = PlamoTranslator.UNREAD_MAX;
+        warm.outputs.add("अलि।");
+        tw.translate("少しだけ残っている文です。", "ja", "ne");
+        check(warm.prompts.get(warm.prompts.size() - 1).contains("短い文です。") && tw.historyUnread == -1, "a turn or two not read yet: the conversation is used");
+        check(tw.restsWhenHot(), "its reading ahead may rest on a hot phone");
+        warm.unread = PlamoTranslator.UNREAD_MAX + 1;
+        warm.outputs.add("धेरै।");
+        tw.translate("たくさん残っているときの文です。", "ja", "ne");
+        String p65 = warm.prompts.get(warm.prompts.size() - 1);
+        check(p65.contains("少しだけ残っている") && !p65.contains("短い文です。") && warm.slots.get(warm.slots.size() - 1) == PlamoTranslator.SLOT_RETRY && tw.historyUnread == PlamoTranslator.UNREAD_MAX + 1,
+                "more not read yet: translated with the turn before it only, the conversation's slot kept, the count for the log");
+        warm.outputs.add("लामो।");
+        tw.translate("とても長い文なので、前の文は付けません。車椅子のブレーキをかけてから、ゆっくり立ち上がるのを手伝ってください。", "ja", "ne");
+        check(!warm.prompts.get(warm.prompts.size() - 1).contains("たくさん残っているとき"), "a long one goes without any turn");
+        tw.setColdNoHistory(false);
+        warm.outputs.add("पहिलेजस्तै।");
+        tw.translate("設定を切ったときの文です。", "ja", "ne");
+        check(warm.prompts.get(warm.prompts.size() - 1).contains("少しだけ残っている") && !tw.restsWhenHot(), "switched off: the conversation is read however much is missing, as before");
+        // a direction nobody speaks any more is not read ahead (it was, after every sentence of the other one)
+        warm.unread = 0;
+        for (boolean on : new boolean[]{false, true}) {
+            tw.clearConversation();
+            tw.setColdNoHistory(on);
+            warm.outputs.add("はい。");
+            tw.translate("हजुर, ठिक छ है।", "ne", "ja");
+            int[] neReads = new int[6];
+            for (int i = 0; i < 6; i++) {
+                warm.outputs.add("क्रम " + "कखगघङच".charAt(i) + "।");
+                tw.translate("続けて話す" + "あいうえおか".charAt(i) + "の文です。", "ja", "ne");
+                int from = warm.slots.size();
+                tw.warmUp();
+                for (int s : warm.slots.subList(from, warm.slots.size())) if (s == PlamoTranslator.SLOT_NE_JA) neReads[i]++;
+            }
+            int late = neReads[3] + neReads[4] + neReads[5];
+            check(neReads[0] > 0 && (on ? late == 0 : late > 0), "only Japanese for " + PlamoTranslator.OTHER_WAY_MAX + " sentences, setting " + on + ": reads into the other slot " + java.util.Arrays.toString(neReads));
+        }
         tw.clearConversation();
 
         // ---- model files and license ----
@@ -503,7 +545,7 @@ public class PlamoTest {
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, long44, true) && nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, long44, true),
                 "plamoLongHistory: one that waited, or with one behind, still goes without");
         //magi.348: a short sentence with nothing behind keeps the last turn (setting plamoBusyLastTurn)
-        check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("あいうえお", false, true) == 63, "magi.351: ja->ne keeps 48+3/char");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("あいうえお", false, true) == 73, "ja->ne 48+5/char: a record cell is not cut off");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, false) == 63, "magi.351: off keeps the old cap");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, true) == 53, "magi.351: into Japanese 48+1/char");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("x".repeat(600), true, true) == 512, "magi.351: at most 512");

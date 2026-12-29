@@ -92,6 +92,10 @@ public class PhotoShapesTest {
         StringBuilder many = new StringBuilder();
         for (int i = 0; i < 10; i++) many.append("ｶﾞｰｾﾞ\n");
         eq(PhotoShapes.find(many.toString(), new ArrayList<>()).size(), PhotoShapes.MAX, "at most " + PhotoShapes.MAX + " places");
+        eq(shown("ドPO2:95%、脈拍64回7分"), "ド>S 7>/", "SpO2 and the pulse per minute");
+        eq(shown("SPO2:95%、脈拍64回/分"), "", "read right");
+        eq(shown("1回7分歩く"), "", "seven minutes each time");
+        eq(shown("|4:40より"), "|>", "a rule or a 1 beside a time");
         System.out.println(failed == 0 ? "all ok" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }
