@@ -20,7 +20,9 @@ struct Job { f: Task, n: usize, gen: u64, st: std::sync::Arc<State> }
 /// Per-job counters: a worker that picks a job up late finds every index taken and never calls its task.
 struct State { next: AtomicUsize, done: AtomicUsize, panicked: std::sync::atomic::AtomicBool,
     /// workers that may still join this job (the caller is not counted): the lane's share of the cores minus one
-    seats: std::sync::atomic::AtomicIsize }
+    seats: std::sync::atomic::AtomicIsize,
+    /// Work of the caller (side_cpus)
+    work: usize }
 
 struct Shared {
     job: Mutex<Option<Job>>,
@@ -97,6 +99,26 @@ pub fn set_screen_off(off: bool, threads: usize) {
     SCREEN_OFF.store(off, Ordering::Release);
 }
 pub fn screen_off() -> bool { SCREEN_OFF.load(Ordering::Acquire) }
+
+/// Cores of their own (off by default: 0): while an encoder of a waited-for recognition runs (while_hearing), the
+/// jobs of that recognition run on the `n` fastest of the cores in use and every other job on the rest, each pinned
+/// there, instead of both on all of them. Pixel 10 Pro XL in front, 12-29: with the cores shared, hearing beside a
+/// translation took 1.4-1.6 times its time alone, whatever the shares. Not with the screen off.
+static OWN_CORES: AtomicUsize = AtomicUsize::new(0);
+pub fn set_own_cores(hearing: usize) { OWN_CORES.store(hearing, Ordering::Release); }
+pub fn own_cores() -> usize { OWN_CORES.load(Ordering::Acquire) }
+
+/// The cores of work `w` now: (which side, its cores). Side 0: no split now, the cores in use.
+fn side_cpus(w: usize) -> (u8, Vec<usize>) {
+    let all = active_cpus();
+    let h = own_cores();
+    if h == 0 || screen_off() || HEARING_NOW.load(Ordering::Acquire) == 0 || all.len() < h + 1 { return (0, all); }
+    // the fastest first (cpufreq max; the same order as the core numbers where they are alike)
+    let f = max_freqs();
+    let mut by_speed = all.clone();
+    by_speed.sort_by_key(|&c| (std::cmp::Reverse(f.get(c).copied().unwrap_or(0)), std::cmp::Reverse(c)));
+    if w == Work::Hearing as usize { (1, by_speed[..h].to_vec()) } else { (2, by_speed[h..].to_vec()) }
+}
 
 /// What the jobs of a thread are for, the most urgent first.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -236,6 +258,9 @@ fn now_ns() -> u64 {
 fn share(mine: usize, want: usize) -> usize {
     let want = match SCREEN_OFF_THREADS.load(Ordering::Acquire) { n if n > 0 && screen_off() => want.min(n), _ => want };
     if !SPLIT.load(Ordering::Acquire) { return want; }
+    // cores of their own: each side as many threads as it has cores
+    let (side, mine_cpus) = side_cpus(WORK.with(|c| c.get()) as usize);
+    if side != 0 { return want.min(mine_cpus.len().max(1)); }
     let t = now_ns();
     let active: Vec<&Pool> = lanes().iter().enumerate().filter(|(i, l)| *i != mine && {
         let last = l.last_ns.load(Ordering::Acquire);
@@ -286,20 +311,52 @@ pub fn performance_cpus() -> Vec<usize> {
 }
 
 #[cfg(any(target_os = "android", target_os = "linux"))]
-fn pin_to(cpus: &[usize]) {
+fn pin_to(cpus: &[usize]) -> bool {
     extern "C" { fn sched_setaffinity(pid: i32, size: usize, mask: *const u64) -> i32; }
-    if cpus.is_empty() { return; }
+    if cpus.is_empty() { return false; }
     let mut mask = [0u64; 1];
     for &c in cpus { if c < 64 { mask[0] |= 1 << c; } }
-    unsafe { sched_setaffinity(0, 8, mask.as_ptr()); }
+    unsafe { sched_setaffinity(0, 8, mask.as_ptr()) == 0 }
 }
 #[cfg(not(any(target_os = "android", target_os = "linux")))]
-fn pin_to(_: &[usize]) {}
+fn pin_to(_: &[usize]) -> bool { false }
+
+/// The cores this thread may run on now (one word of mask), None where unknown.
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn allowed_mask() -> Option<u64> {
+    extern "C" { fn sched_getaffinity(pid: i32, size: usize, mask: *mut u64) -> i32; }
+    let mut mask = [0u64; 1];
+    (unsafe { sched_getaffinity(0, 8, mask.as_mut_ptr()) } >= 0 && mask[0] != 0).then_some(mask[0])
+}
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
+fn allowed_mask() -> Option<u64> { None }
+
+thread_local! {
+    /// a caller of run() put on its side of the cores (own cores): the side, and the cores it was allowed before
+    static CALLER_SIDE: std::cell::Cell<(u8, u64)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// The caller works in its job too: it goes to the job's side of the cores, and back to where it was allowed with
+/// the first job after the split ended. A caller that cannot be put there stays where it is.
+fn caller_side(work: usize) {
+    let (now, before) = CALLER_SIDE.with(|c| c.get());
+    let (want, cpus) = side_cpus(work);
+    if want == now { return; }
+    if want == 0 {
+        let back: Vec<usize> = (0..64).filter(|c| before >> c & 1 == 1).collect();
+        pin_to(&back);
+        CALLER_SIDE.with(|c| c.set((0, 0)));
+        return;
+    }
+    let Some(allowed) = (if now == 0 { allowed_mask() } else { Some(before) }) else { return };
+    if pin_to(&cpus) { CALLER_SIDE.with(|c| c.set((want, allowed))); }
+}
 
 fn worker(sh: &'static Shared) {
     let pin = std::env::var_os("RTRANSLATOR_NO_PIN").is_none();
     let mut pinned = CORE_GEN.load(Ordering::Acquire);
     if pin { pin_to(&active_cpus()); }
+    let mut side = 0u8;
     super::par::mark_worker();
     crate::boost::this_thread_works();
     let mut seen = 0u64;
@@ -320,7 +377,16 @@ fn worker(sh: &'static Shared) {
         // a seat in this job (the lane's share of the cores): without one the worker leaves it to the others
         // the core preset changed since this worker pinned itself: follow it before working
         let g = CORE_GEN.load(Ordering::Acquire);
-        if pin && g != pinned { pinned = g; pin_to(&active_cpus()); }
+        if pin && g != pinned { pinned = g; side = 0; pin_to(&active_cpus()); }
+        // cores of their own: this job's side of the cores (or all of them again). A core the system refuses (out of
+        // front the fastest one is not allowed): all the cores in use for this job, the thread count stays
+        if pin {
+            let (want, cpus) = side_cpus(st.work);
+            if want != side {
+                side = want;
+                if !pin_to(&cpus) && want != 0 { side = 0; pin_to(&active_cpus()); }
+            }
+        }
         seated = st.seats.fetch_sub(1, Ordering::AcqRel) > 0;
         if seated { drain(sh, &st, f, n); }
     }
@@ -373,6 +439,7 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     let _in_use = InUse(&p.last_ns);
     let threads = share(li, threads);
     p.seats_now.store(threads, Ordering::Release);
+    if own_cores() != 0 || CALLER_SIDE.with(|c| c.get().0) != 0 { caller_side(WORK.with(|c| c.get()) as usize); }
     if threads <= 1 { for i in 0..n { f(i); } return; }
     {
         let mut w = p.workers.lock().unwrap_or_else(|e| e.into_inner());
@@ -387,7 +454,7 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     // the reference while draining indices < n
     let task: Task = unsafe { std::mem::transmute::<&(dyn Fn(usize) + Sync), Task>(f) };
     let st = std::sync::Arc::new(State { next: AtomicUsize::new(0), done: AtomicUsize::new(0), panicked: std::sync::atomic::AtomicBool::new(false),
-        seats: std::sync::atomic::AtomicIsize::new(threads.min(64) as isize - 1) });
+        seats: std::sync::atomic::AtomicIsize::new(threads.min(64) as isize - 1), work: WORK.with(|c| c.get()) as usize });
     {
         let mut g = p.gen.lock().unwrap_or_else(|e| e.into_inner());
         *g += 1;
