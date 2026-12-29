@@ -109,6 +109,7 @@ public final class ViNormalizer {
     private static final Set<String> NOT_YET_END = new HashSet<>(Arrays.asList("đã", "vội", "nhé", "nha", "nghe", "nghen", "ạ", "nhá", "để", "đợi", "chờ", "kẻo", "vì", "rồi", "mà", "nếu", "khi", "trước"));
     private static final Set<String> DRILLED = new HashSet<>(Arrays.asList("tường", "gỗ", "răng", "bê", "đá", "sắt", "đất", "lỗ", "ván", "xương", "giếng"));
     private static final Set<String> HOLDER = new HashSet<>(Arrays.asList("bác", "ông", "bà", "cụ", "anh", "chị", "em", "cháu", "con", "cô", "chú", "bạn", "mẹ", "bố", "hãy", "thì", "nên"));
+    private static final Pattern YESTERDAY_TODAY = Patterns.of("(?<!\\p{L})(?:[Hh]ôm qua|[Tt]ối qua|[Đđ]êm qua|[Hh]ôm nay)(?!\\p{L})");
     private static final Set<String> NOT_TOMORROW = new HashSet<>(Arrays.asList("mốt", "kia", "sau", "mối", "táng", "ơi", "hoa", "cây", "mỉa", "nay", "sáng", "trưa", "chiều", "đêm", "ngày", "khuya", "sớm", "phô", "phó", "pho", "ban", "sương", "cành"));
     private static final Set<String> POLITE_END = new HashSet<>(Arrays.asList("", "nhé", "nha", "nhá", "ạ"));
     private static final Set<String> LINK = new HashSet<>(Arrays.asList("thì", "nhưng", "vì", "mà", "cứ"));
@@ -402,6 +403,10 @@ public final class ViNormalizer {
             if (before.equals("nếu") && A_THING.matcher(s).find()) return false;
             // con về thứ hai trong lớp, chị là thứ ba trong nhà: a rank, not the day
             if (after.equals("trong") && Arrays.asList("nhà", "gia", "lớp", "trường", "nhóm", "đội", "tổ", "khối", "số", "danh", "các", "hàng", "cuộc", "giải").contains(at(k + 3))) return false;
+            // ca trực thứ hai trong tuần, lần tắm thứ hai trong tuần này: the second shift, bath of the week
+            if (after.equals("trong") && (at(k + 3).equals("tuần") || at(k + 3).equals("tháng")) && MAKES_NOUN.contains(before(k - 1))) return false;
+            // đêm thứ ba ở viện, ngày thứ sáu sau mổ: the third night in hospital, the sixth day after the operation
+            if ((before.equals("đêm") || before.equals("ngày")) && inHospital(after, at(k + 3))) return false;
             if (k < ordinalTo) return false;
             // Nhưng thứ hai là tốn tiền: secondly; vì thứ hai là ngày lễ: Monday. Để thứ ba ở đây: the third thing; Ai đi thứ hai? may ask for the order
             if (LINK.contains(before) && after.equals("là") && !A_DAY.matcher(rest(k + 3)).matches()) return false;
@@ -434,6 +439,11 @@ public final class ViNormalizer {
             boolean dated = after.equals("ngày") && !at(k + 3).isEmpty() && digit(at(k + 3).charAt(0));   // thứ ba ngày 4
             if (!listed && !paired && !verb && !clock && !dated && !BEFORE_WEEKDAY.contains(before) && !AFTER_WEEKDAY.contains(after)) return false;
             return day(k, day);
+        }
+
+        private boolean inHospital(String a, String b) {
+            return a.equals("ở") && (b.equals("viện") || b.equals("bệnh")) || (a.equals("nằm") || a.equals("nhập")) && b.equals("viện")
+                    || a.equals("sau") && Arrays.asList("mổ", "khi", "phẫu", "sinh").contains(b) || a.equals("kể") && b.equals("từ");
         }
 
         /** the text from word k on, in small letters */
@@ -619,6 +629,7 @@ public final class ViNormalizer {
             boolean first = b.isEmpty(), small = Character.isLowerCase(s.charAt(spans.get(k)[0]));
             if ((b.equals("trưa") || b.equals("đêm") || b.equals("khuya")) && !NOT_TOMORROW.contains(a)) { put(k, k, "ngày mai"); return true; }   // read as the day after tomorrow
             if (at(k + 2).equals("ơi")) return false;   // Mai em ơi: she is called
+            if (!small && YESTERDAY_TODAY.matcher(s).find()) return false;   // Mai trực đêm với em hôm qua, Mai bị cảm nên hôm nay nghỉ: the girl called Mai
             if (!first && !small || NOT_TOMORROW.contains(a) || NOT_TOMORROW.contains(b)) return false;
             // Mai đi làm rồi: the girl called Mai has gone to work
             boolean name = !small && (!PERSON.contains(a) && DONE.contains(tok[tok.length - 1]) || a.equals("có") && Arrays.asList("nhà", "ở", "đây").contains(at(k + 2)));
