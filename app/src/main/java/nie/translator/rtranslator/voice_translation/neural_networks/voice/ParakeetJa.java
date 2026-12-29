@@ -351,7 +351,8 @@ final class ParakeetJa {
     void setMyWords(Context c) {
         long h = nativeHandle;
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_MY_WORDS_SOUND, true);
-        String rows = on ? nie.translator.rtranslator.jane.UserGlossary.readings() : "";
+        String rows = on ? nie.translator.rtranslator.jane.UserGlossary.readings() + tableNames(androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getString(NameHints.KEY, ""),
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getString(AsrReplacements.KEY, "")) : "";
         if (h == 0 || rows.equals(myWords)) return;
         if (rows.isEmpty() && myWords == null) {
             //said once: without a word with a reading in the glossary nothing is put right (device magi.581)
@@ -364,6 +365,47 @@ final class ParakeetJa {
             myWordCount = Math.max(0, nativeSetMyWords(h, rows, rows.isEmpty() ? "" : resource("/jane/asr_sound_guard.txt") + "\n" + resource("/jane/asr_katakana_guard.txt")));
             Log.i(TAG, "the user's words put right by their sound: " + myWordCount);
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before
+    }
+
+    /** family names of the user's own: the rows added or changed in "聞き取った名字を漢字にする" and "名字の読み方", and the
+     *  words of the glossary without a reading, of the user's dictionaries and of the setting "名前・よく使う言葉"
+     *  ({@code names}; a form after = in katakana is its reading) and what "聞きまちがいを直す" writes ({@code replaced})
+     *  that the table of surnames reads. Taken by
+     *  sound only with a title or a given name after them (device magi.624: a full name left as it was although the user had
+     *  entered the name). Not the whole built-in tables: they hold one spelling a reading, and 中嶋 is not 中島 */
+    static String tableNames(String names, String replaced) {
+        StringBuilder sb = new StringBuilder();
+        for (String e : NameHints.entries(names)) {
+            String n = NameHints.name(e), said = null;
+            if (n.length() < e.length()) for (String v : e.substring(e.indexOf(n) + n.length()).replaceFirst("^\\s*[=＝]", "").split("[/／]"))
+                if (said == null && nie.translator.rtranslator.jane.DictOverlay.katakana(v.trim())) said = v.trim();
+            if (said == null) said = nie.translator.rtranslator.jane.JapaneseSurnames.reading(n);
+            if (said != null && n.length() <= 3 && n.codePoints().allMatch(ch -> Character.UnicodeScript.of(ch) == Character.UnicodeScript.HAN)) tableName(sb, n, said);
+        }
+        for (String row : nie.translator.rtranslator.jane.DictOverlay.read(nie.translator.rtranslator.jane.DictOverlay.NAME_KANJI).values()) {
+            String[] c = row == null ? null : row.split("\t", -1);
+            if (c != null && c.length >= 2) tableName(sb, c[1], c[0]);
+        }
+        for (String row : nie.translator.rtranslator.jane.DictOverlay.read(nie.translator.rtranslator.jane.DictOverlay.SURNAMES).values()) {
+            int eq = row == null ? -1 : row.indexOf('=');
+            if (eq > 0) tableName(sb, row.substring(0, eq), row.substring(eq + 1));
+        }
+        java.util.Set<String> words = new java.util.LinkedHashSet<>(nie.translator.rtranslator.jane.UserGlossary.withoutReading());
+        for (String[] pair : AsrReplacements.parse(replaced)) words.add(pair[1]);
+        words.addAll(nie.translator.rtranslator.jane.UserDictionary.dictionaryJapanese());
+        for (String w : words) {
+            String k = w.trim();
+            if (k.isEmpty() || k.length() > 3 || !k.codePoints().allMatch(ch -> Character.UnicodeScript.of(ch) == Character.UnicodeScript.HAN)) continue;
+            String r = nie.translator.rtranslator.jane.JapaneseSurnames.reading(k);
+            if (r != null) tableName(sb, k, r);
+        }
+        return sb.toString();
+    }
+
+    private static void tableName(StringBuilder sb, String kanji, String reading) {
+        kanji = kanji.trim();
+        reading = reading.trim();
+        if (!kanji.isEmpty() && nie.translator.rtranslator.jane.DictOverlay.katakana(reading)) sb.append(kanji).append('\t').append(reading).append("\ttitle\n");
     }
 
     private static String resource(String path) {
