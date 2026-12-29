@@ -501,6 +501,10 @@ final class SourceWords {
             // अहिले चश्मा नफुकाल्नुहोस्, अहिले बेडको बार तल नझार्नुहोस् (do not, for now): अहिले at the head was read as "right now, do it" (今すぐ眼鏡をかけ直して、今からベッドの柵を下ろして),
             // 2 of 111 such sentences on the production model, 12 on a candidate (2026-12-29); with अहिलेलाई all 111 stayed "do not" on both
             {Patterns.of("(?<=^|[।.!?,]\\s?)अहिले(?=(?:\\s+[^\\s।.!?,]+){0,5}\\s+न(?![\\u093E-\\u094D])" + LETTER + "{1,14}नु(?:होस्|होला|स्)" + END + ")"), "अहिलेलाई"},
+            // हजुरआमाको पानी नदिनुहोस् (do not give grandmother water): read as "won't you give me grandmother's water" (おばあさんの水をくれませんか) by
+            // candidates without names, 2026-12-29; हजुरआमालाई was right on production and both candidates. Not when somebody else is the one given to (अरूलाई)
+            {Patterns.of("(?<=^|[।.!?,]\\s?)((?:(?!(?!अहिलेलाई" + END + ")" + LETTER + "*लाई" + END + ")[^\\s।.!?,]+\\s+){0,3}?)(?!आमाको\\s+दूध)(?!(?:तपाईं|तपाईँ|हजुर|तिमी|मेरो|हाम्रो)को)"
+                    + "(" + LETTER + "{1,20}?)को\\s+(?=(?:खाना|पानी|औषधि|चिया|जुस|दूध|खाजा|कफी|भात|मिठाई|चकलेट|फलफूल|बिस्कुट)(?:\\s+(?!" + LETTER + "*लाई" + END + ")[^\\s।.!?,]+)?\\s+नदिनु(?:होस्|होला|स्)" + END + ")"), "$1$2लाई "},
             {Patterns.of("(?<=^|[।.!?,]\\s?)(?:म\\s+)?आज\\s+(?=नुहाएँ" + END + ")"), "मैले आज "}, {Patterns.of(START + "बिर्सिन[ँं]" + END), "बिर्सेको छैन"},
             // दुई जना चाहिन्छ उठाउन: two are needed to lift; the verb said last was read as "two are needed, stand up"
             {Patterns.of("(?<=^|[।.!?,]\\s?)((?:एक|दुई|तीन|चार|\\d{1,2})\\s*जना)\\s+चाहिन्छ\\s+([^\\s।.!?,]{2,}न)" + STOPS), "$2 $1 चाहिन्छ"},
