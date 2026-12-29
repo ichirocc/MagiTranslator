@@ -51,9 +51,9 @@ public class SettingsScreensTest {
             "micNoiseSuppressor", "screenOffStop", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "jaTransferContext",
             "plamoBusyLastTurn", "plamoTightJaCap", "plamoViDraft", "plamoShortHistory", "parakeetCtcCheck", "gateDenoised", "sceneControl",
             "asrTopicTerms", "asrCompareTail", "parakeetNative", "parakeetParallel", "parakeetFirstDual", "dualGuard", "speculateAsr",
-            "speculateStabilityLog", "latencyGuards", "countingFix", "parakeetTailPad", "parakeetShadowJa", "micVoiceRecognition", "micBeamform",
+            "speculateStabilityLog", "latencyGuards", "countingFix", "parakeetTailPad", "micVoiceRecognition", "micBeamform",
             "recognitionNameHints", "asrReplacements", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation",
-            "abCompareMic", "dualCutInput", "geminiViAsr", "geminiAudioPrep", "nanoJaNe", "jaFixDraft", "nanoJaVi", "languagesNNQualityLow",
+            "abCompareMic", "geminiViAsr", "geminiAudioPrep", "nanoJaNe", "jaFixDraft", "nanoJaVi", "languagesNNQualityLow",
             "languagesQualityLow", "language", "tts", "cpuSplitLanes", "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuAdaptiveShare",
             "cpuThreadBudget", "geluNeon", "npuEncoder", "npuStage1", "logConversationText", "saveRecognitionAudio", "sceneLog", "showLog",
             "genAiSpeechProbe", "androidAsrProbe", "nanoFixProbe", "nanoJaNeProbe", "ShowOriginalTranscriptionMsgPreference", "BeamSizeSetting",
@@ -195,12 +195,12 @@ public class SettingsScreensTest {
         Matcher h = Pattern.compile("\\{\\s*\"([^\"]+)\"\\s*,\\s*(null|true|false)\\s*\\}").matcher(hb);
         while (h.find()) held.add(h.group(1));
         //12-25 settings review (owner's card): +14 always on, +8 held off, +4 rows taken off with their stored values
-        check(alwaysOn.size() == 25 && held.size() == 52, "AdoptedFlags holds 25 always-on and 27 retired keys: " + held.size());
+        check(alwaysOn.size() == 25 && held.size() == 50, "AdoptedFlags holds 25 always-on and 25 retired keys: " + held.size());
         List<String> shown = new ArrayList<>(), gone = new ArrayList<>();
         for (String k : held) if (where.containsKey(k)) shown.add(k);
         for (String k : MAGI_415) if (!where.containsKey(k) && !held.contains(k)) gone.add(k);
         check(shown.isEmpty(), "the held rows are in no settings file" + (shown.isEmpty() ? "" : ": " + shown));
-        check(MAGI_415.length == 81 && gone.isEmpty(), "every magi.415 key has a row or is held by AdoptedFlags" + (gone.isEmpty() ? "" : ": lost " + gone));
+        check(MAGI_415.length == 79 && gone.isEmpty(), "every magi.415 key has a row or is held by AdoptedFlags" + (gone.isEmpty() ? "" : ": lost " + gone));
         List<String> keys = literals(fd, "KEYS");
         List<String> heldInKeys = new ArrayList<>(keys);
         heldInKeys.retainAll(held);
@@ -225,7 +225,7 @@ public class SettingsScreensTest {
         check(adv.size() <= 14, "the advanced screen has " + adv.size() + " rows (14 at most)");
         for (String k : new String[]{"micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "gateDenoised", "parakeetCtcCheck", "speakerSplit", "speakerColors", "speakerColor3", "speakerColor4", "speakerLanguage", "speculateAsr", "endAtSentence", "micSteadyCut", "latencyGuards", "dualGuard", "voiceQueueDropStale", "numberRepair", "plamoShortHistory", "cpuThreadBudget"})
             check(trials.containsKey(k), k + " is on the trial screen");
-        check(trials.size() == 56 && trials.containsKey("partVoiceCheck") && trials.containsKey("whisperOnDemand") && trials.containsKey("vietAsrScoreFloor") && trials.containsKey("viBothDoubtful") && trials.containsKey("parakeetTpu") && trials.containsKey("safetyCheck") && trials.containsKey("speakerTpu") && trials.containsKey("asrDoubt") && trials.containsKey("modelSwap") && trials.containsKey("noiseGuard") && trials.containsKey("thermalProfile") && trials.containsKey("photoGrid") && trials.containsKey("plamoThreadsCompare") && trials.containsKey("plamoColdNoHistory") && trials.containsKey("plamoLongHistory") && trials.containsKey("capWholeNow") && trials.containsKey("rustFlowShadow") && trials.containsKey("plamoReadAhead") && trials.containsKey("tpuBench") && trials.containsKey("coordinator") && trials.containsKey("nanoCompare") && trials.containsKey("speedBench") && trials.containsKey("gpuEncoderBench") && trials.containsKey("rustText") && trials.containsKey("rustTextCompare"), "the trial screen has 33 switches and the four measurements: " + trials.size());
+        check(trials.size() == 55 && trials.containsKey("partVoiceCheck") && !trials.containsKey("whisperOnDemand") && trials.containsKey("vietAsrScoreFloor") && trials.containsKey("viBothDoubtful") && trials.containsKey("parakeetTpu") && trials.containsKey("safetyCheck") && trials.containsKey("speakerTpu") && trials.containsKey("asrDoubt") && trials.containsKey("modelSwap") && trials.containsKey("noiseGuard") && trials.containsKey("thermalProfile") && trials.containsKey("photoGrid") && trials.containsKey("plamoThreadsCompare") && trials.containsKey("plamoColdNoHistory") && trials.containsKey("plamoLongHistory") && trials.containsKey("capWholeNow") && trials.containsKey("rustFlowShadow") && trials.containsKey("plamoReadAhead") && trials.containsKey("tpuBench") && trials.containsKey("coordinator") && trials.containsKey("nanoCompare") && trials.containsKey("speedBench") && trials.containsKey("gpuEncoderBench") && trials.containsKey("rustText") && trials.containsKey("rustTextCompare"), "the trial screen has 33 switches and the four measurements: " + trials.size());
         check(sf.contains("openScreenOnClick(\"openTrials\", SCREEN_TRIALS)"), "the trial screen is opened from its row");
         String advXml = read(XML_DIR + "/preferences_advanced.xml");
         int g0 = advXml.indexOf("settings_section_gemini"), g1 = advXml.indexOf("settings_section_hearing");

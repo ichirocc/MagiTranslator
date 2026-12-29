@@ -30,7 +30,7 @@ import ai.onnxruntime.OrtSession;
  * Measured before it came here: on the 20 FLEURS utterances whisper-small got most wrong, CER 10.6% (int8, the
  * shipped files) against about 23% for whisper-small; on Ken's recordings of 12-10 (TV news, a cooking show) 2-21%
  * against Whisper's 14-24%. Quiet speech far behind other sound may come back empty (trained to give nothing for
- * noise): Gemini's text is then used, as for a part Whisper drops.
+ * noise): Gemini's text is then used, where it is on.
  *
  * Pipeline, the same as tools/parakeet_ja/reference_decode.py (which matched NeMo's own transcription on all 20):
  * preemphasis 0.97, 512-point STFT (hop 160, Hann 400 centred, zero padding), power, 80 mel (the model's own
@@ -53,7 +53,7 @@ final class ParakeetJa {
 
     static final class Result {
         final String text;
-        /** average log probability of the chosen tokens (like Whisper's score: 0 sure, negative less so); 0 when empty */
+        /** average log probability of the chosen tokens (0 sure, negative less so); 0 when empty */
         final double score;
         final long featMs, encMs, decMs;
         final int frames, tokens;
@@ -125,8 +125,6 @@ final class ParakeetJa {
         return split(d) || new File(d, COMBINED).isFile();
     }
 
-    /** setting (off by default): compare mode, Whisper's text used and Parakeet's logged beside it (asr_model_diff) */
-    static final String KEY_SHADOW = "parakeetShadowJa";
 
     /** setting (on by default): the names in Settings favoured while decoding (ParakeetHotwords) */
     static final String KEY_NAMES = "parakeetNameBoost";
@@ -199,12 +197,12 @@ final class ParakeetJa {
     static final String KEY_PARALLEL = "parakeetParallel";
     /**
      * magi.397 setting parakeetFirstDual (off by default, to be measured): a two-language part with Japanese (ja+ne,
-     * the centre mic) is heard by Parakeet first; a sure Japanese text is taken at once and Whisper is not run.
+     * the centre mic) is heard by Parakeet first; a sure Japanese text is taken at once.
      * Device 12-19 06:52-06:55: Whisper's two rows took 4-6 s a 3 s part (3000 frames), Parakeet 1.1 s, and the
      * counting (「十八」「二十九」) lost to the Nepali row and was translated as made-up Japanese.
      */
     static final String KEY_FIRST_DUAL = "parakeetFirstDual";
-    /** a Parakeet text at least this sure (average log-probability) is Japanese speech without Whisper */
+    /** a Parakeet text at least this sure (average log-probability) is Japanese speech at once */
     static final double FIRST_DUAL_MIN_SCORE = -0.3;
 
     /** magi.406 setting dualGuard (off by default, to be measured): see Recognizer.sparse and DUAL_LOW_SCORE */
@@ -464,10 +462,6 @@ final class ParakeetJa {
 
     static boolean nameBoost(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
-    }
-
-    static boolean shadow(Context c) {
-        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SHADOW, false);
     }
 
     /** characters that differ between two texts (edit distance), punctuation and spaces left out */

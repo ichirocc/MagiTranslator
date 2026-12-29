@@ -12,9 +12,9 @@
 | 役目 | 主に使うモデル | 控え（主のモデルが無いとき、使えないとき） |
 |---|---|---|
 | 翻訳 | PLaMo 3 Translate 0.8B（Built with PLaMo） | ネパール語は Madlad、ベトナム語は HY-MT |
-| 日本語の聞き取り | Parakeet を、介護の言葉で追加で学習したもの | Whisper |
-| ネパール語の聞き取り | IndicConformer を追加で学習したもの（アプリでは「新しいモデル」） | Whisper |
-| ベトナム語の聞き取り | VietASR | 端末の Gemini、次に Whisper |
+| 日本語の聞き取り | Parakeet を、介護の言葉で追加で学習したもの | なし（入っていないときは画面で知らせる） |
+| ネパール語の聞き取り | IndicConformer を追加で学習したもの | なし（同じ） |
+| ベトナム語の聞き取り | VietASR | 端末の Gemini |
 | 写真の文字の読み取り | ML Kit（モデルは APK に同梱） | — |
 
 日本語⇄ネパール語は、英語を経由しない専用の処理（`jane`）を通します。
@@ -45,7 +45,7 @@
 - 相談と決定の記録：[docs/history/](docs/history/)（会話どうしの連絡は [docs/CONSULT.md](docs/CONSULT.md)）
 - 評価記録：[docs/eval/](docs/eval/)、依存ライブラリ：[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)、ユーザー辞書：[dictionaries/](dictionaries/)
 - 日本語⇄ネパール語の処理：[app/src/main/java/nie/translator/rtranslator/jane/README.md](app/src/main/java/nie/translator/rtranslator/jane/README.md)
-- 翻訳の評価ツール：[tools/eval/](tools/eval/)、ネパール語 Whisper の書き出し：[tools/whisper_ne/](tools/whisper_ne/)
+- 翻訳の評価ツール：[tools/eval/](tools/eval/)、以前のネパール語 Whisper の書き出し：[tools/whisper_ne/](tools/whisper_ne/)
 
 ## ライセンスと謝辞
 
