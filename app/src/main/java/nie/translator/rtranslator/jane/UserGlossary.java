@@ -269,6 +269,13 @@ public final class UserGlossary {
         return sb.toString();
     }
 
+    /** The Japanese of the rows without a reading, for the recognizer's repair of family names (ParakeetJa). */
+    public static List<String> withoutReading() {
+        List<String> out = new ArrayList<>();
+        for (Row r : rows()) if (r.reading.isEmpty()) out.add(r.ja);
+        return out;
+    }
+
     // ---- a text ----
 
     /** Rows of the pair found in {@code text}, longest first; words inside a longer row are not found again. {word as written, chosen translation} */

@@ -652,7 +652,11 @@ public class Translator extends NeuralNetworkApi {
                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false))   //magi.351
                 maxTokens = nie.translator.rtranslator.jane.PlamoTranslator.maxTokens(read, true, true);
             //magi.337: the times the Japanese says one phrase in a row (走る、走る、走る): the loop guard lets the Vietnamese repeat it
-            String out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
+            //high-accuracy mode (setting bigTr, off by default): the larger model outside the phone first, the phone's own when it gives nothing
+            nie.translator.rtranslator.jane.PlamoTranslator.Remote far = nie.translator.rtranslator.jane.PlamoTranslator.remote;
+            String out = far == null ? null : far.complete(src, tgt, read, null);
+            if (out != null && out.trim().isEmpty()) out = null;
+            if (out == null) out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
                     draft == null ? null : part -> draft.accept(nie.translator.rtranslator.jane.PlamoPrompt.clean(
                             java.text.Normalizer.normalize(part, java.text.Normalizer.Form.NFC))),   //as PlamoTranslator.complete
                     "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0,
@@ -2856,6 +2860,15 @@ public class Translator extends NeuralNetworkApi {
                 if (kept != null && !kept.equals(finalResult)) {
                     Log.w("vi_answer", "ANSWER_FLIPPED (" + viAnswerKind + "): the phrase table's sentence used");
                     finalResult = kept;
+                }
+            }
+            //ja -> vi: a symptom said without a subject keeps none in the Vietnamese ("tôi" the model guessed goes), whichever engine wrote it
+            if (chosenWhole == null && !viDoubtNote && finalResult != null && textToTranslate != null
+                    && "ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())) {
+                String unsaid = nie.translator.rtranslator.jane.ViUnsaidSubject.drop(textToTranslate, finalResult);
+                if (!unsaid.equals(finalResult)) {
+                    Log.i("vi_unsaid", "ja->vi: the guessed tôi left out");
+                    finalResult = unsaid;
                 }
             }
             //the tone of the Nepali / Vietnamese (है, nhé -> ね; said to a close person -> plain Japanese), whichever engine wrote it;

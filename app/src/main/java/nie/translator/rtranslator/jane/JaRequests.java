@@ -52,7 +52,7 @@ final class JaRequests {
             + "|(?:かまわない|構わない|大丈夫だ?)(?=よね?(?:[。！!]|$)))");
     private static final Pattern STOP_IT = Patterns.of("(?<=薬|くすり|クスリ|リハビリ)をやめても(?=いい)");
     // 帰ってもいいです: you may go home; without よ read as "I may" (10 of 20). 休んでもいい, お風呂に入ってもいい alone came out broken
-    private static final Pattern YOU_MAY = Patterns.of("(?<=(?:て|[んい]で)も)(?<!くても|とっても)いいです(?=[。！!]|$)"), SELF = Patterns.of("私|僕|俺|わたし|ぼく|自分");
+    private static final Pattern YOU_MAY = Patterns.of("(?<=(?:て|[んい]で)も)(?<!くても|とっても|とても)いいです(?=[。！!]|$)"), SELF = Patterns.of("私|僕|俺|わたし|ぼく|自分");
     private static final Pattern REST = Patterns.of("((?:^|(?<=[。、！!？?\\s]|少し|ちょっと))休んでも|(?:^|(?<=[。！!？?\\s]))お風呂に入っても)いい(?:です)?(?=よ|ね|[。！!]|$)");
     // 10分くらい遅れても大丈夫です: read as "ten minutes less"
     private static final Pattern LATE = Patterns.of("((?:^|(?<=[。、！!？?\\s]|明日は|今日は|くらい|ぐらい|ほど|[分間]))(?:(?:少し|ちょっと)(?:くらい|ぐらい)?)?遅れて)も(?=いい|大丈夫|かまいません|構いません|かまわない)");
@@ -296,7 +296,7 @@ final class JaRequests {
     static String notButDo(String ja) { return ja.contains("ず") ? NOT_BUT_DO.matcher(ja).replaceAll("ないで、") : ja; }
 
     // 〜てもいいです: "I can ..." or "can I ...?" in 17 of 30 sentences, 〜てもいいですよ in 6, 〜てもかまいません in one (先に帰って); public model, 2026-12-27
-    private static final Pattern YOU_MAY_NE = Patterns.of("(?:(?<=(?:て|[んい]で)も)(?<!くても|とっても)|(?<=て|[飲読休]んで)(?<!くて|安心して|ゆっくりして))いい(?:です)?よ?(?=[。！!]|$)"),
+    private static final Pattern YOU_MAY_NE = Patterns.of("(?:(?<=(?:て|[んい]で)も)(?<!くても|とっても|とても)|(?<=て|[飲読休]んで)(?<!くて|安心して|ゆっくりして))いい(?:です)?よ?(?=[。！!]|$)"),
             I_DO = Patterns.of("(?:私|僕|俺|わたし|ぼく|自分)(?:たち|達)?[はがも]");
     private static String youMay(String ja) {
         if (!ja.contains("いい")) return ja;
