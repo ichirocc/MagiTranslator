@@ -433,6 +433,8 @@
     <string name="nano_compare_share">Share</string>
     <string name="gpu_bench_delete">Delete the file</string>
     <string name="gpu_bench_deleted">The test file was deleted</string>
+    <string name="tpu_bench_share">Share the files</string>
+    <string name="tpu_bench_share_none">No files to share yet</string>
     <string name="preference_description_speed_bench">Measures translation and recognition with each number of threads and keeps the result (a few minutes)</string>
     <string name="speed_bench_about">Measures how fast translation and recognition run with each number of CPU threads. It takes a few minutes.\n\n- Stop the conversation microphone first\n- Stay on this screen while it runs\n- A hot or charging phone can be slower than usual\n\nTwo made-up sentences (Japanese to Nepali) and 5 seconds of made-up sound are used, no conversation or recording. No setting is changed.</string>
     <string name="speed_bench_last">Last result</string>
