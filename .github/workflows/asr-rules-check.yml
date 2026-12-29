@@ -1,0 +1,43 @@
+# The Japanese mishearing tables (jane/asr_*.tsv) as the app applies them, main against this PR: the chat lines
+# that change (RealPersonaChat, 408,619 utterances) and the heard sets of machine voices (tools/asr_rules/heard).
+# Fails when the PR puts fewer heard places right or changes a sentence that must stay. The table is in the run's summary.
+name: asr-rules-check
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/resources/jane/asr_*.tsv'
+      - 'app/src/main/resources/jane/care_frame_words.tsv'
+      - 'app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFix.java'
+      - 'app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CareFrameFix.java'
+      - 'tools/asr_rules/**'
+      - '.github/workflows/asr-rules-check.yml'
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Chat lines (RealPersonaChat 28d0b6b, CC BY-SA 4.0)
+        run: |
+          mkdir -p /tmp/rpc
+          curl -fsSL --retry 3 https://codeload.github.com/nu-dialogue/real-persona-chat/tar.gz/28d0b6b | tar xz -C /tmp/rpc
+          python3 tools/asr_rules/talk.py /tmp/rpc/real-persona-chat-28d0b6b/real_persona_chat/dialogues > /tmp/talk.txt
+      - name: main and this PR
+        env:
+          BASE: ${{ github.base_ref || 'main' }}
+        run: |
+          git worktree add /tmp/base "origin/$BASE"
+          v=app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice
+          for side in base head; do
+            src=$([ $side = base ] && echo /tmp/base || echo .)
+            javac -nowarn -encoding UTF-8 -sourcepath "$src/app/src/main/java" -d /tmp/$side.classes \
+              "$src/$v/JaCareAsrFix.java" "$src/$v/CareFrameFix.java" tools/asr_rules/RuleCheck.java
+            java -cp "/tmp/$side.classes:$src/app/src/main/resources" RuleCheck /tmp/talk.txt tools/asr_rules/heard > /tmp/$side.out
+          done
+      - name: Compare
+        run: python3 tools/asr_rules/compare.py /tmp/base.out /tmp/head.out /tmp/talk.txt | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
+        shell: bash

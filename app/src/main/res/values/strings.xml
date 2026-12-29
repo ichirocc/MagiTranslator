@@ -439,6 +439,8 @@
     <string name="nano_compare_share">Share</string>
     <string name="gpu_bench_delete">Delete the file</string>
     <string name="gpu_bench_deleted">The test file was deleted</string>
+    <string name="tpu_bench_share">Share the files</string>
+    <string name="tpu_bench_share_none">No files to share yet</string>
     <string name="preference_description_speed_bench">Measures translation and recognition with each number of threads and keeps the result (a few minutes)</string>
     <string name="speed_bench_about">Measures how fast translation and recognition run with each number of CPU threads. It takes a few minutes.\n\n- Stop the conversation microphone first\n- Stay on this screen while it runs\n- A hot or charging phone can be slower than usual\n\nTwo made-up sentences (Japanese to Nepali) and 5 seconds of made-up sound are used, no conversation or recording. No setting is changed.</string>
     <string name="speed_bench_last">Last result</string>
@@ -594,6 +596,8 @@
     <string name="preference_description_parakeet_ctc_check">A second decoding is run too, and a sentence dropped after a pause is added back</string>
     <string name="preference_title_plamo_short_history">Shorter context (trial)</string>
     <string name="preference_description_plamo_short_history">Only the last turn is passed to the translation, which starts sooner. The history on screen is not deleted</string>
+    <string name="preference_title_plamo_threads_compare">Compare translation thread counts (trial)</string>
+    <string name="preference_description_plamo_threads_compare">Every other translation uses one thread fewer, so one conversation\'s log shows which count is faster. Translations do not change. For measuring: turn it off afterwards.</string>
     <string name="preference_title_plamo_tight_ja_cap">Tighter length limit (trial)</string>
     <string name="preference_description_plamo_tight_ja_cap">Translations into Japanese stop sooner when the same words start repeating</string>
     <string name="preference_title_plamo_busy_last_turn">Pass the last turn when busy (trial)</string>

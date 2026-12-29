@@ -37,7 +37,7 @@ public final class FlagDefaults {
             "parakeetValidLength", "capPartJoin", "capWholeNow", "speakerSplit", "speakerColors", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
-            "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "cpuThreadBudget", "coordinator",
+            "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "cpuThreadBudget", "coordinator",
             "parakeetTpu",   //12-29: the Japanese encoder on the Tensor G5's TPU, off by default
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",

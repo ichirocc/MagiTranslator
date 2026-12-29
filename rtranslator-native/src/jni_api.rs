@@ -44,6 +44,7 @@ fn guard<'l, T: Default>(env: &mut JNIEnv<'l>, f: impl FnOnce(&mut JNIEnv<'l>) -
 /// the C++ code operated on.
 pub(crate) fn jstring_bytes(env: &mut JNIEnv, s: &JString) -> Result<Vec<u8>, String> {
     let js = env.get_string(s).map_err(|e| e.to_string())?;
+    // SAFETY: `js` holds the NUL-terminated bytes of GetStringUTFChars until it is dropped, after the copy
     let bytes = unsafe { CStr::from_ptr(js.get_raw()) }.to_bytes().to_vec();
     Ok(bytes)
 }
@@ -146,6 +147,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_nn_CacheContainerNa
         if index < 0 || index as usize >= c.num_slots() {
             return Err("cache index out of range".into());
         }
+        // SAFETY: a direct buffer of exactly buffer_bytes() (checked above); Java keeps it alive as long as the container
         unsafe { c.insert(index as usize, addr as *mut f32) };
         Ok(())
     })
@@ -166,6 +168,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_nn_CacheContainerNa
         if !c.all_slots_filled() {
             return Err("cache container has unfilled slots".into());
         }
+        // SAFETY: every slot holds a buffer of buffer_bytes() (checked above and at insert); reorder checks the indexes
         unsafe { c.reorder(&idx) };
         Ok(())
     })
@@ -186,6 +189,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_nn_CacheContainerNa
             return Err("cache index out of range".into());
         }
         let p = c.slot(index as usize) as *mut u8;
+        // SAFETY: slot `index` is null or a Java direct buffer of buffer_bytes(), which Java keeps alive
         let buf = unsafe { env.new_direct_byte_buffer(p, c.buffer_bytes()) }.map_err(|e| e.to_string())?;
         Ok(buf.into_raw())
     })

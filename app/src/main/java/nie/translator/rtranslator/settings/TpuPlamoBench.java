@@ -193,7 +193,56 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                     ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("MagiTranslator TPU", text));
                 })
+                .setNegativeButton(R.string.tpu_bench_share, (d, w) -> shareOut(c.getApplicationContext(), fragment))
                 .show();
+    }
+
+    /** The files a PC compares with its own run are only reachable over USB: zip them and hand the zip to the share sheet. */
+    private static void shareOut(Context app, Fragment fragment) {
+        File outDir = new File(app.getExternalFilesDir(null), "tpu_plamo_out");
+        File zip = new File(new File(app.getCacheDir(), "share"), "tpu_plamo_out.zip");
+        Handler h = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                File[] kids = outDir.listFiles();
+                File parent = zip.getParentFile();
+                if (kids != null && kids.length > 0 && parent != null && (parent.isDirectory() || parent.mkdirs())) {
+                    Arrays.sort(kids);
+                    byte[] buf = new byte[1 << 16];
+                    try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new FileOutputStream(zip))) {
+                        z.setLevel(1);
+                        for (File k : kids) {
+                            if (!k.isFile()) continue;
+                            z.putNextEntry(new java.util.zip.ZipEntry(k.getName()));
+                            try (InputStream in = new java.io.FileInputStream(k)) {
+                                for (int n; (n = in.read(buf)) > 0; ) z.write(buf, 0, n);
+                            }
+                            z.closeEntry();
+                        }
+                    }
+                    ok = true;
+                }
+            } catch (IOException e) {
+                Log.w(TAG, "share zip", e);
+            }
+            boolean made = ok;
+            h.post(() -> {
+                if (!fragment.isAdded()) return;
+                Context c = fragment.requireContext();
+                if (!made) {
+                    android.widget.Toast.makeText(c, R.string.tpu_bench_share_none, android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(c, c.getPackageName() + ".photos", zip);
+                android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("application/zip")
+                        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri("tpu_plamo_out.zip", uri));
+                fragment.startActivity(android.content.Intent.createChooser(send, null));
+            });
+        }, "tpu-share").start();
     }
 
     private void say(String text) {

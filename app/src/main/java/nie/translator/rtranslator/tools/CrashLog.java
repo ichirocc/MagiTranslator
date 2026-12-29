@@ -138,9 +138,11 @@ public final class CrashLog {
     /** the Rust trials' counts since the app started (rustText / rustTextCompare, rustFlowShadow): numbers only, no text */
     private static void appendTrials(StringBuilder sb) {
         String rules = nie.translator.rtranslator.jane.MagiText.line(), flow = FlowShadow.line();
-        if (rules == null && flow == null) return;
+        String totals = nie.translator.rtranslator.jane.MagiText.totals();   //magi.614: also from before a restart
+        if (rules == null && flow == null && totals == null) return;
         sb.append("\n=== Rust の試し（アプリを開いてから） ===\n");
         if (rules != null) sb.append("rust_text: ").append(rules).append('\n');
+        if (totals != null) sb.append("rust_text（この版の合計）: ").append(totals).append('\n');
         if (flow != null) sb.append("flow_shadow: ").append(flow).append('\n');
     }
 
