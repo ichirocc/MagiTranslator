@@ -350,6 +350,7 @@ Android のビルドも実機表示もこの作業では行っていない。詳
 | Q3 | 待ちが増え続けない（前は 42 文・696 秒） | `queue: translation waited`・`behind` |
 | Q4 | 話す人ごとの切り分けが軽い形になる（前は 29 秒の音に 6〜13.7 秒）。混んでいない会話では今までどおり | `speaker_split: … pauses only` |
 | Q5 | 長い日本語で、ネパール語のモデルが最初の 8 秒だけを聞く | `parakeet_ne: … nothing in the start of a long Japanese part` |
+| Q6 | 設定 `speakerTpu` もオンにする（Pixel 10 だけ、ファイル約 18 MB）。声の比べの時間が短くなり、切れ目がおかしくならない | `speaker_tpu: opened`・`likeness to the CPU's voices`（0.99 以上なら使う）、`speaker_split: … TPU` |
 
 ### magi.423 を実機で最初に見ること（§136）
 | # | 見ること | 見るログ |

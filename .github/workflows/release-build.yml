@@ -290,6 +290,9 @@ jobs:
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
           javac -encoding UTF-8 -d /tmp/jtsp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerParts.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerPartsTest.java
           java -cp /tmp/jtsp nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerPartsTest   # a recording cut where another person speaks
+          mkdir -p /tmp/jtst
+          javac -encoding UTF-8 -d /tmp/jtst app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerTpuTrust.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerTpuTrustTest.java
+          java -cp /tmp/jtst nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpuTrustTest   # when the TPU may tell the voices (speakerTpu)
           javac -encoding UTF-8 -d /tmp/jtvp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicePeople.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicePeopleTest.java app/src/main/java/nie/translator/rtranslator/tools/gui/PeopleColors.java app/src/test/java/nie/translator/rtranslator/tools/gui/PeopleColorsTest.java
           java -cp /tmp/jtvp nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicePeopleTest   # who spoke, in one conversation (speakerColors)
           java -cp /tmp/jtvp nie.translator.rtranslator.tools.gui.PeopleColorsTest   # the third and fourth person's colours
