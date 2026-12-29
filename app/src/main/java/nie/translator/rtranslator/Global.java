@@ -46,7 +46,6 @@ import nie.translator.rtranslator.downloader.DownloadGroupInfo;
 import nie.translator.rtranslator.downloader.DownloadInfo;
 import nie.translator.rtranslator.downloader.DownloadManager;
 import nie.translator.rtranslator.tools.CustomLocale;
-import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.tools.TTS;
 import nie.translator.rtranslator.tools.gui.ThemeManager;
 import nie.translator.rtranslator.voice_translation._text_translation.TranslationFragment;
@@ -103,7 +102,6 @@ public class Global extends Application {
     private final Object lock = new Object();
     private boolean useTranslationDictionaries;
     private boolean useMozillaForVoiceTranslation;
-    private volatile boolean whisperReducedRam;   //magi.212: read by the encoder session thread
     private int translationMode;
     private volatile VadSilero vad;
     private boolean modelsLoaded = false;
@@ -135,7 +133,7 @@ public class Global extends Application {
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("geluNeon", true)) {
             try { android.system.Os.setenv("RTRANSLATOR_NO_GELU_NEON", "1", true); } catch (android.system.ErrnoException ignored) {}
         }
-        //magi.196: setting npuEncoder (off by default, A/B): the Whisper encoder's layers on the NPU through NNAPI, in
+        //magi.196: setting npuEncoder (off by default, A/B): an encoder's layers on the NPU through NNAPI, in
         //float16; the first runs are checked against the CPU. Read by the library at its first encoder run
         if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("npuEncoder", false)) {
             try {
@@ -190,8 +188,8 @@ public class Global extends Application {
             new Thread(() -> nie.translator.rtranslator.plamo.PersonalModelCrypto.dropStaleKey(getFilesDir()), "personal-model-key").start();
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"micSteadyCut", "cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile", "parakeetTpu", "countingFix", "numberRepair", "jaBelowZero", "safetyCheck", "jaPhrases", "userGlossary", "myWordsSound", "fixedTerms", "neRequests", "viWords", "jaTone", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "capWholeNow", "midSentenceCut", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "tvSkip", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "vietAsrV2", "vietAsrV3", "partVoiceCheck", "whisperOnDemand", "vietAsrScoreFloor", "viBothDoubtful", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
-                    "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetSentenceTerms", "noiseReducer", "noiseGuard", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "parakeetCtcCheck", "asrDoubt", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft", "photoOrder", "photoGrid", "photoOverlay"}) {
+            for (String k : new String[]{"micSteadyCut", "cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile", "parakeetTpu", "countingFix", "numberRepair", "jaBelowZero", "safetyCheck", "jaPhrases", "userGlossary", "myWordsSound", "fixedTerms", "neRequests", "viWords", "jaTone", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "capWholeNow", "midSentenceCut", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "tvSkip", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "speculateStabilityLog", "parakeetNative", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "vietAsrV2", "vietAsrV3", "partVoiceCheck", "vietAsrScoreFloor", "viBothDoubtful", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "walkieTalkieAutoTTS", "isMicAutomatic",
+                    "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetSentenceTerms", "noiseReducer", "noiseGuard", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "parakeetCtcCheck", "asrDoubt", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft", "photoOrder", "photoGrid", "photoOverlay"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
             }
@@ -199,7 +197,7 @@ public class Global extends Application {
             c.append(" nameHints=").append(hints == null || hints.trim().isEmpty() ? 0 : hints.trim().split("\\s*[,、\\n]+\\s*").length);
             c.append(" userDictionary=").append(sp.getString("userDictionaryUrl", "").isEmpty() ? "off" : "on");
             android.util.Log.i("app", c.toString());
-            //load the Gemini models at start when switched on (the first part would otherwise go to Whisper / the usual path)
+            //load the Gemini models at start when switched on (the first part would otherwise go the usual path)
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
             nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.init(this);   //magi.229: power save state
             java.util.function.Predicate<String> isOn = k -> sp.getBoolean(k, false);
@@ -231,13 +229,11 @@ public class Global extends Application {
         removeOldDownload(sharedPreferences, "vietAsrV1Removed", "VietASR_encoder.int8.onnx");   //only its download state: the files in files/VietASR/ stay (setting vietAsrV2)
         removeOldDownload(sharedPreferences, "vietAsrV2Removed", "VietASR_v2.zip");   //likewise: files/VietASR_v2/VietASR/ stays (setting vietAsrV3)
         removeOldDownload(sharedPreferences, "vietAsrV3Removed", "VietASR_v3.zip");   //likewise: files/VietASR_v3/VietASR/ stays (setting vietAsrV3)
+        removeWhisper(sharedPreferences);
         //the word dictionaries (each language <-> English, no Nepali) and Mozilla's Bergamot models (English <->
         //Japanese / Vietnamese) cannot translate into Nepali: not used (user decision 2026-12-02)
         useTranslationDictionaries = false;
         useMozillaForVoiceTranslation = false;
-        //default (until the user sets it): memory first on phones with 8 GB or less (totalMem of an 8 GB phone reads about
-        //7,400-7,700 MB, so 7000 left them on the faster, larger encoder while PLaMo 2B (1.8 GB) shares the memory)
-        whisperReducedRam = sharedPreferences.getBoolean("whisperReducedRam", getTotalRamSize() <= 9000);
         translationMode = withoutMozilla(sharedPreferences.getInt("selectedTranslationModel", Translator.MADLAD_CACHE));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -269,6 +265,22 @@ public class Global extends Application {
             }
             android.util.Log.i("app", "tatoeba: removed " + n[0] + " files, freed " + (n[1] / (1024 * 1024)) + " MB");
         }, "tatoeba-removal").start();
+    }
+
+    //12-29: Whisper was removed (owner decision). Once per install: the built-in model, the Nepali one (files/Whisper_ne/), what
+    //their downloads left, their saved download state and the memory switch are deleted
+    private void removeWhisper(SharedPreferences sp) {
+        if (sp.getBoolean("whisperRemoved", false)) return;
+        sp.edit().remove("whisperReducedRam").putBoolean("whisperRemoved", true).apply();
+        final String[] names = {"Whisper_initializer.onnx", "Whisper_encoder.onnx", "Whisper_decoder.onnx", "Whisper_cache_initializer.onnx",
+                "Whisper_cache_initializer_batch.onnx", "Whisper_detokenizer.onnx", "Whisper_ne.zip", "Whisper_ne_v2.zip", "Whisper_ne_v3.zip"};
+        for (String name : names) forgetDownload(sp, name);
+        new Thread(() -> {
+            long[] n = new long[2];   //files, bytes
+            for (String name : names) n[1] += nie.translator.rtranslator.downloader.ModelStore.deleteAll(getFilesDir().getAbsolutePath(), name);
+            deleteCounting(new java.io.File(getFilesDir(), "Whisper_ne"), n);
+            android.util.Log.i("app", "whisper: freed " + (n[1] / (1024 * 1024)) + " MB");
+        }, "whisper-removal").start();
     }
 
     //A speech model whose next version has another file name, once per install (doneKey): the saved download state of the old
@@ -406,16 +418,11 @@ public class Global extends Application {
 
     public ArrayList<CustomLocale> getLanguages(RTranslatorMode rtranslatorMode, final boolean recycleResult) {
         ArrayList<CustomLocale> translatorLanguages = getTranslatorLanguages(rtranslatorMode, recycleResult);
-        //the Whisper language XML is read only when a language is not a focus one: the translator list is ja/ne/vi
-        //only, so it was parsed on every call and never changed the result
-        ArrayList<CustomLocale> speechRecognizerLanguages = null;
-        //we return only the languages compatible with the speech recognizer and the translator (without loading TTS languages)
+        //we return only the languages that are heard (ja/ne/vi, each by its own model) and translated (without loading TTS languages)
         final ArrayList<CustomLocale> compatibleLanguages = new ArrayList<>();
         for (CustomLocale translatorLanguage : translatorLanguages) {
             //SPEC 12: the focus languages (ja/ne/vi) are always kept, independent of ASR/TTS quality filters
-            boolean focus = java.util.Arrays.asList(Translator.FOCUS_LANGUAGES).contains(translatorLanguage.getLanguage());
-            if (!focus && speechRecognizerLanguages == null) speechRecognizerLanguages = Recognizer.getSupportedLanguages(Global.this);
-            if (focus || CustomLocale.containsLanguage(speechRecognizerLanguages, translatorLanguage)) {
+            if (java.util.Arrays.asList(Translator.FOCUS_LANGUAGES).contains(translatorLanguage.getLanguage())) {
                 compatibleLanguages.add(translatorLanguage);
             }
         }
@@ -584,19 +591,6 @@ public class Global extends Application {
         });
     }
 
-    /** Nepali fine-tuned Whisper: Whisper_ne_v3.zip (devrahulbanjara/whisper-small-nepali, any-length encoder, marker file any_length) unpacks to files/Whisper_ne/, which Recognizer.ensureNeModel loads. */
-    public DownloadGroupInfo getWhisperNeDownloadInfo(){
-        return new DownloadGroupInfo(new DownloadInfo[]{
-                new DownloadInfo(
-                        "Whisper_ne_v3.zip",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_ne_v3.zip"),
-                        getFilesDir().getAbsolutePath() + "/",
-                        205571,
-                        true,
-                        true)
-        });
-    }
-
     /** magi.240: Japanese speech recognition by Parakeet (DeNA parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0): Parakeet_ja_v5.zip
      *  unpacks to files/Parakeet_ja/, which Recognizer uses for Japanese (setting parakeetJa) */
     public DownloadGroupInfo getParakeetJaDownloadInfo(){
@@ -702,93 +696,71 @@ public class Global extends Application {
         });
     }
 
-    public DownloadGroupInfo getInitialDownloadInfo(){
-        String downloadFolder = getFilesDir().getAbsolutePath();
-        return new DownloadGroupInfo(new DownloadInfo[]{
-                /*new DownloadInfo(
-                        "NLLB_cache_initializer.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("NLLB_cache_initializer.onnx"),
-                        downloadFolder,
-                        24000,
-                        true,
-                        false
-                ),
-                new DownloadInfo(
-                        "NLLB_decoder.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("NLLB_decoder.onnx"),
-                        downloadFolder,
-                        171000,
-                        true,
-                        false
-                ),
-                new DownloadInfo(
-                        "NLLB_embed_and_lm_head.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("NLLB_embed_and_lm_head.onnx"),
-                        downloadFolder,
-                        500000,
-                        true,
-                        false
-                ),
-                new DownloadInfo(
-                        "NLLB_encoder.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("NLLB_encoder.onnx"),
-                        downloadFolder,
-                        254000,
-                        true,
-                        false
-                ),*/
-                new DownloadInfo(
-                        "Whisper_cache_initializer.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_cache_initializer.onnx"),
-                        downloadFolder,
-                        14000,
-                        true,
-                        false
-                ),
-                new DownloadInfo(
-                        "Whisper_cache_initializer_batch.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_cache_initializer_batch.onnx"),
-                        downloadFolder,
-                        14000,
-                        true,
-                        false
-                ),
-                new DownloadInfo(
-                        "Whisper_decoder.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_decoder.onnx"),
-                        downloadFolder,
-                        173000,
-                        true,
-                        false
-                ),
-                new DownloadInfo(
-                        "Whisper_detokenizer.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_detokenizer.onnx"),
-                        downloadFolder,
-                        461,
-                        true,
-                        false
-                ),
-                new DownloadInfo(
-                        "Whisper_encoder.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_encoder.onnx"),
-                        downloadFolder,
-                        88000,
-                        true,
-                        false
-                ),
-                new DownloadInfo(
-                        "Whisper_initializer.onnx",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_initializer.onnx"),
-                        downloadFolder,
-                        69,
-                        true,
-                        false
-                ),
-                //no TranslationDictionaries.zip (108 MB): word dictionaries to and from English, none for Nepali
-        });
+    /** the speech models of the three languages, fetched at the first start as one download */
+    private DownloadGroupInfo[] speechModels() {
+        return new DownloadGroupInfo[]{getParakeetJaDownloadInfo(), getParakeetNeDownloadInfo(), getVietAsrDownloadInfo()};
     }
 
+    public DownloadGroupInfo getInitialDownloadInfo(){
+        DownloadGroupInfo[] models = speechModels();
+        DownloadInfo[] all = new DownloadInfo[models.length];
+        for (int i = 0; i < all.length; i++) all[i] = models[i].downloadsInfo[0];
+        return new DownloadGroupInfo(all);
+    }
+
+    /** the first download, once complete, is kept as the downloads of its models: the model manager shows and deletes each alone */
+    public void splitInitialDownload() {
+        java.util.ArrayList<DownloadGroupInfo> saved = nie.translator.rtranslator.downloader.DownloadManager.getSavedDownloadStatus(this);
+        int i = saved.indexOf(getInitialDownloadInfo());
+        if (i == -1 || !saved.get(i).isAllDownloadCompleted()) return;
+        for (DownloadInfo model : saved.get(i).downloadsInfo) {
+            DownloadGroupInfo one = new DownloadGroupInfo(new DownloadInfo[]{model});
+            one.setAllDownloadCompleted(true);
+            nie.translator.rtranslator.tools.DownloaderTools.deleteDownloadGroupInfoPreference(this, one);
+            nie.translator.rtranslator.tools.DownloaderTools.addDownloadGroupInfoPreference(this, one);
+        }
+        nie.translator.rtranslator.tools.DownloaderTools.deleteDownloadGroupInfoPreference(this, saved.get(i));
+    }
+
+    /** whether the first download is done (as one, or as the downloads of its models) */
+    public boolean isInitialDownloadCompleted() {
+        java.util.ArrayList<DownloadGroupInfo> saved = nie.translator.rtranslator.downloader.DownloadManager.getSavedDownloadStatus(this);
+        int whole = saved.indexOf(getInitialDownloadInfo());
+        if (whole != -1) return saved.get(whole).isAllDownloadCompleted();
+        for (DownloadGroupInfo model : speechModels()) {
+            int i = saved.indexOf(model);
+            if (i == -1 || !saved.get(i).isAllDownloadCompleted()) return false;
+        }
+        return true;
+    }
+
+    /**
+     * An app updated from a version that heard Japanese with Whisper, without the Japanese model: true once, and the first
+     * download (a model that is there already is not fetched again) is saved for the download screen.
+     */
+    public boolean needsSpeechModels() {
+        SharedPreferences sp = getSharedPreferences("default", Context.MODE_PRIVATE);
+        if (sp.getBoolean("speechModelsAsked", false)) return false;
+        if (Recognizer.japaneseModelThere(this)) return false;
+        sp.edit().putBoolean("speechModelsAsked", true).apply();
+        java.util.ArrayList<DownloadGroupInfo> saved = nie.translator.rtranslator.downloader.DownloadManager.getSavedDownloadStatus(this);
+        DownloadGroupInfo initial = getInitialDownloadInfo();
+        if (saved.contains(initial)) return true;
+        DownloadGroupInfo[] models = speechModels();
+        int first = -1;
+        for (int i = 0; i < models.length; i++) {
+            int at = saved.indexOf(models[i]);
+            if (at != -1 && saved.get(at).isAllDownloadCompleted()) initial.downloadsInfo[i] = saved.get(at).downloadsInfo[0];
+            else {
+                if (at != -1) forgetDownload(sp, models[i].downloadsInfo[0].getName());   //half done: one download of it only
+                if (first == -1) first = i;
+            }
+        }
+        if (first == -1) return false;
+        initial.setRunningDownloadIndex(first);
+        nie.translator.rtranslator.tools.DownloaderTools.addDownloadGroupInfoPreference(this, initial);
+        return true;
+    }
 
     @Nullable
     public Translator getTranslator() {
@@ -1187,43 +1159,6 @@ public class Global extends Application {
         return false;   //Bergamot has no Nepali: not used
     }
 
-    public boolean isWhisperReducedRam() {
-        return whisperReducedRam;
-    }
-
-    public void setWhisperReducedRam(boolean whisperReducedRam, @Nullable Translator.GeneralListener listener) {
-        boolean changed = this.whisperReducedRam != whisperReducedRam;
-        if(changed){
-            this.whisperReducedRam = whisperReducedRam;
-            final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
-            SharedPreferences.Editor editor = sharedPreferences.edit();
-            editor.putBoolean("whisperReducedRam", whisperReducedRam);
-            editor.apply();
-            // restart of encoder session with the new option
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        if(speechRecognizer != null) {
-                            speechRecognizer.initializeEncoderSession();
-                            speechRecognizer.releaseIdleNeModel();   //the Nepali encoder is reloaded with the new setting when next needed
-                        }
-                        mainHandler.post(() -> {
-                            if(listener != null) listener.onSuccess();
-                        });
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        mainHandler.post(() -> {
-                            if (listener != null) listener.onFailure(new int[]{ErrorCodes.ERROR}, 0);
-                        });
-                    }
-                }
-            }).start();
-        }else{
-            if(listener != null) listener.onSuccess();
-        }
-    }
-
     public int getTranslationMode() {
         return translationMode;
     }
@@ -1507,7 +1442,7 @@ public class Global extends Application {
             boolean t = tr != null && tr.releaseIdleModel();
             nie.translator.rtranslator.tools.CpuSplit.trimMemory();   //what the model just freed is kept until it is given back
             boolean r = rec != null && rec.releaseIdleNeModel();
-            android.util.Log.i("memory", reason + ": translation model released=" + t + ", Nepali Whisper release queued=" + r);
+            android.util.Log.i("memory", reason + ": translation model released=" + t + ", speech models release queued=" + r);
         }, "releaseIdleModels").start();
     }
 }

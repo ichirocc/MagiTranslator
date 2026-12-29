@@ -953,7 +953,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 recognitionDone();   //magi.197: status for the operator
                 instantAnswered();   //magi.414
                 people.recognised(utterances.recognised(instantNow(), answerEngine(), notMeta(text1), notMeta(text2)), notMeta(text1), notMeta(text2));
-                tellNepaliUnheard();
+                tellUnheard();
                 NeuralNetworkApiResult firstResult = new NeuralNetworkApiResult(text1, confidenceScore1, true);
                 NeuralNetworkApiResult secondResult = new NeuralNetworkApiResult(text2, confidenceScore2, true);
                 manualRecognizingAutoLanguage = false;
@@ -991,7 +991,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 recognitionDone();   //magi.197: status for the operator
                 instantAnswered();   //magi.414
                 people.recognised(utterances.recognised(instantNow(), answerEngine(), notMeta(text)), notMeta(text));
-                tellNepaliUnheard();
+                tellUnheard();
                 //single-language requests are handled in order: this result belongs to the oldest pending recording.
                 //Only the result of the current recording clears its flag: the result of an earlier one (A) arriving
                 //while the same button records B used to clear B's flag, and B was then never recognised
@@ -1580,12 +1580,16 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private static final long UNHEARD_EVERY_MS = 10_000;
     private volatile long unheardToldAt = -UNHEARD_EVERY_MS;
 
-    /** inside a result callback: a Nepali speaker who was not understood is told so, and can say it again */
-    private void tellNepaliUnheard() {
+    /** inside a result callback: somebody who spoke and was not understood is told so, and can say it again */
+    private void tellUnheard() {
         Recognizer r = speechRecognizer;
-        if (r == null || !r.isNepaliUnheard() || instantNow() - unheardToldAt < UNHEARD_EVERY_MS) return;
+        String languages = r == null ? null : r.unheardIn();
+        if (languages == null || instantNow() - unheardToldAt < UNHEARD_EVERY_MS) return;
         unheardToldAt = instantNow();
-        mainHandler.post(() -> android.widget.Toast.makeText(this, nie.translator.rtranslator.R.string.nepali_unheard, android.widget.Toast.LENGTH_LONG).show());
+        StringBuilder told = new StringBuilder(getString(nie.translator.rtranslator.R.string.unheard));
+        if (languages.contains("ne")) told.append('\n').append(getString(nie.translator.rtranslator.R.string.unheard_ne));
+        if (languages.contains("vi")) told.append('\n').append(getString(nie.translator.rtranslator.R.string.unheard_vi));
+        mainHandler.post(() -> android.widget.Toast.makeText(this, told, android.widget.Toast.LENGTH_LONG).show());
     }
 
     private String notMeta(String text) {
