@@ -95,6 +95,25 @@ public final class AdoptedFlags {
             {"BeamSizeSetting", null},
     };
 
+    /**
+     * hidden settings the app reads from its own store ("default", Global/Recognizer/Translator), not from the screen's:
+     * the held value is written there too. languagesNNQualityLow was held off on the screen's store only, so a phone
+     * that had turned it on kept reading on while the settings log said off.
+     */
+    public static final String[] HELD_IN_OWN_STORE = {"languagesNNQualityLow"};
+
+    /** at start, after {@link #apply}: the held values of {@link #HELD_IN_OWN_STORE} in the app's own store */
+    public static void applyOwn(SharedPreferences own) {
+        SharedPreferences.Editor e = null;
+        for (Object[] h : HIDDEN) {
+            if (!(h[1] instanceof Boolean) || !java.util.Arrays.asList(HELD_IN_OWN_STORE).contains(h[0])) continue;
+            if (own.contains((String) h[0]) && own.getBoolean((String) h[0], !(Boolean) h[1]) == (Boolean) h[1]) continue;
+            if (e == null) e = own.edit();
+            e.putBoolean((String) h[0], (Boolean) h[1]);
+        }
+        if (e != null) e.commit();
+    }
+
     /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
     public static final String[] REMOVED = {"onlineTranslatorKey", "onlineTranslatorRegion"};
 

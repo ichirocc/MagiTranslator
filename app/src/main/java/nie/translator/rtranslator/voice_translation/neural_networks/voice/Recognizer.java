@@ -2408,6 +2408,10 @@ public class Recognizer extends NeuralNetworkApi {
         dumpAudio(data);
         //stopped meanwhile: still answered, with nothing
         String text = r.text.isEmpty() || data.gen != generation.get() || madeUpAnyEngine("vietasr", r.text, data.data) ? UNDEFINED_TEXT : r.text;
+        if (!UNDEFINED_TEXT.equals(text) && r.score < VietAsr.FLOOR && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(VietAsr.KEY_FLOOR, false)) {
+            android.util.Log.i(VietAsr.TAG, "score " + r.score + " under " + VietAsr.FLOOR + ": not translated (vietAsrScoreFloor)");
+            text = UNDEFINED_TEXT;
+        }
         answerEngine = "vietasr";
         notifyResult(text, data.languageCode, r.score, true);
         return true;

@@ -507,6 +507,11 @@
     <string name="preference_description_plamo_read_ahead">Between translations the conversation is read a little at a time for the next sentence, giving way at once to speech and to the next translation. Translations should start sooner. Not while the screen is off</string>
     <string name="preference_title_plamo_cold_no_history">No rereading of the conversation after busy sentences (trial)</string>
     <string name="preference_description_plamo_cold_no_history">After two or more sentences translated without the conversation, the next one goes without it too, and the conversation is read in the idle time after it. That sentence should come about a second sooner. A short answer that depends on what was said before can come out differently</string>
+    <string name="preference_title_viet_asr_score_floor">Unsure Vietnamese is not translated (trial)</string>
+    <string name="preference_description_viet_asr_score_floor">When only Vietnamese is heard, a sentence scored under -1.2 is dropped, not translated. Today it is translated however low its score.</string>
+    <string name="preference_title_vi_both_doubtful">Two translations that disagree are not shown (trial)</string>
+    <string name="preference_description_vi_both_doubtful">Vietnamese to Japanese: when Gemini Nano\'s translation fails its checks and PLaMo\'s shares no kanji or katakana with it, a note that the speech was unclear is shown instead.</string>
+    <string name="vi_both_doubtful">(The speech was not clear: no translation shown)</string>
     <string name="preference_title_plamo_long_history">Long sentences keep the conversation (trial)</string>
     <string name="preference_description_plamo_long_history">A sentence of 40 or more characters is translated with the conversation before it, as short ones are. Today it is translated alone. Translations of long sentences change; a sentence that had to wait is still translated alone.</string>
     <string name="preference_title_coordinator">Hearing before everything else (trial)</string>

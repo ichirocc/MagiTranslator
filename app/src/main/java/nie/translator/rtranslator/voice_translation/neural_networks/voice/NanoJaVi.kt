@@ -230,6 +230,17 @@ object NanoJaVi {
         if (verdict == "ok") NanoViNames.missing(names, res, jaVi)?.let { verdict = it }   //a registered name must be kept
         Log.i(TAG, "$pair $verdict in $ms ms (${names.size} names, ${NanoViTerms.count(terms)} terms, ${text.length} -> ${res.length} chars): ${PrivacyLog.text(text)} -> ${PrivacyLog.text(res)}")
         Log.i("metrics", "nano_javi pair=$pair ms=$ms in_chars=${text.length} out_chars=${res.length} verdict=${verdict.substringBefore(' ')}")
+        if (verdict != "ok" && !jaVi) synchronized(rejected) {
+            rejected[text] = res
+            while (rejected.size > 4) rejected.remove(rejected.keys.first())
+        }
         return if (verdict == "ok") res else null
     }
+
+    /** the last few vi->ja answers that failed NanoViCheck, by the text Nano read (setting viBothDoubtful) */
+    private val rejected = LinkedHashMap<String, String>()
+
+    /** Nano's vi->ja answer of [text] that its checks rejected, null when there is none (taken: asked once) */
+    @JvmStatic
+    fun rejectedAnswer(text: String): String? = synchronized(rejected) { rejected.remove(text) }
 }

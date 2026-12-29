@@ -60,6 +60,12 @@ public class NanoViCheckTest {
         eq("ja->vi loop in the source too", NanoViCheck.checkJaToVi("はい、はい、はい。", "Vâng, vâng, vâng."), true);
         eq("ja->vi laugh", NanoViCheck.checkJaToVi("はははは、面白いね。", "Ha ha ha ha, thú vị nhỉ."), true);
         eq("clean", NanoViCheck.clean("Tiếng Việt: \"Xin chào\"\nnote").equals("Xin chào") ? "ok" : "x", true);
+        // setting viBothDoubtful: Nano's rejected answer and PLaMo's share no kanji or katakana
+        eq("doubtful: two sentences", NanoViCheck.bothDoubtful("昨日は雨が降りました。", "新聞を読む人はいません") ? "ok" : "x", true);
+        eq("doubtful: same sentence, negation apart", NanoViCheck.bothDoubtful("薬を飲みました。", "薬はまだ飲んでいません。") ? "ok" : "x", false);
+        eq("doubtful: too short to tell", NanoViCheck.bothDoubtful("はい。", "大丈夫です。") ? "ok" : "x", false);
+        eq("doubtful: no Nano answer", NanoViCheck.bothDoubtful(null, "新聞を読む人はいません") ? "ok" : "x", false);
+        eq("doubtful: katakana kept", NanoViCheck.bothDoubtful("トイレに行きたいです。", "トイレはどこですか。") ? "ok" : "x", false);
         if (fails > 0) { System.out.println(fails + " FAILED"); System.exit(1); }
         System.out.println("NanoViCheckTest: ALL PASSED");
     }

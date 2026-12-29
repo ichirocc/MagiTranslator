@@ -177,4 +177,35 @@ public final class NanoViCheck {
         if ((VI_NEG_STRONG.matcher(key).find() || VI_NEG_AT_ALL.matcher(key).find()) && !JA_NEG.matcher(ja).find() && !ja.contains("まだ") && !ja.matches("(?s).*な[。！!]?$")) return "rejected (negation lost)";
         return "ok";
     }
+
+    /** kanji and katakana: what a translation is about (kana endings and punctuation say little) */
+    private static String contentLetters(String ja) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < ja.length(); ) {
+            int c = ja.codePointAt(i); i += Character.charCount(c);
+            Character.UnicodeBlock u = Character.UnicodeBlock.of(c);
+            if (c == 0x30FC || c == 0x30FB) continue;   //ー ・
+            if (u == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS || u == Character.UnicodeBlock.KATAKANA) b.appendCodePoint(c);
+        }
+        return b.toString();
+    }
+
+    /**
+     * Setting viBothDoubtful: Nano's vi->ja answer was rejected and PLaMo's answer of the same sentence shares not one
+     * kanji or katakana letter with it, each having at least {@link #DOUBT_MIN_LETTERS}: the two models read two
+     * different sentences, which happens when the recognised Vietnamese is broken. True: neither is shown as a translation.
+     */
+    public static boolean bothDoubtful(String nanoRejected, String plamo) {
+        if (nanoRejected == null || plamo == null) return false;
+        String a = contentLetters(nanoRejected), b = contentLetters(plamo);
+        if (a.codePointCount(0, a.length()) < DOUBT_MIN_LETTERS || b.codePointCount(0, b.length()) < DOUBT_MIN_LETTERS) return false;
+        for (int i = 0; i < a.length(); ) {
+            int c = a.codePointAt(i); i += Character.charCount(c);
+            if (b.indexOf(c) >= 0) return false;
+        }
+        return true;
+    }
+
+    /** fewer content letters than this on either side: too short to call two readings different */
+    public static final int DOUBT_MIN_LETTERS = 3;
 }
