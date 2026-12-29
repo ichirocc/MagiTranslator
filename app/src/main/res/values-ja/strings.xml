@@ -395,6 +395,8 @@
     <string name="preference_title_cpu_decoder_threads">1語ずつの計算のスレッド数（試）</string>
     <string name="preference_title_cpu_thread_budget">コアを半分ずつ使う（試）</string>
     <string name="preference_description_cpu_thread_budget">聞き取りと翻訳が重なるとき、高性能コアを3＋3で分けます</string>
+    <string name="preference_title_model_swap">使うモデルだけをメモリに置く（試）</string>
+    <string name="preference_description_model_swap">写真を読む間は聞き取りのモデルを手放し、会話を開くとその2つの言葉のモデルを読み直します。写真のあとの最初の一言は、少し遅れることがあります</string>
     <string-array name="cpu_cores_entries">
         <item>自動（大＋中コア）</item>
         <item>全コア</item>

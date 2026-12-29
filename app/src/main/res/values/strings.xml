@@ -448,6 +448,8 @@
     <string name="preference_title_cpu_decoder_threads">Threads per token (trial)</string>
     <string name="preference_title_cpu_thread_budget">Split the cores in half (trial)</string>
     <string name="preference_description_cpu_thread_budget">When recognition and translation overlap, the fast cores are shared 3 + 3</string>
+    <string name="preference_title_model_swap">Keep only the models in use (trial)</string>
+    <string name="preference_description_model_swap">While a photo is read, the hearing models leave memory; opening a conversation loads those of its two languages again. The first sentence after a photo may come a little later</string>
     <string-array name="cpu_cores_entries">
         <item>Auto (big + mid cores)</item>
         <item>All cores</item>

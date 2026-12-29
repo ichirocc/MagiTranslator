@@ -686,7 +686,9 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.plamo.PlamoEngine.callLog = line -> Log.i("plamo_call", line);
             nie.translator.rtranslator.jane.PlamoTranslator.partsLog = line -> Log.i("plamo_call", line);   //magi.427
             nie.translator.rtranslator.plamo.PlamoEngine.contention = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer::isActive;   //magi.212
+            nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
             plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
+            memory.done("PLaMo opened");
             plamoEngine.setCancelCheck(this::currentRequestCancelled);   //a cancelled request stops generating at the next token
             plamoModelFile = model;
             plamoTranslator = null;
@@ -847,7 +849,7 @@ public class Translator extends NeuralNetworkApi {
         //speaker waited). Asked here, not in preloadJaVi: that one returns when HY-MT is not installed, and PLaMo
         //serves ja-vi without it. Only the model open and its pages are saved: the header read below is ja->ne's
         final boolean viPair = a != null && b != null && jaVi(a.getCode(), b.getCode());
-        if (preloadTried || warm || preloading || a == null || b == null) return;
+        if (preloadTried || warm || preloading || a == null || b == null || nie.translator.rtranslator.tools.ModelMemory.safeStart(global)) return;
         if (!isJaNePair(a, b)) {
             if (!viPair) return;
             //PLaMo not usable for ja-vi (not installed, licence not accepted): asked again at most every 10 s, not by
@@ -1124,7 +1126,10 @@ public class Translator extends NeuralNetworkApi {
         plamoEngine = null;
         plamoModelFile = null;
         plamoTranslator = null;
-        if (e != null) e.close();
+        if (e == null) return;
+        nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
+        e.close();
+        memory.done("PLaMo released");
     }
 
     /** Clears the jane TranslationMemory so term/name renderings never leak between conversations (SPEC §19.A). */
