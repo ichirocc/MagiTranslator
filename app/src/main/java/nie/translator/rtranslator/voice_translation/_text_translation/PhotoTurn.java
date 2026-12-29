@@ -57,9 +57,15 @@ final class PhotoTurn {
      * @param lines the way and the length of each line
      */
     static double way(List<double[]> lines) {
+        double way = common(lines);
+        return Double.isNaN(way) ? 0 : way;
+    }
+
+    /** The same, or NaN when they have no common one. */
+    static double common(List<double[]> lines) {
         double all = 0, best = Double.MAX_VALUE, way = 0;
         for (double[] l : lines) all += l[1];
-        if (lines.size() < 3 || all <= 0) return 0;
+        if (lines.size() < 3 || all <= 0) return Double.NaN;
         for (double[] a : lines) {   //the line nearest to all others: there is no median on a circle
             double sum = 0;
             for (double[] b : lines) sum += apart(a[0], b[0]) * b[1];
@@ -67,7 +73,7 @@ final class PhotoTurn {
         }
         double with = 0;
         for (double[] l : lines) if (apart(way, l[0]) <= TOGETHER) with += l[1];
-        return with >= all * 0.6 ? way : 0;
+        return with >= all * 0.6 ? way : Double.NaN;
     }
 
     private static double apart(double a, double b) {
@@ -93,14 +99,16 @@ final class PhotoTurn {
     /**
      * The turns (degrees clockwise) to try after a first reading, the likely ones first, until one is settled(); none
      * for a photo that reads well as it is. Magi.444: the whole circle in steps of 30 degrees.
+     *
+     * @param known the way the lines run is known, and the photo already laid by it: only the quarter turns are left
      */
-    static List<Integer> others(List<Float> lineAngles, List<PhotoFix.Char> chars) {
+    static List<Integer> others(List<Float> lineAngles, List<PhotoFix.Char> chars, boolean known) {
         List<Integer> turns = new ArrayList<>();
         if (settled(lineAngles, chars)) return turns;
         float slant = slant(lineAngles);
         int[] order = slant > 45 && slant <= 135 ? new int[]{90, 270, 180} : new int[]{180, 90, 270};
         for (int t : order) turns.add(t);
-        for (int t : new int[]{30, 330, 60, 300, 120, 240, 150, 210}) turns.add(t);
+        if (!known) for (int t : new int[]{30, 330, 60, 300, 120, 240, 150, 210}) turns.add(t);
         return turns;
     }
 }

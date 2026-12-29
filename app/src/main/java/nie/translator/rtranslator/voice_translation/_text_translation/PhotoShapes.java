@@ -61,6 +61,7 @@ final class PhotoShapes {
         for (String line : text.split("\n", -1)) {
             times(line, start, hasTime, rooms, numbers, found);
             measures(line, start, found);
+            misread(line, start, found);
             Matcher yen = YEN.matcher(line);
             while (yen.find())
                 if (yen.group().indexOf('.') >= 0) found.add(change(line, start, yen.start(), yen.group(), yen.group().replace('.', ','), true));
@@ -87,6 +88,20 @@ final class PhotoShapes {
             if (!known && kept.size() < MAX) kept.add(c);
         }
         return kept;
+    }
+
+    /** the S of SpO2 read as another character, the / of 回/分 as a figure, the rule beside a time as a 1 or a bar */
+    private static final Pattern SPO2 = Pattern.compile("(?<![A-Za-zＡ-Ｚａ-ｚ])[^ 　\\tA-Za-zＡ-Ｚａ-ｚ、。,.:：()（）](?=[PpＰｐ][OoＯｏ0][2２])");
+    private static final Pattern PER_MINUTE = Pattern.compile("(?:脈拍?|呼吸数?)[^0-9\\n]{0,4}[0-9]{1,3}回([71lI|])分");
+    private static final Pattern BAR_TIME = Pattern.compile("(?:^|\\t)[ 　]*([|｜])[ 　]*(?=[0-9][:：][0-5][0-9])");
+
+    private static void misread(String line, int at, List<PhotoFix.Candidate> out) {
+        Matcher m = SPO2.matcher(line);
+        while (m.find()) out.add(change(line, at, m.start(), m.group(), "S", false));
+        m = PER_MINUTE.matcher(line);
+        while (m.find()) out.add(change(line, at, m.start(1), m.group(1), "/", true));
+        m = BAR_TIME.matcher(line);
+        while (m.find()) out.add(change(line, at, m.start(1), m.group(1), "", true));
     }
 
     private static final Pattern FOUR = Pattern.compile("[0-9]{4}");

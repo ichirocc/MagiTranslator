@@ -1133,7 +1133,10 @@ public final class PlamoTranslator {
      * and stops a loop at a third of the old cap. With {@code tight} off (the default) the old cap.
      */
     public static int maxTokens(String text, boolean intoJapanese, boolean tight) {
-        if (!tight || !intoJapanese) return maxTokens(text);
+        //a cell of a record (times, figures, medicines) takes more tokens per character than speech: 48 characters met the
+        //cap of 192 and were cut off (photo, magi.606). Loops are stopped by PlamoEngine.loopCut.
+        if (!intoJapanese) return Math.min(512, 48 + 5 * (text == null ? 0 : text.length()));
+        if (!tight) return maxTokens(text);
         return Math.min(512, 48 + (text == null ? 0 : text.length()));
     }
 

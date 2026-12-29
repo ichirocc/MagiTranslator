@@ -48,6 +48,7 @@ public class PhotoLinesTest {
         eq(join(Arrays.asList(new PhotoLines.Line("本日は休業いたしますのでご注意くださ", 100, 0, 120, 360), new PhotoLines.Line("い", 70, 0, 90, 20))),
                 "本日は休業いたしますのでご注意ください", "vertical writing: a last column of one character");
         eq(join(), "", "no block");
+        eq(join(Arrays.asList(new PhotoLines.Line("夜間はよく眠れており訴えもなく過ごされ", 0, 60, 380, 80), new PhotoLines.Line("内容", 0, 0, 40, 20))), "夜間はよく眠れており訴えもなく過ごされ\n内容", "the heading above, given last, is not the end of the sentence");
         eq(String.join("|", PhotoLines.split("一\n\n 二 \r\n三")), "一|二|三", "split");
         eq("" + PhotoLines.split(null).size(), "0", "split null");
         eq(PhotoLines.hasJapanese("薬") + " " + PhotoLines.hasJapanese("トイレ") + " " + PhotoLines.hasJapanese("1,280円") + " " + PhotoLines.hasJapanese("TEL 03-1234") + " " + PhotoLines.hasJapanese(null),

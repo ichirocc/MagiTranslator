@@ -503,7 +503,7 @@ public class PlamoTest {
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, long44, true) && nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, long44, true),
                 "plamoLongHistory: one that waited, or with one behind, still goes without");
         //magi.348: a short sentence with nothing behind keeps the last turn (setting plamoBusyLastTurn)
-        check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("あいうえお", false, true) == 63, "magi.351: ja->ne keeps 48+3/char");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("あいうえお", false, true) == 73, "ja->ne 48+5/char: a record cell is not cut off");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, false) == 63, "magi.351: off keeps the old cap");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, true) == 53, "magi.351: into Japanese 48+1/char");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("x".repeat(600), true, true) == 512, "magi.351: at most 512");
