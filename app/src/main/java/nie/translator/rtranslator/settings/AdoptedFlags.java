@@ -109,6 +109,13 @@ public final class AdoptedFlags {
     };
     static final String ON_ONCE_DONE = "onOnce.";
 
+    /**
+     * the owner's card of 12-29: switched off one time where they are on and do nothing because two microphones are read
+     * (TrialOverlap); on a phone where they work they stay, and a later choice in the settings screen stays
+     */
+    static final String[] OFF_ONCE = {"rustMic", "rustMicUnprocessed"};
+    static final String OFF_ONCE_DONE = "offOnce.";
+
     /** at start, before any of these settings is read (Global.onCreate) */
     public static void apply(SharedPreferences sp) {
         SharedPreferences.Editor e = null;
@@ -119,6 +126,12 @@ public final class AdoptedFlags {
             if (sp.getBoolean(ON_ONCE_DONE + k, false)) continue;
             if (e == null) e = sp.edit();
             e.putBoolean(k, true).putBoolean(ON_ONCE_DONE + k, true);
+        }
+        for (String k : OFF_ONCE) {
+            if (sp.getBoolean(OFF_ONCE_DONE + k, false)) continue;
+            if (e == null) e = sp.edit();
+            if (TrialOverlap.blockedByOn(k, key -> sp.getBoolean(key, false))) e.putBoolean(k, false);
+            e.putBoolean(OFF_ONCE_DONE + k, true);
         }
         for (Object[] h : HIDDEN) {
             if (h[1] instanceof Boolean && sp.getBoolean((String) h[0], !(Boolean) h[1]) != (Boolean) h[1]) {

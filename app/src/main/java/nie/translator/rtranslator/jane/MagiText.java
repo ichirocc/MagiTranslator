@@ -65,7 +65,8 @@ public final class MagiText {
         if (c != comparedBefore) SENTENCES.incrementAndGet();
         comparedBefore = c;
     }
-    static long sentences() { return SENTENCES.get(); }
+    public static long sentences() { return SENTENCES.get(); }
+    public static long differences() { return DIFFERENT.get(); }
 
     /** whether the Rust's output {@code r} is the one to use */
     static boolean usesRust(int m, Object r) { return r != null && (m == ON || m == ON_COMPARE); }
