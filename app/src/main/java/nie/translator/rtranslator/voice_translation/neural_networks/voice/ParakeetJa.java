@@ -76,6 +76,10 @@ final class ParakeetJa {
         /** how sure the CTC head was for each piece written (native Output.ctc_sure, 0 sure); NaN: not known */
         double ctcSure = Double.NaN;
 
+        /** native flow::cut: the part can be cut between two sentences, here in the audio and here in the text; -1: no */
+        long cutMillis = -1;
+        int cutChars = -1;
+
         /** the same result with another text (the CTC tail added) */
         Result withText(String t) { return withText(t, score); }
 
@@ -671,7 +675,8 @@ final class ParakeetJa {
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
-            double[] st = new double[14];
+            double[] st = new double[16];
+            st[14] = st[15] = -1;   //a native library of before leaves them
             ParakeetTpu onTpu = tpu;
             String text = onTpu == null ? null : transcribeOnTpu(h, onTpu, pcm, valid, st);
             boolean viaTpu = text != null;
@@ -703,6 +708,8 @@ final class ParakeetJa {
             res.ctcSure = st[13];
             res.lastFrame = (int) st[11];
             res.tailFrame = (int) st[12];
+            res.cutMillis = (long) st[14];
+            res.cutChars = (int) st[15];
             return res;
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266
