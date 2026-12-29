@@ -12,6 +12,7 @@ import com.konovalov.vad.silero.config.SampleRate;
 
 import java.io.File;
 
+import nie.translator.rtranslator.tools.DeviceTurn;
 import nie.translator.rtranslator.tools.MemoryGuard;
 
 /**
@@ -19,6 +20,8 @@ import nie.translator.rtranslator.tools.MemoryGuard;
  * before the end of silence was heard is cut where the voice changes, and each person's words are recognised, told
  * apart by language and translated on their own. The voice model is CAM++ (3D-Speaker, Apache-2.0), run by the native
  * code (rtranslator-native src/speaker.rs, where the steps and the numbers are explained).
+ *
+ * Setting speakerTpu ({@link SpeakerTpu}, off by default): the voices for the cuts are told by the phone's TPU, where it can.
  *
  * How a voice sounds is worked out in memory for one recording and forgotten with it: nothing about a voice is
  * stored, logged, sent, compared with an earlier recording or given a name. Only the settings speakerColors and
@@ -58,8 +61,12 @@ public final class SpeakerSplit {
         long t0 = SystemClock.elapsedRealtime();
         int[] cuts = null;
         cutting = true;
+        boolean onTpu = false;
         try {
-            cuts = nativeCuts(handle, pcm, speech(c, pcm), !pausesOnly);
+            boolean[] speech = speech(c, pcm);
+            cuts = cutsOnTpu(c, pcm, speech);
+            onTpu = cuts != null;
+            if (!onTpu) cuts = nativeCuts(handle, pcm, speech, !pausesOnly);
         } catch (Exception e) {
             Log.w(TAG, "voice detector: " + e);
         } finally {
@@ -67,8 +74,27 @@ public final class SpeakerSplit {
         }
         if (cuts == null) return whole;
         float[][] parts = SpeakerParts.split(pcm, cuts);
-        Log.i(TAG, pcm.length / 16 + " ms of audio, parts " + parts.length + ", " + (SystemClock.elapsedRealtime() - t0) + " ms" + (pausesOnly ? ", pauses only" : ""));
+        Log.i(TAG, pcm.length / 16 + " ms of audio, parts " + parts.length + ", " + (SystemClock.elapsedRealtime() - t0) + " ms" + (onTpu ? ", TPU" : pausesOnly ? ", pauses only" : ""));
         return parts;
+    }
+
+    /**
+     * Setting speakerTpu: the cuts with the voices told by the TPU, null when the CPU is to tell them. The look inside
+     * long parts is always taken: it is left out for the processor's sake only. The first recording's voices are told by
+     * both and compared (four windows of 1.5 s).
+     */
+    private static int[] cutsOnTpu(Context c, float[] pcm, boolean[] speech) {
+        try (DeviceTurn turn = SpeakerTpu.wanted(c) ? DeviceTurn.take("speaker", DeviceTurn.HEARING, pcm.length / 16_000.0, DeviceTurn.TPU) : null) {
+            if (turn == null || !SpeakerTpu.ready(c)) return null;
+            if (!SpeakerTpu.compared() && !SpeakerTpu.compared(nativeNearness(handle, pcm, speech, SpeakerTpu.runner()))) return null;
+            int[] cuts = nativeCutsFixed(pcm, speech, true, SpeakerTpu.runner());
+            SpeakerTpu.worked(cuts != null);
+            if (cuts != null) turn.done();
+            return cuts;
+        } catch (UnsatisfiedLinkError e) {
+            Log.w(TAG, "the TPU's part is not in the native library");
+            return null;
+        }
     }
 
     /** for every frame of the sound, whether somebody speaks in it. A detector of its own: the microphone's is in use,
@@ -158,8 +184,11 @@ public final class SpeakerSplit {
         if (handle != 0) nativeFree(handle);
         handle = 0;
         heard.clear();
+        SpeakerTpu.close();
     }
 
+    private static native int[] nativeCutsFixed(float[] pcm, boolean[] speech, boolean inside, SpeakerTpu.Run run);
+    private static native float nativeNearness(long handle, float[] pcm, boolean[] speech, SpeakerTpu.Run run);
     private static native long nativeLoad(String path);
     private static native int[] nativeCuts(long handle, float[] pcm, boolean[] speech, boolean inside);
     private static native float[] nativeVoice(long handle, float[] pcm);

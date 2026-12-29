@@ -395,6 +395,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
         Preference tvSkip = findPreference("tvSkip");
         if (tvSkip != null) tvSkip.setOnPreferenceChangeListener((preference, value) -> { nie.translator.rtranslator.voice_translation.neural_networks.voice.TvPath.forget(); return true; });
+        askSpeakerTpu();
         Preference speedBench = findPreference("speedBench");   //magi.488
         if (speedBench != null) speedBench.setOnPreferenceClickListener(preference -> { SpeedBenchDialog.show(this); return true; });
         Preference rustCompare = findPreference("rustTextCompare");   //magi.614: how many comparisons so far, under the switch
@@ -627,6 +628,34 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         });
     }
 
+    /** setting speakerTpu: only on the chip its file is for, and the file (18 MB) is downloaded after a yes */
+    private void askSpeakerTpu() {
+        final androidx.preference.TwoStatePreference p = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.KEY);
+        if (p != null) p.setOnPreferenceChangeListener((preference, value) -> {
+            if (!Boolean.TRUE.equals(value)) return true;
+            if (activity == null || activity.isFinishing()) return false;
+            if (!nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.chip()) {
+                new AlertDialog.Builder(activity).setTitle(p.getTitle()).setMessage(R.string.speaker_tpu_other_phone).setPositiveButton(android.R.string.ok, null).show();
+                return false;
+            }
+            if (nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.downloaded(activity)) return true;
+            final android.content.Context app = activity.getApplicationContext();
+            new AlertDialog.Builder(activity).setTitle(p.getTitle())
+                    .setMessage(getString(R.string.speaker_tpu_download, nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.MB))
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                        p.setChecked(true);   //until the file is there the processor goes on telling the voices
+                        new Thread(() -> {
+                            final String error = nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.download(app);
+                            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(app, error == null
+                                    ? app.getString(R.string.speaker_tpu_ready) : app.getString(R.string.speaker_tpu_failed, error), android.widget.Toast.LENGTH_LONG).show());
+                        }, "speaker-tpu-file").start();
+                    })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+            return false;
+        });
+    }
+
     private void openScreenOnClick(String key, final String screen) {
         Preference p = findPreference(key);
         if (p != null) p.setOnPreferenceClickListener(preference -> { activity.openSettingsScreen(screen); return true; });
@@ -664,7 +693,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //{dependent, parent, another parent}, parents first; all rows of a line are in the same file
     //12-25: the parents of the other lines (parakeetFirstDual, parakeetSoundTerms, parakeetNe, vietAsr) are always on now
     static final String[][] DEPENDENCIES = {{"instantRowText", "instantRow"}, {"endAtSentence", "speculateAsr"}, {"myWordsSound", "userGlossary"},
-            {"speakerColor3", "speakerColors"}, {"speakerColor4", "speakerColors"}};
+            {"speakerColor3", "speakerColors"}, {"speakerColor4", "speakerColors"}, {"speakerTpu", "speakerSplit"}};
 
     /** a dependent row is usable only while its parent switches are on and usable (as androidx's dependency does for one) */
     private void applyDependencies() {

@@ -351,6 +351,12 @@
         <item>mint</item>
         <item>grape</item>
     </string-array>
+    <string name="preference_title_speaker_tpu">Tell the voices on the TPU (trial)</string>
+    <string name="preference_description_speaker_tpu">For "Split the talk by speaker": the TPU of the Pixel 10 (Tensor G5) compares the voices, so that the processor is left to the recognition and the translation. The first recording is also compared by the processor, and when the answers differ, or the TPU does not work, the processor goes on as before. Colours are still told by the processor</string>
+    <string name="speaker_tpu_other_phone">This phone does not have the chip this is made for (Tensor G5, Pixel 10). The voices are told by the processor, as now.</string>
+    <string name="speaker_tpu_download">A file of about %1$d MB is downloaded for the TPU. Until it is there, the voices are told by the processor, as now.</string>
+    <string name="speaker_tpu_ready">The TPU file for the voices is ready</string>
+    <string name="speaker_tpu_failed">The TPU file for the voices could not be downloaded; the processor is used. To try again, turn the setting off and on (%1$s)</string>
     <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>
     <string name="preference_description_speaker_split">Automatic microphone: when the next person answers at once, their words are written and translated apart. People speaking at the same time and answers under 1.5 seconds are not split. Needs "Voices of a conversation" from the model manager. Voices are not stored</string>
     <string name="preference_title_viet_asr">Hear Vietnamese with the new model</string>

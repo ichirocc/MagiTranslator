@@ -305,6 +305,12 @@
         <item>ミント</item>
         <item>ぶどう</item>
     </string-array>
+    <string name="preference_title_speaker_tpu">声の見分けをTPUで行う（お試し）</string>
+    <string name="preference_description_speaker_tpu">「話す人ごとに分ける」の声の比べを、Pixel 10（Tensor G5）のTPUで行い、CPUを聞き取りと翻訳に回します。最初の録音はCPUでも調べて比べ、答えが違うときや動かないときは、今までどおりCPUで行います。色を付けるための声は、CPUで調べます</string>
+    <string name="speaker_tpu_other_phone">この機種には、対応するチップ（Pixel 10のTensor G5）がありません。声の見分けは、今までどおりCPUで行います。</string>
+    <string name="speaker_tpu_download">TPU用のファイル（約%1$d MB）をダウンロードします。終わるまでは、今までどおりCPUで見分けます。</string>
+    <string name="speaker_tpu_ready">声の見分けのTPU用ファイルの準備ができました</string>
+    <string name="speaker_tpu_failed">声の見分けのTPU用ファイルをダウンロードできませんでした。CPUで見分けます。もう一度試すには、設定をオフにしてからオンにしてください（%1$s）</string>
     <string name="preference_title_speaker_split">話す人ごとに分ける（お試し）</string>
     <string name="preference_description_speaker_split">自動マイクで、次の人がすぐに話し始めたとき、言葉と訳を人ごとに分けます。同時に話した声と、1.5秒より短い返事は分けられません。モデル管理の「会話の声の聞き分け」のダウンロードが必要です。声の特徴は保存しません</string>
     <string name="preference_title_viet_asr">ベトナム語を新しいモデルで聞く</string>
