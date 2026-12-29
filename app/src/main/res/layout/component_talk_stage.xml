@@ -12,6 +12,18 @@
     android:focusable="false"
     android:orientation="vertical">
 
+    <!-- group mode only: up to two sentences before that one (TalkStage fills it); a tap opens the history, too -->
+    <LinearLayout
+        android:id="@+id/talk_older"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:minHeight="48dp"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:visibility="gone" />
+
     <!-- the sentence before; a tap or a pull down opens the history -->
     <LinearLayout
         android:id="@+id/talk_prev"
@@ -37,6 +49,16 @@
             android:textSize="13dp"
             android:textStyle="bold"
             tools:ignore="SpUsage" />
+
+        <TextView
+            android:id="@+id/talk_prev_person"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:maxLines="1"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="0dp"
