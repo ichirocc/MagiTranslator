@@ -206,6 +206,10 @@ public class SettingsScreensTest {
         heldInKeys.retainAll(held);
         check(heldInKeys.isEmpty(), "FlagDefaults.KEYS names no held key" + (heldInKeys.isEmpty() ? "" : ": " + heldInKeys));
         check(af.contains("for (String k : ALWAYS_ON) {") && af.contains("e.putBoolean(k, true)") && af.contains("e.putBoolean((String) h[0], (Boolean) h[1])"), "AdoptedFlags.apply still sets the held values");
+        //12-29 (the owner's card): with the screen off it goes on listening in silence; the old default, stored on every phone, is changed one time
+        check(files.get("preferences").get("screenOffStop").contains("android:defaultValue=\"0\"")
+                && read("app/src/main/java/nie/translator/rtranslator/voice_translation/VoiceTranslationService.java").contains("getString(KEY_SCREEN_OFF_STOP, \"0\")")
+                && af.contains("if (!sp.getBoolean(ON_ONCE_DONE + SCREEN_OFF_STOP, false))") && af.contains("OLD_SCREEN_OFF_STOP = \"30\""), "recording does not stop with the screen off unless a time is chosen");
 
         // where the rows are
         Map<String, String> first = files.get("preferences"), adv = files.get("preferences_advanced"), words = files.get("preferences_words");
