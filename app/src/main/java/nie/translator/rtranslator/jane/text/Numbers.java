@@ -23,11 +23,16 @@ public final class Numbers {
     private static final Map<String, String> NE_NUMBER_VALUE = new HashMap<>();
     private static final Pattern NE_REPEATED = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])((उन्नाइस|पन्ध्र|पच्चीस|सत्तरी|बाह्र|तेह्र|सोह्र|चालीस|नब्बे|पाँच|एघार|अठार|पचास|साठी|दुई|तीन|चार|सात|चौध|बीस|तीस|असी|एक्लै|एक|आठ|नौ|दश|दस)(?:वटा|ओटा)?)[\\s\\-‑]+\\1(?![\\u0900-\\u0963\\u0966-\\u097F])");
     private static final Pattern NE_HALF_PAST = Pattern.compile("साढे\\s*(\\d+)\\s*(?=बजे)");
-    private static final Pattern NE_ORDINAL = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(दोस्रो|तेस्रो|चौथो)(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    // पाँचौँ पटक = 5回目 (magi.606, NUMBER_LOST on a right translation). दशौँ, बीसौँ, पचासौँ are left out: also "tens of", "scores of"
+    private static final Pattern NE_ORDINAL = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:(दोस्रो|तेस्रो|चौथो)(?![\\u0900-\\u0963\\u0966-\\u097F])|(पाँच|पाच|छैट|छैठ|छठ|सात|आठ|नव|एघार|बाह्र|तेह्र|चौध|पन्ध्र|सोह्र|सत्र|अठार|उन्नाइस|पच्चीस)(?:ौँ|ौं|औँ|औं)(?=(?:को|का|की|मा|बाट)?(?![\\u0900-\\u0963\\u0966-\\u097F])))");
+    private static final Map<String, String> NE_ORDINAL_VALUE = new HashMap<>();
     static {
         String[] w = {"एक", "एक्लै", "दुई", "तीन", "चार", "पाँच", "सात", "आठ", "नौ", "दश", "दस", "एघार", "बाह्र", "तेह्र", "चौध", "पन्ध्र", "सोह्र", "अठार", "उन्नाइस", "बीस", "पच्चीस", "तीस", "चालीस", "पचास", "साठी", "सत्तरी", "असी", "नब्बे"};
         String[] v = {"1", "1", "2", "3", "4", "5", "7", "8", "9", "10", "10", "11", "12", "13", "14", "15", "16", "18", "19", "20", "25", "30", "40", "50", "60", "70", "80", "90"};
         for (int i = 0; i < w.length; i++) NE_NUMBER_VALUE.put(w[i], v[i]);
+        String[] o = {"दोस्रो", "तेस्रो", "चौथो", "पाँच", "पाच", "छैट", "छैठ", "छठ", "सात", "आठ", "नव", "एघार", "बाह्र", "तेह्र", "चौध", "पन्ध्र", "सोह्र", "सत्र", "अठार", "उन्नाइस", "पच्चीस"};
+        String[] n = {"2", "3", "4", "5", "5", "6", "6", "6", "7", "8", "9", "11", "12", "13", "14", "15", "16", "17", "18", "19", "25"};
+        for (int i = 0; i < o.length; i++) NE_ORDINAL_VALUE.put(o[i], n[i]);
     }
     // "N सय / हजार / लाख / करोड" = N x 100 / 1,000 / 100,000 / 10,000,000 (a bare multiplier word is not counted)
     // the whole number before the word, decimals included: "१.५ लाख" = 150000, not "1." + "5 लाख"
@@ -59,7 +64,7 @@ public final class Numbers {
         a = NE_REPEATED.matcher(a).replaceAll("$1");   // दुईवटा दुईवटा, एक-एक (= 2個ずつ, 一つずつ): one number
         Matcher o = NE_ORDINAL.matcher(a);
         StringBuffer ob = new StringBuffer();
-        while (o.find()) o.appendReplacement(ob, o.group(1).equals("दोस्रो") ? "2" : o.group(1).equals("तेस्रो") ? "3" : "4");
+        while (o.find()) o.appendReplacement(ob, NE_ORDINAL_VALUE.get(o.group(1) != null ? o.group(1) : o.group(2)));
         o.appendTail(ob);
         a = ob.toString();   // दोस्रो वर्ष = 2年目, दोस्रो तला = 2階
         Matcher w = NE_NUMBER_WORD.matcher(a);
