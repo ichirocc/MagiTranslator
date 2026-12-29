@@ -495,6 +495,9 @@ final class SourceWords {
             {Patterns.of("(" + START + "(?:म|मैले)" + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,120}?" + PAST + ")" + STOPS), "$1ँ"},
             {Patterns.of("((?:^|(?<=[।.!?,\\n]))(?:(?!" + SHE + ")" + CLAUSE + "){0,60}?" + START + "मैले" + END + "(?:(?!" + SHE + "|" + START + "(?:पर्छ|पर्‍यो|छ|छन्|हो|कि)" + END + ")" + CLAUSE + "){0,120}?" + PAST + "(?<!थिइन))्" + STOPS), "$1ँ"},
             {Patterns.of("((?:^|(?<=[।.!?,\\n]))\\s*(?:" + FIRST + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,100}?)?" + PAST + ")" + STOPS), "$1ँ"},
+            // speech writes हार्ट (heart) as हार्ड before रेट / अट्याक, and अद्यावधिक (updated) as अत्यावधिक; हार्ड कपी stays (Nepali speech thread, IndicVoices, 2026-12-29)
+            {Patterns.of("हार्ड(?=\\s+(?:रेट|अट्याक|एट्याक|अट्टयाक))"), "हार्ट"},
+            {Patterns.of("अत्यावधिक"), "अद्यावधिक"},
             // म आज नुहाएँ (I had a bath today) was read as "I did not"; मैले बिर्सिनँ (I did not forget) is easily read as "I forgot", बिर्सेको छैन is not
             // औषधि खान नबिर्स्नुहोला (please do not forget) was read as "do not stop taking it", भोलि आउन नबिर्स्नुहोला as "do not come tomorrow"
             {Patterns.of(START + "नबिर्स(?:\\u094D\\u200D?)?नुहोला" + END), "नबिर्सनुहोस्"},
