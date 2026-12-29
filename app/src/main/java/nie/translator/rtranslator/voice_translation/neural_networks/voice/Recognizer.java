@@ -1222,16 +1222,38 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean noiseOnly(float[] audio) {
         if (audio == null || !PhraseSplit.automatic(audio)
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
-        return !anyVoice(audio);
+        synchronized (noiseAskedLock) {
+            if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio); noiseAsked = audio; }
+            return noiseAnswer;
+        }
     }
+
+    /** any thread, before the recording is looked at for another speaker (SpeakerSplit): the same answer as the
+     *  recogniser will get for it, heard once. A recording of noise is not cut: its parts would not be checked */
+    public boolean noiseOnlyAhead(float[] audio) {
+        return noiseOnly(audio);
+    }
+
+    private final Object noiseAskedLock = new Object();
+    private float[] noiseAsked;   //the last sound asked about, by identity
+    private boolean noiseAnswer;
 
     /** whether somebody speaks in this sound (PartVoice); true when that cannot be checked */
     private boolean anyVoice(float[] audio) {
+        synchronized (noiseAskedLock) {   //asked from two threads since noiseOnlyAhead: one at a time, so the kept answer belongs to its sound
+            return anyVoiceOnce(audio);
+        }
+    }
+
+    private boolean anyVoiceOnce(float[] audio) {
         if (partVoiceFailed) return true;
+        if (audio == partVoiceAudio) return partVoiceAny;   //the same part asked again (device magi.627: twice for one part)
         try {
             long t0 = SystemClock.elapsedRealtime();
             float p = PartVoice.highest(audio);
             boolean noise = p < PartVoice.VOICE;
+            partVoiceAudio = audio;
+            partVoiceAny = !noise;
             android.util.Log.i("part_voice", "highest voice " + Math.round(p * 100) / 100.0 + " in " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])
                     + " ms of audio, " + (SystemClock.elapsedRealtime() - t0) + " ms" + (noise ? ": noise" : ""));
             return !noise;
@@ -1243,6 +1265,9 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private boolean partVoiceFailed = false;
+    /** the part last checked by anyVoice and its answer (under noiseAskedLock) */
+    private float[] partVoiceAudio = null;
+    private boolean partVoiceAny = true;
 
     /** an empty result for a chunk that is not transcribed (stop()), in the form its request expects */
     private void answerDropped(DataContainer d) {

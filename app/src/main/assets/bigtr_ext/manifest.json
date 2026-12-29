@@ -1,15 +1,16 @@
 {
   "manifest_version": 2,
   "name": "magi bridge",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Carries the translation app's messages to the notebook the user started (no clicks, no typing).",
   "browser_specific_settings": {"gecko": {"id": "magi-bridge@magitranslator"}},
-  "permissions": ["nativeMessaging", "geckoViewAddons"],
+  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
   "content_scripts": [
     {
       "matches": ["https://colab.research.google.com/*", "https://*.googleusercontent.com/*"],
       "js": ["content.js"],
       "all_frames": true,
+      "match_about_blank": true,
       "run_at": "document_idle"
     }
   ]
