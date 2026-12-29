@@ -29,7 +29,7 @@ public class BigTrDetailActivity extends Activity {
     public static final String CHOOSE = "choose";
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView model, state, idleTitle;
-    private Button longer, end;
+    private Button longer, end, page;
     private LinearLayout idleRow;
     private boolean closeAfterChoice;
     private final Runnable tick = new Runnable() {
@@ -60,6 +60,8 @@ public class BigTrDetailActivity extends Activity {
         root.addView(state);
         model = line("", 16);
         root.addView(model);
+        page = button("ログインと ▶ の画面を開く", this::openPage);
+        root.addView(page);
         root.addView(button("モデルを選び直す", () -> chooseModel(false)));
         longer = button("30 分延ばす", this::extend);
         root.addView(longer);
@@ -111,6 +113,11 @@ public class BigTrDetailActivity extends Activity {
         idleTitle.setVisibility(more);
         idleRow.setVisibility(more);
         end.setVisibility(more);
+        page.setVisibility(BigTrMode.waitsForUser() ? View.VISIBLE : View.GONE);
+    }
+
+    private void openPage() {
+        startActivity(new Intent(this, KeeperActivity.class));
     }
 
     @Override
@@ -135,6 +142,11 @@ public class BigTrDetailActivity extends Activity {
 
     /** screen B: the list is the other side's; the model chosen before is only marked */
     private void chooseModel(final boolean first) {
+        if (BigTrMode.waitsForUser()) {   //no list before the page answers: the page comes first, the list after it by itself
+            openPage();
+            if (first) finish();
+            return;
+        }
         BigTrMode.command("models", null, false, got -> {
             if (gone()) return;
             Object list = got == null ? null : got.get("models");
