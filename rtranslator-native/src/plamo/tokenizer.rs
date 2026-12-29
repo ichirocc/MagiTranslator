@@ -358,13 +358,14 @@ impl Tokenizer {
     /// Token text as bytes (byte tokens <0xNN> give their byte), as llama_token_to_piece without special
     /// rendering for byte tokens.
     pub fn piece(&self, id: i32) -> Vec<u8> {
-        let i = id as usize;
-        if self.types[i] == TYPE_BYTE {
-            if let Ok(v) = u8::from_str_radix(&self.tokens[i][3..5], 16) {
+        // an id outside the vocabulary (ids written by another model reach here through JNI) is no text
+        let (Some(t), Some(&ty)) = (self.tokens.get(id as usize), self.types.get(id as usize)) else { return vec![] };
+        if ty == TYPE_BYTE {
+            if let Some(v) = t.get(3..5).and_then(|h| u8::from_str_radix(h, 16).ok()) {
                 return vec![v];
             }
         }
-        self.tokens[i].as_bytes().to_vec()
+        t.as_bytes().to_vec()
     }
 }
 
@@ -373,4 +374,19 @@ fn find(h: &[u8], n: &[u8]) -> Option<usize> {
         return None;
     }
     (0..=h.len() - n.len()).find(|&i| &h[i..i + n.len()] == n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn piece_of_an_id_outside_the_vocabulary_is_empty() {
+        let t = Tokenizer { tokens: vec!["a".into(), "<0x41>".into(), "<0x".into()], types: vec![0, TYPE_BYTE, TYPE_BYTE], bytes: vec![0; 256],
+            to_suffix_id: HashMap::new(), table: vec![], special: vec![], bos: 0, add_bos: false };
+        assert_eq!(t.piece(0), b"a");
+        assert_eq!(t.piece(1), [0x41]);
+        assert_eq!(t.piece(2), b"<0x");
+        for id in [3, -1, i32::MAX, i32::MIN] { assert!(t.piece(id).is_empty(), "{id}"); }
+    }
 }

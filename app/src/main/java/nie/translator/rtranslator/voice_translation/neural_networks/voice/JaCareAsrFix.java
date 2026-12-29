@@ -32,25 +32,51 @@ public final class JaCareAsrFix {
     private static Object[] loadRules(long generation) {
         java.util.List<Pattern> from = new java.util.ArrayList<>();
         java.util.List<String> to = new java.util.ArrayList<>();
+        java.util.List<Integer> lineNo = new java.util.ArrayList<>();
         try (java.io.Reader rd = nie.translator.rtranslator.jane.DictOverlay.open(nie.translator.rtranslator.jane.DictOverlay.ASR_CARE_FIX.id,
                 JaCareAsrFix.class.getResourceAsStream("/jane/asr_care_fix.tsv"))) {
             if (rd != null) {
                 java.io.BufferedReader r = new java.io.BufferedReader(rd);
+                int n = 0;
                 for (String line; (line = r.readLine()) != null; ) {
+                    n++;
                     if (line.isEmpty() || line.startsWith("#")) continue;
                     int tab = line.indexOf('\t');
                     if (tab <= 0) continue;
                     try {
                         from.add(Pattern.compile(line.substring(0, tab)));
                         to.add(line.substring(tab + 1));
+                        lineNo.add(n);
                     } catch (RuntimeException ignored) { }   //a bad line is skipped, the others still apply
                 }
             }
         } catch (java.io.IOException ignored) { }
-        return new Object[]{from.toArray(new Pattern[0]), to.toArray(new String[0]), generation};
+        int[] lines = new int[lineNo.size()];
+        for (int i = 0; i < lines.length; i++) lines[i] = lineNo.get(i);
+        return new Object[]{from.toArray(new Pattern[0]), to.toArray(new String[0]), generation, lines};
     }
 
     public static int ruleCount() { return ((Pattern[]) rules()[0]).length; }
+
+    /** 12-29: the line numbers of asr_care_fix.tsv (the table in use) that change {@code ja}, for the asr_fix log line;
+     *  numbers only, never the text. Called only when the rules changed something */
+    public static String firedLines(String ja) {
+        if (ja == null || ja.isEmpty()) return "";
+        Object[] r = rules();
+        Pattern[] from = (Pattern[]) r[0];
+        String[] to = (String[]) r[1];
+        int[] lines = (int[]) r[3];
+        StringBuilder fired = new StringBuilder();
+        String out = stripCaptionTags(ja);
+        for (int i = 0; i < from.length; i++) {
+            String next;
+            try { next = from[i].matcher(out).replaceAll(to[i]); }
+            catch (RuntimeException e) { continue; }
+            if (!next.equals(out)) fired.append(fired.length() == 0 ? "" : ",").append(lines[i]);
+            out = next;
+        }
+        return fired.toString();
+    }
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     /**
@@ -93,25 +119,47 @@ public final class JaCareAsrFix {
     // magi.344: rules that need the conversation (jane/asr_care_context.tsv): {context, pattern} and the replacement
     private static final Pattern[][] CTX;
     private static final String[] CTX_TO;
+    private static final int[] CTX_LINES;
     static {
         java.util.List<Pattern[]> from = new java.util.ArrayList<>();
         java.util.List<String> to = new java.util.ArrayList<>();
+        java.util.List<Integer> lineNo = new java.util.ArrayList<>();
         try (java.io.InputStream in = JaCareAsrFix.class.getResourceAsStream("/jane/asr_care_context.tsv")) {
             if (in != null) {
                 java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                int n = 0;
                 for (String line; (line = r.readLine()) != null; ) {
+                    n++;
                     if (line.isEmpty() || line.startsWith("#")) continue;
                     String[] f = line.split("\t", -1);
                     if (f.length != 3) continue;
                     try {
                         from.add(new Pattern[]{Pattern.compile(f[0]), Pattern.compile(f[1])});
                         to.add(f[2]);
+                        lineNo.add(n);
                     } catch (RuntimeException ignored) { }
                 }
             }
         } catch (java.io.IOException ignored) { }
         CTX = from.toArray(new Pattern[0][]);
         CTX_TO = to.toArray(new String[0]);
+        int[] lines = new int[lineNo.size()];
+        for (int i = 0; i < lines.length; i++) lines[i] = lineNo.get(i);
+        CTX_LINES = lines;
+    }
+
+    /** 12-29: the line numbers of asr_care_context.tsv that change {@code text}, like {@link #firedLines} */
+    public static String firedContextLines(String text, String recent) {
+        if (text == null || text.isEmpty()) return "";
+        StringBuilder fired = new StringBuilder();
+        String out = text;
+        for (int i = 0; i < CTX.length; i++) {
+            if (!CTX[i][0].matcher(out).find() && (recent == null || !CTX[i][0].matcher(recent).find())) continue;
+            String next = CTX[i][1].matcher(out).replaceAll(CTX_TO[i]);
+            if (!next.equals(out)) fired.append(fired.length() == 0 ? "" : ",").append(CTX_LINES[i]);
+            out = next;
+        }
+        return fired.toString();
     }
 
     /** magi.344: setting (on by default since 12-24, the owner) */

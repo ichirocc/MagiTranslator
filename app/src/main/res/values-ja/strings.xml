@@ -286,8 +286,8 @@
     <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）を、医療の会話で追加で学習したもの。試験の語の誤りは、読み上げ6.3%・医療の話し言葉11.8%・方言7.9%（内蔵のWhisperは21.2%・38.5%・27.2%）でした。句読点と大文字は書きません。ダウンロード後は、ベトナム語の認識に自動で使います（再起動は不要）。前のモデルが入っているスマホでは、くわしい設定の「ベトナム語の新しいモデルを使う」を切ると、前のモデルに戻ります。</string>
     <string name="preference_title_viet_asr_v2">ベトナム語の新しいモデルを使う</string>
     <string name="preference_description_viet_asr_v2">医療の会話で追加で学習したモデルで聞きます。切ると、前のモデルに戻ります（次の発話から。ダウンロードは要りません）</string>
-    <string name="preference_title_viet_asr_v3">ベトナム語のモデル v3 を使う</string>
-    <string name="preference_description_viet_asr_v3">日常の会話でも追加で学習した v3 で聞きます。切ると v2 に戻ります（次の発話から。ダウンロードは要りません）</string>
+    <string name="preference_title_viet_asr_v3">ベトナム語のいちばん新しいモデルを使う</string>
+    <string name="preference_description_viet_asr_v3">短い返事でも追加で学習した、いちばん新しいモデル（v4）で聞きます。切ると一つ前（v3）に戻ります（次の発話から。ダウンロードは要りません）</string>
     <string name="title_speaker_split">会話の声の聞き分け</string>
     <string name="description_speaker_split">声を比べる公開モデルCAM++（3D-Speaker、Apache-2.0）。設定の「話す人ごとに分ける」か「話す人ごとに色を付ける」を入れたときだけ使い、別の人が話し始めた所や、だれの声かを見分けます。声の特徴は保存せず、スマホの外にも出しません。</string>
     <string name="preference_title_speaker_colors">話す人ごとに色を付ける（お試し）</string>
@@ -380,6 +380,8 @@
     <string name="nano_compare_share">共有</string>
     <string name="gpu_bench_delete">ファイルを消す</string>
     <string name="gpu_bench_deleted">測る用のファイルを消しました</string>
+    <string name="tpu_bench_share">ファイルを共有</string>
+    <string name="tpu_bench_share_none">共有するファイルがまだありません</string>
     <string name="preference_description_speed_bench">翻訳と聞き取りの速さを、スレッドの数ごとに測って記録に残します（数分）</string>
     <string name="speed_bench_about">翻訳と聞き取りの速さを、CPU のスレッドの数ごとに測ります。数分かかります。\n\n・会話のマイクを止めてから始めてください\n・測っているあいだは、この画面のまま待ってください\n・熱いときや充電中は、ふだんより遅く出ることがあります\n\n測るのは、作った例文 2 つ（日本語からネパール語）と、作った音 5 秒です。会話や録音は使いません。設定は変わりません。</string>
     <string name="speed_bench_last">前の結果</string>
@@ -532,6 +534,8 @@
     <string name="preference_description_parakeet_ctc_check">もう一つの方法でも聞き取り、間のあとで落ちた文を足します</string>
     <string name="preference_title_plamo_short_history">渡す会話を短くする（試）</string>
     <string name="preference_description_plamo_short_history">翻訳に渡す前後の会話を直前の1つにします。訳し始めが早くなります。画面の履歴は消えません</string>
+    <string name="preference_title_plamo_threads_compare">翻訳のスレッド数を比べる（試し）</string>
+    <string name="preference_description_plamo_threads_compare">翻訳を 1 回おきに 1 本少ないスレッドで動かし、1 回の会話のログでどちらが速いかを比べます。訳は変わりません。測定用なので、終わったら切ってください。</string>
     <string name="preference_title_plamo_tight_ja_cap">訳の長さ上限を短く（試）</string>
     <string name="preference_description_plamo_tight_ja_cap">日本語への訳で、同じ言葉のくり返しが起きたとき早く止まります</string>
     <string name="preference_description_plamo_busy_last_turn">短い文の意味が取りやすくなります。その文の訳が約0.5秒遅くなります</string>

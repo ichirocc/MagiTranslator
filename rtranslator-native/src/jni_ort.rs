@@ -128,10 +128,12 @@ fn new_string_utf<'l>(env: &mut JNIEnv<'l>, b: &[u8]) -> Result<JObject<'l>, Str
     let end = b.iter().position(|&c| c == 0).unwrap_or(b.len());
     let c = std::ffi::CString::new(&b[..end]).unwrap();
     let raw = env.get_raw();
+    // SAFETY: `raw` is this thread's live JNIEnv, the function table always has NewStringUTF, and `c` is NUL-terminated
     let s = unsafe { ((**raw).NewStringUTF.unwrap())(raw, c.as_ptr()) };
     if s.is_null() {
         return Err("NewStringUTF failed".into());
     }
+    // SAFETY: a non-null local reference just made in this frame
     Ok(unsafe { JObject::from_raw(s) })
 }
 
@@ -431,6 +433,13 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeConf
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeHearingFirst(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
     crate::onnx::pool::set_hearing_first(on != 0);
     crate::onnx::pool::set_pause_for_hearing(on != 0);
+}
+
+/// Cores of their own while an encoder runs (onnx::pool::set_own_cores): the recognition on its `hearing` fastest
+/// cores, every other job on the rest; 0 = off.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeSetOwnCores(_: JNIEnv, _: JClass, hearing: jint) {
+    crate::onnx::pool::set_own_cores(hearing.max(0) as usize);
 }
 
 /// the screen went off or came on: off, hearing goes before translating (pool::set_screen_off)
