@@ -888,7 +888,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                         final String bundled = bundledPersonalModel(a);
                         message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir(), bundled, () -> a.getAssets().open("personal/" + bundled)));
                     } else if (nie.translator.rtranslator.plamo.PersonalModelCrypto.isEncryptedName(name)) {
-                        //the encrypted personal model (never in the repository or the app): stored, decrypted once the key is here
+                        //the user's own encrypted personal model (used before the one in the app): stored, decrypted once the key is here
                         personal = true;
                         nie.translator.rtranslator.plamo.PersonalModelCrypto.storeEncrypted(in, name, a.getFilesDir());
                         message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir()));

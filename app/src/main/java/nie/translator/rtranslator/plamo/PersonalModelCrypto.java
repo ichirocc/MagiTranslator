@@ -20,9 +20,9 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * The encrypted personal PLaMo model (a LoRA adapter, installed as personal_lora.gguf). It is never in the repository,
- * a release or the app: the user imports the encrypted file and a key file on the phone (Settings, the dictionary
- * import row), and the app decrypts it here.
+ * The encrypted personal PLaMo model (a LoRA adapter, installed as personal_lora.gguf). The encrypted file may
+ * come with the app (models/personal-enc) or be imported by the user; the key is never in the repository, a release or
+ * the app: the user loads the key file on the phone (Settings, the dictionary import row), and the app decrypts it here.
  *
  * File: plamo-3-translate-0.8b-personal-&lt;VERSION&gt;.gguf.enc = nonce(12) + ciphertext + GCM tag(16),
  * AES-256-GCM, 128-bit tag, AAD = VERSION in UTF-8. Key file: one line "personal-model-key&lt;TAB&gt;&lt;base64 of 32 bytes&gt;".
