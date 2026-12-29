@@ -797,6 +797,7 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.jane.PlamoTranslator pt = preparePlamo(model);
             if (pt == null) return null;
             final boolean asrAtStart = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive();
+            final int asrStartedBefore = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.startedCount();
             plamoEngine.resetContended();   //magi.421: whether a call of this translation ran on fewer threads
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
             //magi.185: the online race (Microsoft Translator, a key in the settings) is gone: owner, no service that needs
@@ -827,7 +828,8 @@ public class Translator extends NeuralNetworkApi {
                         + (st[2] > 0 ? " msPerToken=" + (st[4] / 1000 / st[2]) : "")
                         + (st.length >= 9 && st[8] != 0 && st[6] > 0 ? " acceptPct=" + (100 * st[7] / st[6]) : "")
                         + " threads=" + plamoEngine.genThreads() + "/" + plamoEngine.threads()   //magi.421: now/max
-                        + " asrOverlap=" + (asrAtStart || plamoEngine.contended() || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive())
+                        + " asrOverlap=" + (asrAtStart || plamoEngine.contended() || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive()
+                                || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.startedCount() != asrStartedBefore)
                         + " model=" + (plamoModelFile != null ? plamoModelFile.getName() : "?")
                         + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
             }
@@ -1033,6 +1035,18 @@ public class Translator extends NeuralNetworkApi {
         if (!isJaneLang(lang) || !isJaneLang(to)) return null;
         return withPlamo(lang, to, shown, stop, (model, read, terms, stopped) ->
                 nie.translator.rtranslator.jane.Alternatives.backTranslation(model, lang, to, shown, stopped));
+    }
+
+    /**
+     * Setting clauseDraft (jane.ClauseDraft): the first clause of a sentence still being said, by PLaMo without the
+     * conversation, which does not learn of it. Any translation or recognition of the app goes first. Null: none. Not on
+     * the main thread.
+     */
+    @Nullable
+    public String clauseDraft(String first, String tgt, java.util.function.BooleanSupplier stop) {
+        if (!"ne".equals(tgt) && !("vi".equals(tgt) && plamoForJaVi())) return null;
+        return withPlamo("ja", tgt, first, stop, (model, read, terms, stopped) ->
+                nie.translator.rtranslator.jane.ClauseDraft.translate(model, tgt, read, terms, stopped));
     }
 
     private static boolean isJaneLang(String lang) {

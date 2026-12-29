@@ -64,16 +64,39 @@ public class LoraInputsTest {
 
     @Test
     public void readsBothMatricesAndScalesB() throws IOException {
-        Map<String, float[]> m = LoraInputs.read(sample(true));
+        Map<String, float[]> m = LoraInputs.read(sample(true), name -> 0);
         assertEquals(2, m.size());
         assertArrayEquals(new float[]{1f, -2f, 0.5f, 0f, 3f, (float) Math.pow(2, -24)}, m.get("lora_a_3_qkv"), 0f);
         assertArrayEquals(new float[]{2f, 4f, 6f, -8f}, m.get("lora_b_3_qkv"), 0f);
     }
 
+    /** the phone's personal adapter has rank 16, the public TPU model takes 32 (magi.625, 12-30) */
+    @Test
+    public void aSmallerRankIsFilledWithZerosAndSaysTheSame() throws IOException {
+        Map<String, float[]> own = LoraInputs.read(sample(true), name -> 0), wide = LoraInputs.read(sample(true), name -> name.startsWith("lora_a_") ? 5 * 3 : 2 * 5);
+        float[] a = wide.get("lora_a_3_qkv"), b = wide.get("lora_b_3_qkv");
+        assertEquals(15, a.length);
+        assertArrayEquals(new float[]{2f, 4f, 0f, 0f, 0f, 6f, -8f, 0f, 0f, 0f}, b, 0f);
+        assertArrayEquals(product(own.get("lora_b_3_qkv"), own.get("lora_a_3_qkv"), 2), product(b, a, 5), 0f);
+    }
+
+    private static float[] product(float[] b, float[] a, int rank) {
+        int out = b.length / rank, in = a.length / rank;
+        float[] p = new float[out * in];
+        for (int o = 0; o < out; o++) for (int i = 0; i < in; i++) for (int r = 0; r < rank; r++) p[o * in + i] += b[o * rank + r] * a[r * in + i];
+        return p;
+    }
+
+    @Test
+    public void anotherShapeStaysAsItIsAndIsRefusedByItsSize() {
+        float[] v = new float[6];
+        assertTrue(LoraInputs.widened(v, true, 2, 4) == v && LoraInputs.widened(v, true, 2, 10) == v && LoraInputs.widened(v, false, 2, 0) == v);
+    }
+
     @Test
     public void refusesAFileWithoutAlpha() throws IOException {
         try {
-            LoraInputs.read(sample(false));
+            LoraInputs.read(sample(false), name -> 0);
             fail();
         } catch (IOException e) {
             assertTrue(e.getMessage().contains("alpha"));

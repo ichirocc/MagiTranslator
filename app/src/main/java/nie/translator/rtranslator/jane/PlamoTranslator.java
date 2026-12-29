@@ -33,6 +33,8 @@ public final class PlamoTranslator {
     private boolean retrying;
     /** why the call goes to the retry slot, for the parts log line (no text of the conversation in it) */
     private String slotWhy = "";
+    /** turns of the conversation at the head of a retry-slot prompt (the turn just before, magi.348): counted as conversation, not as examples, in the parts log line */
+    private int retryTurns;
     static final int MAX_TERMS = 24;
     /** longest input sent in one piece; longer texts are translated sentence by sentence. About 2.9 Nepali tokens
      *  per Japanese char, so 150 chars stay under maxTokens' 512 (device magi.90: 170 chars hit 509 tokens, cut off,
@@ -895,7 +897,9 @@ public final class PlamoTranslator {
             //magi.348: the turn just before, ahead of the examples, in the retry slot (a few tokens, not the history)
             List<PlamoPrompt.Turn> withLast = new ArrayList<>(last);
             withLast.addAll(ex);
-            JaNeTranslator.Candidate c = retry(src, tgt, text, terms, required, withLast, first);
+            retryTurns = last.size();
+            JaNeTranslator.Candidate c;
+            try { c = retry(src, tgt, text, terms, required, withLast, first); } finally { retryTurns = 0; }
             //magi.309: a short input can give back the turn's translation word for word: then without it
             if (copiedTurn(text, c.output, last) == null && !repeatsLastShort(text, c.output, last)) return c;
             return retry(src, tgt, text, terms, required, ex, first);
@@ -1202,8 +1206,8 @@ public final class PlamoTranslator {
         if (parts != null) {
             //magi.428: the log line never stops a translation; the retry slot holds no conversation
             try {
-                String line = partsLine(slot, history, slot == SLOT_RETRY ? 0 : conversationTurns(src, history), terms, text, prompt);
-                parts.accept(slot == SLOT_RETRY ? line + " retry=1 why=" + slotWhy : line);
+                String line = partsLine(slot, history, slot == SLOT_RETRY ? retryTurns : conversationTurns(src, history), terms, text, prompt);
+                parts.accept(slot == SLOT_RETRY ? line + " retrySlot=1 why=" + slotWhy : line);
             } catch (RuntimeException ignored) {
             }
         }

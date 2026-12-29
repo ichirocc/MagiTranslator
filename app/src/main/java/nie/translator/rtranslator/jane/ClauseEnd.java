@@ -2,7 +2,7 @@ package nie.translator.rtranslator.jane;
 
 /**
  * Where Japanese that goes on without a sentence end may be cut so that its first part can be translated already
- * (issue 445, "translation clause by clause"; not wired to the recorder yet). Japanese says "not", "please do not" and
+ * (issue 445, "translation clause by clause"; used by ClauseDraft). Japanese says "not", "please do not" and
  * "may I?" at the end, so a cut inside a predicate says the opposite: 飲ませて / ないでください, 起きても / いけません. Only
  * after a clause that says its own thing to the end and is joined by ので, から, が, けど or し is a cut allowed, and
  * only when what follows does not reach back (痛いので / はありません). て, たら, ば, と, ても, まで, a noun and all else:
