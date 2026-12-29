@@ -26,14 +26,24 @@ import java.util.concurrent.locks.ReentrantLock;
  * the cache in {@link nie.translator.rtranslator.plamo.PlamoEngine#importPrefix}'s form. It only reads: whether a prompt goes to the TPU, and the
  * download of the files, are the caller's. Chunks are cut at multiples of {@link #T} from position 0, so a prompt
  * gives the same cache whatever was read before; leading chunks unchanged since the last read are kept.
+ * <p>Setting plamoTpuRead (off by default) hands it to PlamoEngine ({@link #start}). The files are those the trial screen's
+ * "translation on the TPU" measurement downloaded and checked; the personal adapter goes into the model's adapter inputs,
+ * so both sides hold the same weights.
  */
 // in its own package: CI compiles plamo/*.java without Android
-public final class PlamoTpuReader implements AutoCloseable {
+public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtranslator.plamo.PlamoEngine.PromptReader {
     static final String TAG = "plamo_tpu";
     static final String MODEL = "model_quantized_Google_Tensor_G5.tflite", EMBEDDER = "embedder_quantized.tflite", AUX = "auxiliary.tflite";
     public static final int T = 128, CACHE = 1024, LAYERS = 16, W = 128;
     private static final String SIG = "prefill_" + T, ROPE = "prefill_rope_" + T, MASK = "prefill_mask_" + T, EMB = "prefill_embedder_" + T;
     private static final String[] ROPE_OUT = {"pos_emb_cos", "pos_emb_sin", "pos_emb_local_cos", "pos_emb_local_sin"}, MASK_OUT = {"mask_global", "mask_local"};
+
+    /** the release whose model takes the adapter as inputs, and the file TpuPlamoBench writes its name in when checked */
+    public static final String RELEASE = "plamo-tpu-g5-lorain-1", HELD = "release.txt";
+    /** set while the model is being opened: found set later, the opening ended the app, and the switch goes off */
+    static final String KEY_OPENING = "plamoTpuReadOpening";
+    private static final java.util.Set<PlamoTpuReader> OPEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private volatile boolean ready, closed;
 
     private final File dir;
     private final String dispatchDir;
@@ -60,11 +70,109 @@ public final class PlamoTpuReader implements AutoCloseable {
         return new File(d, MODEL).isFile() && new File(d, EMBEDDER).isFile() && new File(d, AUX).isFile();
     }
 
+    /** the release's files are there, checked by the measurement */
+    public static boolean checked(Context c) {
+        File d = dir(c), mark = new File(d, HELD);
+        if (!filesPresent(d) || !mark.isFile() || mark.length() > 200) return false;
+        try {
+            return RELEASE.equals(new String(java.nio.file.Files.readAllBytes(mark.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim());
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Opened on a thread of its own (1-2 s; until then the prompts are read by the CPU). Null, with the reason in the
+     * log, when the switch is off, the checked files are not there, the memory is short or the last opening ended the app.
+     */
+    @Nullable
+    public static PlamoTpuReader start(Context c, @Nullable File adapter) {
+        android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c);
+        if (!sp.getBoolean(nie.translator.rtranslator.plamo.TpuRoute.KEY, false)) return null;
+        if (sp.getBoolean(KEY_OPENING, false)) {
+            Log.w(TAG, "the app ended while the TPU model was being opened: the switch is set back to off");
+            sp.edit().putBoolean(nie.translator.rtranslator.plamo.TpuRoute.KEY, false).putBoolean(KEY_OPENING, false).commit();
+            return null;
+        }
+        if (!checked(c)) {
+            Log.i(TAG, "switched on, but the checked files are not there (the translation measurement downloads them): prompts stay on the CPU");
+            return null;
+        }
+        File d = dir(c);
+        if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(c, new File(d, MODEL).length() + new File(d, EMBEDDER).length() + new File(d, AUX).length())) {
+            Log.w(TAG, "not enough free memory for the TPU model: prompts stay on the CPU");
+            return null;
+        }
+        PlamoTpuReader r = new PlamoTpuReader(c);
+        OPEN.add(r);
+        new Thread(() -> {
+            sp.edit().putBoolean(KEY_OPENING, true).commit();
+            try {
+                boolean ok = r.open() && r.main.isNonCpuFullyAccelerated();
+                if (ok) r.setAdapter(adapter);
+                // the first run is several times slower, and one that ends the app must do so while the mark is set
+                ok = ok && r.read(new int[]{1}, 0, null) != null;
+                r.ready = ok && !r.closed;
+                if (!ok) Log.w(TAG, "not opened, or not all of the model on the TPU: prompts stay on the CPU");
+            } catch (Throwable e) {   // the NPU library fails in ways of its own; also an adapter of another shape
+                Log.w(TAG, "not used: prompts stay on the CPU", e);
+            } finally {
+                sp.edit().putBoolean(KEY_OPENING, false).commit();
+                if (!r.ready) r.close();
+            }
+        }, "plamoTpuOpen").start();
+        return r;
+    }
+
+    /** the switch set to off, or the measurement needs the model: closed (a read in progress is waited for) */
+    public static void closeAll() { for (PlamoTpuReader r : OPEN) r.close(); }
+
+    @Override
+    public boolean ready() { return ready && !closed; }
+
+    @Override
+    @Nullable
+    public float[][] read(int[] tokens, java.util.function.BooleanSupplier stop) {
+        // hearing goes before it on the TPU (the app's coordinator); null: put off, the phone is hot
+        try (nie.translator.rtranslator.tools.DeviceTurn turn = nie.translator.rtranslator.tools.DeviceTurn.take("plamo_read",
+                nie.translator.rtranslator.tools.DeviceTurn.TRANSLATION, tokens.length, nie.translator.rtranslator.tools.DeviceTurn.TPU)) {
+            if (turn == null) return null;
+            float[][] kv = read(tokens, tokens.length, stop);
+            if (kv != null) turn.done();
+            return kv;
+        }
+    }
+
+    /** the adapter's matrices (null: zeros, the public weights) into the model's inputs; throws when they do not fit */
+    private void setAdapter(@Nullable File adapter) throws Exception {
+        Map<String, float[]> values = adapter == null ? null : LoraInputs.read(adapter);
+        lock.lock();
+        try {
+            if (main == null) throw new IllegalStateException("closed");
+            List<String> names = LoraInputs.names(LAYERS);
+            if (values != null && !values.keySet().equals(new java.util.HashSet<>(names))) throw new java.io.IOException("the adapter has other matrices than the model takes");
+            for (String name : names) {
+                int n = 1;
+                for (int dim : main.getInputTensorType(name, SIG).getLayout().getDimensions()) n *= dim;
+                float[] x = values == null ? new float[n] : values.get(name);
+                if (x.length != n) throw new java.io.IOException(name + ": " + x.length + " values, the model takes " + n);
+                TensorBuffer b = buffer(main.createInputBuffer(name, SIG));
+                b.writeFloat(x);
+                mainIn.put(name, b);
+            }
+            held = new int[0];
+            Log.i(TAG, "adapter inputs: " + (adapter == null ? "zeros (no adapter)" : "the personal adapter's"));
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** false when a file is missing or the models do not open (nothing is downloaded); true when already open */
     public boolean open() {
         lock.lock();
         try {
             if (main != null) return true;
+            if (closed) return false;
             if (!filesPresent(dir)) { Log.i(TAG, "open: no model files in " + dir.getName()); return false; }
             long t0 = SystemClock.elapsedRealtime(), pss0 = pssKb();
             try {
@@ -112,7 +220,10 @@ public final class PlamoTpuReader implements AutoCloseable {
      * tokens.length x W each, or null: not open, another read is running, too long for the cache, or the read failed.
      */
     @Nullable
-    public float[][] read(int[] tokens, int reusedCount) {
+    public float[][] read(int[] tokens, int reusedCount) { return read(tokens, reusedCount, null); }
+
+    @Nullable
+    private float[][] read(int[] tokens, int reusedCount, @Nullable java.util.function.BooleanSupplier stop) {
         if (tokens == null || tokens.length == 0 || tokens.length > CACHE) return null;
         if (!lock.tryLock()) return null;
         try {
@@ -121,7 +232,10 @@ public final class PlamoTpuReader implements AutoCloseable {
             int n = tokens.length, from = keptChunks(held, tokens, reusedCount) * T, chunks = 0;
             held = new int[0];   // a read that fails leaves nothing to keep
             for (int l = 0; l < LAYERS; l++) clearFrom(k[l], v[l], from);
-            for (int p = from; p < n; p += T, chunks++) npu += chunk(tokens, p, Math.min(n, p + T));
+            for (int p = from; p < n; p += T, chunks++) {
+                if (stop != null && stop.getAsBoolean()) { lastInfo = "stopped"; return null; }   // a chunk itself cannot be stopped
+                npu += chunk(tokens, p, Math.min(n, p + T));
+            }
             float[][] kv = new float[2 * LAYERS][n * W];
             for (int l = 0; l < LAYERS; l++) {
                 System.arraycopy(k[l], 0, kv[l], 0, n * W);
@@ -219,6 +333,9 @@ public final class PlamoTpuReader implements AutoCloseable {
     /** waits for a running read; safe to call again */
     @Override
     public void close() {
+        closed = true;
+        ready = false;
+        OPEN.remove(this);
         lock.lock();
         try {
             release();

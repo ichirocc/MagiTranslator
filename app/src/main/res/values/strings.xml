@@ -432,6 +432,9 @@
     <string name="preference_title_parakeet_tpu">Japanese hearing on the TPU (trial)</string>
     <string name="preference_description_parakeet_tpu">The heavy part of hearing runs on the TPU, with the file that \"TPU measurements\", hearing, downloaded, for voices of up to 10 s. Longer voices, or any failure, as before. On works about 15 seconds after the app is opened again; off works at once</string>
     <string name="tpu_encoder_bench_in_use">\"Japanese hearing on the TPU (trial)\" is on and hearing holds the same model. Measuring now would open it twice and the memory lines would be wrong. Turn the switch off, then measure</string>
+    <string name="preference_title_plamo_tpu_read">Read for the translation on the TPU (trial)</string>
+    <string name="preference_description_plamo_tpu_read">Of the sentences translated without the conversation, those the TPU is expected to read faster are read there (Pixel 10 only). Short sentences, and the writing, stay on the CPU. Uses the files that \"TPU measurements\", translation, downloaded, and about 1.5 GB more memory. On works after the app is opened again; off works at once</string>
+    <string name="plamo_tpu_no_file">The files for the TPU are not there yet. Open \"TPU measurements\" and run the translation once first. Until then translating works as before</string>
     <string name="parakeet_tpu_no_file">The file for the TPU is not there yet. Open \"TPU measurements\" and run the speech encoder once first. Until then hearing works as before</string>
     <string name="preference_title_tpu_ocr_bench">Read pages on the TPU and compare</string>
     <string name="preference_title_tpu_small_bench">Measure speech and picture models on the TPU</string>

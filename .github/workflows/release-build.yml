@@ -120,6 +120,8 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/plamo/*.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PlamoTest.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PersonalModelCryptoTest.java \
+            app/src/test/java/nie/translator/rtranslator/plamo/TpuRouteTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/ClauseEndTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/nn/Utils.java \
             app/src/test/java/nie/translator/rtranslator/tools/nn/UtilsTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaNeLibraryTest
@@ -149,6 +151,8 @@ jobs:
           mkdir -p /tmp/jtgo && javac -encoding UTF-8 -cp /tmp/jt -d /tmp/jtgo tools/golden/Golden.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java
           java -cp /tmp/jtgo:/tmp/jt Golden check tools/golden/golden.tsv
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.TpuRouteTest   # which prompts are read on the TPU, and when it is not trusted (plamoTpuRead)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ClauseEndTest   # no cut inside a sentence where a later "not" would turn it round
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.PersonalModelCryptoTest   # the encrypted personal model: format, wrong key, install keeps the previous adapter
           # the libraries in the APK are named with their licenses
           mkdir -p /tmp/jttp && javac -encoding UTF-8 -d /tmp/jttp app/src/test/java/nie/translator/rtranslator/legal/ThirdPartyTest.java

@@ -372,6 +372,12 @@
             android:summary="@string/preference_description_parakeet_tpu"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="plamoTpuRead"
+            android:defaultValue="false"
+            android:title="@string/preference_title_plamo_tpu_read"
+            android:summary="@string/preference_description_plamo_tpu_read"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="cpuThreadBudget"
             android:defaultValue="false"
             android:title="@string/preference_title_cpu_thread_budget"

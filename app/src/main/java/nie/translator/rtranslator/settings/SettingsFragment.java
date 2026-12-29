@@ -420,6 +420,13 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             if (Boolean.FALSE.equals(value)) new Thread(nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu::closeAll, "parakeetTpuClose").start();
             return true;
         });
+        Preference plamoTpu = findPreference(nie.translator.rtranslator.plamo.TpuRoute.KEY);
+        if (plamoTpu != null) plamoTpu.setOnPreferenceChangeListener((preference, value) -> {
+            if (Boolean.TRUE.equals(value) && !nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.checked(requireContext()))
+                android.widget.Toast.makeText(requireContext(), R.string.plamo_tpu_no_file, android.widget.Toast.LENGTH_LONG).show();
+            if (Boolean.FALSE.equals(value)) new Thread(nie.translator.rtranslator.plamo.tpu.PlamoTpuReader::closeAll, "plamoTpuClose").start();
+            return true;
+        });
         Preference openLicenses = findPreference("openLicenses");
         if (openLicenses != null) openLicenses.setSummary(getString(R.string.settings_licenses_summary, nie.translator.rtranslator.BuildConfig.VERSION_NAME));   //magi.502
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });

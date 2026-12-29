@@ -116,6 +116,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         for (int i = 0; i < stops.length; i++) s[i] = stops[i].getBytes(StandardCharsets.UTF_8);
         java.util.function.BooleanSupplier cancel = cancelCheck;
         setThreadsForNow();
+        float[][] toCompare = readElsewhere(slot, prompt, maxTokens, cancel);
         //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
         //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
         DraftBridge bridge = new DraftBridge(draft, cancel, sourceRepeats);
@@ -131,7 +132,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             //and Translator logs only the last one, so a 71 s translation on the device could not be broken down
             long[] st = nativeLastStats(handle);
             java.util.function.Consumer<String> log = callLog;
-            if (st != null && st.length >= 5 && maxTokens > 1 && out != null) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
+            if (st != null && st.length >= 5 && maxTokens > 1 && out != null && !handedOver) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
@@ -139,6 +140,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                     + (out != null ? "" : cancel != null && cancel.getAsBoolean() ? " stopped" : " failed"));
         }
+        if (toCompare != null) compareReads(slot, prompt, toCompare);
         if (out == null && bridge.loopAt >= 0) {
             String kept = bridge.last.substring(0, bridge.loopAt).trim();
             java.util.function.Consumer<String> log = callLog;
@@ -148,6 +150,89 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (out == null && cancel != null && cancel.getAsBoolean()) throw new IOException("PLaMo generation cancelled");
         if (out == null) throw new IOException("PLaMo generation failed (prompt too long or decode error)");
         return new String(out, 0, wholeUtf8(out), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Setting plamoTpuRead: reads a prompt somewhere else than here (the TPU, plamo.tpu.PlamoTpuReader; an interface, as
+     * this package is compiled without Android).
+     */
+    public interface PromptReader {
+        /** open, and with the weights this engine has now (the same adapter, or none) */
+        boolean ready();
+        /** {@link #importPrefix}'s kv for these tokens; null: it could not, or {@code stop} said so between two chunks */
+        float[][] read(int[] tokens, java.util.function.BooleanSupplier stop);
+    }
+
+    private volatile PromptReader reader;
+    private final TpuRoute.Trust trust = new TpuRoute.Trust();
+    private boolean handedOver;
+    private String lastWhy;
+
+    /** null: every prompt is read here, as without the setting */
+    public void setReader(PromptReader r) {
+        reader = r;
+        trustAgain = true;
+    }
+    private volatile boolean trustAgain;
+
+    /**
+     * Setting plamoTpuRead: the prompt of a translation without the conversation read elsewhere when that is faster, and
+     * put in the slot's cache; {@link #complete} then reads the last token alone. Whatever goes wrong, the cache is as it
+     * was or empty and complete() reads the prompt itself: no exception leaves this. Returns the read when it was made
+     * only to be compared with this engine's own (the first one), else null.
+     */
+    private float[][] readElsewhere(int slot, String prompt, int maxTokens, java.util.function.BooleanSupplier stop) {
+        handedOver = false;
+        PromptReader r = reader;
+        if (r == null || slot != nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY || maxTokens <= 1) return null;   //the conversations' slots keep their caches
+        if (trustAgain) { trustAgain = false; trust.again(); }
+        java.util.function.BooleanSupplier hearing = contention;
+        boolean busy = hearing != null && hearing.getAsBoolean();
+        int total = 0, fresh = 0;
+        String why;
+        long t0 = System.nanoTime();
+        float[][] compare = null;
+        try {
+            if (trust.off()) why = "refused";
+            else if (!r.ready()) why = "not_ready";
+            else {
+                int[] ids = tokenize(prompt);
+                total = ids == null ? 0 : ids.length;
+                fresh = unread(slot, prompt);
+                if (!TpuRoute.toTpu(total, fresh, busy)) why = "slower";
+                else {
+                    int[] body = TpuRoute.body(ids);
+                    float[][] kv = r.read(body, stop);
+                    if (stop != null && stop.getAsBoolean()) why = "stopped";
+                    else if (kv == null || !TpuRoute.finite(kv)) { trust.worked(false); why = "failed"; }
+                    else if (!trust.compared()) { compare = kv; why = "compare"; }
+                    else if (importPrefix(slot, body, kv)) { trust.worked(true); handedOver = true; why = "ok"; }
+                    else { trust.worked(false); why = "import"; }
+                }
+            }
+        } catch (Exception | LinkageError | OutOfMemoryError e) {   //the phone's library fails in ways of its own
+            trust.worked(false);
+            why = "failed:" + e.getClass().getSimpleName();
+        }
+        java.util.function.Consumer<String> log = callLog;
+        //the reasons that say nothing about one sentence are written when they change, not with every sentence
+        if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu: total=" + total + " fresh=" + fresh + " busy=" + busy
+                + " cpuEst=" + TpuRoute.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + TpuRoute.tpuMs(total, busy)
+                + " route=" + (handedOver ? "tpu" : "cpu") + " reason=" + why + " ms=" + (System.nanoTime() - t0) / 1_000_000);
+        lastWhy = why;
+        return compare;
+    }
+
+    /** the first read of the TPU against this engine's own of the same prompt, whose cells the slot still holds */
+    private void compareReads(int slot, String prompt, float[][] other) {
+        float near = Float.NaN;
+        try {
+            int[] ids = tokenize(prompt);
+            if (ids != null) near = TpuRoute.likeness(exportPrefix(slot, ids.length - 1), other);
+        } catch (Exception | LinkageError | OutOfMemoryError ignored) { }
+        trust.compared(near);
+        java.util.function.Consumer<String> log = callLog;
+        if (log != null) log.accept("plamo_tpu: likeness to the CPU's read " + near + (trust.off() ? ": not used" : trust.compared() ? ": used from now on" : ": compared again with the next one"));
     }
 
     private void setThreadsForNow() {
