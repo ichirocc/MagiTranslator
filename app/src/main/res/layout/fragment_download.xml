@@ -85,7 +85,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/downloadSummary"
             app:layout_constraintVertical_bias="1.0"
-            tools:text="Transfering Whisper cache initializer batch in internal memory" />
+            tools:text="Transfering the model in internal memory" />
 
         <TextView
             android:id="@+id/text_error_download"

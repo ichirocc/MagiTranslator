@@ -18,23 +18,22 @@ import java.util.Locale;
  * Word errors on read speech, medical talk and dialects: 6 / 12 / 8%, before that training 8 / 14 / 10%, the built-in
  * Whisper 21 / 39 / 27%.
  *
- * Used for Vietnamese parts in place of the built-in Whisper once it is downloaded and the setting is on. A Japanese and
- * Vietnamese part the Japanese model is not sure of is heard by this model before Whisper (vietAsrFirstDual); in the other
- * two-language parts Whisper decides the language as before, and a part it gives to Vietnamese gets this model's text.
- * Off, not downloaded or not loadable: Whisper as before.
+ * It hears the Vietnamese parts; not downloaded or not loadable, the device's Gemini does where it can, else the screen says that the
+ * model is missing. A Japanese and Vietnamese part the Japanese model is not sure of is heard by this model too, and what the two
+ * wrote decides the language (vietAsrFirstDual, then TwoLanguageRule).
  *
  * It writes capitals only, no punctuation, and numbers as words: {@link #written} makes small letters of them, and the
- * numbers become digits before the translation as those Whisper writes as words do (ViNormalizer).
+ * numbers become digits before the translation (ViNormalizer).
  */
 public final class VietAsr {
     static final String TAG = "viet_asr";
     /** setting (on by default): Vietnamese parts are recognised by this model once it is downloaded */
     static final String KEY = "vietAsr";
     /** setting (on by default, works with the Japanese model first, parakeetFirstDual): it hears a Japanese and Vietnamese
-     *  part that is not clearly Japanese before the built-in Whisper (Recognizer.vietnameseFirstInDual) */
+     *  part that is not clearly Japanese at once (Recognizer.vietnameseFirstInDual) */
     static final String KEY_FIRST_DUAL = "vietAsrFirstDual";
     /** there, a text of at least this many words scored at least TAKE_FROM is Vietnamese speech. Fitted on one half of 2,108
-     *  parts and checked on the other (ColabMagi asr/lang_vi.py), Whisper alone -> with this: Vietnamese speech told to be
+     *  parts and checked on the other (ColabMagi asr/lang_vi.py), against Whisper, the model of then: Vietnamese speech told to be
      *  Vietnamese 91 -> 95%, its words wrong 31 -> 11%, Japanese speech taken for Vietnamese 0 of 471 before and after */
     static final int TAKE_WORDS = 3;
     static final double TAKE_FROM = -0.3;
@@ -42,11 +41,6 @@ public final class VietAsr {
      *  Vietnamese accent too. ColabMagi asr/vi_accent.py, 297 such sure Japanese texts (synthetic voices): with TAKE_FROM 10
      *  became Vietnamese, with this 3; of 345 Vietnamese parts of 1 to 4 s, 12 instead of 21 are taken for Japanese */
     static final double TAKE_OVER_SURE = -0.2;
-    /** when Whisper gives a part to Vietnamese, VietASR's text of it is used only if scored at least this (else nothing): the
-     *  further trained models write a few very unsure words for Japanese talk under loud voices. ColabMagi asr/lang_vi.py,
-     *  2,059 parts: Japanese taken for Vietnamese with v4 9 -> 4 of 897 (v3 3 -> 3), Vietnamese told to be Vietnamese
-     *  983 of 1,006 before and after, sounds without a voice that got a text 3 -> 2 of 156 (v3 and v4) */
-    static final double ROW_FROM = -1.0;
     /** setting vietAsrScoreFloor (trial, off): a Vietnamese-only part scored under FLOOR is answered with nothing, not
      *  translated. ColabMagi run 52438593663, public voices: at -1.2 no sentence of 300 is lost
      *  at -20 to -45 dBFS; of 229 replies of 1 to 3 words 18 to 31 are dropped, 3 to 6 of them right */
@@ -68,7 +62,7 @@ public final class VietAsr {
 
     static final class Result {
         final String text;
-        /** average log probability of the written tokens (like Whisper's score: 0 sure, negative less so); 0 when empty */
+        /** average log probability of the written tokens (0 sure, negative less so); 0 when empty */
         final double score;
         final long featMs, encMs, decMs;
         final int tokens;
