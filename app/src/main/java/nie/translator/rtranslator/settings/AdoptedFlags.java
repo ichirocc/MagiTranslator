@@ -51,6 +51,13 @@ public final class AdoptedFlags {
             "viWords",               // Vietnamese words and requests likewise
             "plamoViDraft",          // the translation shown while it is written (0 drafts taken back in the magi.434 log)
             "plamoOneExample",       // one example instead of three: as good, about 39% less to read
+            // 12-30 (owner's card "TPU and the six hearing fixes"): they came as trials, off; always on now, the row taken off
+            "parakeetCtcCheck",      // the CTC head's opinion on what the transducer wrote
+            "ctcDigitFill",          // a number the transducer left out put back from the CTC text
+            "ctcOneCharTail",        // a sentence-final kana the transducer left out
+            "asrContextTerms",       // words of the talk so far favoured in the hearing
+            "asrTopicTerms",         // the term table ordered by the topic of the last minutes
+            "capPartJoin",           // a part cut at the length cap holds its last sentence for the next part
     };
 
     /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button, or a row
