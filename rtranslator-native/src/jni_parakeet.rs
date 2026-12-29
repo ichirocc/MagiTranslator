@@ -207,6 +207,14 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     crate::handles::remove(handle);
 }
 
+/// The TPU does the encoding: the CPU encoder's weights are let go (about 640 MB); a part for the CPU loads them
+/// again by itself. `load` true loads them now (ahead of a part known to be long). Returns whether anything changed.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeCpuEncoder(_: JNIEnv, _: JClass, handle: jlong, load: jni::sys::jboolean) -> jni::sys::jboolean {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return 0 };
+    catch_unwind(AssertUnwindSafe(|| if load != 0 { n.p.need_encoder().is_ok() } else { n.p.release_encoder() })).unwrap_or(false) as jni::sys::jboolean
+}
+
 /// magi.365: setting parakeetCtcCheck (off by default): the CTC head as a second opinion on every part
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSetCtcCheck(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
