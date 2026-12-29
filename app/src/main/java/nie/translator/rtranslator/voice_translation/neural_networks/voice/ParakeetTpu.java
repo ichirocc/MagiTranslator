@@ -26,8 +26,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Trial (setting parakeetTpu, off by default; 12-29): the Japanese model's encoder on the Tensor G5's TPU. The file holds
- * the installed model's own weights (8-bit, widened to 16 inside the model) compiled for the G5 with one signature of 10 s; the trial screen's
+ * Trial (setting parakeetTpu, off by default; 12-29): the Japanese and the Nepali model's encoder on the Tensor G5's TPU,
+ * each in a file and a model of its own. A file holds the installed model's own weights (Japanese: 8-bit, widened to 16
+ * inside the model) compiled for the G5 with one signature of 10 s; the trial screen's
  * "hearing on the TPU" measurement downloads and checks it, and only a file it checked is opened. A part goes
  * features (native) -> this encoder, in overlapping windows when it is over 10 s (TpuWindows) -> decoding (native) in
  * ParakeetJa; any failure here, or a part over 30 s, is recognised as before on the CPU.
@@ -37,12 +38,17 @@ public final class ParakeetTpu implements Closeable {
     public static final String KEY = "parakeetTpu";
     /** set while the model is being opened: found set at the next start, the opening ended the app, and the switch goes off */
     static final String KEY_OPENING = "parakeetTpuOpening";
+    /** the Japanese one */
     public static final String FILE = "encoder_ja_v5_enc10_w8dq_Google_Tensor_G5.tflite";
     /** the same weights in 16 bits (1.1 GB, up to magi.624): used until the 8-bit file is there, deleted once that passed */
     private static final String FILE_16 = "encoder_ja_v5_enc10_Google_Tensor_G5.tflite";
+    /** the Nepali one: parakeet-ne v2 */
+    private static final String FILE_NE = "encoder_ne_v2_enc10_Google_Tensor_G5.tflite";
     static final String SIG = "enc10", FEATURES = "features", MASK = "mask", OUT = "output_0";
-    /** frames of 10 ms the signature takes, mel bands, and the width of an output frame (one per 8 input frames) */
-    static final int T = TpuWindows.T, MELS = 80, D = 1024;
+    /** frames of 10 ms the signature takes, mel bands */
+    static final int T = TpuWindows.T, MELS = 80;
+    /** the width of an output frame, and the input frames to one */
+    final int d, step;
 
     private final Environment env;
     private final CompiledModel model;
@@ -52,7 +58,9 @@ public final class ParakeetTpu implements Closeable {
     /** the models open in this process (one, but for the moment a reload overlaps the model before) */
     private static final Set<ParakeetTpu> OPEN = ConcurrentHashMap.newKeySet();
 
-    private ParakeetTpu(Environment env, CompiledModel model, TensorBuffer features, TensorBuffer mask, TensorBuffer out) {
+    private ParakeetTpu(boolean nepali, Environment env, CompiledModel model, TensorBuffer features, TensorBuffer mask, TensorBuffer out) {
+        d = nepali ? 512 : 1024;
+        step = nepali ? 4 : 8;
         this.env = env;
         this.model = model;
         this.features = features;
@@ -68,6 +76,9 @@ public final class ParakeetTpu implements Closeable {
         File dir = new File(c.getNoBackupFilesDir(), "tpu_small"), f = new File(dir, FILE), before = new File(dir, FILE_16);
         return !ready(f) && ready(before) ? before : f;
     }
+
+    /** whether the measurement is to mark this file when it matches the release's list */
+    public static boolean isHearing(String name) { return name.equals(FILE) || name.equals(FILE_NE); }
 
     /** the measurement, after the 8-bit file passed in {@code dir} */
     public static void passed(File dir) {
@@ -115,18 +126,21 @@ public final class ParakeetTpu implements Closeable {
         }
     }
 
+    @Nullable
+    static ParakeetTpu open(Context c) { return open(c, false); }
+
     /** null when the switch is off, the checked file is not there, or the TPU does not take the whole model */
     @Nullable
-    static ParakeetTpu open(Context c) {
+    static synchronized ParakeetTpu open(Context c, boolean nepali) {   //one at a time: the mark of an opening under way is one for both
         SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(c);
         if (!sp.getBoolean(KEY, false)) return null;
-        File f = file(c);
+        File f = nepali ? new File(file(c).getParentFile(), FILE_NE) : file(c);
         if (!ready(f)) {
             Log.i(TAG, "switched on, but the checked file is not there (the trial screen's measurement downloads it): hearing stays on the CPU");
             return null;
         }
-        if (!ParakeetJa.fitsTpu(c)) {
-            Log.w(TAG, "the installed Japanese model is not v5, whose encoder the file holds: hearing stays on the CPU");
+        if (nepali ? !ParakeetNe.fitsTpu(c) : !ParakeetJa.fitsTpu(c)) {
+            Log.w(TAG, "the installed model is not the one whose encoder the file holds (" + f.getName() + "): hearing stays on the CPU");
             return null;
         }
         if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(c, f.length())) {   // beside the CPU model, which stays for the long parts
@@ -153,13 +167,13 @@ public final class ParakeetTpu implements Closeable {
             x = m.createInputBuffer(FEATURES, SIG);
             k = m.createInputBuffer(MASK, SIG);
             o = m.createOutputBuffer(OUT, SIG);
-            t = new ParakeetTpu(env, m, x, k, o);
+            t = new ParakeetTpu(nepali, env, m, x, k, o);
             long opened = SystemClock.elapsedRealtime();
             float[] ones = new float[T];
             Arrays.fill(ones, 1f);
             float[] first = t.run("parakeet_enc_open", new float[T * MELS], ones, T / 100.0);   // the first run is several times slower: kept out of the first part, and out of the coordinator's speed of the others
-            if (first == null || first.length != T / 8 * D) throw new IllegalStateException("unexpected output" + (first == null ? "" : " of " + first.length + " values"));
-            Log.i(TAG, "encoder on the TPU: opened in " + (opened - t0) + " ms, first run " + (SystemClock.elapsedRealtime() - opened) + " ms");
+            if (first == null || first.length != T / t.step * t.d) throw new IllegalStateException("unexpected output" + (first == null ? "" : " of " + first.length + " values"));
+            Log.i(TAG, (nepali ? "Nepali" : "Japanese") + " encoder on the TPU: opened in " + (opened - t0) + " ms, first run " + (SystemClock.elapsedRealtime() - opened) + " ms");
             OPEN.add(t);
             if (!sp.getBoolean(KEY, false)) throw new IllegalStateException("switched off while opening");   // closeAll came before the model was in OPEN
             return t;
