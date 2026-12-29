@@ -37,6 +37,8 @@ jobs:
           echo "== Rust threads=4 by weight shape"; RT_PROFILE=shape RTRANSLATOR_THREADS=4 ENC_HASH=1 ./target/release/examples/parakeet_bench "../$DIR" $S $S
           echo "== Rust threads=4, memory taken from the system each time"; NO_KEEP=1 RTRANSLATOR_THREADS=4 ENC_HASH=1 ./target/release/examples/parakeet_bench "../$DIR" $S $S $S
           echo "== Rust threads=4, memory kept"; RTRANSLATOR_THREADS=4 ENC_HASH=1 ./target/release/examples/parakeet_bench "../$DIR" $S $S $S
+          echo "== Rust threads=4, Constant nodes left in the graph (as before)"; RTRANSLATOR_KEEP_CONSTANTS=1 RTRANSLATOR_THREADS=4 ENC_HASH=1 ./target/release/examples/parakeet_bench "../$DIR" $S $S $S $S $S
+          echo "== Rust threads=4, Constant nodes as initializers"; RTRANSLATOR_THREADS=4 ENC_HASH=1 ./target/release/examples/parakeet_bench "../$DIR" $S $S $S $S $S
           echo "== Rust whole recognition, threads=4"; RTRANSLATOR_THREADS=4 ./target/release/examples/parakeet_bench "../$DIR" $S
       - name: onnxruntime
         run: |

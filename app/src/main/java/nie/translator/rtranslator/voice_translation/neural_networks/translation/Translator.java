@@ -1977,6 +1977,8 @@ public class Translator extends NeuralNetworkApi {
                     boolean ahead = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                             .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.READ_AHEAD_KEY, false);
                     pt.setReadAhead(engine.setExactReads(ahead) && ahead);
+                    engine.setCompareThreads(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                            .getBoolean(nie.translator.rtranslator.plamo.PlamoEngine.THREADS_COMPARE_KEY, false));
                 }
                 if (pt != null) pt.setColdNoHistory(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COLD_NO_HISTORY_KEY, false));
