@@ -16,11 +16,11 @@ public final class ViUnsaidSubject {
     private ViUnsaidSubject() {}
 
     private static final Pattern JA_SOMEBODY = Patterns.of("私|わたし|わたくし|あたし|僕|ぼく|俺|おれ|自分|さん|様|さま|ちゃん|くん|君|先生|彼|父|母|夫|妻|息子|娘|主人|家族|利用者|患者|本人"
-            + "|あなた|お前|子ども|子供|皆|みんな|方[がはもに]|ください|下さい|ちょうだい|ましょう|て(?:ね|よ|ほしい)");
+            + "|あなた|お前|子ども|子供|皆|みんな|方[がはもに]|ください|下さい|ちょうだい|ましょう|て(?:ね|よ|ほしい)|もらえ|くれ(?:ます|る|ない)か|ませんか|(?<!く)[てで][。！!？?…]*$");
     private static final Pattern JA_BODY = Patterns.of("痛|いた[いくかけ]|(?<!お)かゆ|痒|しびれ|痺れ|苦し|だる|寒気|悪寒|めまい|目眩|吐|むくん|むくみ|(?<!頑)張って|もたれ"
             + "|熱(?![心中])|咳|息が切れ|息切れ|気持ち悪|ふらつ|ふらふら|体重|下痢|便秘|かす[むみ]|イガイガ|ぼーっと|ぼうっと|震え|しんど|眠れな|寝られな|食欲|転ん|転倒|[をに]打[ちっ]");
     private static final Pattern VI_ME = Patterns.of("(?<!\\p{L})(?<![Nn]gười )(?: của tôi|tôi |Tôi )(?=(?:đã|đang|vẫn|cứ|lại|cũng|hơi|rất|thấy|cảm thấy|bị|có|không|chưa|bắt đầu|đau|ngứa|tê|mờ|lạnh|sưng|phù|chướng|nôn|ói|ho|sốt|giảm|tăng)(?!\\p{L}))"
-            + "|(?<=\\p{L})(?<![Nn]gười) tôi(?=[.,!?…]|$)|(?<=\\p{L}) của tôi(?!\\p{L})");
+            + "|(?<=\\p{L}) của tôi(?!\\p{L})");
     private static final Pattern SENTENCE_HEAD = Patterns.of("(^|[.!?…]\\s+)(\\p{Ll})");
 
     /** the Vietnamese without the "tôi" the model put in; as it was when the Japanese says who it is or speaks of no symptom */

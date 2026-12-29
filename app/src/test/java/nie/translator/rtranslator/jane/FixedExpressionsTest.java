@@ -1389,7 +1389,7 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][] {{"頭が少し痛いです。", "Đầu tôi hơi đau một chút.", "Đầu hơi đau một chút."}, {"胸が苦しいです。", "Tôi bị tức ngực.", "Bị tức ngực."},
                 {"最近、体重が二キロ減りました。", "Dạo gần đây cân nặng của tôi giảm được 2 kg.", "Dạo gần đây cân nặng giảm được 2 kg."},
                 {"私は頭が少し痛いです。", "Tôi hơi đau đầu."}, {"おかゆは全部食べました。", "Tôi đã ăn hết cháo rồi."}, {"最近、少し疲れています。", "Dạo gần đây tôi hơi mệt."},
-                {"頭が痛いので、あとで血圧を測ってください。", "Hãy đo huyết áp cho tôi sau."}, {"田中さんの手がしびれています。", "Tay tôi bị tê."}, {"頭が痛い。", "Tôi."}, {"体が熱っぽいです。", "Người tôi bị nóng."}, {"朝から体が痛いです。", "Từ sáng người tôi bị đau nhức."}})
+                {"頭が痛いので、あとで血圧を測ってください。", "Hãy đo huyết áp cho tôi sau."}, {"田中さんの手がしびれています。", "Tay tôi bị tê."}, {"頭が痛い。", "Tôi."}, {"体が熱っぽいです。", "Người tôi bị nóng."}, {"朝から体が痛いです。", "Từ sáng người tôi bị đau nhức."}, {"背中がかゆいので、かいてくれますか。", "Lưng tôi ngứa, bạn có thể gãi cho tôi không?"}, {"お腹が痛いので、誰か来て。", "Bụng đau quá, có ai đến giúp tôi không?"}, {"なんか、だるくて。", "Tôi thấy mệt mỏi.", "Thấy mệt mỏi."}})
             eq(ViUnsaidSubject.drop(p[0], p[1]), p[p.length - 1], "unsaid subject, Vietnamese " + p[0]);
         for (String[] p : new String[][]{
                 {"おかゆ、八割食べました。", "利用者さんがおかゆ、八割食べました。"},
