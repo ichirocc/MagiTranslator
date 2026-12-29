@@ -1004,7 +1004,7 @@ public class TranslationFragment extends Fragment {
         if (photo == null || getView() == null || !photo.text.contentEquals(inputText.getText())) return;
         photoFixButton.setVisibility(View.GONE);   //shown when there is something to choose, not while looking
         photoSearched = photo;
-        fixSearch = PhotoFixSearch.start(photo, (offers, complete, asked) -> {
+        fixSearch = PhotoFixSearch.start(activity, photo, (offers, complete, asked) -> {
             fixSearch = null;
             photoSearched = null;
             if (!isAdded() || getView() == null) return;

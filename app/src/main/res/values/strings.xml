@@ -606,6 +606,12 @@
     <string name="preference_description_photo_order">Camera translation: tables row by row, a list beside a screen on its own, vertical writing tier by tier from the right. Any other photo keeps the order it was read in</string>
     <string name="preference_title_photo_grid">Read a photo\'s table by its lines (trial)</string>
     <string name="preference_description_photo_grid">Camera translation: the ruled lines of a table say where a cell ends, so words of two cells are not joined into one sentence. A photo without such lines is read as before</string>
+    <string name="preference_title_photo_second">Check the numbers of a photo with a second reading (trial)</string>
+    <string name="preference_description_photo_second">Camera translation, Pixel 10 (Tensor G5) only: after the translation the lines are read once more by another model on the TPU. Where the two readings differ in a number, a unit or a negation, both are shown beside the piece of the photo. The text is not changed until you choose. A file of about 9 MB is downloaded.</string>
+    <string name="photo_second_other_phone">This phone does not have the chip this is made for (Tensor G5, Pixel 10). Photos are read once, as now.</string>
+    <string name="photo_second_download">A file of about %1$d MB is downloaded. Until it is there, photos are read once, as now.</string>
+    <string name="photo_second_ready">The file for the second reading of photos is ready</string>
+    <string name="photo_second_failed">The file for the second reading of photos could not be downloaded. To try again, turn the setting off and on (%1$s)</string>
     <string name="preference_title_photo_list">List translations that do not fit under the photo (trial)</string>
     <string name="preference_description_photo_list">Camera translation: a translation that does not fit in its place gets a number and is written in full under the photo. A sentence cut by the edge of the photo gets a note. Works when \"Draw the translation onto the photo\" is on</string>
     <string name="photo_list_cut_by_edge">(The edge of the photo cuts this sentence. Its meaning may differ)</string>

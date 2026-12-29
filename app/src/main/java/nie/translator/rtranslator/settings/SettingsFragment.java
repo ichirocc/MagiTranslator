@@ -395,7 +395,12 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
         Preference tvSkip = findPreference("tvSkip");
         if (tvSkip != null) tvSkip.setOnPreferenceChangeListener((preference, value) -> { nie.translator.rtranslator.voice_translation.neural_networks.voice.TvPath.forget(); return true; });
-        askSpeakerTpu();
+        askTpuFile(nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.KEY, nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.MB,
+                nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu::downloaded, nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu::download,
+                R.string.speaker_tpu_other_phone, R.string.speaker_tpu_download, R.string.speaker_tpu_ready, R.string.speaker_tpu_failed);
+        askTpuFile(nie.translator.rtranslator.voice_translation._text_translation.PhotoSecondTpu.KEY, nie.translator.rtranslator.voice_translation._text_translation.PhotoSecondTpu.MB,
+                nie.translator.rtranslator.voice_translation._text_translation.PhotoSecondTpu::downloaded, nie.translator.rtranslator.voice_translation._text_translation.PhotoSecondTpu::download,
+                R.string.photo_second_other_phone, R.string.photo_second_download, R.string.photo_second_ready, R.string.photo_second_failed);
         Preference speedBench = findPreference("speedBench");   //magi.488
         if (speedBench != null) speedBench.setOnPreferenceClickListener(preference -> { SpeedBenchDialog.show(this); return true; });
         Preference rustCompare = findPreference("rustTextCompare");   //magi.614: how many comparisons so far, under the switch
@@ -679,27 +684,28 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         });
     }
 
-    /** setting speakerTpu: only on the chip its file is for, and the file (18 MB) is downloaded after a yes */
-    private void askSpeakerTpu() {
-        final androidx.preference.TwoStatePreference p = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.KEY);
+    /** settings speakerTpu and photoSecond: only on the chip their file is for, and the file is downloaded after a yes */
+    private void askTpuFile(String key, final int mb, final java.util.function.Predicate<android.content.Context> there,
+                            final java.util.function.Function<android.content.Context, String> download, int otherPhone, int ask, final int ready, final int failed) {
+        final androidx.preference.TwoStatePreference p = findPreference(key);
         if (p != null) p.setOnPreferenceChangeListener((preference, value) -> {
             if (!Boolean.TRUE.equals(value)) return true;
             if (activity == null || activity.isFinishing()) return false;
             if (!nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.chip()) {
-                new AlertDialog.Builder(activity).setTitle(p.getTitle()).setMessage(R.string.speaker_tpu_other_phone).setPositiveButton(android.R.string.ok, null).show();
+                new AlertDialog.Builder(activity).setTitle(p.getTitle()).setMessage(otherPhone).setPositiveButton(android.R.string.ok, null).show();
                 return false;
             }
-            if (nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.downloaded(activity)) return true;
+            if (there.test(activity)) return true;
             final android.content.Context app = activity.getApplicationContext();
             new AlertDialog.Builder(activity).setTitle(p.getTitle())
-                    .setMessage(getString(R.string.speaker_tpu_download, nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.MB))
+                    .setMessage(getString(ask, mb))
                     .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                        p.setChecked(true);   //until the file is there the processor goes on telling the voices
+                        p.setChecked(true);   //until the file is there the app goes on as without it
                         new Thread(() -> {
-                            final String error = nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.download(app);
+                            final String error = download.apply(app);
                             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(app, error == null
-                                    ? app.getString(R.string.speaker_tpu_ready) : app.getString(R.string.speaker_tpu_failed, error), android.widget.Toast.LENGTH_LONG).show());
-                        }, "speaker-tpu-file").start();
+                                    ? app.getString(ready) : app.getString(failed, error), android.widget.Toast.LENGTH_LONG).show());
+                        }, "tpu-file").start();
                     })
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();
