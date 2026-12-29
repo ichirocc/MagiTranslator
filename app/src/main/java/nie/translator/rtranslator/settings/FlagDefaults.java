@@ -33,9 +33,9 @@ public final class FlagDefaults {
             //magi.414: on by default (the owner's instruction); the button sets them back to on
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
-            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "noiseGuard", "parakeetCtcCheck", "asrDoubt", "ctcDigitFill", "ctcOneCharTail", "ctcEndTrim", "countingFix",
-            "parakeetValidLength", "capPartJoin", "capWholeNow", "midSentenceCut", "bigTr", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "micSteadyCut", "latencyGuards", "dualGuard", "asrContextTerms",
-            "asrTopicTerms", "voiceQueueDropStale",
+            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "noiseGuard", "asrDoubt", "ctcEndTrim", "countingFix",
+            "parakeetValidLength", "capWholeNow", "midSentenceCut", "bigTr", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "micSteadyCut", "latencyGuards", "dualGuard", 
+            "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "safetyCheck", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
             "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "partVoiceCheck", "vietAsrScoreFloor", "viBothDoubtful", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile",
             //Gemini on the device (AICore)

@@ -103,28 +103,10 @@
             android:summary="@string/preference_description_gate_denoised"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
-            android:key="parakeetCtcCheck"
-            android:defaultValue="false"
-            android:title="@string/preference_title_parakeet_ctc_check"
-            android:summary="@string/preference_description_parakeet_ctc_check"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
             android:key="asrDoubt"
             android:defaultValue="false"
             android:title="@string/preference_title_asr_doubt"
             android:summary="@string/preference_description_asr_doubt"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="ctcDigitFill"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ctc_digit_fill"
-            android:summary="@string/preference_description_ctc_digit_fill"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="ctcOneCharTail"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ctc_one_char_tail"
-            android:summary="@string/preference_description_ctc_one_char_tail"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="ctcEndTrim"
@@ -143,12 +125,6 @@
             android:defaultValue="false"
             android:title="@string/preference_title_parakeet_valid_length"
             android:summary="@string/preference_description_parakeet_valid_length"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="capPartJoin"
-            android:defaultValue="false"
-            android:title="@string/preference_title_cap_part_join"
-            android:summary="@string/preference_description_cap_part_join"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="capWholeNow"
@@ -246,18 +222,6 @@
             android:defaultValue="false"
             android:title="@string/preference_title_dual_guard"
             android:summary="@string/preference_description_dual_guard"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="asrContextTerms"
-            android:defaultValue="false"
-            android:title="@string/preference_title_asr_context_terms"
-            android:summary="@string/preference_description_asr_context_terms"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="asrTopicTerms"
-            android:defaultValue="false"
-            android:title="@string/preference_title_asr_topic_terms"
-            android:summary="@string/preference_description_asr_topic_terms"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="voiceQueueDropStale"
