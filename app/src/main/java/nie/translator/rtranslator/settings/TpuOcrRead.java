@@ -10,8 +10,8 @@ import java.util.List;
  * PC app's reader: pixels over 0.3 form a spot, a spot is a line when its mean is 0.6, the box is widened, the line is
  * scaled to 48 high and read through 320-wide windows that overlap by 96.
  */
-final class TpuOcrRead {
-    interface Net { float[] run(float[] in) throws Exception; }
+public final class TpuOcrRead {
+    public interface Net { float[] run(float[] in) throws Exception; }
 
     static final int SIDE = 1024, HIGH = 48, WIDE = 320, OVER = 96;
     private static final float[] MEAN = {0.485f, 0.456f, 0.406f}, STD = {0.229f, 0.224f, 0.225f};
@@ -95,7 +95,7 @@ final class TpuOcrRead {
     }
 
     /** the box cut out of the page, turned upright and scaled to 48 high: rgb bytes, row by row; the width is length / 48 / 3 */
-    static byte[] crop(int[] argb, int w, int h, double[] b) {
+    public static byte[] crop(int[] argb, int w, int h, double[] b) {
         double cx = b[0], cy = b[1], bw = b[2], bh = b[3], c = Math.cos(Math.toRadians(b[4])), s = Math.sin(Math.toRadians(b[4]));
         int wide = Math.min(3200, Math.max(1, (int) Math.ceil(HIGH * bw / Math.max(bh, 1))));
         byte[] out = new byte[HIGH * wide * 3];
@@ -153,7 +153,7 @@ final class TpuOcrRead {
     }
 
     /** the text of one strip, or null when the model is not sure of it (mean under 0.5) or it is blank */
-    static String line(byte[] strip, Net rec, String[] signs) throws Exception {
+    public static String line(byte[] strip, Net rec, String[] signs) throws Exception {
         int len = strip.length / HIGH / 3;
         List<Letter> got = new ArrayList<>();
         if (len <= WIDE) {

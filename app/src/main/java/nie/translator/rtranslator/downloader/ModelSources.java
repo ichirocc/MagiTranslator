@@ -99,6 +99,14 @@ public final class ModelSources {
         m.put("encoder_ne_v2_enc10_Google_Tensor_G5.tflite", new String[]{
                 "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-hearing-4/encoder_ne_v2_enc10_Google_Tensor_G5.tflite",
                 "468b842d4c377643ae06aac0d8a6f34f258da984e790cf89dd69509763f823a0"});
+        //the lines of a photo read a second time (setting photoSecond): PP-OCRv5's recognition model (PaddleOCR, Apache-2.0)
+        //compiled for the same TPU, and the letters it gives
+        m.put("Photo_rec_tpu_g5.tflite", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/rec_48x320_fp32_Google_Tensor_G5.tflite",
+                "5508c5885b82ba161328f215427363cbcf43fe45072dc189632e83e82f037677"});
+        m.put("Photo_rec_signs.json", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-ocr-2/signs.json",
+                "ac66577572f6cc86e3ed7f54d3159ce7d9cb088df753bde6671ed063489e2ba7"});
         DIRECT = Collections.unmodifiableMap(m);
     }
 

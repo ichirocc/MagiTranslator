@@ -61,6 +61,11 @@ The optional model that tells where another person begins to speak is CAM++ of t
 the Apache License 2.0, in the ONNX form published by sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx). It is not part of
 this repository or of the app package: the app downloads that file unchanged.
 
+PP-OCRv5 (PaddleOCR)
+The optional second reading of a photo's lines uses the recognition model of PP-OCRv5 of the PaddleOCR project
+(https://github.com/PaddlePaddle/PaddleOCR), licensed under the Apache License 2.0, converted to LiteRT and compiled for the
+Tensor G5. It is not part of this repository or of the app package: the app downloads that file on request.
+
 KANJIDIC2
 The readings of the kanji used to put care terms right by their sound (rtranslator-native/data/kanji_yomi.tsv) are
 taken from KANJIDIC2 (https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), the property of the Electronic
