@@ -139,6 +139,12 @@
             android:summary="@string/preference_description_mid_sentence_cut"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="clauseDraft"
+            android:defaultValue="false"
+            android:title="@string/preference_title_clause_draft"
+            android:summary="@string/preference_description_clause_draft"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="bigTr"
             android:defaultValue="false"
             android:title="@string/preference_title_big_tr"

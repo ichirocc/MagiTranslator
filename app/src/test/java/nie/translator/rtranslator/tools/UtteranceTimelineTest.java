@@ -25,7 +25,7 @@ public class UtteranceTimelineTest {
         t.rowShown(t0 + 99);   //first time only
         t.provisionalText(t0 + 820);
         t.handedToRecogniser(t0 + 2140);
-        t.recognised(t0 + 3310, "parakeet", "おはようございます。");
+        t.recognised(t0 + 3310, 0, "parakeet", "おはようございます。");
         int id = t.translationStarts("おはようございます。", "ja-vi", t0 + 3320);
         t.draftShown(id, t0 + 3650);
         t.draftShown(id, t0 + 3900);
@@ -33,7 +33,7 @@ public class UtteranceTimelineTest {
         t.translated(id, t0 + 4480, false, false);
         yes(out.size() == 1, "one line when the translation is final");
         String l = out.get(0);
-        yes(l.equals("u=" + id + " pair=ja-vi base=voice row=35 text=820 end=2140 asr=3310 asr_engine=parakeet draft=3650 final=4480 end_to_final=2340 withdrawn=0 outcome=ok"), "line: " + l);
+        yes(l.equals("u=" + id + " pair=ja-vi base=voice row=35 text=820 end=2140 asr=3310 asr_engine=parakeet draft=3650 final=4480 end_to_final=2340 withdrawn=0 outcome=ok written=4480"), "line: " + l);
         yes(!l.contains("おはよう"), "no text in the line");
         yes(t.size() == 0, "finished: not kept");
 
@@ -42,7 +42,7 @@ public class UtteranceTimelineTest {
         t.voiceStart(t0 + 10_000);
         t.rowShown(t0 + 10_020);
         t.handedToRecogniser(t0 + 11_500);
-        t.recognised(t0 + 12_000, "none");
+        t.recognised(t0 + 12_000, 0, "none");
         l = out.get(0);
         yes("discarded:empty".equals(field(l, "outcome")) && "-".equals(field(l, "draft")) && "-".equals(field(l, "final"))
                 && "-".equals(field(l, "text")) && "-".equals(field(l, "end_to_final")) && "1500".equals(field(l, "end")), "empty recognition: " + l);
@@ -62,8 +62,8 @@ public class UtteranceTimelineTest {
         int a = t.handedToRecogniser(t0 + 31_000);
         t.voiceStart(t0 + 31_200);
         int b = t.handedToRecogniser(t0 + 32_000);
-        t.recognised(t0 + 32_500, "whisper");
-        t.recognised(t0 + 34_000, "whisper", "Xin chào.", "");
+        t.recognised(t0 + 32_500, 0, "whisper");
+        t.recognised(t0 + 34_000, 0, "whisper", "Xin chào.", "");
         yes(out.size() == 1 && ("u=" + a).equals(out.get(0).split(" ")[0]), "the first answer is the first recording's");
         int c = t.translationStarts("Xin chào.", "vi-ja", t0 + 34_010);
         yes(c == b, "the translation finds its recording by the text");
@@ -79,8 +79,8 @@ public class UtteranceTimelineTest {
         int h1 = t.handedToRecogniser(t0 + 101_000);
         t.voiceStart(t0 + 101_100);
         int h2 = t.handedToRecogniser(t0 + 103_000);
-        t.recognised(t0 + 102_000, "parakeet", "古田さんを");
-        t.recognised(t0 + 104_000, "parakeet", "お風呂に連れて行ってください。");
+        t.recognised(t0 + 102_000, 0, "parakeet", "古田さんを");
+        t.recognised(t0 + 104_000, 0, "parakeet", "お風呂に連れて行ってください。");
         int j = t.translationStarts("古田さんをお風呂に連れて行ってください。", "ja-ne", t0 + 104_010);
         yes(j == h1 && out.size() == 1 && ("u=" + h2).equals(out.get(0).split(" ")[0]) && "joined".equals(field(out.get(0), "outcome")), "joined parts: " + out);
         t.translated(j, t0 + 105_000, false, false);
@@ -90,8 +90,8 @@ public class UtteranceTimelineTest {
         int k1 = t.handedToRecogniser(t0 + 201_000);
         t.voiceStart(t0 + 201_100);
         int k2 = t.handedToRecogniser(t0 + 203_000);
-        t.recognised(t0 + 202_000, "parakeet", "お茶を。");
-        t.recognised(t0 + 204_000, "parakeet", "お茶を飲みたいです。");
+        t.recognised(t0 + 202_000, 0, "parakeet", "お茶を。");
+        t.recognised(t0 + 204_000, 0, "parakeet", "お茶を飲みたいです。");
         int kj = t.translationStarts("お茶を飲みたいです。", "ja-ne", t0 + 204_010);
         yes(kj == k2 && out.size() == 1 && ("u=" + k1).equals(out.get(0).split(" ")[0]) && "joined".equals(field(out.get(0), "outcome")), "held part heard again: " + out);
         t.translated(kj, t0 + 205_000, false, false);
@@ -100,13 +100,13 @@ public class UtteranceTimelineTest {
         out.clear();
         t.voiceStart(t0 + 105_100);
         int c1 = t.handedToRecogniser(t0 + 105_200);
-        t.recognised(t0 + 105_300, "parakeet", "朝から雨が降っています。夕方には");
+        t.recognised(t0 + 105_300, 0, "parakeet", "朝から雨が降っています。夕方には");
         int firstPiece = t.translationStarts("朝から雨が降っています。", "ja-ne", t0 + 105_310);
         t.translated(firstPiece, t0 + 105_320, false, false);
         out.clear();
         t.voiceStart(t0 + 105_400);
         int c2 = t.handedToRecogniser(t0 + 105_500);
-        t.recognised(t0 + 105_600, "parakeet", "晴れるでしょう。明日は一日晴れ");
+        t.recognised(t0 + 105_600, 0, "parakeet", "晴れるでしょう。明日は一日晴れ");
         int joinedPiece = t.translationStarts("夕方には晴れるでしょう。", "ja-ne", t0 + 105_610);
         yes(c1 == firstPiece && joinedPiece == c2, "held at the cap and joined: the piece is the next part's (" + joinedPiece + " vs " + c2 + ")");
         t.translated(joinedPiece, t0 + 105_700, false, false);
@@ -121,12 +121,12 @@ public class UtteranceTimelineTest {
         out.clear();
         t.voiceStart(t0 + 110_000);
         t.handedToRecogniser(t0 + 111_000);
-        t.recognised(t0 + 112_000, "whisper", "です。");
+        t.recognised(t0 + 112_000, 0, "whisper", "です。");
         t.notTranslated("です。", t0 + 112_010, "bare_ending");
         yes("discarded:bare_ending".equals(field(out.get(0), "outcome")), "not translated with its reason");
         t.voiceStart(t0 + 113_000);
         t.handedToRecogniser(t0 + 114_000);
-        t.recognitionFailed(t0 + 114_500);
+        t.recognitionFailed(t0 + 114_500, 0);
         yes("discarded:asr_error".equals(field(out.get(1), "outcome")), "recogniser error");
         int f = t.translationStarts("あ", "ja-vi", t0 + 115_000);
         t.translationFailed(f, t0 + 115_100);
@@ -138,7 +138,7 @@ public class UtteranceTimelineTest {
         out.clear();
         t.voiceStart(t0 + 200_000);
         t.handedToRecogniser(t0 + 201_000);
-        t.recognised(t0 + 202_000, "whisper", "忘れられた文。");
+        t.recognised(t0 + 202_000, 0, "whisper", "忘れられた文。");
         t.voiceStart(t0 + 202_000 + UtteranceTimeline.RECOGNISED_MAX_MS + 1);
         yes(out.size() == 1 && "discarded:not_translated".equals(field(out.get(0), "outcome")), "recognised and never translated: " + out);
         t.voiceDiscarded(t0 + 300_000, "no_audio");
@@ -159,9 +159,9 @@ public class UtteranceTimelineTest {
         yes(out.size() == 2 && "discarded:cancelled".equals(field(out.get(0), "outcome")), "reset writes both: " + out);
         r.voiceStart(3000);
         int n = r.handedToRecogniser(4000);
-        r.recognised(4100, "none");   //the cancelled recording's empty answer
+        r.recognised(4100, 0, "none");   //the cancelled recording's empty answer
         yes(out.size() == 2 && r.size() == 1, "the cancelled recording's answer is not the next one's");
-        r.recognised(5000, "whisper", "はい。");
+        r.recognised(5000, 0, "whisper", "はい。");
         yes(r.translationStarts("はい。", "ja-vi", 5010) == n, "the next recording gets its own answer");
 
         // threads: recorder, recogniser and main at once, every utterance written exactly once
@@ -185,8 +185,8 @@ public class UtteranceTimelineTest {
         // a held part and a bare ending dropped together: both lines at once, with the reason
         out.clear();
         UtteranceTimeline be = new UtteranceTimeline(out::add);
-        be.voiceStart(0); be.handedToRecogniser(1000); be.recognised(2000, "parakeet", "ご飯を");
-        be.voiceStart(3000); be.handedToRecogniser(4000); be.recognised(5000, "parakeet", "です。");
+        be.voiceStart(0); be.handedToRecogniser(1000); be.recognised(2000, 0, "parakeet", "ご飯を");
+        be.voiceStart(3000); be.handedToRecogniser(4000); be.recognised(5000, 0, "parakeet", "です。");
         be.notTranslated("ご飯をです。", 5001, "bare_ending");
         yes(out.size() == 2 && be.size() == 0 && "discarded:bare_ending".equals(field(out.get(0), "outcome"))
                 && "discarded:bare_ending".equals(field(out.get(1), "outcome")), "held part + bare ending: " + out);
@@ -194,7 +194,7 @@ public class UtteranceTimelineTest {
         // the service stops while a sentence is in translation: it gets its line too
         out.clear();
         UtteranceTimeline s = new UtteranceTimeline(out::add);
-        s.voiceStart(0); s.handedToRecogniser(1000); s.recognised(2000, "parakeet", "こんにちは");
+        s.voiceStart(0); s.handedToRecogniser(1000); s.recognised(2000, 0, "parakeet", "こんにちは");
         s.translationStarts("こんにちは", "ja-vi", 2100);
         s.reset(2500, "cancelled");
         yes(out.isEmpty() && s.size() == 1, "reset keeps what is in translation (its result still comes)");
@@ -209,7 +209,7 @@ public class UtteranceTimelineTest {
         long later = 1000 + UtteranceTimeline.AWAITING_MAX_MS + 1;
         q.voiceStart(later); int u2 = q.handedToRecogniser(later + 1000);
         yes(out.size() == 1 && "discarded:timeout".equals(field(out.get(0), "outcome")), "the lost one is written as timeout: " + out);
-        q.recognised(later + 2000, "parakeet", "はい");
+        q.recognised(later + 2000, 0, "parakeet", "はい");
         int tr = q.translationStarts("はい", "ja-vi", later + 2100);
         q.translated(tr, later + 3000, false, false);
         yes(tr == u2 && out.size() == 2 && ("u=" + u2).equals(out.get(1).split(" ")[0]) && "parakeet".equals(field(out.get(1), "asr_engine"))
@@ -218,14 +218,14 @@ public class UtteranceTimelineTest {
         // magi.419: 「はい」 recognised after 「はい、わかりました」: each text finds its own utterance (exact text first)
         out.clear();
         UtteranceTimeline ex = new UtteranceTimeline(out::add);
-        ex.voiceStart(0); ex.handedToRecogniser(1000); ex.recognised(2000, "parakeet", "はい、わかりました");
-        ex.voiceStart(3000); int u6 = ex.handedToRecogniser(4000); ex.recognised(5000, "parakeet", "はい");
+        ex.voiceStart(0); ex.handedToRecogniser(1000); ex.recognised(2000, 0, "parakeet", "はい、わかりました");
+        ex.voiceStart(3000); int u6 = ex.handedToRecogniser(4000); ex.recognised(5000, 0, "parakeet", "はい");
         ex.notTranslated("はい", 5001, "bare_ending");
         yes(out.size() == 1 && ("u=" + u6).equals(out.get(0).split(" ")[0]) && ex.size() == 1, "discarding はい leaves はい、わかりました: " + out);
         out.clear();
         UtteranceTimeline ex2 = new UtteranceTimeline(out::add);
-        ex2.voiceStart(0); int u5 = ex2.handedToRecogniser(1000); ex2.recognised(2000, "parakeet", "はい、わかりました");
-        ex2.voiceStart(3000); int u6b = ex2.handedToRecogniser(4000); ex2.recognised(5000, "parakeet", "はい");
+        ex2.voiceStart(0); int u5 = ex2.handedToRecogniser(1000); ex2.recognised(2000, 0, "parakeet", "はい、わかりました");
+        ex2.voiceStart(3000); int u6b = ex2.handedToRecogniser(4000); ex2.recognised(5000, 0, "parakeet", "はい");
         int tr6 = ex2.translationStarts("はい", "ja-vi", 5100);
         int tr5 = ex2.translationStarts("はい、わかりました", "ja-vi", 5200);
         yes(tr6 == u6b && tr5 == u5 && out.isEmpty(), "translating はい takes its own utterance: " + tr6 + "/" + tr5 + " " + out);
@@ -234,7 +234,7 @@ public class UtteranceTimelineTest {
         UtteranceTimeline sp = new UtteranceTimeline(out::add);
         sp.voiceStart(0); int first = sp.handedToRecogniser(1000);
         sp.voiceStart(1200); int second = sp.handedPart(1300);
-        sp.recognised(2000, "parakeet", "薬は飲みましたか"); sp.recognised(2500, "parakeet_ne", "खाएँ");
+        sp.recognised(2000, 0, "parakeet", "薬は飲みましたか"); sp.recognised(2500, 0, "parakeet_ne", "खाएँ");
         int next = sp.handedToRecogniser(3000);
         yes(sp.translationStarts("薬は飲みましたか", "ja-ne", 3100) == first && sp.translationStarts("खाएँ", "ne-ja", 3100) == second && next != second,
                 "each part of a cut recording is its own utterance");
@@ -244,8 +244,21 @@ public class UtteranceTimelineTest {
         late.voiceStart(0); int a1 = late.handedToRecogniser(1000);
         late.voiceStart(1200); int after = late.handedToRecogniser(4000);
         int a2 = late.handedPart(9000, a1), a3 = late.handedPart(9000, a2);
-        yes(late.recognised(9100, "p", "一") == a1 && late.recognised(9200, "p", "二") == a2 && late.recognised(9300, "p", "三") == a3
-                && late.recognised(9400, "p", "四") == after, "the parts of a recording answer before the one handed on meanwhile");
+        yes(late.recognised(9100, 0, "p", "一") == a1 && late.recognised(9200, 0, "p", "二") == a2 && late.recognised(9300, 0, "p", "三") == a3
+                && late.recognised(9400, 0, "p", "四") == after, "the parts of a recording answer before the one handed on meanwhile");
+
+        // issue 445, 1-3: answers told with the number of their audio: swapped, missing, twice, after a stop
+        out.clear();
+        UtteranceTimeline num = new UtteranceTimeline(out::add);
+        int[] said = new int[4];
+        for (int i = 0; i < 4; i++) { num.voiceStart(i * 1000); yes(num.openId() != 0, "somebody speaks"); said[i] = num.handedToRecogniser(i * 1000 + 500); }
+        yes(num.openId() == 0, "nobody speaks");
+        yes(num.recognised(5000, said[2], "p", "三") == said[2] && num.recognised(5100, said[0], "p", "一") == said[0], "swapped answers keep their utterances");
+        yes(num.recognised(5200, said[2], "p", "三") == 0, "the second answer for one is nothing");
+        yes(num.recognised(5300, said[3], "p", "四") == said[3], "a missing answer (2) does not shift the next");
+        num.reset(6000, "cancelled");
+        num.voiceStart(6100); int fresh = num.handedToRecogniser(6200);
+        yes(num.recognised(6300, said[1], "p", "") == 0 && num.recognised(6400, fresh, "p", "五") == fresh, "the answer for what was cancelled goes to nobody else");
 
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("UtteranceTimelineTest: all passed");

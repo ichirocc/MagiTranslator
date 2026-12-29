@@ -75,6 +75,12 @@ public final class PlamoPrompt {
         return t.isEmpty() ? target : t;
     }
 
+    /** the text a prompt of {@link #build} asks to translate; the whole prompt when it is none */
+    public static String source(String prompt) {
+        int in = prompt.lastIndexOf(TAG + "input" + KEY), from = in < 0 ? -1 : prompt.indexOf(MSG, in), to = from < 0 ? -1 : prompt.indexOf(TAG, from);
+        return to < 0 ? prompt : prompt.substring(from + MSG.length(), to).trim();
+    }
+
     private static void input(StringBuilder p, String lang, String text) {
         p.append(TAG).append("input").append(KEY).append("lang").append(VAL).append(lang).append(MSG).append(clean(text));
     }

@@ -1,13 +1,13 @@
 # 直した誤りが戻っていないかの試験
 
-急変、転倒、薬、禁止と許可、数と単位の文を、日本語からネパール語とベトナム語に訳し直し、前に通った文が通らなくなったら落とします。文は全部自作です。録音、写真、ログの文は入れません。
+急変、転倒、薬、禁止と許可、数と単位の文を、日本語とネパール語、日本語とベトナム語の 4 つの向きで訳し直し（`back` の行は、ネパール語とベトナム語から日本語へ）、前に通った文が通らなくなったら落とします。文は全部自作です。録音、写真、ログの文は入れません。
 
 | 動き | いつ | 見るもの |
 |---|---|---|
 | `Golden check` | Release Build のたび（モデル無し、数秒） | 正しい訳をモデルの答えとして渡し、アプリの直しや検査が、それを壊したり、誤りと見たりしないか |
 | `Golden run`（`.github/workflows/golden.yml`） | 訳の規則、辞書、PLaMo の部品を変えた PR と main | 公開モデルが実際に出す訳 |
 
-`run` は、アプリのクラス（`PlamoTranslator`、`FixedTerms`、`PlamoEngine` など）を、`Translator.java` と同じ順で呼びます。日→越の順は `Golden.toVietnamese` に写してあるので、`Translator.translateJaViWithPlamo` を変えたら、こちらも直します。
+`run` は、アプリのクラス（`PlamoTranslator`、`FixedTerms`、`PlamoEngine` など）を、`Translator.java` と同じ順で呼びます。日→越と越→日の順は `Golden.toVietnamese`・`fromVietnamese` に写してあるので、`Translator` のその順を変えたら、こちらも直します。
 
 ## golden.tsv の列
 - `must`：正しい訳に必ずある語（正規表現）。` && ` で区切ったものは全部要る。言い方の違いで落ちないよう、意味の要る所だけを書く
@@ -28,3 +28,5 @@
 - 通ることは「この誤りが無い」という意味で、訳全体が良いという意味ではありません。
 
 手元で：`sh tools/golden/build.sh /tmp/g && java -cp /tmp/g Golden check tools/golden/golden.tsv`
+
+1 文ずつ訳を見る：`java -cp /tmp/g Golden say 公開モデル.gguf 文.tsv`。1 列目は向き、2 列目は文、3 列目は（あれば）相手が直前に言った文。

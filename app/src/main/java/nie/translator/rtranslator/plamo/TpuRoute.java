@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 /**
  * Setting plamoTpuRead (trial, off): whether a prompt is read on the TPU, from the times measured on the phone (Pixel 10
- * Pro XL, magi.598 / 602, issue 411). The CPU reads only what its cache does not hold; the TPU reads the whole prompt,
+ * Pro XL, magi.598 / 602 and 625, issue 411; the mean of the two). The CPU reads only what its cache does not hold; the TPU reads the whole prompt,
  * {@link #CHUNK} tokens at a time, whatever the cache holds. So a short sentence, and a long prompt mostly read
  * already, stay on the CPU. Also the trust in the TPU in this run of the app. Plain Java, no Android.
  */
@@ -12,12 +12,13 @@ public final class TpuRoute {
     public static final String KEY = "plamoTpuRead";
     /** tokens the compiled model reads at once, and the most it holds */
     static final int CHUNK = 128, MOST = 1024;
-    /** the TPU must be this much faster by the table: the hand-over and an unsure estimate cost something too */
-    static final int GAIN_MS = 50;
+    /** the TPU must be this much faster by the table: read there, about one translation in three comes out in other words
+     *  (6 of 16), which is not worth a gain nobody notices */
+    static final int GAIN_MS = 150;
     /** the time for one chunk with the hand-over: the CPU free, and beside a recognition */
-    static final int CHUNK_MS = 270, CHUNK_BUSY_MS = 300;
+    static final int CHUNK_MS = 245, CHUNK_BUSY_MS = 280;
     /** new tokens -> ms on the CPU; past the last row {@link #PER_TOKEN} each. More than 128 tokens: not measured yet */
-    private static final int[] TOKENS = {0, 14, 25, 46, 91}, FREE = {0, 93, 126, 220, 485}, BUSY = {0, 180, 360, 685, 940};
+    private static final int[] TOKENS = {0, 14, 25, 46, 91}, FREE = {0, 131, 183, 335, 607}, BUSY = {0, 249, 411, 743, 1126};
     private static final int PER_TOKEN = 6, PER_TOKEN_BUSY = 10;
     /**
      * The first prompt that would go to the TPU is read by both and only compared: the least likeness (cosine of the

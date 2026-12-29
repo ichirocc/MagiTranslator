@@ -11,8 +11,7 @@ import java.util.Locale;
 /**
  * magi.220: one log line per translated sentence with its timeline: when the speaker started, when the part was cut,
  * when it was recognised, when the translation started and ended (all wall clock, as the log's own times).
- * Parts are handed to the recognizer in order and it answers in order, so the recognizer takes the oldest handed part
- * for each answer; the translation finds its recognised text (or the parts a joined sentence was made of).
+ * An answer is found by the number of its utterance (the oldest handed part when it has none); the translation finds its recognised text (or the parts a joined sentence was made of).
  * Logging only: a part it cannot match is logged with the times it knows.
  */
 public final class Timeline {
@@ -26,6 +25,7 @@ public final class Timeline {
         public final long lastVoice;
         public long recognised;
         public String[] texts = new String[0];
+        int utterance;
         Entry(long speechStart, long lastVoice, long cut) {
             this.speechStart = speechStart;
             this.lastVoice = lastVoice >= speechStart && lastVoice <= cut ? lastVoice : 0;
@@ -62,13 +62,15 @@ public final class Timeline {
 
     /** desk check magi.221: the recognizer queued this audio (one answer will come for it): its times, or unknown
      *  ones (the order of the answers is kept either way) */
-    public static synchronized void queued(float[] data, long now) {
+    public static synchronized void queued(float[] data, long now, int utterance) {
         Entry e = null;
         for (Iterator<Object[]> it = audio.iterator(); it.hasNext(); ) {
             Object[] a = it.next();
             if (a[0] == data) { e = (Entry) a[1]; it.remove(); break; }
         }
-        handed(e != null ? e : new Entry(0, 0, now));
+        if (e == null) e = new Entry(0, 0, now);
+        e.utterance = utterance;
+        handed(e);
     }
 
     /** a part queued for recognition (tests: without audio) */
@@ -81,10 +83,13 @@ public final class Timeline {
         while (handed.size() > MAX_ENTRIES) handed.pollFirst();
     }
 
-    /** the recognizer answered the oldest part: its text(s) (one per language row; none: nothing recognised) */
-    public static synchronized void recognised(long now, String... texts) {
-        Entry e;
-        do { e = handed.pollFirst(); } while (e != null && now - e.cut > MAX_AGE_MILLIS);
+    /** the recognizer answered the part of this utterance (0: the oldest one): its text(s) (one per language row; none: nothing recognised) */
+    public static synchronized void recognised(long now, int utterance, String... texts) {
+        Entry e = null;
+        if (utterance != 0) {
+            for (Entry h : handed) if (h.utterance == utterance) { e = h; break; }
+            if (e != null) handed.remove(e);
+        } else do { e = handed.pollFirst(); } while (e != null && now - e.cut > MAX_AGE_MILLIS);
         List<String> kept = new ArrayList<>();
         if (texts != null) for (String t : texts) if (!squash(t).isEmpty() && !t.startsWith("[(")) kept.add(t);
         if (e == null || kept.isEmpty()) return;

@@ -465,7 +465,7 @@
     <string name="preference_title_plamo_cold_no_history">会話の読み直しで待たせない（試し）</string>
     <string name="preference_description_plamo_cold_no_history">まだ読んでいない会話が多いとき（話が続いて忙しい、相手の言葉での最初の返事、本体が熱い）は、会話を全部は付けずに訳し、会話はあとの空き時間に読みます。その文の訳が 1 秒ほど早くなる見込みです。長い文でなければ、直前の 1 文は付けます。本体が熱い間は先読みを休みます。前の話を受けた文は、訳が変わることがあります</string>
     <string name="preference_title_part_voice_check">聞き取る前に声があるか確かめる（試し）</string>
-    <string name="preference_description_part_voice_check">会話モードで、声の入っていない録音（ドアや食器の音、せき）は聞き取りません。ごく短い小さな声の返事を逃すことがあります。</string>
+    <string name="preference_description_part_voice_check">声の入っていない録音（ドアや食器の音、せき）は聞き取りません。ごく短い小さな声の返事を逃すことがあります。</string>
     <string name="preference_title_viet_asr_score_floor">自信の低いベトナム語は訳さない（試し）</string>
     <string name="preference_description_viet_asr_score_floor">ベトナム語だけを聞くとき、聞き取りの点が −1.2 より低い文は訳さずに捨てます。ごく短い返事を逃すことがあります。今は点が低くても訳しています。</string>
     <string name="preference_title_vi_both_doubtful">2 つの訳が食い違うときは出さない（試し）</string>
@@ -539,6 +539,8 @@
     <string name="preference_description_open_big_tr">モデル、残りの時間、使わないときに終わるまでの分数、終わる、はここで行います。モデルを選ぶまで、何も準備しません。</string>
     <string name="preference_title_mid_sentence_cut">話の途中でも文の終わりで区切る（試）</string>
     <string name="preference_description_mid_sentence_cut">会話モードの日本語で、長い話を 3 秒ごとに聞き、文が終わった所で区切って先に訳し始めます。処理の負荷は増えます</string>
+    <string name="preference_title_clause_draft">長い文は途中の訳を先に見せる（試）</string>
+    <string name="preference_description_clause_draft">上の「話の途中でも文の終わりで区切る」もオンのときに働きます。日本語の長い文で、「〜ので」「〜ますが」まで話した所の訳を薄い字で先に出し、話し終わったら文全体の訳に置きかえます。数、薬、「〜ない」、急変の言葉が入る文では出しません</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
     <string name="preference_description_speculate_asr">声が0.3秒途切れたら、話し終わりを待たずに聞き取り始めます（約1秒早く表示）。長く続く話、訳がたまっている間、画面が消えている間は自動で休みます。上の「日本語を先に判定」がオンのとき使えます</string>
     <string name="preference_title_end_at_sentence">文が終わったらすぐ訳す（お試し）</string>
