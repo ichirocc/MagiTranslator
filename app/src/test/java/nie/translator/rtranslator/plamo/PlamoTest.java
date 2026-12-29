@@ -255,7 +255,7 @@ public class PlamoTest {
         warm.outputs.add("ठण्डा।");
         tw.translate("短い文です。", "ja", "ne");
         String coldPrompt = warm.prompts.get(warm.prompts.size() - 1);
-        check(!coldPrompt.contains("混んだ文7") && coldPrompt.contains("混んだ文8"), "after busy sentences the next one leaves the conversation out, a short one keeps the turn before it");
+        check(!coldPrompt.contains("混んだ文7") && coldPrompt.contains("混んだ文8"), "after busy sentences the next one leaves the conversation out but the turn before it");
         int nc = warm.prompts.size();
         tw.warmUp();
         check(warm.prompts.size() > nc && tw.warmSkips() == null, "and it is read ahead again");
@@ -274,11 +274,11 @@ public class PlamoTest {
         warm.outputs.add("धेरै।");
         tw.translate("たくさん残っているときの文です。", "ja", "ne");
         String p65 = warm.prompts.get(warm.prompts.size() - 1);
-        check(!p65.contains("少しだけ残っている") && warm.slots.get(warm.slots.size() - 1) == PlamoTranslator.SLOT_RETRY && tw.historyUnread == PlamoTranslator.UNREAD_MAX + 1,
-                "more not read yet: translated without the conversation, its slot kept, the count for the log");
-        warm.outputs.add("छोटो।");
-        tw.translate("右です。", "ja", "ne");
-        check(warm.prompts.get(warm.prompts.size() - 1).contains("たくさん残っているとき") && !warm.prompts.get(warm.prompts.size() - 1).contains("少しだけ残っている"), "a short one gets the turn just before it");
+        check(p65.contains("少しだけ残っている") && !p65.contains("短い文です。") && warm.slots.get(warm.slots.size() - 1) == PlamoTranslator.SLOT_RETRY && tw.historyUnread == PlamoTranslator.UNREAD_MAX + 1,
+                "more not read yet: translated with the turn before it only, the conversation's slot kept, the count for the log");
+        warm.outputs.add("लामो।");
+        tw.translate("とても長い文なので、前の文は付けません。車椅子のブレーキをかけてから、ゆっくり立ち上がるのを手伝ってください。", "ja", "ne");
+        check(!warm.prompts.get(warm.prompts.size() - 1).contains("たくさん残っているとき"), "a long one goes without any turn");
         tw.setColdNoHistory(false);
         warm.outputs.add("पहिलेजस्तै।");
         tw.translate("設定を切ったときの文です。", "ja", "ne");

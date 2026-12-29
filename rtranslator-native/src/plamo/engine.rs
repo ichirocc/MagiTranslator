@@ -152,12 +152,13 @@ impl Engine {
 
     /// Exact reads (off by default): a prompt reuses only the cached tokens whose keys and values are those of a
     /// whole read (no generated tokens, no moved run), so a translation is the same whatever was read before it.
-    pub fn exact_reads_on(&self) -> bool { self.exact_reads }
-
     pub fn set_exact_reads(&mut self, on: bool) {
         self.exact_reads = on;
         self.model.tiled_short = on;
     }
+
+    /// whether set_exact_reads is on
+    pub fn exact_reads_on(&self) -> bool { self.exact_reads }
 
     /// Empties the slot's cache (the next prompt there is read whole).
     pub fn forget(&mut self, slot: usize) { if slot < SLOTS { self.drop_slot(slot); } }

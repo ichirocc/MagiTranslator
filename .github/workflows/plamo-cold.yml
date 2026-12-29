@@ -9,7 +9,10 @@ on:
 jobs:
   arm:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        way: [late, cold, coldwarm, none]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,13 +30,15 @@ jobs:
           javac -encoding UTF-8 -d /tmp/c $J/jane/*.java $J/jane/ir/*.java $J/jane/text/*.java $J/plamo/*.java $J/tools/NativeLibs.java tools/plamo_cold/Talks.java
       - name: Model (public, pfnet/plamo-3-translate-0.8b-GGUF)
         run: curl -sSL -o /tmp/plamo.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_K_M.gguf
-      - name: Talks, each way
+      - name: Talks, this way and the reference
         run: |
-          for w in warm late cold coldlast coldwarm; do
+          for w in warm ${{ matrix.way }}; do
             java -Djava.library.path=rtranslator-native/target/release -Dstdout.encoding=UTF-8 -cp /tmp/c Talks /tmp/plamo.gguf tools/plamo_cold/talks.tsv $w 4 > $w.txt
           done
-          for w in late cold coldlast coldwarm; do echo "== $w against warm"; diff <(cut -f1,2,5 warm.txt) <(cut -f1,2,5 $w.txt) || true; done
-          echo "== left out"; cat cold.txt
+          diff <(cut -f1,2,5 warm.txt) <(cut -f1,2,5 ${{ matrix.way }}.txt) || true
+          echo "== all"; cat ${{ matrix.way }}.txt
       - name: Engine::unread says what a call then reads
-        working-directory: rtranslator-native
-        run: ./target/release/examples/plamo_warm /tmp/plamo.gguf ../app/src/main/assets/nano_compare.tsv 4 32 40 | tail -8
+        if: matrix.way == 'late'
+        run: |
+          head -20 app/src/main/assets/nano_compare.tsv > /tmp/few.tsv
+          ./rtranslator-native/target/release/examples/plamo_warm /tmp/plamo.gguf /tmp/few.tsv 4 32 40 | tail -6

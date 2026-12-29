@@ -18,7 +18,6 @@ import nie.translator.rtranslator.plamo.PlamoEngine;
 public class Talks {
     public static void main(String[] a) throws Exception {
         String way = a[2];
-        if (way.equals("coldlast")) System.setProperty("x.last", "true");
         PlamoEngine e = PlamoEngine.open(new File(a[0]), a.length > 3 ? Integer.parseInt(a[3]) : 2, 1024);
         long[] sum = new long[3];   //tokens read, ms reading, calls: of the translations
         PlamoEngine.callLog = l -> {

@@ -110,7 +110,7 @@ public final class PlamoTranslator {
      *  waits (device magi.601: 130-200 tokens, 1.1-2.0 s), and it is read ahead again after that one.
      *  The same for any sentence whose conversation has more than {@link #UNREAD_MAX} tokens not in the cache: no idle
      *  time between two sentences, the conversation just cut, the phone hot (its reading ahead rests,
-     *  {@link #restsWhenHot()}). A short one ({@link #keepLastTurn}) gets the turn just before it. A direction not
+     *  {@link #restsWhenHot()}). Shorter than {@link #LONG_CHARS} it still gets the turn just before it. A direction not
      *  spoken in the last {@link #OTHER_WAY_MAX} translations is not read ahead */
     public static final String COLD_NO_HISTORY_KEY = "plamoColdNoHistory";
     private volatile boolean coldNoHistory;
@@ -341,7 +341,7 @@ public final class PlamoTranslator {
             int unread = unread(src);
             if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX) {   //-1: not known, by the busy ones before it
                 skipConversation = true;
-                lastTurnOnly = keepLastTurn(0, text) || Boolean.getBoolean("x.last") && text.length() < LONG_CHARS;
+                lastTurnOnly = text.length() < LONG_CHARS;   //with nothing before it "has the medicine been taken?" became "forgotten?" (tools/plamo_cold)
                 historyUnread = Math.max(0, unread);
             }
         }

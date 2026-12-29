@@ -447,7 +447,7 @@
     <string name="preference_title_plamo_read_ahead">会話を小刻みに先読みする（試し）</string>
     <string name="preference_description_plamo_read_ahead">訳のない間に、次の文のために会話を少しずつ読んでおきます。話し始めや次の訳にすぐ譲るので、訳の出始めが早くなる見込みです。画面が消えている間は読みません</string>
     <string name="preference_title_plamo_cold_no_history">会話の読み直しで待たせない（試し）</string>
-    <string name="preference_description_plamo_cold_no_history">まだ読んでいない会話が多いとき（話が続いて忙しい、相手の言葉での最初の返事、本体が熱い）は、その文を会話なしで訳し、会話はあとの空き時間に読みます。その文の訳が 1 秒ほど早くなる見込みです。短い文には、直前の 1 文だけを付けます。本体が熱い間は先読みを休みます。前の話を受けた文は、訳が変わることがあります</string>
+    <string name="preference_description_plamo_cold_no_history">まだ読んでいない会話が多いとき（話が続いて忙しい、相手の言葉での最初の返事、本体が熱い）は、会話を全部は付けずに訳し、会話はあとの空き時間に読みます。その文の訳が 1 秒ほど早くなる見込みです。長い文でなければ、直前の 1 文は付けます。本体が熱い間は先読みを休みます。前の話を受けた文は、訳が変わることがあります</string>
     <string name="preference_title_plamo_long_history">長い文にも前の会話を付ける（試し）</string>
     <string name="preference_description_plamo_long_history">40 字以上の文も、短い文と同じように前の会話を踏まえて訳します。今は単独で訳しています。長い文の訳が変わります。待たされた文は、今までどおり単独で訳します。</string>
     <string name="preference_title_coordinator">聞き取りを最優先にする（試し）</string>
