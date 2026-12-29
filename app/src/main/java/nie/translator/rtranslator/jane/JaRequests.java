@@ -120,6 +120,7 @@ final class JaRequests {
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
         if (t.contains("電気ショック")) t = SHOCK.matcher(t).replaceAll("患者さんに");
         t = fell(t);
+        if (t.contains("と言")) t = SAYS_IF.matcher(t).replaceAll("利用者さんが$1");
         if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
@@ -165,6 +166,9 @@ final class JaRequests {
             + "|(?:朝|昼|夜|夕方?|寝る前|食前|食後|朝食後|昼食後|夕食後)のお?薬は、?(?:もう|すでに)?飲(?:みました|んでいます|んだ)"
             // 頭を打ったので、動かさないで看護師を呼んでください: "I hit my head"; in Nepali it is read right, and with 利用者さんが as "shook his head"
             + "|頭を(?:強く)?(?:打っ|ぶつけ)(?:た|ている|ています)(?:ので|から)" + SourceWords.CARE_FOR);
+
+    // 息が苦しいと言ったら、すぐに私を呼んでください: "if you say"; a sentence that names someone (私が, 田中さんが) does not start with the complaint
+    private static final Pattern SAYS_IF = Patterns.of("(?<=^|[。、！!？?\\s])((?:息が苦しい|苦しい|胸が痛い|お腹が痛い|おなかが痛い|頭が痛い|気分が悪い|気持ちが悪い|吐きそう|めまいがする)と言(?:ったら|えば))");
 
     // 離れてください。電気ショックをします: "I will give you a shock" (public model, 2026-12-28)
     private static final Pattern SHOCK = Patterns.of("(?<=^|[。！!？?\\s])(?=(?:今から|これから)?、?電気ショックを(?:し|行い|かけ)ます)");
