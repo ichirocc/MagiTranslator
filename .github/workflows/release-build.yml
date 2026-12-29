@@ -137,6 +137,11 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.DictOverlayTest   # the user's changes to the built-in dictionaries (Settings)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.AnswerDirectionTest   # a decline / consent written out by JaAnswer keeps its direction (answerDirectionCheck)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ViAnswerTest app/src/main/assets/jane/phrases_ja_vi.tsv   # ja->vi: the same, over the question asked in Vietnamese (magi.470)
+          # dangerous sentences that were once translated wrong: a right translation goes through the app unchanged and unmarked
+          # (golden.yml translates the same sentences with the model)
+          mkdir -p /tmp/jtgo && javac -encoding UTF-8 -cp /tmp/jt -d /tmp/jtgo tools/golden/Golden.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java
+          java -cp /tmp/jtgo:/tmp/jt Golden check tools/golden/golden.tsv
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.PersonalModelCryptoTest   # the encrypted personal model: format, wrong key, install keeps the previous adapter
           # the libraries in the APK are named with their licenses
           mkdir -p /tmp/jttp && javac -encoding UTF-8 -d /tmp/jttp app/src/test/java/nie/translator/rtranslator/legal/ThirdPartyTest.java
