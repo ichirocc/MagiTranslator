@@ -2,4 +2,6 @@
 <!-- magi.441: the one folder the camera app may write to (PhotoReader) -->
 <paths>
     <cache-path name="camera" path="camera/" />
+    <!-- the zip of measuring files the user shares from a TPU test (TpuPlamoBench) -->
+    <cache-path name="share" path="share/" />
 </paths>
