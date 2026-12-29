@@ -532,7 +532,7 @@
     <string name="preference_title_cap_whole_now">上限で切れても言い切った文はすぐ訳す（試）</string>
     <string name="preference_description_cap_whole_now">上のスイッチと一緒に使います。最後の文が言い切りなら、次の区切りを待たずにすぐ訳します</string>
     <string name="preference_title_big_tr">高精度で訳す（試）</string>
-    <string name="preference_description_big_tr">Google Colab の大きなモデルが訳し、スマホは聞き取りだけをします。聞き取った文はスマホの外へ出ます。返事が間に合わないときは、今までどおりスマホの中で訳します。Colab の単位を使います。実機ではまだ動かしていません。</string>
+    <string name="preference_description_big_tr">スマホの外の大きなモデルが訳し、スマホは聞き取りだけをします。聞き取った文はスマホの外へ出ます。返事が間に合わないときは、今までどおりスマホの中で訳します。準備に 10〜25 分かかります。アプリを起動し直すと切に戻ります。実機ではまだ動かしていません。</string>
     <string name="preference_title_open_big_tr">高精度の画面を開く</string>
     <string name="preference_description_open_big_tr">ノートブックを始める、モデルを選ぶ、終了する、はここで行います。選ぶまで何も取得しません。</string>
     <string name="preference_title_mid_sentence_cut">話の途中でも文の終わりで区切る（試）</string>

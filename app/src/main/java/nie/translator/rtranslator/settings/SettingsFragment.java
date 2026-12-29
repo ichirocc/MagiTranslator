@@ -412,10 +412,25 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         //high-accuracy mode (off by default): the switch takes effect at once; the page is opened only from its row
         Preference bigTr = findPreference(nie.translator.rtranslator.bigtr.keeper.BigTrMode.KEY);
         if (bigTr != null) bigTr.setOnPreferenceChangeListener((preference, value) -> {
-            preference.getSharedPreferences().edit().putBoolean(preference.getKey(), Boolean.TRUE.equals(value)).apply();
-            nie.translator.rtranslator.bigtr.keeper.BigTrMode.apply(requireContext());
+            boolean on = Boolean.TRUE.equals(value);
+            nie.translator.rtranslator.bigtr.keeper.BigTrMode.switched(requireContext(), on);
+            //the page is shown for what only the user can do there (sign in, run the cell, choose the model)
+            if (on) startActivity(new android.content.Intent(requireContext(), nie.translator.rtranslator.bigtr.keeper.KeeperActivity.class));
             return true;
         });
+        if (bigTr instanceof androidx.preference.SwitchPreference) {
+            final androidx.preference.SwitchPreference row = (androidx.preference.SwitchPreference) bigTr;
+            final CharSequence about = row.getSummary();
+            Runnable show = () -> {
+                if (!isAdded()) return;
+                String state = nie.translator.rtranslator.bigtr.keeper.BigTrMode.label();
+                row.setSummary(state.isEmpty() ? about : state + "\n" + about);
+                boolean on = row.getSharedPreferences().getBoolean(row.getKey(), false);
+                if (row.isChecked() != on) row.setChecked(on);   //the mode ended by itself
+            };
+            nie.translator.rtranslator.bigtr.keeper.BigTrMode.onChange(show);
+            show.run();
+        }
         Preference openBigTr = findPreference("openBigTr");
         if (openBigTr != null) openBigTr.setOnPreferenceClickListener(preference -> {
             startActivity(new android.content.Intent(requireContext(), nie.translator.rtranslator.bigtr.keeper.KeeperActivity.class));

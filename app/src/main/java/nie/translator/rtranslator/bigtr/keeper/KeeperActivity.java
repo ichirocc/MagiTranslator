@@ -126,7 +126,7 @@ public class KeeperActivity extends Activity {
     private void command(String cmd, Map<String, Object> args, boolean byUser, java.util.function.Consumer<Map<String, Object>> then) {
         final Bridge bridge = keeper.bridge();
         if (bridge == null || !bridge.connected()) {
-            tell("ノートブックにまだつながっていません。ページの ▶ を押してからもう一度どうぞ。");
+            tell("まだつながっていません。ページの ▶ を押してからもう一度どうぞ。");
             return;
         }
         new Thread(() -> {
@@ -172,10 +172,11 @@ public class KeeperActivity extends Activity {
                 tell("選べるモデルがありません。");
                 return;
             }
-            new AlertDialog.Builder(this).setTitle("使うモデルを選ぶ（選ぶと取得と準備が始まり、Colab の単位を使います）")
+            new AlertDialog.Builder(this).setTitle("訳のモデルを選ぶ（選ぶと準備が始まり、使える時間が減ります）")
                     .setItems(rows.toArray(new String[0]), (d, which) -> {
                         Map<String, Object> args = new java.util.LinkedHashMap<>();
                         args.put("model", ids.get(which));
+                        getSharedPreferences("bigtr_keeper", MODE_PRIVATE).edit().putString(BigTrMode.MODEL_KEY, ids.get(which)).apply();
                         log.add("モデルを選択");
                         command("prepare", args, true, r -> tell(r == null ? "返事がありませんでした。"
                                 : r.get("error") != null ? "準備を始められませんでした（" + r.get("error") + "）。"
@@ -185,7 +186,7 @@ public class KeeperActivity extends Activity {
     }
 
     private void askStop() {
-        new AlertDialog.Builder(this).setMessage("Colab の機械を返して終了しますか。訳は端末の中のモデルに戻ります。")
+        new AlertDialog.Builder(this).setMessage("高精度の訳を終わりますか。訳は端末の中のモデルに戻ります。")
                 .setPositiveButton("終了する", (d, w) -> command("stop", null, true, r -> tell(r == null ? "返事がありませんでした。ページで止まったか確かめてください。"
                         : r.get("error") != null ? "止められませんでした（" + r.get("error") + "）。" : "終了を伝えました。")))
                 .setNegativeButton("やめる", null).show();
@@ -207,14 +208,14 @@ public class KeeperActivity extends Activity {
     }
 
     private void showLog() {
-        final String text = "Colab キーパー " + BuildConfig.VERSION_NAME + " / Android " + Build.VERSION.RELEASE + "\n" + log.text();
+        final String text = "高精度の訳 " + BuildConfig.VERSION_NAME + " / Android " + Build.VERSION.RELEASE + "\n" + log.text();
         new AlertDialog.Builder(this)
                 .setTitle("記録")
                 .setMessage(text)
                 .setPositiveButton("共有", (d, w) -> {
                     Intent i = new Intent(Intent.ACTION_SEND);
                     i.setType("text/plain");
-                    i.putExtra(Intent.EXTRA_SUBJECT, "Colab キーパーの記録");
+                    i.putExtra(Intent.EXTRA_SUBJECT, "高精度の訳の記録");
                     i.putExtra(Intent.EXTRA_TEXT, text);
                     startActivity(Intent.createChooser(i, "記録を共有"));
                 })

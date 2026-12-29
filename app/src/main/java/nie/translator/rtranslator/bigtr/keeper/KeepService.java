@@ -87,7 +87,7 @@ public class KeepService extends Service {
 
     private static NotificationManager manager(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CH, "Colab を維持", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CH, "高精度の訳", NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(new NotificationChannel(CH_TELL, "ページを開き直した知らせ", NotificationManager.IMPORTANCE_DEFAULT));
         return nm;
     }
@@ -98,7 +98,7 @@ public class KeepService extends Service {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(c, CH)
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle(label.isEmpty() ? "Colab を開いたままにしています" : "「" + label + "」を開いたままにしています")
+                .setContentTitle("高精度の訳を利用中")
                 .setContentText("画面を消しても、別のアプリに移っても続きます")
                 .setContentIntent(openApp(c))
                 .setOngoing(true)

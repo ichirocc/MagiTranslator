@@ -51,6 +51,12 @@ public final class BigTr {
         public final List<String> caps;
         public final List<Object> optionsSchema;
         public final int maxChars, maxHistory, maxGlossary;
+        /** seconds since 1970 when the other side stops by its limit / by not being used; 0: not told */
+        public final long stopAt, idleStopAt;
+        /** 0 to 100 while a model is fetched and read, -1: not told */
+        public final int progress;
+        /** why the preparation failed (download, load, oom, selftest), null: it did not */
+        public final String errorKind;
 
         Health(Map<String, Object> m) {
             ready = Boolean.TRUE.equals(m.get("ready"));
@@ -65,6 +71,10 @@ public final class BigTr {
             maxChars = limit(lim, "max_chars", 2000);
             maxHistory = limit(lim, "max_history", 6);
             maxGlossary = limit(lim, "max_glossary", 50);
+            stopAt = m.get("stop_at") instanceof Number ? ((Number) m.get("stop_at")).longValue() : 0;
+            idleStopAt = m.get("idle_stop_at") instanceof Number ? ((Number) m.get("idle_stop_at")).longValue() : 0;
+            progress = m.get("progress") instanceof Number ? ((Number) m.get("progress")).intValue() : -1;
+            errorKind = m.get("error_kind") instanceof String ? (String) m.get("error_kind") : null;
         }
 
         private static int limit(Object limits, String key, int or) {
@@ -92,7 +102,12 @@ public final class BigTr {
 
     /** asks /health; null when the other side did not answer (then every sentence stays on the phone) */
     public Health refresh() {
-        Map<String, Object> m = ask("/health", base(), waitMs);
+        return refresh(waitMs);
+    }
+
+    /** as {@link #refresh()}, waiting this long at most */
+    public Health refresh(long wait) {
+        Map<String, Object> m = ask("/health", base(), wait);
         health = m == null || m.get("error") instanceof String && m.get("phase") == null ? null : new Health(m);
         return health;
     }
