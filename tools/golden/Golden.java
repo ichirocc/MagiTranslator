@@ -132,7 +132,7 @@ public class Golden {
         Said toVietnamese(String text) throws Exception {
             String hit = viPhrases.lookupJaVi(text);
             if (hit != null) return new Said(hit, "");
-            String read = JaNumberPhrases.forVietnamese(text);
+            String read = JaNumberPhrases.closed(JaNumberPhrases.forVietnamese(text));
             List<Glossary.Term> hints = FixedTerms.add("ja", "vi", read, Glossary.longestHints(read, viTerms));
             String out = engine.complete(PlamoTranslator.SLOT_RETRY, PlamoPrompt.build("ja", "vi", read, null, hints, false),
                     48 + 2 * read.getBytes(StandardCharsets.UTF_8).length, null, Traps.jaRepeats(text), PlamoPrompt.STOPS);

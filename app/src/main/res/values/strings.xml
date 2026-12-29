@@ -464,24 +464,6 @@
     <string name="preference_description_thermal_profile">As the phone warms, recognition and translation use 6, then 4, then 3 cores, and hearing ahead and comparisons rest. A minute after it cools it goes back one step at a time</string>
     <string name="preference_title_model_swap">Keep only the models in use (trial)</string>
     <string name="preference_description_model_swap">While a photo is read, the hearing models leave memory; opening a conversation loads those of its two languages again. The first sentence after a photo may come a little later</string>
-    <string-array name="cpu_cores_entries">
-        <item>Auto (big + mid cores)</item>
-        <item>All cores</item>
-        <item>Big core only</item>
-        <item>Mid cores only</item>
-    </string-array>
-    <string-array name="cpu_cores_values" translatable="false">
-        <item>0</item><item>1</item><item>2</item><item>3</item>
-    </string-array>
-    <string-array name="cpu_threads_entries">
-        <item>Auto</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
-    <string-array name="cpu_decoder_threads_entries">
-        <item>No limit</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
-    <string-array name="cpu_threads_values" translatable="false">
-        <item>0</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
     <string name="genai_probe_running">Already running</string>
     <string name="preference_title_dual_cut_input">Faster two-language listening (trial)</string>
     <string name="preference_description_dual_cut_input">For Japanese + Nepali, only the spoken length is computed. Needs the Nepali listening data</string>
@@ -626,6 +608,9 @@
     <string name="preference_description_photo_order">Camera translation: tables row by row, a list beside a screen on its own, vertical writing tier by tier from the right. Any other photo keeps the order it was read in</string>
     <string name="preference_title_photo_grid">Read a photo\'s table by its lines (trial)</string>
     <string name="preference_description_photo_grid">Camera translation: the ruled lines of a table say where a cell ends, so words of two cells are not joined into one sentence. A photo without such lines is read as before</string>
+    <string name="preference_title_photo_list">List translations that do not fit under the photo (trial)</string>
+    <string name="preference_description_photo_list">Camera translation: a translation that does not fit in its place gets a number and is written in full under the photo. A sentence cut by the edge of the photo gets a note. Works when \"Draw the translation onto the photo\" is on</string>
+    <string name="photo_list_cut_by_edge">(The edge of the photo cuts this sentence. Its meaning may differ)</string>
     <string name="preference_title_ctc_digit_fill">Put back a number missed, from CTC (trial)</string>
     <string name="preference_description_ctc_digit_fill">With the dropped-sentence check on: when only the second decoding heard one number more and all else is the same, that number is put in</string>
     <string name="preference_title_parakeet_sound_terms">Put care terms right by their sound</string>
@@ -819,7 +804,6 @@
     <string name="photo_guide_phone_camera">Use the phone\'s camera app</string>
     <string name="camera_permission_needed">Taking a photo needs the camera permission. It can be given in the phone\'s settings, under Apps. Saved pictures work without it.</string>
     <string name="camera_picker_not_available">The pictures could not be opened.</string>
-    <string name="photo_fix_searching">Looking for misread characters…</string>
     <string name="photo_fix_offers">Maybe misread: %1$d</string>
     <string name="review_number">Check the number and unit</string>
     <string name="review_not">Check: a “not” may be lost</string>

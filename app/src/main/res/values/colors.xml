@@ -17,42 +17,11 @@
 
 <resources>
     <color name="primary">#43a047</color>
-    <color name="primary_dark">#388e3c</color>
     <color name="primary_very_dark">#296B2C</color>
-    <color name="primary_very_very_dark">#1D2123</color>
-    <color name="primary_very_very_dark_light">#262E27</color>
-    <color name="primary_lite">#5FAD63</color>
-    <color name="primary_very_lite">#E6F8E6</color>   <!-- #DEF8E0 -->  <!-- #E9FFE9-->
-    <color name="accent">#36b024</color>
-    <color name="secondary">#3785C3</color>
-    <color name="secondary_dark">#2F72A8</color>
-    <color name="secondary_very_dark">#1D4C71</color>
-    <color name="secondary_very_very_dark">#184949</color>
-    <color name="secondary_very_lite">#E0F2F1</color>
-    <color name="secondaryTransparent">#320099cc</color>
-    <color name="background_discover">#5a43a047</color>
-    <color name="background_advertize">#5a43a047</color>
-    <color name="pressed_color">#cfd8dc</color>
-    <color name="accent_black">#ff000000</color>
-    <color name="dark_black">#06070A</color>
-    <color name="black">#0B1014</color>
-    <color name="light_black">#1E2123</color>
-    <color name="very_light_black">#3C4040</color>
-    <color name="very_very_dark_gray">#5A5A5A</color>
-    <color name="very_dark_gray">#737578</color>
-    <color name="very_dark_gray_plus">#6B6B6B</color>
-    <color name="dark_gray">#8C8C8C</color>
-    <color name="gray">#9A9EA0</color>
-    <color name="gray_plus">#AEB3B4</color>
     <color name="light_gray">#bdbdbd</color>
-    <color name="very_light_gray">#e0e0e0</color>
-    <color name="very_light_gray2">#E9E9E9</color>
-    <color name="very_very_light_gray">#F5F5F5</color>
     <color name="white">#fafafa</color>
-    <color name="accent_white">#ffffff</color>
     <color name="red">#B3261E</color>   <!-- magi.415: was #d50000 (3.30:1 on the dark page) -->
     <color name="yellow">#ffd600</color>
-    <color name="green">#00c853</color>
     <color name="blue">#6faffc</color>
     <color name="purple">#BA68C8</color>
     <color name="orange">#B4500A</color>   <!-- magi.415: was #FF7043 (2.74:1 on white) -->
@@ -60,20 +29,7 @@
     <color name="widget_background">@color/tz_surface</color>
     <color name="widget_icon">@color/tz_ink</color>
     <!-- dark theme palette for the OLED display (used by values-night/themes.xml) -->
-    <color name="magi_pitch">#0D0F12</color>
-    <color name="magi_card">#1A1E24</color>
-    <color name="magi_elevated">#262C35</color>
-    <color name="magi_border">#2B3648</color>
-    <color name="magi_amber">#FBBF24</color>
-    <color name="magi_amber_dark">#F59E0B</color>
-    <color name="magi_amber_deep">#B45309</color>
-    <color name="magi_on_amber">#05070A</color>
-    <color name="magi_cyan_deep">#0C3B52</color>
     <!-- magi.301: chat bubbles (UD mock): Japanese right / blue, partner left / warm grey -->
-    <color name="ud_bubble_ja_dark">#162B3A</color>
-    <color name="ud_bubble_other_dark">#24221E</color>
-    <color name="ud_bubble_ja_light">#E1F0FA</color>
-    <color name="ud_bubble_other_light">#F5F1E8</color>
     <!-- magi.415 design tokens ("つづき"): one name per role, the dark value is in values-night/colors.xml.
          Contrast numbers: docs/spec_v2/21_device_log_review_v2_5.md §128 -->
     <color name="tz_bg">#FFFFFF</color>

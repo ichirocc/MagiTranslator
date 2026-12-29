@@ -232,6 +232,8 @@ final class JaRequests {
     private static final String PLACE = "(?:会社|職場|事務所|家|自宅|実家|病院|部屋|居室|寮|車|店|食堂|トイレ|お?風呂場?|浴室|脱衣所|ロッカー|更衣室|休憩室|玄関|駅|バス|電車|タクシー|施設|学校|デイ|デイサービス|どこか)",
             THING = "(?!(?:お?歌|漢字|お?名前|言葉|顔|道|住所|場所|約束|番号|暗証番号|予定|時間|話|連絡|報告|予約|返事|相談|申請|申し送り)を)[\\p{IsHan}ァ-ヶーA-Za-z]{1,8}";
     private static final Object[][] WORDS = {
+            // 水を200ml飲ませてください: "drink", said to the staff (Issue 195)
+            {Patterns.of("(水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を([0-9０-９.]{1,6}(?:ml|mL|ｍｌ|cc|ミリリットル|ミリ))(?=飲ませて(?:あげて)?(?:ください|下さい))"), "$2の$1を"},
             {Patterns.of("バグって(?=い?(?:る|ます|ない|ません|た|ました))|バグっちゃって"), "不具合が起きて"},   // "is flowing"
             {Patterns.of("バグ(?:った|りました)(?=[。、！!]|$|ので|から|みたい)"), "不具合が起きました"},
             // left behind at a place: "forgot and brought it". Only a place and a thing: 歌を忘れてきました, 家に帰る道を忘れてきた is a fading memory

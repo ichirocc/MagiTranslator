@@ -18,13 +18,15 @@ import java.util.Map;
  * The photo with each translation drawn in the place of the words it translates: the words are covered with their
  * background (ruled lines stay, {@link PhotoPaint}), and the translation is fitted into their box ({@link PhotoFit}).
  * A translation that does not fit is not drawn: its words stay and get an orange frame, and the whole translation is in
- * the text below the photo.
+ * the text below the photo, or numbered under the picture ({@link PhotoList}).
  */
 final class PhotoDraw {
     private PhotoDraw() {}
 
     /** the colour of the frame around a translation that was cut */
     static final int CUT_FRAME = 0xFFE07B00;
+    /** the round behind a number: darker than the frame, so that the white number is read (5 to 1) */
+    private static final int NUMBER_ROUND = 0xFFB34700;
     /** the box is widened by this share of the height of its words, so that the soft edges of the strokes are covered too */
     private static final float MARGIN = 0.15f;
     /** a translation that grows into the blank paper to its right stays this share of the word height away from what is next */
@@ -58,6 +60,14 @@ final class PhotoDraw {
 
     /** A new picture; {@code photo} is not changed. */
     static Bitmap draw(@NonNull Bitmap photo, @NonNull List<Spot> spots, @NonNull Typeface font) {
+        return draw(photo, spots, font, null);
+    }
+
+    /**
+     * @param cutNote when given (setting photoList): the translations that do not fit are numbered and written under the
+     *                photo, and so are those of sentences the edge of the photo cuts, which get this note
+     */
+    static Bitmap draw(@NonNull Bitmap photo, @NonNull List<Spot> spots, @NonNull Typeface font, @Nullable String cutNote) {
         Bitmap out = photo.copy(Bitmap.Config.ARGB_8888, true);
         int iw = out.getWidth(), ih = out.getHeight();
         Canvas canvas = new Canvas(out);
@@ -74,6 +84,17 @@ final class PhotoDraw {
             strips[i] = room(photo, spots, words, i);
         }
         PhotoFit.Fit[] fits = fits(spots, strips, measure);
+        List<Integer> listed = new ArrayList<>();
+        List<String> texts = new ArrayList<>();
+        if (cutNote != null) for (int i = 0; i < spots.size(); i++) {
+            Spot spot = spots.get(i);
+            if (spot.translation == null) continue;
+            boolean edge = PhotoList.cutByEdge(spot.corners, spot.wordHeight, iw, ih);
+            if (edge) fits[i] = new PhotoFit.Fit(spot.wordHeight, new ArrayList<>(), true);   //its words stay
+            if (!fits[i].cut) continue;
+            listed.add(i);
+            texts.add(edge ? spot.translation + "\n" + cutNote : spot.translation);
+        }
         //all words are covered before anything is drawn: the strips of close lines overlap by their margins
         PhotoPaint.Colours[] colours = new PhotoPaint.Colours[spots.size()];
         for (int i = 0; i < spots.size(); i++) {
@@ -129,7 +150,56 @@ final class PhotoDraw {
             }
             canvas.restore();
         }
-        return out;
+        return listed.isEmpty() ? out : withList(out, spots, listed, texts, paint, measure);
+    }
+
+    /** The picture with a number at each spot of {@code listed}, and their translations under it by number. */
+    private static Bitmap withList(Bitmap picture, List<Spot> spots, List<Integer> listed, List<String> texts, Paint paint, PhotoFit.Measure measure) {
+        int iw = picture.getWidth(), ih = picture.getHeight();
+        float size = Math.max(12, PhotoList.SIZE * iw), left = 2.6f * size;
+        List<PhotoList.Entry> entries = PhotoList.entries(texts, iw - left - size, PhotoList.HIGHEST * ih, size, measure);
+        if (entries.isEmpty()) return picture;
+        Canvas onPhoto = new Canvas(picture);
+        float high = size;
+        for (PhotoList.Entry e : entries) {
+            Spot spot = spots.get(listed.get(e.number - 1));
+            float round = Math.max(0.5f * spot.wordHeight, 0.4f * size);
+            //beside the start of the words, over the frame; inside the photo
+            float x = Math.max(round, Math.min(iw - round, (spot.corners[0] + spot.corners[6]) / 2 - round));
+            float y = Math.max(round, Math.min(ih - round, (spot.corners[1] + spot.corners[7]) / 2));
+            number(onPhoto, paint, e.number, x, y, round);
+            high += PhotoList.tall(e.lines.size(), size);
+        }
+        Bitmap all = Bitmap.createBitmap(iw, ih + Math.round(high), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(all);
+        canvas.drawColor(0xFFFFFFFF);
+        canvas.drawBitmap(picture, 0, 0, null);
+        picture.recycle();
+        float top = ih + size;
+        for (PhotoList.Entry e : entries) {
+            number(canvas, paint, e.number, 1.3f * size, top + size / 2, 0.75f * size);
+            paint.setTextSize(size);
+            paint.setColor(0xFF1A1A1A);
+            Paint.FontMetrics fm = paint.getFontMetrics();
+            float y = top - fm.ascent * size / (fm.descent - fm.ascent);
+            for (String line : e.lines) {
+                canvas.drawText(line, left, y, paint);
+                y += PhotoFit.LEADING * size;
+            }
+            top += PhotoList.tall(e.lines.size(), size);
+        }
+        return all;
+    }
+
+    /** a white number on a round of the colour of the frame */
+    private static void number(Canvas canvas, Paint paint, int number, float x, float y, float round) {
+        String n = String.valueOf(number);
+        paint.setColor(NUMBER_ROUND);
+        canvas.drawCircle(x, y, round, paint);
+        paint.setColor(0xFFFFFFFF);
+        paint.setTextSize(n.length() > 1 ? round : 1.3f * round);
+        Paint.FontMetrics fm = paint.getFontMetrics();
+        canvas.drawText(n, x - paint.measureText(n) / 2, y - (fm.ascent + fm.descent) / 2, paint);
     }
 
     /** each spot's fit; spots of one column together */

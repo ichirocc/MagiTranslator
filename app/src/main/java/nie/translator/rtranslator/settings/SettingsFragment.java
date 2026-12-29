@@ -1164,9 +1164,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
     }
 
-    /** characters of the log shown in the dialog (the newest) */
-    private static final int LOG_SHOWN = 30000;
-
     private void showLogDialog() {
         final android.content.Context ctx = requireContext().getApplicationContext();
         new Thread(() -> {
@@ -1174,41 +1171,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             android.app.Activity act = getActivity();   //magi.212: detached between the check and requireActivity() threw
             if (act == null || !isAdded()) return;
             act.runOnUiThread(() -> {
-                if (!isAdded()) return;
-                android.widget.TextView tv = new android.widget.TextView(requireContext());
-                //BUG-36: laying out the whole log (about 400,000 characters) held the main thread about 1 s (device
-                //magi.581: "Skipped 62 frames" twice). The screen shows the end; copy and share are unchanged
-                tv.setText(log.length() > LOG_SHOWN ? getString(R.string.log_tail_note) + "\n" + log.substring(log.indexOf('\n', log.length() - LOG_SHOWN) + 1) : log);
-                tv.setTextIsSelectable(true);
-                tv.setTypeface(android.graphics.Typeface.MONOSPACE);
-                tv.setTextSize(11);
-                int pad = (int) (12 * getResources().getDisplayMetrics().density);
-                tv.setPadding(pad, pad, pad, pad);
-                android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
-                sv.addView(tv);
-                new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                        .setTitle(R.string.preference_title_show_log)
-                        .setView(sv)
-                        .setPositiveButton(R.string.log_share, (d, w) -> {
-                            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
-                            send.setType("text/plain");
-                            send.putExtra(android.content.Intent.EXTRA_SUBJECT, "MagiTranslator log");
-                            send.putExtra(android.content.Intent.EXTRA_TEXT, log.length() > 100000 ? log.substring(log.length() - 100000) : log);
-                            startActivity(android.content.Intent.createChooser(send, getString(R.string.log_share)));
-                        })
-                        .setNeutralButton(R.string.log_copy, (d, w) -> {
-                            android.content.ClipboardManager cm = (android.content.ClipboardManager) requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("MagiTranslator log", log));
-                        })
-                        .setNegativeButton(R.string.log_clear, (d, w) -> new androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                                .setMessage(R.string.log_clear_confirm)
-                                .setPositiveButton(R.string.log_clear, (d2, w2) -> {
-                                    nie.translator.rtranslator.tools.CrashLog.clearAll(ctx);
-                                    nie.translator.rtranslator.tools.AudioDump.deleteAll();
-                                })
-                                .setNegativeButton(android.R.string.cancel, null)
-                                .show())
-                        .show();
+                if (isAdded() && !act.isFinishing()) LogDialog.show(act, log);
             });
         }, "log-reader").start();
     }

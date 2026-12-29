@@ -411,18 +411,6 @@
     <string name="preference_description_thermal_profile">スマホが熱くなると、聞き取りと翻訳に使うコアを6→4→3に減らし、先に聞く処理と比べる試しを休みます。冷えて1分たつと1段ずつ戻します</string>
     <string name="preference_title_model_swap">使うモデルだけをメモリに置く（試）</string>
     <string name="preference_description_model_swap">写真を読む間は聞き取りのモデルを手放し、会話を開くとその2つの言葉のモデルを読み直します。写真のあとの最初の一言は、少し遅れることがあります</string>
-    <string-array name="cpu_cores_entries">
-        <item>自動（大＋中コア）</item>
-        <item>全コア</item>
-        <item>大コアのみ</item>
-        <item>中コアのみ</item>
-    </string-array>
-    <string-array name="cpu_threads_entries">
-        <item>自動</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
-    <string-array name="cpu_decoder_threads_entries">
-        <item>制限なし</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
     <string name="genai_probe_running">実行中です</string>
     <string name="preference_title_dual_cut_input">2言語の聞き取りを速く（試）</string>
     <string name="preference_description_dual_cut_input">日本語＋ネパール語のとき、話した長さだけ計算します。ネパール語の聞き取りデータが必要です</string>
@@ -568,6 +556,9 @@
     <string name="preference_description_photo_order">表は行ごと、画面の横の一覧は別に、縦書きは段ごとに右から読みます。ほかの写真は、読み取ったままの順番です</string>
     <string name="preference_title_photo_grid">写真の表を罫線の升目ごとに読む（試）</string>
     <string name="preference_description_photo_grid">カメラ翻訳：表の罫線で升目を分け、となりの升目や次の時刻の文とつながらないようにします。罫線が見つからない写真は、今までどおりに読みます</string>
+    <string name="preference_title_photo_list">入らない訳を写真の下に並べる（試）</string>
+    <string name="preference_description_photo_list">カメラ翻訳：元の場所に入らない訳に番号を付け、写真の下に全文を並べます。写真の端で切れた文は、そのことを書き添えます。「訳を写真に重ねる」がオンのときに働きます</string>
+    <string name="photo_list_cut_by_edge">（写真の端で文が切れています。意味が変わることがあります）</string>
     <string name="preference_title_ctc_digit_fill">聞き落とした数字をCTCで補う（試）</string>
     <string name="preference_description_ctc_digit_fill">「抜けた2文目を補う」がオンのとき、もう一つの方法だけが聞いた数字が1つ多く、ほかが同じなら、その数字を入れます（一二三五→一二三四五）</string>
     <string name="preference_title_parakeet_sound_terms">介護の用語を音で直す</string>
@@ -747,7 +738,6 @@
     <string name="photo_guide_phone_camera">スマホのカメラで撮る</string>
     <string name="camera_permission_needed">カメラで撮るには、カメラの許可が要ります。スマホの設定の「アプリ」で許可できます。保存した画像は、許可がなくても使えます。</string>
     <string name="camera_picker_not_available">画像の一覧を開けませんでした。</string>
-    <string name="photo_fix_searching">読み間違いを探しています…</string>
     <string name="photo_fix_offers">読み間違いかも %1$d件</string>
     <string name="review_number">数値・単位を要確認</string>
     <string name="review_not">「〜しない」を要確認</string>
