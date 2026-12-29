@@ -20,7 +20,9 @@ struct Job { f: Task, n: usize, gen: u64, st: std::sync::Arc<State> }
 /// Per-job counters: a worker that picks a job up late finds every index taken and never calls its task.
 struct State { next: AtomicUsize, done: AtomicUsize, panicked: std::sync::atomic::AtomicBool,
     /// workers that may still join this job (the caller is not counted): the lane's share of the cores minus one
-    seats: std::sync::atomic::AtomicIsize }
+    seats: std::sync::atomic::AtomicIsize,
+    /// Work of the caller (side_cpus)
+    work: usize }
 
 struct Shared {
     job: Mutex<Option<Job>>,
@@ -97,6 +99,32 @@ pub fn set_screen_off(off: bool, threads: usize) {
     SCREEN_OFF.store(off, Ordering::Release);
 }
 pub fn screen_off() -> bool { SCREEN_OFF.load(Ordering::Acquire) }
+
+/// Cores of their own (off by default: 0): while an encoder of a waited-for recognition runs (while_hearing), the
+/// jobs of that recognition run on the `n` fastest of the cores in use and every other job on the rest, each pinned
+/// there, instead of both on all of them. Pixel 10 Pro XL in front, 12-29: with the cores shared, hearing beside a
+/// translation took 1.4-1.6 times its time alone, whatever the shares. Not with the screen off.
+static OWN_CORES: AtomicUsize = AtomicUsize::new(0);
+pub fn set_own_cores(hearing: usize) { OWN_CORES.store(hearing, Ordering::Release); }
+pub fn own_cores() -> usize { OWN_CORES.load(Ordering::Acquire) }
+
+/// When a thread could not be put on its side (out of front the system does not allow the fastest core): no split
+/// for anybody for REFUSED_NS, thread counts as without it, then it is tried again.
+static REFUSED_AT: AtomicU64 = AtomicU64::new(0);
+const REFUSED_NS: u64 = 2_000_000_000;
+fn split_refused() -> bool { let t = REFUSED_AT.load(Ordering::Acquire); t != 0 && now_ns().saturating_sub(t) < REFUSED_NS }
+
+/// The cores of work `w` now: (which side, its cores). Side 0: no split now, the cores in use.
+fn side_cpus(w: usize) -> (u8, Vec<usize>) {
+    let all = active_cpus();
+    let h = own_cores();
+    if h == 0 || screen_off() || HEARING_NOW.load(Ordering::Acquire) == 0 || all.len() < h + 1 || split_refused() { return (0, all); }
+    // the fastest first (cpufreq max; the same order as the core numbers where they are alike)
+    let f = max_freqs();
+    let mut by_speed = all.clone();
+    by_speed.sort_by_key(|&c| (std::cmp::Reverse(f.get(c).copied().unwrap_or(0)), std::cmp::Reverse(c)));
+    if w == Work::Hearing as usize { (1, by_speed[..h].to_vec()) } else { (2, by_speed[h..].to_vec()) }
+}
 
 /// What the jobs of a thread are for, the most urgent first.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -236,6 +264,9 @@ fn now_ns() -> u64 {
 fn share(mine: usize, want: usize) -> usize {
     let want = match SCREEN_OFF_THREADS.load(Ordering::Acquire) { n if n > 0 && screen_off() => want.min(n), _ => want };
     if !SPLIT.load(Ordering::Acquire) { return want; }
+    // cores of their own: each side as many threads as it has cores
+    let (side, mine_cpus) = side_cpus(WORK.with(|c| c.get()) as usize);
+    if side != 0 { return want.min(mine_cpus.len().max(1)); }
     let t = now_ns();
     let active: Vec<&Pool> = lanes().iter().enumerate().filter(|(i, l)| *i != mine && {
         let last = l.last_ns.load(Ordering::Acquire);
@@ -286,20 +317,60 @@ pub fn performance_cpus() -> Vec<usize> {
 }
 
 #[cfg(any(target_os = "android", target_os = "linux"))]
-fn pin_to(cpus: &[usize]) {
+fn pin_to(cpus: &[usize]) -> bool {
     extern "C" { fn sched_setaffinity(pid: i32, size: usize, mask: *const u64) -> i32; }
-    if cpus.is_empty() { return; }
+    if cpus.is_empty() { return false; }
     let mut mask = [0u64; 1];
     for &c in cpus { if c < 64 { mask[0] |= 1 << c; } }
-    unsafe { sched_setaffinity(0, 8, mask.as_ptr()); }
+    // SAFETY: the kernel reads 8 bytes from `mask`, a live local of that size; pid 0 is this thread only
+    unsafe { sched_setaffinity(0, 8, mask.as_ptr()) == 0 }
 }
 #[cfg(not(any(target_os = "android", target_os = "linux")))]
-fn pin_to(_: &[usize]) {}
+fn pin_to(_: &[usize]) -> bool { false }
+
+/// The cores this thread may run on now (one word of mask), None where unknown.
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn allowed_mask() -> Option<u64> {
+    extern "C" { fn sched_getaffinity(pid: i32, size: usize, mask: *mut u64) -> i32; }
+    let mut mask = [0u64; 1];
+    // SAFETY: the kernel writes at most 8 bytes into `mask`, a live local of that size owned by this thread
+    (unsafe { sched_getaffinity(0, 8, mask.as_mut_ptr()) } >= 0 && mask[0] != 0).then_some(mask[0])
+}
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
+fn allowed_mask() -> Option<u64> { None }
+
+fn mask_of(cpus: &[usize]) -> u64 { cpus.iter().filter(|&&c| c < 64).fold(0, |m, &c| m | 1 << c) }
+
+/// Puts this thread on exactly `cpus`. The system narrows a mask to the cores it allows without an error, so the
+/// mask is read back: false (and no split for a while) unless it is the one asked for.
+fn pin_side(cpus: &[usize]) -> bool {
+    let ok = pin_to(cpus) && allowed_mask() == Some(mask_of(cpus));
+    if !ok { REFUSED_AT.store(now_ns(), Ordering::Release); }
+    ok
+}
+
+/// The caller works in its job too: on the job's side of the cores while run() lasts, then where it was allowed
+/// before (its other work is not a part of the split).
+struct CallerSide(u64);
+impl CallerSide {
+    fn enter(work: usize) -> Option<CallerSide> {
+        if own_cores() == 0 { return None; }
+        let (side, cpus) = side_cpus(work);
+        if side == 0 { return None; }
+        let before = CallerSide(allowed_mask()?);
+        // refused: `before` is dropped here and puts the thread back
+        pin_side(&cpus).then_some(before)
+    }
+}
+impl Drop for CallerSide {
+    fn drop(&mut self) { pin_to(&(0..64).filter(|c| self.0 >> c & 1 == 1).collect::<Vec<_>>()); }
+}
 
 fn worker(sh: &'static Shared) {
     let pin = std::env::var_os("RTRANSLATOR_NO_PIN").is_none();
     let mut pinned = CORE_GEN.load(Ordering::Acquire);
     if pin { pin_to(&active_cpus()); }
+    let mut side = 0u8;
     super::par::mark_worker();
     crate::boost::this_thread_works();
     let mut seen = 0u64;
@@ -320,7 +391,16 @@ fn worker(sh: &'static Shared) {
         // a seat in this job (the lane's share of the cores): without one the worker leaves it to the others
         // the core preset changed since this worker pinned itself: follow it before working
         let g = CORE_GEN.load(Ordering::Acquire);
-        if pin && g != pinned { pinned = g; pin_to(&active_cpus()); }
+        if pin && g != pinned { pinned = g; side = 0; pin_to(&active_cpus()); }
+        // cores of their own: this job's side of the cores (or all of them again). A core the system refuses (out of
+        // front the fastest one is not allowed): all the cores in use for this job, the thread count stays
+        if pin {
+            let (want, cpus) = side_cpus(st.work);
+            if want != side {
+                side = want;
+                if want == 0 { pin_to(&cpus); } else if !pin_side(&cpus) { side = 0; pin_to(&active_cpus()); }
+            }
+        }
         seated = st.seats.fetch_sub(1, Ordering::AcqRel) > 0;
         if seated { drain(sh, &st, f, n); }
     }
@@ -371,6 +451,8 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     p.work.store(WORK.with(|c| c.get()) as usize, Ordering::Release);
     p.last_ns.store(u64::MAX, Ordering::Release);
     let _in_use = InUse(&p.last_ns);
+    // before the share: a refused split counts threads as without it
+    let _side = CallerSide::enter(WORK.with(|c| c.get()) as usize);
     let threads = share(li, threads);
     p.seats_now.store(threads, Ordering::Release);
     if threads <= 1 { for i in 0..n { f(i); } return; }
@@ -383,11 +465,11 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
         }
     }
     let sh = p.sh;
-    // lifetime erased: run() does not return before every task index has finished, and workers only hold
-    // the reference while draining indices < n
+    // SAFETY: only the lifetime is erased: run() does not return before every task index has finished, and workers
+    // only hold the reference while draining indices < n
     let task: Task = unsafe { std::mem::transmute::<&(dyn Fn(usize) + Sync), Task>(f) };
     let st = std::sync::Arc::new(State { next: AtomicUsize::new(0), done: AtomicUsize::new(0), panicked: std::sync::atomic::AtomicBool::new(false),
-        seats: std::sync::atomic::AtomicIsize::new(threads.min(64) as isize - 1) });
+        seats: std::sync::atomic::AtomicIsize::new(threads.min(64) as isize - 1), work: WORK.with(|c| c.get()) as usize });
     {
         let mut g = p.gen.lock().unwrap_or_else(|e| e.into_inner());
         *g += 1;
@@ -414,6 +496,27 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// own cores off: every kind of work has all the cores in use, also while an encoder runs, and run() leaves
+    /// the caller where it was; on: a caller is back where it was when run() returns
+    #[test]
+    fn own_cores_off_pins_nothing_and_callers_come_back() {
+        let all = super::active_cpus();
+        let before = super::allowed_mask();
+        super::while_hearing(|| {
+            assert_eq!(super::own_cores(), 0);
+            for w in 0..3 { assert_eq!(super::side_cpus(w), (0, all.clone())); }
+            assert!(super::CallerSide::enter(0).is_none());
+            super::run(64, 4, &|_| {});
+            assert_eq!(super::allowed_mask(), before);
+            super::set_own_cores(1);
+            for w in [super::Work::Hearing, super::Work::Translation] {
+                super::working_on(w, || super::run(64, 4, &|_| {}));
+                assert_eq!(super::allowed_mask(), before);
+            }
+            super::set_own_cores(0);
+        });
+    }
 
     /// every index runs exactly once and run() returns only after all of them, whether the workers spin or sleep
     /// between jobs and whether the caller spins or sleeps for completion (short and long tasks, short and long gaps)
