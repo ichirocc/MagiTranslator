@@ -47,6 +47,11 @@ public final class VietAsr {
      *  2,059 parts: Japanese taken for Vietnamese with v4 9 -> 4 of 897 (v3 3 -> 3), Vietnamese told to be Vietnamese
      *  983 of 1,006 before and after, sounds without a voice that got a text 3 -> 2 of 156 (v3 and v4) */
     static final double ROW_FROM = -1.0;
+    /** setting vietAsrScoreFloor (trial, off): a Vietnamese-only part scored under FLOOR is answered with nothing, not
+     *  translated. ColabMagi run 52438593663, public voices: at -1.2 no sentence of 300 is lost
+     *  at -20 to -45 dBFS; of 229 replies of 1 to 3 words 18 to 31 are dropped, 3 to 6 of them right */
+    public static final String KEY_FLOOR = "vietAsrScoreFloor";
+    static final double FLOOR = -1.2;
     /** setting (on by default): the further trained model is used; off: the publisher's own, on a phone that has it */
     public static final String KEY_V2 = "vietAsrV2";
     /** setting (on by default): the newest trained model there rather than the one before it, on a phone that has both. v3

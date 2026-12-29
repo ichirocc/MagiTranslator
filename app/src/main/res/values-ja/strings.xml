@@ -470,6 +470,15 @@
     <string name="preference_description_plamo_read_ahead">訳のない間に、次の文のために会話を少しずつ読んでおきます。話し始めや次の訳にすぐ譲るので、訳の出始めが早くなる見込みです。画面が消えている間は読みません</string>
     <string name="preference_title_plamo_cold_no_history">会話の読み直しで待たせない（試し）</string>
     <string name="preference_description_plamo_cold_no_history">まだ読んでいない会話が多いとき（話が続いて忙しい、相手の言葉での最初の返事、本体が熱い）は、会話を全部は付けずに訳し、会話はあとの空き時間に読みます。その文の訳が 1 秒ほど早くなる見込みです。長い文でなければ、直前の 1 文は付けます。本体が熱い間は先読みを休みます。前の話を受けた文は、訳が変わることがあります</string>
+    <string name="preference_title_part_voice_check">聞き取る前に声があるか確かめる（試し）</string>
+    <string name="preference_description_part_voice_check">会話モードで、声の入っていない録音（ドアや食器の音、せき）は聞き取りません。ごく短い小さな声の返事を逃すことがあります。</string>
+    <string name="preference_title_whisper_on_demand">Whisper を要るときだけ開く（試し）</string>
+    <string name="preference_description_whisper_on_demand">起動のときに Whisper（予備の聞き取り）を開かず、要る部分が来たときに開きます。10 分使わなければ閉じます。メモリーが空きますが、初めて要る部分は 1〜2 秒遅れます。次の起動から効きます。</string>
+    <string name="preference_title_viet_asr_score_floor">自信の低いベトナム語は訳さない（試し）</string>
+    <string name="preference_description_viet_asr_score_floor">ベトナム語だけを聞くとき、聞き取りの点が −1.2 より低い文は訳さずに捨てます。ごく短い返事を逃すことがあります。今は点が低くても訳しています。</string>
+    <string name="preference_title_vi_both_doubtful">2 つの訳が食い違うときは出さない（試し）</string>
+    <string name="preference_description_vi_both_doubtful">ベトナム語から日本語で、Gemini Nano の訳が検査に落ち、PLaMo の訳と漢字・カタカナが 1 字も重ならないとき、訳の代わりに「聞き取りが不確か」と出します。</string>
+    <string name="vi_both_doubtful">（聞き取りが不確かなため、訳を出しません）</string>
     <string name="preference_title_plamo_long_history">長い文にも前の会話を付ける（試し）</string>
     <string name="preference_description_plamo_long_history">40 字以上の文も、短い文と同じように前の会話を踏まえて訳します。今は単独で訳しています。長い文の訳が変わります。待たされた文は、今までどおり単独で訳します。</string>
     <string name="preference_title_noise_guard">雑音の除去を止まりにくくする（試し）</string>
