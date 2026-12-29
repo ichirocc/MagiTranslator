@@ -113,7 +113,15 @@ public final class BigTrMode {
 
     /** what the user reads beside the switch; empty when off */
     public static String label() {
+        if (waitsForUser()) return WAITS;
         return mode.label(System.currentTimeMillis() / 1000);
+    }
+
+    static final String WAITS = "ログインと ▶ を待っています";
+
+    /** switched on, and the page does not answer yet: only the user can go on (sign in, run the cell) in the page */
+    public static boolean waitsForUser() {
+        return mode.state() == Mode.State.PREPARING && !connected();
     }
 
     /** the settings screen shows the state while it is open (null: closed) */
