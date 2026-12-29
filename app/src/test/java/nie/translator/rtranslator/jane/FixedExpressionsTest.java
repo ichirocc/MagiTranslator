@@ -905,7 +905,7 @@ public class FixedExpressionsTest {
                 {"吐いたものが、のどに詰まっています。", "利用者さんの吐いたものが、のどに詰まっています。"},
                 {"お風呂でのぼせて、倒れました。", "利用者さんはお風呂で気分が悪くなって、倒れました。"},
         }) for (String got : new String[]{JaNumberPhrases.forNepali(p[0]), JaNumberPhrases.forVietnamese(p[0])}) eq(got, p[1], "a sign with nobody named " + p[0]);
-        eq(JaNumberPhrases.forNepali("朝から 熱があって ぐったりしています。"), "朝から 熱があって 利用者さんはぐったりしています。", "named once");
+        eq(JaNumberPhrases.forNepali("朝から 熱があって ぐったりしています。"), "朝から 熱があって 利用者さんがぐったりしています。", "named once");
         // somebody named, oneself, one who hears it, a question, a condition, a limb asleep
         for (String c : new String[]{"私はぐったりしています。", "母が転んで、立てません。", "駅で転んで、立てません。", "子どもがさっきから、ぐったりしています。", "熱が39度あって、ぐったりしていますか？",
                 "ぐったりしていたら、呼んでください。", "足がけいれんしています。", "仕事で疲れて、ぐったりしています。", "田中さんは熱が39度あって、ぐったりしています。",
