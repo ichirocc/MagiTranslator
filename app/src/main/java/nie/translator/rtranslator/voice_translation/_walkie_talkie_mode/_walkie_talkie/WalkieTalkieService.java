@@ -96,7 +96,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 try {
                     float[][] parts = {data};
                     if (!unvoiced && generation == recognizer.generation()) parts = SpeakerSplit.parts(this, data,
-                            nie.translator.rtranslator.tools.HearBrake.pausesOnly(translationsWaiting(), speakerQueue.get() - 1, screenIsOn()));
+                            nie.translator.rtranslator.tools.NoiseGuard.othersRest()
+                                    || nie.translator.rtranslator.tools.HearBrake.pausesOnly(translationsWaiting(), speakerQueue.get() - 1, screenIsOn()));
                     if (parts.length > 1) nie.translator.rtranslator.tools.Timeline.split(data, parts);
                     //one answer comes for each part: all are counted before the first can be answered
                     int[] said = new int[parts.length];
@@ -140,7 +141,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             speakerThread.execute(() -> {
                 try {
                     //with work waiting the translations need the cores (HearBrake): the row stays grey then
-                    if (destroyed || nie.translator.rtranslator.tools.HearBrake.pausesOnly(translationsWaiting(), speakerQueue.get(), screenIsOn()))
+                    if (destroyed || nie.translator.rtranslator.tools.NoiseGuard.othersRest() || nie.translator.rtranslator.tools.HearBrake.pausesOnly(translationsWaiting(), speakerQueue.get(), screenIsOn()))
                         people.heard(utterance, null, 0, instantNow());
                     else SpeakerSplit.voice(this, sound, (voice, ms) -> people.heard(utterance, voice, ms, instantNow()));
                 } finally {
@@ -793,9 +794,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 if (isMicAutomatic && speechRecognizer != null && r != null)
                     speechRecognizer.speculate(data, token, r::voiceToken, firstLanguage.getCode(), secondLanguage.getCode(),
                             () -> nie.translator.rtranslator.tools.ThermalControl.easing() ? "warm phone"   //thermalProfile
-                                    : nie.translator.rtranslator.tools.HearBrake.why(translationsWaiting(), data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0], screenIsOn()));
+                                    : nie.translator.rtranslator.tools.NoiseGuard.why(nie.translator.rtranslator.tools.HearBrake.why(translationsWaiting(), data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0], screenIsOn())));
                 else if (!isMicAutomatic && speechRecognizer != null && r != null && hearsJapaneseNow() && screenIsOn()
-                        && !nie.translator.rtranslator.tools.ThermalControl.easing())
+                        && !nie.translator.rtranslator.tools.ThermalControl.easing() && !nie.translator.rtranslator.tools.NoiseGuard.othersRest())
                     speechRecognizer.hearAhead(data, token, r::speechToken);   //conversation mode: a Japanese button
             }
 
