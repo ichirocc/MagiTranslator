@@ -60,6 +60,8 @@ public final class PersonalModelCrypto {
                     "29631328", "0d169aaf274052cca1e9a04c8d4c0732cdf05cdec3f214056ea50aaf7c5b78ab"},
             {"20261226-1", "29631356", "c2924d15d66db359a2bfaaf030568beac05af52094d6c34c641face3b8d705a1",
                     "29631328", "54f860317277059b4638d83dd1392eb632c5f6e7499108c18975f684dea8a857"},
+            {"20261226-2", "29631356", "9107a5740eb8262767dd6ab35c2e3195a2a97cdea7bbc5d762bb4678166b6ccc",
+                    "29631328", "54f860317277059b4638d83dd1392eb632c5f6e7499108c18975f684dea8a857"},
     };
 
     static String[] known(String version) {
@@ -338,6 +340,40 @@ public final class PersonalModelCrypto {
             if (key != null) java.util.Arrays.fill(key, (byte) 0);
             tmp.delete();
             if (!keepKey) deleteKey(filesDir);
+        }
+    }
+
+    /** The encrypted model that comes with the app, opened when a key is there for it. */
+    public interface Source { InputStream open() throws IOException; }
+
+    /**
+     * After a key was stored: the encrypted file the user loaded is used when there is one, else the one that comes with
+     * the app ({@code name}, null when the app has none). Nothing of the app's own file stays in files/ unless it was
+     * installed. A key that does not open it is not refused: it may be for a file the user loads next, so it waits as before.
+     */
+    public static Result tryInstall(File filesDir, String name, Source bundled) {
+        return tryInstall(filesDir, name, bundled, PersonalModelCrypto::decrypt);
+    }
+
+    static synchronized Result tryInstall(File filesDir, String name, Source bundled, Decryptor decryptor) {
+        File keyF = keyFile(filesDir);
+        String version = versionFromName(name);
+        if (version == null || pendingEnc(filesDir).isFile() || !keyF.isFile()) return tryInstall(filesDir, decryptor);
+        byte[] line = null;
+        try {
+            line = Files.readAllBytes(keyF.toPath());
+            try (InputStream in = bundled.open()) { storeEncrypted(in, name, filesDir); }
+            Result r = tryInstall(filesDir, decryptor);
+            if (r.status != Status.WRONG_KEY) return r;
+            discardPending(filesDir);
+            storeKey(new java.io.ByteArrayInputStream(line), filesDir);
+            return new Result(Status.NEED_FILE, null, false);
+        } catch (IOException e) {
+            deleteKey(filesDir);
+            return new Result(Status.FAILED, version, known(version) != null);
+        } finally {
+            if (line != null) java.util.Arrays.fill(line, (byte) 0);
+            discardPending(filesDir);   // the app still has it: the next key opens it again
         }
     }
 
