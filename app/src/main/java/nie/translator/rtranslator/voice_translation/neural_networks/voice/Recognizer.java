@@ -2834,9 +2834,12 @@ public class Recognizer extends NeuralNetworkApi {
         String rules = JaCareAsrFix.fixRules(text);
         //magi.344 (setting jaTransferContext, on by default since 12-24): care words told by the last Japanese texts
         boolean contextChanged = false;
+        String contextLines = "";
         if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(JaCareAsrFix.CONTEXT_KEY, true)) {
-            String withContext = JaCareAsrFix.fixWithContext(rules, recentJaTail(CONTEXT_TEXTS));
+            String recent = recentJaTail(CONTEXT_TEXTS);
+            String withContext = JaCareAsrFix.fixWithContext(rules, recent);
             contextChanged = !withContext.equals(rules);
+            if (contextChanged) contextLines = JaCareAsrFix.firedContextLines(rules, recent);
             rules = withContext;
         }
         java.util.List<String> frame = new java.util.ArrayList<>();
@@ -2851,7 +2854,9 @@ public class Recognizer extends NeuralNetworkApi {
         fixed = nie.translator.rtranslator.jane.LatinCase.restore(fixed);
         boolean ruleChanged = !text.equals(rules), nameChanged = !care.equals(named), userChanged = !named.equals(fixed);
         if (ruleChanged || !frame.isEmpty() || nameChanged || userChanged) {
-            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + (contextChanged ? " context=1" : "") + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0) + " user=" + (userChanged ? 1 : 0)
+            //12-29: which table lines did it (asr_care_fix.tsv / asr_care_context.tsv), numbers only
+            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + (ruleChanged ? " lines=" + JaCareAsrFix.firedLines(text) : "")
+                    + (contextChanged ? " context=1 context_lines=" + contextLines : "") + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0) + " user=" + (userChanged ? 1 : 0)
                     + (frame.isEmpty() ? "" : " " + nie.translator.rtranslator.tools.PrivacyLog.text(String.join(", ", frame))));
         }
         return fixed;

@@ -69,7 +69,7 @@ public final class UserGlossary {
     }
     private static volatile Given given = new Given(rows);
 
-    private static MagiTerms.Stamp stampOf(List<Row> all) {
+    private static synchronized MagiTerms.Stamp stampOf(List<Row> all) {
         Given g = given;
         if (g.of != all) given = g = new Given(all);
         return g.stamp;

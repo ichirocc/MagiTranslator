@@ -439,7 +439,7 @@ impl Engine {
 
     fn complete_ids_inner(&mut self, slot: usize, toks: Vec<i32>, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
         if slot >= SLOTS { return None; }
-        if toks.is_empty() || toks.len() + max_tokens > self.slot_ctx { return None; }
+        if toks.is_empty() || toks.len().saturating_add(max_tokens) > self.slot_ctx { return None; }   // a negative count from Java is a huge one here
         self.call_head = self.head_for(slot, &toks);
         let t0 = std::time::Instant::now();
         let (mut s, keep, shifted) = self.reuse_prefix(slot, &toks, true);

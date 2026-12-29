@@ -198,8 +198,8 @@ public final class ViNormalizer {
 
     // đợi năm mười phút: read as 50 minutes
     private static final Pattern FIVE_OR_TEN = any("(?<!\\p{L})(?<!(?:trăm|mươi|mười|tháng|giờ|thứ|mỗi|một|hàng|cả|trong|tầng|lầu|phòng|số|giường|nhóm|khu|bàn|lớp|đầu|cuối|hết|suốt|từng|nửa) )năm mười(?= (?:phút|giây|ngày|bước|cái|người|lần)(?!\\p{L}))");
-    // bảy giờ 15 phút was read as 15 o'clock
-    private static final Pattern CLOCK_WORD = any("(?<![\\p{L}\\d])(?<!(?:mười|mươi|trăm) )(một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười một|mười hai|mười) giờ(?= \\d{1,2} phút(?!\\p{L}))");
+    // bảy giờ 15 phút was read as 15 o'clock; uống nửa viên thuốc ngủ lúc chín giờ tối as 11 p.m. (9 giờ tối is read right)
+    private static final Pattern CLOCK_WORD = any("(?<![\\p{L}\\d])(?<!(?:mười|mươi|trăm) )(một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười một|mười hai|mười) giờ(?= \\d{1,2} phút(?!\\p{L})| (?:sáng|trưa|chiều|tối|đêm|khuya)(?!\\p{L}))");
 
     private static String clockDigits(String t) {
         return CLOCK_WORD.matcher(t).replaceAll(m -> {

@@ -60,6 +60,8 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeC
     };
     let has_partial = has(&mut env, "onPartial", "([B)V");
     let has_cancel = has(&mut env, "isCancelled", "()Z");
+    // SAFETY: both copies are used only by the two callbacks below, which the engine calls on this thread during this
+    // native call (complete_ids_inner), never at the same time as each other or as `env`
     let mut env_p = unsafe { env.unsafe_clone() };
     let env_c = std::cell::RefCell::new(unsafe { env.unsafe_clone() });
     let mut on_text = |text: &[u8]| {
