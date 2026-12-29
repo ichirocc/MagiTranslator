@@ -370,7 +370,7 @@
     <string name="preference_title_gpu_encoder_bench">GPU で聞き取りを測る</string>
     <string name="preference_description_gpu_encoder_bench">聞き取りの encoder を GPU で動かしたときの速さ・メモリ・熱を、今の CPU と比べます（測る用のファイル 1.2 GB をダウンロード）</string>
     <string name="preference_title_tpu_encoder_bench">TPU で聞き取りを測る</string>
-    <string name="preference_description_tpu_encoder_bench">日本語の聞き取りの encoder（アプリと同じ重み、10 秒の音）を TPU で動かし、開く時間・1 回の時間・メモリを測って、書ける文字が今と同じか確かめます。ネパール語の encoder の形（重みは乱数）の速さも測ります（合わせて約 1.3 GB をダウンロード）</string>
+    <string name="preference_description_tpu_encoder_bench">日本語の聞き取りの encoder（アプリと同じ重み、10 秒の音）を TPU で動かし、開く時間・1 回の時間・メモリを測って、書ける文字が今と同じか確かめます。ネパール語とベトナム語の encoder の形（重みは乱数）の速さも測ります（合わせて約 1.6 GB をダウンロード）</string>
     <string name="preference_title_parakeet_tpu">日本語の聞き取りを TPU で動かす（試）</string>
     <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU で聞き取りを測る」で入れたファイルを使い、10 秒までの声が対象です。長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直すと効き、オフはすぐ効きます</string>
     <string name="tpu_encoder_bench_in_use">「日本語の聞き取りを TPU で動かす（試）」がオンで、聞き取りが同じモデルを開いています。このまま測ると同じモデルを 2 つ開くことになり、メモリの数字が正しく出ません。切り替えをオフにしてから測ってください</string>
