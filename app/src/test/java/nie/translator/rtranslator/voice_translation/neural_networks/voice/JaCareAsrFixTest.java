@@ -13,7 +13,8 @@ public class JaCareAsrFixTest {
         newYorkIsBathing();
         decimalsHeardAsTen();
         // magi.344: the context rules (setting jaTransferContext)
-        eq("12", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        eq("14", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        brokenSoundsOfCareWords();
         sameSoundByWhatWasSaidBefore();
         toldByWhatWasSaidBefore();
         eq("じゃあ移乗しましょう。", JaCareAsrFix.fixWithContext("じゃあ以上しましょう。", "車椅子のブレーキをかけてください。"));
@@ -466,5 +467,22 @@ public class JaCareAsrFixTest {
         eq("0.5ミリグラム飲みます。", JaCareAsrFix.fix("0てん5ミリグラム飲みます。"));
         for (String t : new String[]{"3点500円です。", "一年に2てん3回やってます。", "2てん3人来ます。", "2てん3日休みます。", "2てん3か月です。", "10てんのうち7てん取りました。", "3てんほど足りません。"})
             eq(t, JaCareAsrFix.fix(t));
+    }
+
+    /** 12-29: care words the model writes as no word (でん部, 犯座位, 陽弊, 離書), and 鼻骨 / 犯罪 by a sore or a bed position */
+    static void brokenSoundsOfCareWords() {
+        eq("臀部に発赤があります。", JaCareAsrFix.fix("でん部に発赤があります。"));
+        eq("ご飯にでんぶをのせました。", JaCareAsrFix.fix("ご飯にでんぶをのせました。"));
+        eq("半座位のまま様子を見ます。", JaCareAsrFix.fix("犯座位のまま様子を見ます。"));
+        eq("尿閉のときは、先生に連絡してください。", JaCareAsrFix.fix("陽弊のときは、先生に連絡してください。"));
+        eq("陽性でした。", JaCareAsrFix.fix("陽性でした。"));
+        eq("離床を進めます。", JaCareAsrFix.fix("離書を進めます。"));
+        eq("尾骨の除圧をお願いします。", JaCareAsrFix.fixWithContext("鼻骨の除圧をお願いします。", "体位交換をしました。"));
+        eq("尾骨の痛みは減りました。", JaCareAsrFix.fixWithContext("鼻骨の痛みは減りました。", "エアマットに替えました。"));
+        eq("鼻骨が折れているかもしれません。", JaCareAsrFix.fixWithContext("鼻骨が折れているかもしれません。", "鼻を強くぶつけました。"));
+        eq("鼻骨に異常はありません。", JaCareAsrFix.fixWithContext("鼻骨に異常はありません。", "顔のレントゲンです。"));
+        eq("半座位で休んでもらいます。", JaCareAsrFix.fixWithContext("犯罪で休んでもらいます。", "息が苦しそうです。"));
+        eq("犯罪に巻き込まれたそうです。", JaCareAsrFix.fixWithContext("犯罪に巻き込まれたそうです。", "警察が来ました。"));
+        eq("犯罪のニュースばかりです。", JaCareAsrFix.fixWithContext("犯罪のニュースばかりです。", "ベッドでテレビを見ています。"));
     }
 }
