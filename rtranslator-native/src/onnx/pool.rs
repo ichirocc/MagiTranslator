@@ -117,8 +117,9 @@ fn split_refused() -> bool { let t = REFUSED_AT.load(Ordering::Acquire); t != 0 
 /// The cores of work `w` now: (which side, its cores). Side 0: no split now, the cores in use.
 fn side_cpus(w: usize) -> (u8, Vec<usize>) {
     let all = active_cpus();
-    let h = own_cores();
-    if h == 0 || screen_off() || HEARING_NOW.load(Ordering::Acquire) == 0 || all.len() < h + 1 || split_refused() { return (0, all); }
+    // the other side keeps two cores at least (fewer cores in use when the phone is hot): 3 of 6, 2 of 4, none of 3
+    let h = own_cores().min(all.len().saturating_sub(2));
+    if h == 0 || screen_off() || HEARING_NOW.load(Ordering::Acquire) == 0 || split_refused() { return (0, all); }
     // the fastest first (cpufreq max; the same order as the core numbers where they are alike)
     let f = max_freqs();
     let mut by_speed = all.clone();
