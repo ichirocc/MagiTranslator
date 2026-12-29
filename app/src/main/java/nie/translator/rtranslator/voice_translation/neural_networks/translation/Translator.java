@@ -2009,7 +2009,8 @@ public class Translator extends NeuralNetworkApi {
                     if (nie.translator.rtranslator.jane.MagiText.onDiff == null)
                         nie.translator.rtranslator.jane.MagiText.onDiff = (kind, in) -> android.util.Log.i("metrics", "rust_text_diff kind=" + kind);
                     nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
-                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)));
+                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)
+                                    && !nie.translator.rtranslator.tools.ThermalControl.easing()));   //thermalProfile: no comparing on a warm phone
                 }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
