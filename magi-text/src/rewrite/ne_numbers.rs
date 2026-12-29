@@ -1153,7 +1153,15 @@ impl Run {
                 let yes = ending.is_empty()
                     && (k == 0 || !self.joined[k] || self.tok[k - 1] == "हजुर")
                     && !self.asks_you(k + 1);
-                self.put(k, k, if yes { "हजुर,".to_string() } else { format!("तपाईं{ending}") });
+                self.put(
+                    k,
+                    k,
+                    if yes {
+                        "हजुर,".to_string()
+                    } else {
+                        format!("तपाईं{ending}")
+                    },
+                );
             } else if (t == "बिहान" && (next.starts_with("बेलुका") || next == "साँझ"))
                 || (t == "साँझ" && next == "बिहान")
             {
