@@ -389,6 +389,8 @@ jobs:
           java -cp /tmp/jtsq nie.translator.rtranslator.tools.StaleQueueDropTest   # magi.422: a stale voice sentence dropped (voiceQueueDropStale)
           javac -encoding UTF-8 -d /tmp/jthb app/src/main/java/nie/translator/rtranslator/tools/HearBrake.java app/src/test/java/nie/translator/rtranslator/tools/HearBrakeTest.java
           java -cp /tmp/jthb nie.translator.rtranslator.tools.HearBrakeTest   # nothing heard ahead while behind or in a long talk
+          javac -encoding UTF-8 -d /tmp/jttm app/src/main/java/nie/translator/rtranslator/tools/ThermalProfile.java app/src/test/java/nie/translator/rtranslator/tools/ThermalProfileTest.java
+          java -cp /tmp/jttm nie.translator.rtranslator.tools.ThermalProfileTest   # the three levels by the phone's heat (thermalProfile)
           javac -encoding UTF-8 -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/HeardPart.java app/src/main/java/nie/translator/rtranslator/tools/WaitingParts.java app/src/main/java/nie/translator/rtranslator/tools/ScreenOffStore.java app/src/test/java/nie/translator/rtranslator/tools/ScreenOffStoreTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.ScreenOffStoreTest   # speech and text kept while the screen is off
           mkdir -p /tmp/jtap && javac -encoding UTF-8 -d /tmp/jtap app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java

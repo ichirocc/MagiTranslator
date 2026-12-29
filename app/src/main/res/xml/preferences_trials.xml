@@ -326,5 +326,11 @@
             android:title="@string/preference_title_cpu_thread_budget"
             android:summary="@string/preference_description_cpu_thread_budget"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="thermalProfile"
+            android:defaultValue="false"
+            android:title="@string/preference_title_thermal_profile"
+            android:summary="@string/preference_description_thermal_profile"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 </androidx.preference.PreferenceScreen>

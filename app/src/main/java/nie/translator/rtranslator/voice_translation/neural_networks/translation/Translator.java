@@ -2014,7 +2014,8 @@ public class Translator extends NeuralNetworkApi {
                     nie.translator.rtranslator.jane.MagiText.keepIn(new java.io.File(global.getNoBackupFilesDir(), "rust_text_totals"),
                             nie.translator.rtranslator.BuildConfig.VERSION_NAME);
                     nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
-                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)));
+                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)
+                                    && !nie.translator.rtranslator.tools.ThermalControl.easing()));   //thermalProfile: no comparing on a warm phone
                 }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
