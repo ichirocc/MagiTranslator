@@ -96,7 +96,7 @@ MagiTranslator を、日本語⇔ネパール語の相互翻訳に特化した�
 
 ### 3.2 処理パイプライン（現状）
 ```text
-[音声] Recorder → Recognizer(Whisper-small ONNX, 6 分割モデル)
+[音声] Recorder → Recognizer(日本語 Parakeet／ネパール語 IndicConformer／ベトナム語 VietASR。Whisper は 2026-12-29 に撤去)
           ├ 2 言語同時デコード(batch=2)で話者言語を自動判定（WalkieTalkie）
           └ ネパール語: 制約付き＋制約なしの 2 仮説 keep-best（§11.2）
      ↓
@@ -112,12 +112,11 @@ MagiTranslator を、日本語⇔ネパール語の相互翻訳に特化した�
 | ファイル | 役割（現状） |
 |---|---|
 | `voice_translation/neural_networks/translation/Translator.java` | 翻訳の中核。モデルロード、ペア別モデル切替（`resolveModeForPair`/`switchModelSync`）、jane 呼び出し（`translateJaNeWithLibrary`/`silentTranslate`）、beam search |
-| `voice_translation/neural_networks/voice/Recognizer.java` | Whisper デコード。ネパール語制約（`constrainedLogits`）、プロンプト（`NE_PROMPT_IDS`）、無音判定、keep-best（`nepaliHardScore`） |
+| `voice_translation/neural_networks/voice/Recognizer.java` | 言葉ごとのモデルに聞かせ、2 言語のときはどちらの言葉かを決める（`TwoLanguageRule`） |
 | `jane/*.java` | 日⇔ネ特化ライブラリ（純 Java、Android 非依存）。§3.4 |
 | `Global.java` | 言語既定値（ja / ne）、言語一覧（ja/ne/vi 固定）、設定 |
 | `downloader/Downloader.java`, `DownloaderService.java` | モデル DL・ZIP 展開・通知（Android 16 ProgressStyle） |
 | `LoadingActivity.java` | 起動時の DL 状態と翻訳モデル設定の整合 |
-| `res/raw/whisper_ne_allowed_tokens.bin` | ネパール語で許可する Whisper トークン（873/51865）のビットセット |
 
 ### 3.4 jane ライブラリ（`app/src/main/java/nie/translator/rtranslator/jane/`）
 | クラス | 現状の機能 |
@@ -137,7 +136,7 @@ MagiTranslator を、日本語⇔ネパール語の相互翻訳に特化した�
 ### 3.5 モデル
 | 用途 | モデル | 備考 |
 |---|---|---|
-| ASR | Whisper-small 244M（ONNX, int8 部分量子化, KV キャッシュ, 6 分割） | ネパール語は語彙上の弱点あり（完全なデーヴァナーガリー字トークンが 21 個のみ） |
+| ASR | 日本語 Parakeet 0.6B、ネパール語 IndicConformer 120M、ベトナム語 VietASR 68M（どれも追加で学習） | Whisper は 2026-12-29 に撤去。§11 の Whisper の記述は当時のもの |
 | 翻訳(ne) | Madlad 3B int4（`MADLAD_CACHE`） | ne を扱える唯一の同梱候補 |
 | 翻訳(vi) | HY-MT 1.5 1.8B int8 | ja⇔vi 用。ne 非対応 |
 | 翻訳(軽量) | Mozilla Bergamot | ne 非対応。音声モード高速化オプション用 |
