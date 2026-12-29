@@ -1,8 +1,11 @@
 name: PLaMo Q6_K against Q4_K_M (speed on ARM)
 # One measurement: the matrices as Q6_K (embedding Q4_K), made here from the public weights, against the public
-# Q4_K_M, in the app's engine. Manual only.
+# Q4_K_M, in the app's engine. By hand, or when this file changes on the branch.
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-lubp57]
+    paths: [.github/workflows/plamo-q6.yml]
 jobs:
   arm:
     runs-on: ubuntu-24.04-arm
