@@ -25,6 +25,9 @@
     <uses-permission android:name="android.permission.SEND_DOWNLOAD_COMPLETED_INTENTS" />
     <uses-permission android:name="android.permission.BROADCAST_STICKY" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- setting photoGuide: the app's own camera (PhotoGuideActivity). Declared, it is needed for the phone's camera app too -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -91,6 +94,13 @@
             </intent-filter>
         </activity>
         <activity
+            android:name="nie.translator.rtranslator.voice_translation._text_translation.PhotoGuideActivity"
+            android:exported="false"
+            android:label="@string/camera_translate"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
             android:name="nie.translator.rtranslator.voice_translation.VoiceTranslationActivity"
             android:exported="false"
             android:launchMode="singleTask"
@@ -145,7 +155,7 @@
             android:foregroundServiceType="dataSync" />
 
         <!-- magi.441: the camera app writes the photo to translate into the app's cache (PhotoReader). The system's camera
-             app takes it: this app has no camera permission -->
+             app takes it, or with setting photoGuide the app's own camera -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.photos"

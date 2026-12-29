@@ -339,6 +339,19 @@
             android:title="@string/preference_title_photo_grid"
             android:summary="@string/preference_description_photo_grid"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="photoGuide"
+            android:defaultValue="false"
+            android:title="@string/preference_title_photo_guide"
+            android:summary="@string/preference_description_photo_guide"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="photoAutoShutter"
+            android:defaultValue="false"
+            android:dependency="photoGuide"
+            android:title="@string/preference_title_photo_auto_shutter"
+            android:summary="@string/preference_description_photo_auto_shutter"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

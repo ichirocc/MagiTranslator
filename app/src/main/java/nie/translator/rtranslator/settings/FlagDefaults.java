@@ -49,6 +49,7 @@ public final class FlagDefaults {
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoGrid",   //trial, off by default: a photo's ruled table cell by cell
             "photoOverlay",   //the translation drawn back onto the photo, on by default since magi.523
+            "photoGuide", "photoAutoShutter",   //trial, off by default: the app\'s own camera with advice, and its automatic shutter
     };
 
     /**
