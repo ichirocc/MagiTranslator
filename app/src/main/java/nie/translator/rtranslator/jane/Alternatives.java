@@ -160,9 +160,38 @@ public final class Alternatives {
     }
 
     private static String back(Model model, String lang, String text) throws Exception {
-        String read = read(lang, "ja", text);
-        return finish(model.complete(PlamoPrompt.build(lang, "ja", read, null, FixedTerms.add(lang, "ja", read, Collections.<Glossary.Term>emptyList()), true),
-                PlamoTranslator.maxTokens(read, true, false), 0, 0), "ja", read);
+        return back(model, lang, "ja", text);
+    }
+
+    private static String back(Model model, String lang, String to, String text) throws Exception {
+        boolean toJa = "ja".equals(to);
+        String read = read(lang, to, text);
+        return finish(model.complete(PlamoPrompt.build(lang, to, read, null, FixedTerms.add(lang, to, read, Collections.<Glossary.Term>emptyList()), toJa),
+                PlamoTranslator.maxTokens(read, toJa, false), 0, 0), to, read);
+    }
+
+    /** a longer line goes the ordinary way, which cuts it into pieces */
+    static final int MAX_BACK_LINE = 200;
+
+    /**
+     * 逆翻訳: a translation put back into the language it was made from, line by line, for the user to compare. The model is
+     * given only the translation: with the conversation it would copy the source from there. Null: not all of it came out.
+     */
+    public static String backTranslation(Model model, String lang, String to, String text, java.util.function.BooleanSupplier stop) throws Exception {
+        if (text == null || text.trim().isEmpty()) return null;
+        StringBuilder out = new StringBuilder();
+        for (String line : text.trim().split("\\R", -1)) {
+            if (stopped(stop)) return null;
+            String t = line.trim();
+            if (t.length() > MAX_BACK_LINE) return null;
+            if (t.codePoints().anyMatch(Character::isLetter)) {   // a number or a price stays as it is
+                t = back(model, lang, to, t);
+                if (t.isEmpty()) return null;
+            }
+            if (out.length() > 0) out.append('\n');
+            out.append(t);
+        }
+        return out.toString();
     }
 
     private static String finish(String out, String tgt, String source) {

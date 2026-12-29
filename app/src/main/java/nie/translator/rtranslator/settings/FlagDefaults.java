@@ -34,10 +34,10 @@ public final class FlagDefaults {
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
             "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
-            "parakeetValidLength", "capPartJoin", "speakerSplit", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
+            "parakeetValidLength", "capPartJoin", "capWholeNow", "speakerSplit", "speakerColors", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
-            "plamoTightJaCap", "plamoReadAhead", "cpuThreadBudget", "coordinator",
+            "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "cpuThreadBudget", "coordinator",
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "vietAsrV2",   //the further trained Vietnamese model rather than the earlier one, on by default
@@ -51,12 +51,12 @@ public final class FlagDefaults {
 
     /**
      * magi.378: the user's own, kept: the conversation mode, the text size, the screen-off stop, the colouring of the
-     * text, the log settings; magi.416: the speaker colours. Every switch and list of the settings screens is in KEYS,
+     * text, the log settings; magi.416: the speaker colours (speakerColor3, 4: of the third and fourth person). Every switch and list of the settings screens is in KEYS,
      * here or in AdoptedFlags (FlagDefaultsTest checks it, so a new switch is not forgotten again).
      */
     public static final String[] KEPT = {
             "conversationMode", "fontScale", "screenOffStop", "markRecognition",
-            "logConversationText", "saveRecognitionAudio", "sceneLog", "accentPalette",
+            "logConversationText", "saveRecognitionAudio", "sceneLog", "accentPalette", "speakerColor3", "speakerColor4",
     };
 
     /** the default of every row of every settings file, written for the keys that have no value (a stored value stays) */

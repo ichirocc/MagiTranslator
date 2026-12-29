@@ -115,21 +115,23 @@ public final class UtteranceTimeline {
     /**
      * The recogniser answered the oldest audio handed to it.
      * @param texts the texts that may be translated (no empty or meta text); none: nothing was recognised
+     * @return the utterance's id, 0 when nothing of it goes on
      */
-    public synchronized void recognised(long now, String engine, String... texts) {
+    public synchronized int recognised(long now, String engine, String... texts) {
         sweep(now);
         Entry e = awaiting.pollFirst();
         if (e != null) FlowShadow.matched(e.id);
         if (e != null && e.done) FlowShadow.ended(e.id, "answer_after_end");
-        if (e == null || e.done) return;   //done: dropped meanwhile (cancelled, timed out), its answer is nothing
+        if (e == null || e.done) return 0;   //done: dropped meanwhile (cancelled, timed out), its answer is nothing
         e.asr = now;
         e.engine = engine == null || engine.isEmpty() ? "-" : engine;
         List<String> kept = new ArrayList<>();
         if (texts != null) for (String t : texts) if (!squash(t).isEmpty()) kept.add(squash(t));
-        if (kept.isEmpty()) { finish(e, now, "discarded:empty"); return; }
+        if (kept.isEmpty()) { finish(e, now, "discarded:empty"); return 0; }
         e.texts = kept.toArray(new String[0]);
         e.state = RECOGNISED;
         e.changed = now;
+        return e.id;
     }
 
     /** the recogniser answered the oldest audio with an error */

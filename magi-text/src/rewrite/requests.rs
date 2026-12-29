@@ -284,24 +284,29 @@ pub fn ja_for_vi(ja: &str) -> String {
 /// JaRequests.forVietnamese, after `fell`: 坐薬は一回一個までです came out as "may be used once at
 /// most" (一回に一個だけ使います is one at a time); 目薬は右目だけで、左目にはささないでください came out
 /// reversed (右目だけです。 is read right); 酸素は二リットルで流しています as "every 2 litres" (the flow is
-/// 酸素の流量は毎分二リットルです).
+/// 酸素の流量は毎分二リットルです); 痛み止めは6時間あけないと次を飲めません garbled (6時間あけてから次を飲みます
+/// is read right).
 fn doses_and_oxygen(t: &str) -> String {
-    static P: LazyLock<[Regex; 4]> = LazyLock::new(|| {
+    static P: LazyLock<[Regex; 5]> = LazyLock::new(|| {
         let p = |n: &str| tables::pattern(&format!("JaRequests.{n}"));
         [
             p("ONE_EACH"),
             p("ONLY_HERE"),
             p("OXYGEN_NOW"),
             p("OXYGEN_SET"),
+            p("NEXT_DOSE"),
         ]
     });
-    let [one_each, only_here, oxygen_now, oxygen_set] = &*P;
+    let [one_each, only_here, oxygen_now, oxygen_set, next_dose] = &*P;
     let mut t = t.to_string();
     if t.contains("まで") {
         t = j::replace_java(one_each, &t, "$1回に$2$3だけ使います", 0);
     }
     if t.contains("だけで、") {
         t = j::replace(only_here, &t, "だけです。", 0);
+    }
+    if t.contains("あけないと") {
+        t = j::replace_java(next_dose, &t, "$1あけてから次を飲みます", 0);
     }
     if t.contains("酸素") {
         t = j::replace_java(
@@ -361,7 +366,11 @@ fn fell(t: &str) -> String {
         let mut at = s[..m.start()]
             .rfind('、')
             .map_or(0, |i| i + '、'.len_utf8());
-        while let Some(c) = s[at..].chars().next().filter(|c| c.is_whitespace()) {
+        while let Some(c) = s[at..]
+            .chars()
+            .next()
+            .filter(|c| crate::retry::java_is_whitespace(*c))
+        {
             at += c.len_utf8();
         }
         out.push_str(&s[..at]);
@@ -618,6 +627,8 @@ pub fn not_without(ne: &str) -> String {
     j::replace_all_with(&NE.not_without, ne, |c| {
         let how = if c.get(1).is_some() {
             "समातेर"
+        } else if j::group(c, 3).contains("लाई") {
+            "लगाएपछि"
         } else {
             "लगाएर"
         };

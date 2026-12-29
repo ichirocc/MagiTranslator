@@ -710,7 +710,7 @@ public final class FixedTerms {
             new Rule("ja", "ne", "(?:歯を(?:磨|みが)いて|歯磨きを?して)" + HAVE_THEM, "दाँत माझ्न लगाउनु"), new Rule("ja", "vi", "(?:歯を(?:磨|みが)いて|歯磨きを?して)" + HAVE_THEM, "bảo bác ấy đánh răng", NAMED),
             new Rule("ja", "ne", "脱いで" + HAVE_THEM, "फुकाल्न लगाउनु"), new Rule("ja", "vi", "脱いで" + HAVE_THEM, "bảo bác ấy cởi", NAMED), new Rule("ja", "ne", "履いて" + HAVE_THEM, "लगाउन भन्नु"),
             new Rule("ja", "vi", "履いて" + HAVE_THEM, "bảo bác ấy mang", NAMED), new Rule("ja", "ne", "手を洗って" + HAVE_THEM, "हात धुन लगाउनु"), new Rule("ja", "vi", "手を洗って" + HAVE_THEM, "bảo bác ấy rửa tay", NAMED),
-            new Rule("ja", "ne", "帰って" + HAVE_THEM, "घर जान भन्नु"), new Rule("ja", "vi", "帰って" + HAVE_THEM, "bảo bác ấy về", NAMED),
+            new Rule("ja", "ne", "帰って" + HAVE_THEM, "घर जान भन्नु"), new Rule("ja", "vi", "(?<!持って|連れて)帰って" + HAVE_THEM, "bảo bác ấy về", NAMED),
             // the nail clipper, not the cutting; 家賃について教えてください was read as "let me tell you about the rent"
             new Rule("ja", "ne", NAIL_CLIPPER, "नेलकटर"), new Rule("ja", "vi", NAIL_CLIPPER, "cái bấm móng tay"), new Rule("ja", "vi", "(?<=について)教えて(?:ください|下さい)", "cho tôi biết"),
             // the right hand (came out as teeth, as both hands), not 右手に見えます; the wet floor, not the feet; the bulb has gone
@@ -731,10 +731,12 @@ public final class FixedTerms {
             new Rule("ja", "vi", "(?<![のたてだぐ\\p{IsHan}])(?:あとで|後で)(?=、?[^。、すし])", "lát nữa", "[ただ][。！!」]*\\s*$"), new Rule("ja", "vi", "目薬を(?:さ|差|点)(?=[しすせさそ])", "nhỏ thuốc mắt"), new Rule("ja", "vi", "目薬(?!を(?:さ|差|点)[しすせさそ])", "thuốc nhỏ mắt"),
             new Rule("ja", "vi", "(?<=[とがはも])しみ(?=ます|る|て)", "xót", "汗|雨|味|水が|胸|心|歯|冷たい|食べ|飲"),
             // calls for help and care (2026-12-24): 脈がありません was "no blood vessels", 手をはさまないで "do not roll up your sleeve", 点滴が終わるまで "the drip as far as you can"
-            new Rule("ja", "vi", "(?<!\\p{IsHan})脈(?=[がは](?:とても|少し|ちょっと|かなり|だいぶ|すごく)?(?:弱|強|速|早|遅|あり|な|乱|止))", "mạch đập"), new Rule("ja", "vi", "泡を(?:吹|ふ)(?=[いきくか])", "sùi bọt mép"),
+            new Rule("ja", "vi", "(?<!\\p{IsHan})脈(?=[がはも](?:とても|少し|ちょっと|かなり|だいぶ|すごく)?(?:弱|強|速|早|遅|あり|な|乱|止))", "mạch đập"), new Rule("ja", "vi", "泡を(?:吹|ふ)(?=[いきくか])", "sùi bọt mép"),
             new Rule("ja", "vi", "(?<!相)手を(?:はさ|挟)(?=[まみんむ])(?!んで(?:くだ|下|お))", "kẹp tay"), new Rule("ja", "vi", "袖(?=(?:を)通)", "tay áo"),
             new Rule("ja", "vi", "(?<=まで)入院(?=して)|入院(?=は[0-9０-９一二三四五六七八九十]+(?:日|週|か月))", "nhập viện"),
-            new Rule("ja", "ne", "意識(?=[はが]あ(?:ります|る)(?!か))", "होस"),
+            new Rule("ja", "ne", "意識(?=[はが]あ(?:ります|る))", "होस"),
+            // 明日の朝 came out as भोलिपहिले, भोलिपहिच्छेद, which are no words (public model, 2026-12-29)
+            new Rule("ja", "ne", "明日の朝", "भोलि बिहान"),
             new Rule("ja", "ne", "(?<=[手指足腕]を)(?:はさ|挟)みました(?!か)", "च्यापियो"), new Rule("ja", "ne", "(?<=[手指足腕]を)(?:はさ|挟)んで(?=、|(?:けが|怪我|し(?:まい|まっ)|痛))", "च्यापिएर"),
             new Rule("ja", "ne", "(?<=[手指足腕]を)(?:はさ|挟)まないで(?:くだ|下)さい", "नच्याप्नुहोस्"), new Rule("ja", "ne", "(?<!相)手を(?:はさ|挟)ま(?=ないように)", "हात च्यापिनु"),
             new Rule("ja", "ne", "(?<=[がは])終わるまで(?=、|待|寝|動|ここ|そのまま)", "सकिन्जेलसम्म"), new Rule("ja", "ne", "食べ終わるまで", "खाइनसकेसम्म"),

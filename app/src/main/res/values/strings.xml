@@ -242,6 +242,13 @@
     <string name="missing_madlad_nepali_title">Nepali needs the Madlad model</string>
     <string name="missing_madlad_nepali_message">Translating Nepali requires the Madlad model, which has not been downloaded yet. Open Settings → Models Manager and download Madlad.</string>
     <string name="error_translation_out_of_memory">Not enough memory to translate this text. Try a shorter text or close other apps.</string>
+    <string name="paste_text">Paste</string>
+    <string name="paste_nothing">No text has been copied</string>
+    <string name="back_translate">Translate back</string>
+    <string name="back_translation_running">Translating it back…</string>
+    <string name="back_translation_result">Back in %1$s, roughly: %2$s</string>
+    <string name="back_translation_failed">It could not be translated back now. Tap again to retry.</string>
+    <string name="back_translation_wait">Wait until the translation has ended</string>
     <string name="alternatives_title">Other wordings</string>
     <string name="alternatives_searching">Looking for them, this takes seconds. The one you choose is shown instead.</string>
     <string name="alternatives_back">Back in Japanese, roughly: %1$s</string>
@@ -319,7 +326,29 @@
     <string name="preference_title_viet_asr_v3">Use Vietnamese model v3</string>
     <string name="preference_description_viet_asr_v3">Vietnamese is heard by v3, trained further on everyday talk too. Off: v2, from the next utterance on (no download)</string>
     <string name="title_speaker_split">Voices of a conversation</string>
-    <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the setting "Split the talk by speaker": it finds where another person begins to speak in one recording. Voices are not stored and do not leave the phone.</string>
+    <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the settings "Split the talk by speaker" and "A colour for each speaker": it finds where another person begins to speak, and whose voice it is. Voices are not stored and do not leave the phone.</string>
+    <string name="preference_title_speaker_colors">A colour for each speaker (trial)</string>
+    <string name="preference_description_speaker_colors">Tells people apart by voice and gives up to four a colour and a number. The first two have the "Speaker colours". Short answers and voices that cannot be told are grey. Similar voices can be mixed up. Voices are held in memory only and forgotten when the conversation is closed. Needs "Voices of a conversation" from the model manager</string>
+    <string name="preference_title_speaker_color_3">Colour of the third speaker</string>
+    <string name="preference_title_speaker_color_4">Colour of the fourth speaker</string>
+    <string-array name="speaker_color_entries">
+        <item>Automatic</item>
+        <item>Tangerine</item>
+        <item>Sky</item>
+        <item>Cherry</item>
+        <item>Leaf</item>
+        <item>Mint</item>
+        <item>Grape</item>
+    </string-array>
+    <string-array name="speaker_color_values" translatable="false">
+        <item>auto</item>
+        <item>tangerine</item>
+        <item>sky</item>
+        <item>cherry</item>
+        <item>leaf</item>
+        <item>mint</item>
+        <item>grape</item>
+    </string-array>
     <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>
     <string name="preference_description_speaker_split">Automatic microphone: when the next person answers at once, their words are written and translated apart. People speaking at the same time and answers under 1.5 seconds are not split. Needs "Voices of a conversation" from the model manager. Voices are not stored</string>
     <string name="preference_title_viet_asr">Hear Vietnamese with the new model</string>
@@ -392,7 +421,9 @@
     <string name="preference_description_save_audio">Recordings stay in Download/MagiTranslator (the newest 500 files, 20 MB). Turn it on only to investigate</string>
     <string name="preference_title_speed_bench">Speed measurement</string>
     <string name="preference_title_gpu_encoder_bench">Measure recognition on the GPU</string>
-    <string name="preference_description_gpu_encoder_bench">Speed, memory and heat of the speech encoder on the GPU against the CPU (downloads a 1.3 GB test file)</string>
+    <string name="preference_description_gpu_encoder_bench">Speed, memory and heat of the speech encoder on the GPU against the CPU (downloads a 1.2 GB test file)</string>
+    <string name="preference_title_tpu_encoder_bench">Measure the speech encoder on the TPU</string>
+    <string name="preference_description_tpu_encoder_bench">A model of the speech encoder\'s shape (random weights, 10 s of sound) on the TPU: opening time and time per run (downloads about 1.1 GB)</string>
     <string name="preference_title_tpu_small_bench">Measure speech and picture models on the TPU</string>
     <string name="preference_description_tpu_small_bench">Speaker and picture-reading models on the TPU against the CPU: speed and closeness of the outputs (downloads about 115 MB)</string>
     <string name="preference_title_tpu_plamo_bench">Measure translation on the TPU</string>
@@ -453,7 +484,7 @@
     <string name="preference_title_ja_fix_draft">Show a draft first (trial)</string>
     <string name="preference_description_ja_fix_draft">The translation is shown at once as a draft; when Gemini Nano corrects the Japanese, the translation is replaced. From the next utterance</string>
     <string name="preference_title_nano_ja_ne">Translate with Gemini Nano (trial)</string>
-    <string name="preference_description_nano_ja_ne">Japanese→Nepali goes to on-device Gemini Nano first; the usual translation is used when it is slow or fails</string>
+    <string name="preference_description_nano_ja_ne">Japanese→Nepali goes to on-device Gemini Nano first; the usual translation is used when it is slow or fails. Faster, but with more errors in sentences about medicine, emergencies and negation (about 4 times the meaning errors of the usual translation on our own sentences)</string>
     <string name="preference_title_gemini_vi_asr">Use Gemini for listening</string>
     <string name="preference_description_gemini_vi_asr">Vietnamese-only speech is recognised by on-device Gemini; the usual recognition is used when it is unavailable. Works only while the app is on screen</string>
     <string name="gemini_ja_asr_loading">Gemini speech recognition: loading (the first time can take a few minutes)…</string>
@@ -472,12 +503,16 @@
     <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
     <string name="preference_title_plamo_read_ahead">Read the conversation ahead in small steps (trial)</string>
     <string name="preference_description_plamo_read_ahead">Between translations the conversation is read a little at a time for the next sentence, giving way at once to speech and to the next translation. Translations should start sooner. Not while the screen is off</string>
+    <string name="preference_title_plamo_cold_no_history">No rereading of the conversation after busy sentences (trial)</string>
+    <string name="preference_description_plamo_cold_no_history">After two or more sentences translated without the conversation, the next one goes without it too, and the conversation is read in the idle time after it. That sentence should come about a second sooner. A short answer that depends on what was said before can come out differently</string>
+    <string name="preference_title_plamo_long_history">Long sentences keep the conversation (trial)</string>
+    <string name="preference_description_plamo_long_history">A sentence of 40 or more characters is translated with the conversation before it, as short ones are. Today it is translated alone. Translations of long sentences change; a sentence that had to wait is still translated alone.</string>
     <string name="preference_title_coordinator">Hearing before everything else (trial)</string>
     <string name="preference_description_coordinator">While speech is being recognised, the translation of the sentence before pauses (0.8 s at most) and the CPU goes to recognition. The results stay the same; only the times change</string>
     <string name="preference_title_rust_flow_shadow">Conversation flow also counted in Rust (trial)</string>
     <string name="preference_description_rust_flow_shadow">Every piece of speech handed to recognition gets a number; Rust counts answers missing, given twice, given to another utterance, or never reaching a translation, and logs the counts. The app works as before. No text is logged</string>
     <string name="preference_title_rust_text_compare">Text rules also in Rust, compared (trial)</string>
-    <string name="preference_description_rust_text_compare">The rules before and after translation (numbers, rewordings, spelling) run in Java and in Rust; a difference is logged by the rule\'s name only. The Java\'s result is used. No text is logged</string>
+    <string name="preference_description_rust_text_compare">The rules before and after translation (numbers, rewordings, spelling) run in Java and in Rust; a difference is logged by the rule\'s name only. The Java\'s result is used; with "Text rules in Rust" on as well, the Rust\'s. No text is logged</string>
     <string name="preference_title_rust_text">Text rules in Rust (trial)</string>
     <string name="preference_description_rust_text">The rules before and after translation (numbers, rewordings, spelling) run in Rust, the same rules as the Windows version. Java when any of the rules is switched off</string>
     <string name="preference_title_rust_mic_unprocessed">Unprocessed microphone (trial)</string>
@@ -510,7 +545,7 @@
     <string name="preference_title_plamo_busy_no_examples">Skip examples when busy (trial)</string>
     <string name="preference_description_plamo_busy_no_examples">With 2 or more sentences waiting, or 10 s waited, a sentence is translated without phrase-book examples too (a shorter prompt, sooner)</string>
     <string name="preference_title_voice_queue_drop_stale">Skip translations that came too late (trial)</string>
-    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 60 s with 3 or more behind it is not translated, so the talk catches up. It stays on the screen with a mark. Sentences that may tell an amount, a medicine or a “not” are always translated. Never the text screen</string>
+    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 45 s with 3 or more behind it (or 20 s with 5 or more) is not translated, so the talk catches up. It stays on the screen with a mark. Sentences that may tell an amount, a medicine, a “not” or an emergency are always translated. Never the text screen, nor what was said with the screen off</string>
     <string name="speech_not_heard">About %1$d s of speech could not be recognized: too much was waiting</string>
     <string name="voice_queue_dropped">Not translated: too busy</string>
     <string name="preference_title_plamo_one_example">One phrase-book example (trial)</string>
@@ -521,8 +556,10 @@
     <string name="preference_description_ctc_one_char_tail">A sentence-final よ ね た す か な の that only the CTC head heard at the end is added</string>
     <string name="preference_title_cap_part_join">Join a sentence cut at the length cap (trial)</string>
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
+    <string name="preference_title_cap_whole_now">A whole sentence at the length cap goes at once (trial)</string>
+    <string name="preference_description_cap_whole_now">With the switch above: a last sentence said to its end is translated now and does not wait for the next part</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
-    <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). Needs \"Japanese first\" above</string>
+    <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). It rests by itself during a long talk, when translations wait and with the screen off. Needs \"Japanese first\" above</string>
     <string name="preference_title_end_at_sentence">Start translating at the end of a sentence (trial)</string>
     <string name="preference_description_end_at_sentence">Automatic microphone, Japanese: when what was said is a whole sentence (…ました, …ですか), the translation starts without the usual wait. Unfinished sentences are waited for as before. Works with \"Listen ahead\"</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>
@@ -715,7 +752,7 @@
     <string name="photo_overlay_switch">Tap to switch between the translation and the photo as it was. Enlarge with two fingers</string>
     <string name="photo_overlay_failed">The translation could not be drawn onto the photo</string>
     <string name="preference_title_photo_overlay">Draw the translation onto the photo</string>
-    <string name="preference_description_photo_overlay">Camera translation: each translated line is drawn where its words were, as large as fits. A line that does not fit keeps its words and gets an orange frame; the whole translation stays in the text below</string>
+    <string name="preference_description_photo_overlay">Camera translation: each translated line is drawn where its words were, as large as fits. A line that does not fit or cannot be covered keeps its words and gets an orange frame; the whole translation stays in the text below</string>
     <string name="photo_fix_none">No likely misreadings found</string>
     <string name="photo_fix_partial">Only a part of the text could be checked for misreadings</string>
     <string name="photo_fix_unavailable">Gemini Nano is not available, so misreadings cannot be suggested</string>

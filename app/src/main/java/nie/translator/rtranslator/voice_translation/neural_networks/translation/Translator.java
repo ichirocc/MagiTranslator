@@ -978,6 +978,22 @@ public class Translator extends NeuralNetworkApi {
                 nie.translator.rtranslator.jane.Alternatives.withWord(model, src, tgt, read, terms, word, chosen));
     }
 
+    /**
+     * 逆翻訳 (jane.Alternatives.backTranslation): the shown translation put back into the language it was made from, by
+     * PLaMo without the conversation. Null: it could not be asked ({@link #translate} can, once {@link #noHistoryFor} is
+     * told). Not on the main thread.
+     */
+    @Nullable
+    public String backTranslation(String shown, String lang, String to, java.util.function.BooleanSupplier stop) {
+        if (!isJaneLang(lang) || !isJaneLang(to)) return null;
+        return withPlamo(lang, to, shown, stop, (model, read, terms, stopped) ->
+                nie.translator.rtranslator.jane.Alternatives.backTranslation(model, lang, to, shown, stopped));
+    }
+
+    private static boolean isJaneLang(String lang) {
+        return "ja".equals(lang) || "ne".equals(lang) || "vi".equals(lang);
+    }
+
     private interface PlamoWork<T> {
         T run(nie.translator.rtranslator.jane.Alternatives.Model model, String read, java.util.List<nie.translator.rtranslator.jane.Glossary.Term> terms,
               java.util.function.BooleanSupplier stopped) throws Exception;
@@ -1962,6 +1978,8 @@ public class Translator extends NeuralNetworkApi {
                             .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.READ_AHEAD_KEY, false);
                     pt.setReadAhead(engine.setExactReads(ahead) && ahead);
                 }
+                if (pt != null) pt.setColdNoHistory(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COLD_NO_HISTORY_KEY, false));
                 if (pt != null) pt.setOneExample(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.ONE_EXAMPLE_KEY, false));   //magi.428
                 if (pt != null) pt.setShortHistory(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
@@ -1990,13 +2008,15 @@ public class Translator extends NeuralNetworkApi {
                     android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);
                     if (nie.translator.rtranslator.jane.MagiText.onDiff == null)
                         nie.translator.rtranslator.jane.MagiText.onDiff = (kind, in) -> android.util.Log.i("metrics", "rust_text_diff kind=" + kind);
-                    nie.translator.rtranslator.jane.MagiText.configure(sp.getBoolean("rustText", false) ? nie.translator.rtranslator.jane.MagiText.ON
-                            : sp.getBoolean("rustTextCompare", false) ? nie.translator.rtranslator.jane.MagiText.COMPARE : nie.translator.rtranslator.jane.MagiText.OFF);
+                    nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
+                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)));
                 }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))
-                        && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate)) {
+                        && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate,
+                                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                                        .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.LONG_HISTORY_KEY, false))) {
                     boolean last = nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(behind, textToTranslate)
                             && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_LAST_TURN_KEY, false);
@@ -2050,6 +2070,8 @@ public class Translator extends NeuralNetworkApi {
                     }
                 } finally {
                     activePlan = null;
+                    String rustRules = nie.translator.rtranslator.jane.MagiText.line();
+                    if (!skip && rustRules != null) Log.i("rust_text", rustRules);
                     if (!skip) warm = true;   //the models this translation needed are loaded now
                     translating.decrementAndGet();
                     if (keepAlive && textTranslating.decrementAndGet() == 0) {
@@ -2113,6 +2135,9 @@ public class Translator extends NeuralNetworkApi {
     public boolean isTranslating(){
         return translating.get() > 0;
     }
+
+    /** translations waiting behind the running one */
+    public int waiting() { return Math.max(0, translating.get() - 1); }
 
     /** magi.386: a text screen translation queued or running (isTranslating counts the voice modes' too) */
     public boolean isTextTranslating(){

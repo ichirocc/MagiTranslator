@@ -242,6 +242,23 @@ public class PlamoTest {
         int nb = warm.prompts.size();
         tw.warmUp();
         check(warm.prompts.size() > nb && tw.warmSkips() == null, "one translation with the conversation: warmed again, the turns missed too (" + (warm.prompts.size() - nb) + " steps)");
+        // setting plamoColdNoHistory: the first sentence after the busy ones does not read the conversation while someone
+        // waits; it is read ahead after it, and the sentence after that uses it
+        tw.setColdNoHistory(true);
+        for (int i = 0; i < 2; i++) {
+            warm.outputs.add("व्यस्त " + (i + 7) + "।");
+            tw.noHistoryNext();
+            tw.translate("混んだ文" + (i + 7) + "です。", "ja", "ne");
+        }
+        warm.outputs.add("ठण्डा।");
+        tw.translate("短い文です。", "ja", "ne");
+        check(!warm.prompts.get(warm.prompts.size() - 1).contains("混んだ文8"), "after busy sentences the next one leaves the conversation out");
+        int nc = warm.prompts.size();
+        tw.warmUp();
+        check(warm.prompts.size() > nc && tw.warmSkips() == null, "and it is read ahead again");
+        warm.outputs.add("न्यानो।");
+        tw.translate("次の文です。", "ja", "ne");
+        check(warm.prompts.get(warm.prompts.size() - 1).contains("短い文です。"), "the one after uses the conversation");
         tw.clearConversation();
 
         // ---- model files and license ----
@@ -480,6 +497,11 @@ public class PlamoTest {
         check(!nie.translator.rtranslator.jane.PlamoTranslator.busy(216, 0, "これから古田さんを、ストレッチャーから二人介助でベッドに移動します。"), "care sentence (34 chars, 216 ms) keeps the history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, "黒酢と黒ニンニク、発酵のパワーが凝縮された。"), "waited 15.5 s: no history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, "はい"), "one waiting behind: no history");
+        String long44 = "これから古田さんを、ストレッチャーから二人介助でベッドに移動します。よろしくお願いします。";
+        check(nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 0, long44) && !nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 0, long44, true),
+                "plamoLongHistory: a long sentence that did not wait keeps the history (" + long44.length() + " chars)");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, long44, true) && nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, long44, true),
+                "plamoLongHistory: one that waited, or with one behind, still goes without");
         //magi.348: a short sentence with nothing behind keeps the last turn (setting plamoBusyLastTurn)
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("あいうえお", false, true) == 63, "magi.351: ja->ne keeps 48+3/char");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, false) == 63, "magi.351: off keeps the old cap");

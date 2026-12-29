@@ -188,6 +188,19 @@
                     app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/pasteButton"
+                    style="@style/Widget.RTranslator.LangChip.Neutral"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="18dp"
+                    android:layout_marginBottom="4dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:text="@string/paste_text"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent" />
+
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/copyButtonInput"
                     android:layout_width="wrap_content"
@@ -355,6 +368,19 @@
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintVertical_bias="0.0"
                         tools:text="Output text" />
+                    <!-- 逆翻訳: seen only after a tap on its button -->
+                    <TextView
+                        android:id="@+id/backTranslationText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginEnd="6dp"
+                        android:accessibilityLiveRegion="polite"
+                        android:textColor="?attr/colorTextLevel1"
+                        android:textIsSelectable="true"
+                        android:textSize="16sp"
+                        android:visibility="gone" />
                     <TextView
                         android:id="@+id/synonymsText"
                         android:layout_width="match_parent"
@@ -387,6 +413,19 @@ android:visibility="gone"
                     app:layout_constraintVertical_bias="1.0"
                     app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/backTranslateButton"
+                    style="@style/Widget.RTranslator.LangChip.Neutral"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="18dp"
+                    android:layout_marginBottom="4dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:text="@string/back_translate"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent" />
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/copyButtonOutput"

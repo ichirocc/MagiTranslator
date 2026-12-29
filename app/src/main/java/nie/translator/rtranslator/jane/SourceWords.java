@@ -20,21 +20,120 @@ final class SourceWords {
     private static final String NOT_WORK = "(?<!(?:熱|血圧|体温|血糖|血糖値|気温|温度|値段|料金|給料|時給|雨|幕)(?:は|も|が|、|は、))(?<!(?:風呂|湯|入浴|シャワー|プール)[^。！!？?]{0,12})";
     /** 赤ちゃんの息をして(い), もう息をして(い); not 鼻で息をして, うまく息をして */
     private static final String DISHES = "卵|たまご|玉子|えび|エビ|海老|かに|カニ|そば|うどん|パン|おもち|お餅|餅|もち|納豆|グレープフルーツ|みかん|りんご|バナナ|刺身|お刺身|生もの|生魚|魚|肉|ピーナッツ|ナッツ|くるみ|チーズ|ヨーグルト|ゼリー|お菓子|おやつ|甘いもの|硬いもの|固いもの";
-    private static final String NO_BREATH = "(?<=^|[。、！？!?…\\s]|[のはも]|もう|全然|全く|まったく)息をして(?:い)?";
+    private static final String NO_BREATH = "(?<=^|[。、！？!?…\\s]|[のはも]|もう|全然|全く|まったく)(?:息をして|呼吸を?して)(?:い)?";
     /** at the head of a sentence, after a word of time at most: nobody is named before it */
     private static final String NOBODY = "(?<=^|[。！!？?\\s]|(?:大変です|すみません|今|さっき|先ほど)、)";
     /** what the staff ask one another to do for the one in care (not 頭を打ったので、病院に行きます, said of oneself) */
     static final String CARE_FOR = "(?=[^。！!？?]{0,40}(?:入れ|動かさ|起こさ|立たせ|歩かせ|寝かせ|座らせ|飲ませ|食べさせ|冷や|呼ん|見守|見てい|様子を見|安静に|離れ)[^。！!？?]{0,16}(?:ください|下さい))";
     /** asked of the staff: 禁食にしてください, 絶食にしておいてください, 禁食にして、水だけ …, 禁食でお願いします. Not 禁食にしないで, 禁食にしました */
     private static final String FAST = "(?:禁食|絶食)にして(?:おいて)?(?=ください|下さい|、)";
+    /** nobody else is named between: 看護師さんは、田中さんを禁食にして is about 田中さん */
+    private static final String NO_OTHER = "(?:(?!さん|さま|様|くん|君|ちゃん)[^。！？!?])";
+    private static final String AGAIN = "また(?:転ぶ|転倒する|倒れる)かも(?:しれ(?:ません|ない)|[。！!]|$)(?![^。！!？?]{0,16}(?:怖|こわ|不安|心配|支えて|つかま|手を貸|(?:言わ|いわ)れ))";
+    /** the same with nobody named before it either: 田中さんが転びました。頭から血が出ています is about 田中さん; 看護師さん、すぐ来てください calls one */
+    private static final String NOBODY_YET = NOBODY + "(?<!(?:(?<!看護師|看護婦|介護士|職員|ヘルパー|皆|みな)さん|さま|様|くん|君|ちゃん|私|わたし|僕|俺|自分)[^\\n]{1,60})";
+    private static final String TOLD_ME = "(?![^。！!？?]{0,24}と(?:言わ|いわ)れ)";
+    /** what comes in front of an emergency with nobody named: さっきから, 5分前から, 食事中に, トイレで, 転んで、, 頭を打って、 */
+    private static final String SINCE_OR_WHERE = "((?:(?:さっき|先ほど|今朝|昨夜|夕べ|昨日|朝|夜|[0-9０-９]{1,2}(?:分|時間)(?:くらい|ぐらい|ほど)?前|[0-9０-９]{1,2}時(?:頃|ごろ)?)から(?:ずっと)?|(?:食事|入浴|散歩|移乗|体操|リハビリ|トイレ)の?(?:最中|中)に"
+            + "|(?!自分|私|わたし|なん)[^。、！!？?はがをも\\s]{1,10}(?<!の|鼻|口|自力|人|ひとり|機械|器|腹|なか|胸|肩)で|[^。、！!？?はがをも\\s]{0,10}(?:倒れて|転倒して|落ちて|滑って|つまずいて)|(?:(?:転んで|倒れて|転倒して)、?)?頭を(?:強く)?(?:打って|ぶつけて))、?)";
+    /** 部屋に行ったら, 見に行ったところ: who found it is the staff */
+    private static final String FOUND = "((?!自分|私|わたし)[^。、！!？?はがを\\s]{1,14}(?:たら|だら|たところ)、?)";
+    private static final String CALLING = "(?:(?:何度も?|いくら)?(?:名前を)?(?:呼んでも|呼びかけても|声をかけても))、?";
+    private static final String NOT_AWAKE = "意識[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))", WAS_NOT_AWAKE = "意識[がは]?(?:ありませんでした(?!か)|なかったです(?!か)|なかった(?=[。！!]|$))";
+    private static final String NOT_BREATHING = "(?:(?:息|呼吸)[をはが]?してい?(?:ません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))|(?:息|呼吸)[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$)))";
+    /** what one is told or how one is treated, nothing eaten, drunk or taken in between */
+    private static final String UNPLEASANT = "(?<=(?:言い方|言われ方|態度|話を聞|メール|視線|目つき|考え方))([^。！!？?食飲吐胃薬酔揺熱痛]{0,14}?)気持ちが?悪い";
+    private static final String DOSE = "(?:[0-9０-９.．]{1,5}|[一二三四五六七八九十半]{1,3})(?:錠|粒|包|カプセル|滴|単位|ミリグラム|ミリリットル|ミリ|mg|ml|mL|㎎|㎖|cc|シーシー)";
     private static final Object[][] JA = {
             // 夕食後は禁食にしてください: "do not eat", said to the one who hears it; 禁食にして、水だけ飲ませて came out as "let them eat" in Vietnamese
             // (device and public model, 2026-12-28)
             {Patterns.of("(?<=禁食|絶食)でお願い(?:し|いたし|致し)ます"), "にしてください"},
-            {Patterns.of("(?<=^|[、。！？!?\\s])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8}|\\p{IsHiragana}{2,6})(?:さん|さま|様|くん|君|ちゃん))は([^。！？!?]{0,16}?)" + FAST), "$2$1に何も食べさせないで"},
-            {Patterns.of("(さん|さま|様|くん|君|ちゃん)は([^。！？!?]{0,16}?)" + FAST), "$1には$2何も食べさせないで"},
-            {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をも](?:今日|明日|明日の朝|朝|夜)?(?:から|まで)?" + FAST), "$1に何も食べさせないで"},
+            {Patterns.of("(?<=^|[、。！？!?\\s])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8}|\\p{IsHiragana}{2,6})(?:さん|さま|様|くん|君|ちゃん))は(" + NO_OTHER + "{0,16}?)" + FAST), "$2$1に何も食べさせないで"},
+            {Patterns.of("(さん|さま|様|くん|君|ちゃん)は(" + NO_OTHER + "{0,16}?)" + FAST), "$1には$2何も食べさせないで"},
+            {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をも]、?((?!、)" + NO_OTHER + "{0,12}?)" + FAST), "$1に$2何も食べさせないで"},
             {Patterns.of("(?<!自分[はもで]?|私[はもをで]?|僕[はもを]?)" + FAST), "利用者さんに何も食べさせないで"},
+            // What only another can see, with nobody named: "I do not open my eyes", "blood from my head", "I am breathing" (public model, 2026-12-29)
+            {Patterns.of(NOBODY_YET + "(?:まだ)?(?:息|呼吸)はして(?:い)?(?=ます|る)" + TOLD_ME), "利用者さんは息をしてい"},
+            {Patterns.of(NOBODY_YET + "(?:目|眼)を(?:開け|あけ)ません" + TOLD_ME), "利用者さんが目を開けていません"},   // "does not see eyes" (Vietnamese)
+            {Patterns.of(NOBODY_YET + "(?:とても|すごく)?苦しそうです" + TOLD_ME), "利用者さんは苦しんでいるようです"},   // "seems drowsy" (Nepali)
+            {Patterns.of(NOBODY_YET + "脈があるか(?=(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんの脈拍があるか"},
+            {Patterns.of(NOBODY_YET + "(?=(?:急に|突然|いきなり)、?倒れ(?:ました|た[。！!]|ています|てい?る)|(?:全然|まったく)?(?:目|眼)を(?:開け|覚まし|さまし|あけ)(?:ません|ない[。！!])|口から(?:泡|あわ)を(?:吹|ふ)い|ぐったりし(?:てい?(?:ます|る)|ました)|(?:胸|おなか|お腹|頭)を押さえてい?(?:ます|る)|(?:とても|すごく)?(?:苦し|つら|痛)そうです|(?:何度も|また|急に)?吐い(?:てい?(?:ます|る)))" + TOLD_ME), "利用者さんが"},
+            {Patterns.of(NOBODY_YET + "(?=(?:頭|口|耳|目)から(?:血|出血)|(?:唇|くちびる|顔色|顔)が(?:紫|真っ青|真っ白|青|白|悪)|様子が(?:おかしい|変))" + TOLD_ME), "利用者さんの"},
+            {Patterns.of(NOBODY_YET + "(?:のど|喉)に、?(?=(?:詰まって|つまって)い(?:ます|る)|(?:詰まり|つまり)ました)" + TOLD_ME), "利用者さんののどに何かが"},
+            {Patterns.of(NOBODY_YET + "(?=(?:のど|喉)に、?[^。、！!？?]{1,8}が(?:(?:詰まって|つまって)い(?:ます|る)|(?:詰まり|つまり)ました))" + TOLD_ME), "利用者さんの"},
+            {Patterns.of(NOBODY_YET + "(?=(?:意識|反応)があるか(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんに"},
+            {Patterns.of(NOBODY_YET + "(?=(?:息|呼吸)を?してい?るか(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんが"},
+            // The words of care records (public model, 2026-12-29). 開口が見られなくなり: "breathed no more" (Vietnamese), "no chance of opening" (Nepali)
+            {Patterns.of(NOBODY_YET + "(途中から|途中で)?、?(?:開口|口の開き)が(?:見|み)られなく(?=な(?:り|っ))"), "利用者さんが$1口を開けてくれなく"},
+            {Patterns.of(NOBODY_YET + "(?:開口が(?:見|み)られ|口を開け)(?=ません|な(?:い|かった)(?:です)?(?=[。！!]|$))"), "利用者さんは口を開け"},
+            {Patterns.of(NOBODY_YET + "左記の量を、?飲まれ(?:ました|た)"), "利用者さんは、左に書いた量を飲みました"},
+            {Patterns.of(NOBODY_YET + "左記の量を、?(?:食べられ|召し上がられ?|召し上がり)(?:ました|た)"), "利用者さんは、左に書いた量を食べました"},
+            {Patterns.of("左記の(?=量|とおり|通り|時間|内容)"), "左に書いた"},
+            {Patterns.of(NOBODY_YET + "(食べた物|食べたもの|食べ物|お茶|水|ご飯|おかず|薬)を、?口から(?:出され|吐き出され|出してしまわれ|出し)(?:ました|た(?=[。！!]|$))"), "利用者さんが、$1を口から吐き出しました"},
+            {Patterns.of(NOBODY_YET + "(食べた物|食べたもの|食べ物|お茶|水|ご飯|おかず|薬)を、?口から出してしま(?=った|い|う)"), "利用者さんが、$1を口から吐き出してしま"},
+            {Patterns.of(NOBODY_YET + "(?:口に入れた)?(副菜|主菜|おかず|ご飯|食べ物)を、?手で(?:出され|取り出され)(?:ました|た(?=[。！!]|$))"), "利用者さんは、口に入れた$1を手で口から出しました"},
+            {Patterns.of(NOBODY_YET + "(?:口に入れた)?(副菜|主菜|おかず|ご飯|食べ物)を、?手で出してしま(?=った|い|う)"), "利用者さんは、口に入れた$1を手で口から出してしま"},
+            // 入眠中です: "I am sleeping" (Vietnamese)
+            {Patterns.of(NOBODY_YET + "(?=(?:[0-9０-９]{1,2}時(?:[0-9０-９]{1,2}分|半)?(?:に|頃に?|ごろに?)、?)?(?:まだ)?入眠(?:中|され|し(?:まし|てい|た)))"), "利用者さんは"},
+            // 先生に確認してから薬を飲ませてください: "let the doctor give it" (Vietnamese)
+            {Patterns.of("(?<=(?:先生|医師|看護師さん|看護師|薬剤師さん|薬剤師)に(?:聞いて|確認して|相談して)から)、?(?=お?薬を(?:飲ませ|あげ))"), "、利用者さんに"},
+            // Slips with the medicine, nobody named: "my child" in Vietnamese; 別の人の薬を飲ませた came out as "let another one take his own" (public model, 2026-12-29)
+            {Patterns.of(NOBODY_YET + "(?:(?:間違えて|まちがえて|誤って|うっかり)、?)?(?:別の|ほかの|他の|違う)人のお?薬を、?(?:(?:間違えて|まちがえて|誤って|うっかり)、?)?飲ませ(?=てしま|ちゃ)"), "利用者さんに、間違えてほかの人の薬を飲ませ"},
+            {Patterns.of(NOBODY_YET + "(?=(?:(?:朝|昼|夕|夕方|夜|寝る前|食前|食後)の)?お?薬を、?(?:(?:間違えて|まちがえて|誤って|うっかり|多く|もう一度|[0-9０-９二三四]{1,2}[回度])、?)?飲ませ(?:てしま|ちゃ|まし|た(?=[。！!]|$)|るの[をが]忘れ|忘れ))"), "利用者さんに"},
+            {Patterns.of(NOBODY_YET + "(?=お?薬を(?:口から)?吐き出し(?:てしま|まし|た(?=[。！!]|$)))"), "利用者さんが"},
+            // 朝なのに起きません, 何度声をかけても起きません: "I do not get up"
+            {Patterns.of(NOBODY_YET + "((?:もう)?(?:朝|昼|お昼)(?:なのに|になっても|になったのに)、?)(?=(?:起きません|起きてきません|起きない(?=[。！!]|$)|目を(?:覚まし|開け)ません)(?!か))"), "$1利用者さんが"},
+            {Patterns.of(NOBODY_YET + "((?:何度|何回|いくら)(?:声を?かけても|呼んでも|起こしても|ゆすっても|揺すっても))、?(?:起きません|起きない(?=[。！!]|$))(?!か)"), "利用者さんは、$1目を覚ましません"},
+            // 先生、すぐ来てください: a teacher (शिक्षक) in Nepali before a second sentence
+            {Patterns.of(NOBODY + "(?:先生|せんせい)、(?=(?:すぐ|至急|早く|急いで|大変|助けて))"), "ドクター、"},
+            // 意識がありません, 呼吸が止まりました, 心臓が止まっています: "I am unconscious", "I stopped breathing", "my heart" (public model, 2026-12-29)
+            // with words in front: 呼んでも意識がありません, 転んで、意識がありません, トイレで意識を失いました: "I" in both (2026-12-29, second round)
+            {Patterns.of(NOBODY_YET + CALLING + NOT_AWAKE + TOLD_ME), "利用者さんは意識を失っていて、名前を呼ばれても反応をしません"},
+            {Patterns.of(NOBODY_YET + CALLING + NOT_BREATHING + TOLD_ME), "利用者さんは息が止まっていて、名前を呼ばれても反応をしません"},
+            {Patterns.of(NOBODY_YET + CALLING + "意識が(?:戻りません|戻らないです|戻らない(?=[。！!]|$))(?!か|でし)" + TOLD_ME), "利用者さんは、まだ意識が戻っていなくて、名前を呼ばれても反応をしません"},
+            {Patterns.of(NOBODY_YET + "(?:まだ)?、?意識が(?:戻りません|戻らないです|戻らない(?=[。！!]|$))(?!か|でし)" + TOLD_ME), "利用者さんは、まだ意識が戻っていません"},
+            {Patterns.of(NOBODY_YET + "(?:体を)?(?:揺すって|ゆすって|揺さぶって)も、?" + NOT_AWAKE + TOLD_ME), "利用者さんは意識を失っていて、体を揺すられても反応をしません"},
+            {Patterns.of(NOBODY_YET + "肩を(?:たたいて|叩いて)も、?" + NOT_AWAKE + TOLD_ME), "利用者さんは意識を失っていて、肩をたたかれても反応をしません"},
+            {Patterns.of(NOBODY_YET + "(?:体を)?(?:揺すって|ゆすって|揺さぶって)も、?反応(?:が(?:ありません|ないです|ない(?=[。！!]|$))|を?(?:しません|しない(?=[。！!]|$)))(?!か|でし)" + TOLD_ME), "利用者さんは、体を揺すられても反応をしません"},
+            {Patterns.of(NOBODY_YET + "肩を(?:たたいて|叩いて)も、?反応(?:が(?:ありません|ないです|ない(?=[。！!]|$))|を?(?:しません|しない(?=[。！!]|$)))(?!か|でし)" + TOLD_ME), "利用者さんは、肩をたたかれても反応をしません"},
+            {Patterns.of(NOBODY_YET + CALLING + "(?:起きません|起きないです|起きない(?=[。！!]|$))(?!か|でし)" + TOLD_ME), "利用者さんは、名前を呼ばれても目を覚ましません"},   // "does not sleep" (Vietnamese)
+            {Patterns.of(NOBODY_YET + "(?=(?:目|眼)を(?:閉じ|つぶっ|つむっ)たまま、?(?:動き|起き)ません)" + TOLD_ME), "利用者さんは"},
+            {Patterns.of(NOBODY_YET + "(まだ|もう|急に|突然)?、?(?:全然|まったく|全く)?意識[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))" + TOLD_ME), "利用者さんは$1意識を失っています"},
+            {Patterns.of(NOBODY_YET + "(まだ|もう|急に|突然)?、?意識[がは]?(?:ありません|ない)(?=(?:ので|から|よう(?:で|だ)|みたい))"), "利用者さんは$1意識を失っている"},
+            {Patterns.of(NOBODY_YET + "意識(?:も(?:呼吸|息)も(?:ありません|ないです|ない(?=[。！!]|$))|が(?:なく|なくて|ないし)、?(?:呼吸|息)も(?:してい?ません|ありません|していない(?=[。！!]|$)|ない(?=[。！!]|$)))(?!か|でし)" + TOLD_ME), "利用者さんは意識を失っていて、呼吸も止まっています"},
+            {Patterns.of(NOBODY_YET + "(急に|突然)?、?意識(?:がなくなり|を失い)(?=ました)" + TOLD_ME), "利用者さんが$1意識を失い"},
+            {Patterns.of(NOBODY_YET + "意識[がは]?(?:ありませんでした|なかったです|なかった(?=[。！!]|$))" + TOLD_ME), "利用者さんは意識を失っていました"},
+            {Patterns.of(NOBODY_YET + "([^。、！!？?はがをも]{1,10}で)、?倒れて(?:い(?:て|ます)|る)?(?:、|が、|けど、)(?:もう)?意識[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))" + TOLD_ME), "$1利用者さんが倒れていて、意識を失っています"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + NOT_AWAKE + TOLD_ME), "利用者さんは、$1意識を失っています"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + "意識[がは]?(?:ありません|ない)(?=(?:ので|から|よう(?:で|だ)|みたい))"), "利用者さんは、$1意識を失っている"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + "(?:急に|突然)?意識(?:がなくなり|を失い)(?=ました)" + TOLD_ME), "利用者さんが$1意識を失い"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + WAS_NOT_AWAKE + TOLD_ME), "利用者さんは、$1意識を失っていました"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + NOT_BREATHING + TOLD_ME), "$1利用者さんの息が止まっています"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + "(?:急に|突然)?(?:息|呼吸)が止まり(?=ました)" + TOLD_ME), "$1利用者さんの息が止まり"},
+            {Patterns.of(NOBODY_YET + FOUND + "(?:" + WAS_NOT_AWAKE + "|" + NOT_AWAKE + ")" + TOLD_ME), "$1利用者さんは意識を失っていました"},
+            {Patterns.of(NOBODY_YET + FOUND + "(?:(?:息|呼吸)を?してい?(?:ませんでした|なかったです|なかった(?=[。！!]|$))(?!か)|" + NOT_BREATHING + ")" + TOLD_ME), "$1利用者さんは息が止まっていました"},
+            {Patterns.of(NOBODY_YET + "(?=意識(?:が戻り|は(?:あります|はっきりして))(?!か|ますか|いますか|ましたか))" + TOLD_ME), "利用者さんは"},
+            {Patterns.of(NOBODY_YET + "呼吸はあります(?!か)" + TOLD_ME), "利用者さんは息をしています"},
+            {Patterns.of(NOBODY_YET + "(?=(?:すぐに?)?、?心臓マッサージを(?:して|始めて|続けて)(?:ください|下さい))"), "利用者さんに"},   // "press my heart" (Vietnamese)
+            {Patterns.of(NOBODY_YET + "(?=意識が(?:もうろう|朦朧)と)" + TOLD_ME), "利用者さんは"},
+            {Patterns.of(NOBODY_YET + "呼びかけに(?:も)?、?(?:全然|まったく|全く)?反応(?:しません|しない(?=[。！!]|$)|が(?:ありません|ないです|ない(?=[。！!]|$)))(?!か|でし)"), "利用者さんは、名前を呼ばれても反応をしません"},
+            {Patterns.of(NOBODY_YET + "(?:呼吸|息)[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))" + TOLD_ME), "利用者さんは息が止まっています"},
+            {Patterns.of(NOBODY_YET + "(急に|突然)?、?(?:呼吸|息)が止まり(?=ました)" + TOLD_ME), "利用者さんの息が$1止まり"},
+            {Patterns.of(NOBODY_YET + "(?:呼吸|息)が(とても|すごく)?(?=苦しそうです)" + TOLD_ME), "利用者さんは息が$1"},
+            {Patterns.of(NOBODY_YET + "(?=(?:心臓|心拍)が(?:止ま(?:って|り)|動いてい?ま?せん)|体が冷たくなってい?(?:ます|る))" + TOLD_ME), "利用者さんの"},
+            // 禁食にしないでください: "do not fast" in Vietnamese, said to the one who hears it (public model, 2026-12-29)
+            {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をは]、?(?:禁食|絶食)にしないで(?=ください|下さい|ね|[。！!]|$)"), "$1に、いつもどおり食事を出して"},
+            {Patterns.of(NOBODY + "(?:禁食|絶食)にしないで(?=ください|下さい|ね|[。！!]|$)"), "利用者さんに、いつもどおり食事を出して"},
+            // まだ息をしていますか: "are you still breathing"; 意識はありますか: "is he unconscious" in Nepali, the answer turned around
+            {Patterns.of(NOBODY + "(まだ)?、?(?:息|呼吸)を?して(?:い)?(?=ます(?:[かよね。！!？?]|$)|る[？?])(?![^。！!？?]{0,8}と(?:言わ|いわ)れ)"), "利用者さんは$1息をしてい"},
+            {Patterns.of(NOBODY + "(まだ)?、?(?:息|呼吸)は?(?:ありますか|ある(?=[？?]))(?=[。？?]|$)"), "利用者さんは$1息をしていますか"},
+            {Patterns.of(NOBODY + "(まだ|今は)?、?意識[はが]?(?:ありますか|ある(?=[？?]))(?=[。？?]|$)"), "利用者さんは$1意識がありますか"},
+            // 明日は手術なので、田中さんに水を飲ませないで: whose operation it is; read as "I have an operation tomorrow" in Vietnamese (public model, 2026-12-29)
+            {Patterns.of(NOBODY + "((?:今日|明日|明後日|あさって|来週|これから|このあと)は、?)(?=(?:検査|手術|採血|血液検査|胃カメラ|内視鏡|内視鏡検査|大腸検査|健診|健康診断)(?:なので|ですので|だから|ですから|があるので|がありますので|があるから)、?[^。、！!？?]{0,10}?(?<![\\p{IsHan}\\p{IsKatakana}ー])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8})(?:さん|さま|様|くん|君|ちゃん))に[^。！!？?]{0,20}(?:食べさせ|飲ませ)ない)"), "$1$2の"},
+            // 5ミリのところ、10ミリ飲ませてしまいました: the wrong dose was given; read as "drank 10 ml to 5 ml" in Nepali
+            {Patterns.of("(" + DOSE + ")(?:の|だった)ところ(?:を|に)?、?(?=(?:間違えて|まちがえて|誤って|うっかり)?、?" + DOSE + "を?飲ませ(?:てしま|ちゃ|た|まし))"), "$1飲ませるはずでしたが、"},
+            // 10単位のところ、20単位打って: 打つ with no insulin named was read as "play 10 units", "hit 10 points"
+            {Patterns.of("([0-9０-９.．]{1,5}単位)(?:の|だった)ところ(?:を|に)?、?((?:間違えて|まちがえて|誤って|うっかり)?)、?([0-9０-９.．]{1,5}単位)を?(?:打っ|注射し)(?=て|た|ちゃ)"), "$1注射するはずでしたが、$2$3注射し"},
             // Emergencies with nobody named (public model, 2026-12-28). 窒息しています came out as "is breathing" / "must be" in Nepali and "I am choking" in Vietnamese
             {Patterns.of(NOBODY + "(?=窒息し(?:て(?:い(?:ます|ました|る|た)|しま)|ました|た|そう))"), "利用者さんが"},
             // けいれんしているので、口に物を入れないで / やけどをしたので、冷やして: "you", "I" in Vietnamese
@@ -128,6 +227,9 @@ final class SourceWords {
             {Patterns.of("(?<=もうすぐ|そろそろ|もう少しで)((?:朝|昼|お昼|夕|晩)?ご飯|お食事|食事)です"), "$1の時間です"},
             {Patterns.of("一緒について(?:い|行)って(?:あげて)?(?=ください|下さい|もら|ね)"), "一緒に行ってあげて"},
             // 薬を間違えて渡しました: the wrong medicine
+            // 朝の薬と夜の薬を間違えて: one for the other, both of them (magi.597); before, "the morning medicine and the wrong night medicine"
+            {Patterns.of("(と[^。、！!？?と]{1,12}の(?:お)?薬)を(?:間違えて|まちがえて)(?=飲)"), "$1を逆に"},
+            {Patterns.of("(と[^。、！!？?と]{1,12}の(?:お)?薬)を(?=(?:間違えて|まちがえて)(?:渡|出し|配|塗))"), "$1を、"},
             {Patterns.of("薬を間違えて(?=渡|飲|出し|配|塗)"), "間違った薬を"},
             // 私に捕まってください: hold on to me (not arrested)
             {Patterns.of("(?<!警察|警官|お巡りさん|おまわりさん|刑事|犯人|泥棒|敵|鬼)に捕まって(?=ください|下さい|いて(?:ください|下さい|ね|もら)|もら[えっい]|ね|よ)"
@@ -189,10 +291,42 @@ final class SourceWords {
             {Patterns.of("(?<=(?:食べ|飲ま|寝|休ま|取ら|とら)ない(?:と|では|まま(?:では)?|で)、?[^。、がは]{0,8}まで)(?:持ち|もち|保ち)ません"), "耐えられません"},
             {Patterns.of("(?<=(?:食べ|飲ま|寝|休ま|取ら|とら)ない(?:と|では|まま(?:では)?|で)、?[^。、がは]{0,8}まで)(?:持た|もた|保た)ない(?=です|ん(?:です|だ)|から|ので|し|よ|[。！!]|$)"), "耐えられない"},
             // calls for help (2026-12-24, 12 forms each). 息をしていません: "you do not breathe" (Vietnamese), "has not swallowed a breath" (Nepali)
-            {Patterns.of("(?<=[^。、！？!?…\\s])が(?=息をして(?:い)?(?:な[いかけくさ]|ません))"), "の"},
+            {Patterns.of("(?<=[^。、！？!?…\\s])が(?=(?:息をして|呼吸を?して)(?:い)?(?:な[いかけくさ]|ません))"), "の"},
             {Patterns.of(NO_BREATH + "(?:ませんでした|なかったです)"), "息が止まっていました"}, {Patterns.of(NO_BREATH + "(?:ません|ないです)"), "息が止まっています"},
             {Patterns.of(NO_BREATH + "なかった"), "息が止まっていた"}, {Patterns.of(NO_BREATH + "なければ"), "息が止まっていれば"}, {Patterns.of(NO_BREATH + "なくて"), "息が止まっていて"},
             {Patterns.of(NO_BREATH + "ない(?=よう|みたい|ん(?:です|だ|じゃ)|ので|から|とき|時|場合|[。！!？?…]|$)"), "息が止まっている"},
+            // 息が止まっています。救急車を呼んで, もう息が…: said of nobody, "I cannot breathe" (Vietnamese), "steel has stopped" (Nepali; public model, 2026-12-29)
+            {Patterns.of(NOBODY + "(もう)?(?=息が止まってい(?:ます|まし|る|た|て|れば)(?![^。！!？?]{0,8}と(?:言わ|いわ)れ))"), "$1利用者さんの"},
+            {Patterns.of("(?<=息が止まってい(?:たら|れば)、?(?:すぐに?)?)(?=呼んで(?:くだ|下さ|ね|[。！!]|$))"), "私を"},
+            // また転ぶかもしれません: "I may fall again" (Vietnamese). Not また転ぶかもしれなくて怖い, said of oneself
+            {Patterns.of(NOBODY + "(?=(?:[一1１]人|ひとり)で(?:歩く|立つ|動く)と、?" + AGAIN + ")"), "利用者さんは"}, {Patterns.of(NOBODY + "(?=" + AGAIN + ")"), "利用者さんが"},
+            // What staff tell of the one in care, nobody being named: "my face", "I cannot speak", "I choked" (Vietnamese; the phone's care sentences, public model, 2026-12-29)
+            {Patterns.of(NOBODY + "(急に|突然)?、?顔の(片側|半分|右側|左側|右半分|左半分|片方)が(?=下が|垂れ|歪|ゆが)"), "利用者さんの顔の$2が$1"},
+            {Patterns.of(NOBODY + "(?=(?:急に|突然)?、?(?:言葉|ことば)が(?:出にく|出なく|出づら)く?なっ(?:てい|た|てき))"), "利用者さんは"},
+            {Patterns.of(NOBODY + "(?=食事中に、?むせ(?:て|ま|た))"), "利用者さんが"},
+            {Patterns.of(NOBODY + "(?=(?:今日は|今朝は)?、?まだ、?お?薬を飲んで(?:い)?ない(?:ので|から)[^。！!？?]{0,20}(?:渡|飲ませ|あげ|出)(?:し)?て(?:くだ|下))"), "利用者さんは"},
+            {Patterns.of(NOBODY + "お?薬[をが]飲み込め(?=ない(?:とき|時|場合)[^。！!？?]{0,20}飲ませないで)"), "利用者さんが薬を飲み込め"},
+            {Patterns.of("(?<=口の中に[^。！!？?]{1,24}から)(、?)(?=寝かせ(?:て|る))"), "$1利用者さんを"},
+            // お風呂は熱があるので、今日は入らないで: "the bath is hot" (Vietnamese), "the bath has a fever" (Nepali)
+            {Patterns.of(NOBODY + "お?風呂は、?((?:[^。、！!？?]{0,6}熱|熱)が(?:ある|あります|出ている|高い)(?:ので|から))、?(今日は|今夜は|今晩は)?、?(?=入ら(?:ないで|せないで|ない(?:ほう|方)が|ず))"), "利用者さんは$1、$2お風呂に"},
+            // 呼んでも目を開けない: "called by telephone" (Vietnamese)
+            {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?=目を(?:開け|あけ|覚まさ)|起き)"), "利用者さんに声をかけても"},
+            // 呼んでも反応がありません: the one in care was the one who called (Nepali; public model, 2026-12-29)
+            {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?:全然|まったく|全く)?(返事|反応)(?:が(?:ありません|ないです|ない(?=[。！!]|$))|を?(?:しません|しない(?=[。！!]|$)))(?!か|でし)"), "利用者さんは、名前を呼ばれても$1をしません"},
+            {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?=返事|反応)"), "利用者さんは、声をかけても"},
+            // おじいさんがいなくなりました: "has died" (Vietnamese), "went" (Nepali): missing (public model, 2026-12-29). Not of one who left the work or is mourned
+            {Patterns.of("(?<=(?:(?<!お母|お父|母|父|奥|旦那|嫁|婿)さん|さま|様|くん|君|ちゃん|子ども|子供|こども|入居者|利用者|患者)[がも])([^。、！!？?はがを]{0,10})いなくな(?=り(?:ました|、)|って(?:しまい|しまった|い(?:ます|ました|る|た)|、)|った(?!ら))"
+                    + "(?![^。！!？?]{0,24}(?:寂し|さびし|さみし|悲し|年|辞め|退職|人手|忙し|困|仕事|助か))"), "$1行方不明にな"},
+            {Patterns.of("(?<=[がも])([^。、！!？?はがを]{0,10})いなくな(?=(?:り|って|った(?!ら))[^。！!？?]{0,20}(?:探|捜|さが)[しすせ])"), "$1行方不明にな"},
+            // 申し訳ないなと思いました: "I felt sad", "I felt love" (Nepali)
+            {Patterns.of("申し訳(?:が)?(?:ない(?:な[ぁあー]*)?と|なく)(?=(?:思|おも)(?:っ|い|う))"), "謝りたいと"},
+            {Patterns.of("申し訳(?:の)?ないことをし(?=ました|た|て)"), "迷惑をかけることをし"},
+            // お気持ちが悪いですか: "do I find you unpleasant" (Vietnamese); 気持ち悪そう: "looks disgusting" (Nepali)
+            {Patterns.of(NOBODY + "お?気持ち(?:が|は)?悪い(?:です|んです)か"), "吐き気がありますか"},
+            {Patterns.of(NOBODY + "お?気持ちが?悪そう(?:にし(?:て|てい)ます|です)(?!か)"), "利用者さんは吐き気がありそうです"},
+            {Patterns.of("お?気持ちが?悪そう(?:にし(?:て|てい)ます|です)(?!か)"), "吐き気がありそうです"},
+            // あの人の態度は気持ちが悪いです: unpleasant, not to be sick (Nepali)
+            {Patterns.of(UNPLEASANT + "(?=です)"), "$1不快"}, {Patterns.of(UNPLEASANT + "(?=と|[。！!]|$)"), "$1不快だ"}, {Patterns.of(UNPLEASANT + "(?=ので|のに)"), "$1不快な"},
             // けいれんしました: "I" (Vietnamese), "mental weakness" (Nepali)
             {Patterns.of("(?<=けいれん|痙攣)(?:を)?し(?=[たてま]|そう|な[いか]|やす)"), "を起こし"}, {Patterns.of("(?<=けいれん|痙攣)(?:を)?する"), "を起こす"},
             {Patterns.of("あお(?:む|向)け(?=[のにでだはが、。！？!?]|$)"), "仰向け"},   // "on his back, pulled over him" (Nepali)
@@ -228,12 +362,64 @@ final class SourceWords {
     private static final String ASKED = END + "(?!\\s*(?:कि|\\?))";
     /** not said of oneself, of a doctor or of the pharmacy */
     private static final String THEIR_DOSE = "(?<=^|[।.!?,]\\s?)((?:(?!" + START + "(?:म|मैले|मेरो|मलाई|हामी|हामीले|हाम्रो|डाक्टर|फार्मेसी|अस्पताल))[^।.!?,]){0,40}?" + START + "औषधि\\s+)";
+    private static final String PIECES = "((?:एउटा|एकवटा|एक\\s?चक्की|दुईवटा|दुइवटा|दुईटा|दुइटा|दुई\\s?चक्की|तीनवटा|तीनटा|तीन\\s?चक्की|चारवटा|आधा|[0-9०-९]{1,2}\\s?(?:वटा|चक्की))(?:\\s+मात्र|\\s+मात्रै)?)";
+    private static final String GIVEN = "(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको|खुवाएँ|खुवाएछु|खानुभयो|खानुभएछ|खाएछ|खायो)";
+    private static final String DUE = "(?:दिनु|खुवाउनु|खानु)पर्ने थियो, तर";
+    /** a number said alone, not the end of a longer one (दुई सय पचास, साढे सात), before the unit of a dose */
+    private static final String LONE = "(?<!(?:सय|हजार|दशमलव|पोइन्ट|साढे|साँढे|सवा|पौने|शून्य|एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दश|दस|बीस)\\s)",
+            IN_DOSE = "(?=\\s(?:एम\\.?\\s?जी|मिलिग्राम|एम\\.?\\s?एल|मिलिलिटर)" + END + ")";
     private static final Object[][] NE = {
+            // पाँच मिलिग्राम औषधि दिनुहोस्: said to the staff; with the number in letters it was read as "give me" (public model, 2026-12-29)
+            {Patterns.of(START + LONE + "(?:एक)" + IN_DOSE), "1"},
+            {Patterns.of(START + LONE + "(?:दुई|दुइ)" + IN_DOSE), "2"},
+            {Patterns.of(START + LONE + "(?:तीन|तिन)" + IN_DOSE), "3"},
+            {Patterns.of(START + LONE + "(?:चार)" + IN_DOSE), "4"},
+            {Patterns.of(START + LONE + "(?:पाँच|पांच)" + IN_DOSE), "5"},
+            {Patterns.of(START + LONE + "(?:सात)" + IN_DOSE), "7"},
+            {Patterns.of(START + LONE + "(?:आठ)" + IN_DOSE), "8"},
+            {Patterns.of(START + LONE + "(?:नौ)" + IN_DOSE), "9"},
+            {Patterns.of(START + LONE + "(?:दश|दस)" + IN_DOSE), "10"},
+            {Patterns.of(START + LONE + "(?:पन्ध्र)" + IN_DOSE), "15"},
+            {Patterns.of(START + LONE + "(?:बीस|बिस)" + IN_DOSE), "20"},
+            {Patterns.of(START + LONE + "(?:पच्चीस|पच्चिस)" + IN_DOSE), "25"},
+            {Patterns.of(START + LONE + "(?:तीस|तिस)" + IN_DOSE), "30"},
+            {Patterns.of(START + LONE + "(?:चालीस|चालिस)" + IN_DOSE), "40"},
+            {Patterns.of(START + LONE + "(?:पचास)" + IN_DOSE), "50"},
+            // बिहान ५ एमजी, दिउँसो ५ एमजी: the dose was read as the time (午前5時5分; public model, 2026-12-29)
+            {Patterns.of("(?<=[0-9०-९])\\s?(?:एम\\.?\\s?जी|मिलिग्राम)" + END), " mg"}, {Patterns.of("(?<=[0-9०-९])\\s?(?:एम\\.?\\s?एल|मिलिलिटर)" + END), " ml"},
+            // बिहान छ बजे: six o'clock; छ is also "is", and the phone's model read 午前0時 (2026-12-28). साढे छ बजे is a number by now
+            {Patterns.of(START + "(?<!(?:साढे|साँढे|सवा|पौने|कति|के)\\s)छ(?=\\s+(?:बजे|घण्टा|घन्टा|चक्की|गोली|ट्याब्लेट|युनिट))"), "6"},
+            // बिहान 1 चक्की औषधि दिनुहोस्: read as "at one in the morning", बेलुका 2 चक्की औषधि as "at two" (public model, 2026-12-29). The medicine goes first
+            {Patterns.of("(?<!(?:[0-9०-९]|एक|दुई|तीन|चार|आधा|टा|चक्की|गोली)\\s?,?\\s?(?:र\\s|अनि\\s)?)" + START + "(बिहान|दिउँसो|दिउसो|साँझ|बेलुका|बेलुकी|राति)\\s+(आधा|[0-9०-९]{1,2}|एक|दुई|दुइ|तीन|तिन|चार)\\s?(?:चक्की|गोली|ट्याब्लेट)\\s+(औषधि|औषधी|दबाई|दवाई)" + END), "$1 $3 $2 चक्की"},
+            // अर्को मान्छेको औषधि खुवाएछु: by mistake (-एछु); read as "gave the medicine to another one"
+            {Patterns.of(START + "(अर्को|अर्कै|अरू|अरु)(\\s(?:मान्छे|मानिस|व्यक्ति|बिरामी|सेवाग्राही)|\\s?कसै)?को\\s+औषधि\\s+(?:खुवाए|दिए)(?=ँ?छु" + END + ")"), "$1$2को औषधि गल्तीले खुवाए"},
+            {Patterns.of("(?<!मलाई\\s)" + START + "औषधि\\s+दिन(?=\\s+बिर्स(?:ेँ|ें|िएँ|ेछु|िएछु|ेको|िएको))"), "औषधि खुवाउन"},   // read as "forgot to take it"
+            // चिनी कम भएको हुन सक्छ, जुस दिनुहोस्: the sugar in the blood; read as "sugar is short, give me juice" (public model, 2026-12-29)
+            {Patterns.of("(?<=^|[।.!?,]\\s?)(?:उहाँको\\s+)?(?:चिनी|सुगर)(?=\\s+(?:धेरै\\s+|निकै\\s+)?(?:कम|घटे|लो)[^।.!?]{0,30}(?:जुस|ग्लुकोज|मिठो|गुलियो)[^।.!?]{0,12}(?:दिनु|खुवाउनु))"), "रगतमा चिनी"},
+            // Bans and conditions of the staff (public model, 2026-12-29). उठाउँदा दुख्यो भने रोक्नुहोस्: stop lifting; read as "stop the pain that lifting gives"
+            {Patterns.of(START + "भने,?\\s+(?=रोक्नु(?:होस्|होला|स्)" + END + ")"), "भने, त्यहीँ "},
+            // नर्सले भन्नुभन्दा अगाडि केही नखुवाउनुहोस्: give nothing before the nurse says so; read as "do not leave out", "do not inject"
+            {Patterns.of("(?<=ले\\s)भन्नु(?:भन्दा\\s+(?:अगाडि|अघि|पहिले)|\\s?(?:अघि|अगाडि))(?=\\s[^।.!?]{0,40}\\sन[^\\s।.!?]{1,14}नु(?:होस्|होला)" + END + ")"), "नभनेसम्म"},
+            {Patterns.of(START + "केही(?:\\s+पनि)?\\s+नखुवाउनु(?=(?:होस्|होला|स्)" + END + ")"), "केही पनि खान नदिनु"},
+            // यो औषधि अहिले दिएर हुन्छ?: may I give it; read as "is it being given", दिन मिल्छ as "can it be used", "may I have it"
+            {Patterns.of("(?<!\\p{L})(?<!(?:मलाई|हामीलाई)\\s)औषधि((?:\\s+(?!(?:मलाई|हामीलाई|के|कति|कहिले|कसरी|कहाँ|कुन|कसलाई|[^\\s।.!?,]+ेर)" + END + ")[^\\s।.!?,]+){0,2}\\s+)(?:दिएर|दिए|दिन)\\s+(?:हुन्छ|मिल्छ)(?:\\s+कि\\s+(?:हुँदैन|मिल्दैन))?(?=\\s*\\?)"), "औषधि$1खुवाउन मिल्छ"},
+            // हिँड्न सक्नुहुन्छ तर एक्लै होइन: not alone; read as "is not alone"
+            {Patterns.of("(?<=न\\sसक्नुहुन्छ),?\\s+तर\\s+एक्लै\\s+(?:होइन|हैन)" + END), ", तर एक्लै सक्नुहुन्न"},
             // Reports of the staff (public model, 2026-12-28). औषधि दिन बाँकी छ: still to be given; read as "the medicine has days left"
             {Patterns.of(THEIR_DOSE + "(?:दिन|खुवाउन)\\s+बाँकी\\s+छ" + END + "(?!\\s*\\?)"), "$1अझै दिएको छैन"},
             {Patterns.of(THEIR_DOSE + "खान\\s+बाँकी\\s+छ" + END + "(?!\\s*\\?)"), "$1अझै खानुभएको छैन"},
+            // एउटा दिनुपर्नेमा दुईवटा औषधि दिएँ: one was due and two were given; read as "a day's worth", "two kinds at one meal". The medicine goes to the head
+            {Patterns.of(START + PIECES + "\\s+(दिनु|खुवाउनु|खानु)\\s?पर्नेमा\\s+" + PIECES + "\\s+औषधि(?=(?:\\s+मात्र)?\\s+" + GIVEN + END + ")"), "औषधि $1 $2पर्ने थियो, तर $3"},
+            {Patterns.of(START + PIECES + "\\s+(दिनु|खुवाउनु|खानु)\\s?पर्ने\\s+औषधि\\s+" + PIECES + "(?=(?:\\s+मात्र)?\\s+" + GIVEN + END + ")"), "औषधि $1 $2पर्ने थियो, तर $3"},
+            {Patterns.of(START + "औषधि\\s+" + PIECES + "\\s+(" + GIVEN + "),?\\s+(?:तर\\s+)?" + PIECES + "\\s+(दिनु|खुवाउनु|खानु)पर्(?:थ्यो|ने\\s+थियो)" + END), "औषधि $3 $4पर्ने थियो, तर $1 $2"},
+            {Patterns.of(START + "खानु\\s?पर्नेमा(?=\\s[^।.!?,]{2,40}\\s(?:खानुभयो|खाएछ|खानुभएछ|खायो|खाएँ)" + END + ")"), "खानुपर्ने थियो, तर"},
             // १० युनिट दिनुपर्नेमा २० युनिट दिएँ: the wrong dose was given; read as "when giving 10, I gave 20"
             {Patterns.of(START + "दिनु\\s?पर्नेमा(?=\\s[^।.!?,]{2,40}\\s(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको)" + END + ")"), "दिनुपर्ने थियो, तर"},
+            // एउटा, दुईवटा of a medicine in it: tablets; read as "one day's worth", "twice"
+            {Patterns.of("(?<=औषधि )(?:एउटा|एकवटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:एउटा|एकवटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "१ चक्की"},
+            {Patterns.of("(?<=औषधि )(?:दुईवटा|दुइवटा|दुईटा|दुइटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:दुईवटा|दुइवटा|दुईटा|दुइटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "२ चक्की"},
+            {Patterns.of("(?<=औषधि )(?:तीनवटा|तीनटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:तीनवटा|तीनटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "३ चक्की"},
+            {Patterns.of("(?<=औषधि )(?:चारवटा|चारटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:चारवटा|चारटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "४ चक्की"},
             // पानी बाक्लो नबनाई दिएँछु: given without the thickener
             {Patterns.of(START + "(पानी|चिया|जुस|दूध|सुप)\\s+बाक्लो\\s+नबनाई(?=\\s+(?:दि|खु))"), "बाक्लो नबनाई $1"},
             // अक्सिजन ८८ मा झर्यो: it fell to 88; read as 沈みました
@@ -358,6 +544,38 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // Cho bà uống thuốc sau khi ăn: what to do; read as "gave her the medicine" (public model, 2026-12-29)
+            {words("(?<=^|[.!?\\n]\\s?)cho ((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) (?:uống|ăn|nằm|ngồi|nghỉ|thở|súc miệng)" + W + ")(?![^.!?\\n]*(?<!\\p{L})(?:đã|rồi|chưa|xong|hết|được|với|mà|thì|nên|là|vừa|mới|(?:sáng|trưa|chiều|tối) nay|hôm qua|hồi|lúc nãy)" + W + ")(?=[^.!?\\n]*(?:[.!\\n]|$))"), "hãy cho $1"},
+            // Cho bà ăn từ từ kẻo sặc: lest she choke; read as "slowly, so that she chokes", Khóa xe lăn lại kẻo trượt as "the wheelchair may slip" (public model, 2026-12-29)
+            {words("(?<!(?:cẩn thận|coi chừng),? )(?<!\\p{L})kẻo (?:lại )?(?:((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) )(?:lại )?)?(?:bị )?(sặc|nghẹn|hóc|trượt)" + CLOSE), "để $1không bị $2"},
+            // Có được cho uống thuốc này không?: may I give it; read as "may I take it"
+            {words(OPEN + "có được cho (?:người bệnh |bệnh nhân )?(uống (?:thuốc|viên)(?: [^.!?\\n]{0,30})?) không(?=(?: ạ)?\\?)"), "cho người bệnh $1 được không"},
+            {words(OPEN + "((?:bây giờ |giờ )?)cho (uống (?:thuốc|viên)(?: [^.!?\\n]{0,30})?) được (?:không|chưa)(?=(?: ạ)?\\?)"), "$1cho người bệnh $2 được không"},
+            // chị đến giúp em với: come and help me; read as 私が助けに行きます (the phone's care sentences, public model, 2026-12-29)
+            {words(OPEN + "(chị|anh|cô|chú|bác|bạn|mọi người) ((?:đến|tới|qua|sang)(?: đây)? (?:giúp|phụ) (?:em|tôi|cháu|con|mình) (?:với|đi|nhé|nha)" + W + ")"), "$1 hãy $2"},
+            // đầu bị chảy máu: bleeds from the head; read as 頭に血が上りました (is angry)
+            {words(OPEN + "đầu (?:bị |đang |đang bị )?chảy máu" + W), "bị thương ở đầu và chảy máu"},
+            {words(OPEN + "đầu (ông|bà|cụ)( ấy)? (?:bị |đang |đang bị )?chảy máu" + W), "$1$2 bị thương ở đầu và chảy máu"},
+            // Nhiệt độ của bà: read as 気温
+            {words(B + "nhiệt độ(?= của (?:ông|bà|cụ|bác|chú|cô|anh|chị|em|cháu|con|bệnh nhân)" + W + ")"), "thân nhiệt"},
+            // không thể đỡ ông một mình, ông nặng quá: told of him; read as あなた
+            {words("(?<=" + B + "(?:tôi|em|cháu|con) không (?:thể )?(?:đỡ|nâng|bế|dìu|nhấc) )(ông|bà|cụ)( (?:nổi |được )?một mình(?: được)?(?:,| vì) )(?:ông|bà|cụ)(?= (?:ấy )?(?:quá )?nặng" + W + ")"), "$1 ấy$2$1 ấy"},
+            // Khóa bánh xe xong mới đỡ bà dậy: lock the wheels first; read as "once they are unlocked", ăn xong mới cho uống thuốc as "before you finish"
+            // (public model, 2026-12-29)
+            {words(OPEN + "((?:ăn|uống|đo|khóa|khoá|gài|cài|rửa|thay|lau|tắm|kiểm tra|hỏi|bật|tắt|hạ|nâng|đeo|mang|đi|tiêm|chích|thử)(?: (?!xong|mới)\\p{L}+){0,5}) xong (?:rồi )?(?:thì )?mới (?:được )?(?=(?:cho|đỡ|đưa|dìu|bế|nâng|đẩy|tiêm|chích|đút|tắm|thay|di chuyển|chuyển)" + W + "(?![^.!?]* rồi\\s*(?:[.!?]|$)))"), "phải $1 xong rồi mới "},
+            // Coi chừng cho uống thuốc hai lần: take care not to; read as "take care when you take it twice"
+            {words("(?<!không )(?<!không được )" + B + "(?:cẩn thận|coi chừng)(?: là| kẻo)? (?=(?:cho (?:ông |bà |cụ )?(?:uống|ăn)|uống|tiêm|chích) [^.!?,]{0,24}(?:hai|2) lần" + W + ")"), "cẩn thận đừng "},
+            {words("(?<=cẩn thận đừng [^.!?,]{4,40}(?:hai|2) lần) (?:đó|đấy)" + W), ""},
+            // Tôi không biết ông đã uống thuốc hay chưa: told of him; read as あなたが
+            {words("(?<=" + B + "(?:tôi|em|cháu|con) không (?:biết|nhớ|rõ|chắc)(?: là)? )(ông|bà|cụ)(?= (?:đã )?[^.!?,]{2,40} (?:hay )?chưa\\s*(?:[.,]|$))"), "$1 ấy"},
+            // Hôm nay bà không tắm được vì đang sốt: cannot, today; read as 入れませんでした
+            {words(B + "không (?:tắm được|được tắm)(?= vì (?:đang|bị|còn) )"), "không thể tắm"},
+            // Ông đi được nhưng không được đi một mình: can walk; read as 行けます
+            {words("(?<=" + B + "(?:ông|bà|cụ)(?: ấy)? )đi được(?=,? nhưng [^.!?,]{0,30}một mình" + W + ")"), "đi lại được"},
+            // Đáng lẽ cho 5 ml mà tôi cho 10 ml: the wrong dose was given; came out the other way round (10mlを入れるべきでした; public model, 2026-12-29)
+            {words(OPEN + "(?:đáng lẽ|lẽ ra|đáng ra)(?: ra)? (?:(?:tôi|em|cháu|con) )?(?:chỉ )?(?:phải )?((?:chỉ )?(?:cho|tiêm|đưa|phát) (?!nhầm)[^.!?,]{1,40}?),? (?:mà|nhưng)(?: (?:tôi|em|cháu|con))?(?: (?:lỡ|đã|lại))* (?=(?:cho|tiêm|đưa|phát) )"), "phải $1 nhưng tôi đã "},
+            // thuốc sáng, thuốc tối: the medicine of the morning, of the evening; read as "bright", "dark". Not thuốc sáng nay
+            {words("(?<=" + B + "thuốc )(?=(?:sáng|trưa|chiều|tối)(?:\\s*(?:[.,!?]|$)| (?:rồi|và|cho|của|chưa|với|mà|nhưng|thay|hay|hoặc)" + W + "))"), "buổi "},
             // Reports of the staff (public model, 2026-12-28). Huyết áp tụt xuống 80/50: came out as 50/80
             {words("(?<=" + B + "huyết áp[^.!?,\\n]{0,30} )(?:tụt|giảm|hạ) xuống(?: còn)?(?= (?:\\d{2,3} ?/|[\\p{L}\\d ]{2,24} trên) ?[\\p{L}\\d])"), "giảm còn"},
             // Đụng vào là bà kêu đau: it hurts when touched; read as "the one who bumped into me was a woman"

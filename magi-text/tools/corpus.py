@@ -86,8 +86,8 @@ def lines(text):
 
 
 # the app's MagiText kinds (Parity.java "app:"): one text, or a text and its translation
-APP_JA = ("idioms", "dialect", "norm", "modern", "person")
-APP_NE = ("hindi", "pieces_in", "deliberative", "not_without")
+APP_JA = ("idioms", "dialect", "norm", "modern", "person", "asks_ja", "fragment")
+APP_NE = ("hindi", "pieces_in", "deliberative", "not_without", "first_past")
 MSG = re.compile(r"<\|plamo:val\|>(ja|ne|vi)<\|plamo:msg\|>([^<]*)<\|plamo:tag\|>output<\|plamo:key\|>lang<\|plamo:val\|>(ja|ne|vi)")
 
 
@@ -130,9 +130,46 @@ def pair_lines(ja, ne):
     yield f"app:finish_ne\t{ne}\t{ja}"
     yield f"app:tone\t{ja}\t{ne}\tne"
     yield f"app:clarify\t{ja}\t{ja}"
+    yield f"app:tense_lost\t{ne}\t{ja}"
+    yield f"app:dropped\t{ja}\t{ne}\tja"
+    yield f"app:dropped\t{ne}\t{ja}\tne"
+    yield f"app:alt_order\t{ne}\t{ne}"
+    yield f"app:over\t{ja}\tja"
+    yield f"app:over\t{ne}\tne"
+    for person in ("ME", "YOU", "NOT_ME"):
+        yield f"app:contradicts\t{person}\t{ne}"
+        yield f"app:with_subject\t{person}\t{ja}"
+
+
+def turn_lines(before, now):
+    """Rules that read an earlier turn, or more than one text of this one."""
+    (pja, pne), (ja, ne) = before, now
+    if len(ne) >= 8 and len(pne) >= 8:
+        yield f"app:copied\t{ja}\t{ne}\t{pja}\t{pne}"
+        yield f"app:copied\t{ja}\t{pne}\t\t\t{pja}\t{pne}"
+    yield f"app:copied_short\t{ja}\t{ne}\t{pja}\t{pne}"
+    yield f"app:copied_short\t{ja}\t{pne}\t{pja}\t{pne}"
+    yield f"app:chrf\t{ne}\t{pne}"
+    yield f"app:chrf\t{ja}\t{ja}"
+    yield f"app:score\t{ja}\t{ne}\t{ja}"
+    yield f"app:score\t{ja}\t{ne}\t{pja}\t{ne.split()[0]}\t{pne.split()[0]}"
+    yield f"app:alt_numbers\t{ja}\t{ne}\tja\tne"
+    yield f"app:alt_numbers\t{ne}\t{ja}\tne\tja"
+    yield f"app:alt_numbers\t{ja}\t{pne}\tja\tvi"
+    yield f"app:alt_i\t{ne}\t{pne}\t{ja}"
+    yield f"app:alt_agrees\t{ja}\t{pja}\t{ja}"
+    yield f"app:alt_agrees\t{ja}\t{pja}"
+    yield f"app:alt_word\t{ja}\tne\t{ja[:2]}\t{ne.split()[0]}"
+    yield f"app:alt_word\t{ja}\tne\t{ja[:2]}\t{ja[:2]}"
+    yield f"app:alt_word\t{ja}\tne\t{pja[:2]}\t{ne.split()[0]}"
+    for kind in ("DECLINE", "CONSENT"):
+        yield f"app:flipped\t{kind}\t{ne}\tne"
+        yield f"app:flipped\t{kind}\t{ne}\tvi"
 
 
 with open(sys.argv[1], "w", encoding="utf-8") as out:
     out.writelines(line + "\n" for text in texts() for line in lines(text))
     out.writelines(line + "\n" for text in texts() for line in app_lines(text))
     out.writelines(line + "\n" for ja, ne in pairs() for line in pair_lines(ja, ne))
+    both = [p for p in pairs() if p[0].strip() and p[1].strip()]
+    out.writelines(line + "\n" for before, now in zip(both, both[1:]) for line in turn_lines(before, now))

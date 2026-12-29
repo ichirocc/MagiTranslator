@@ -84,6 +84,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/CareRegisterTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaToneTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/TermStemTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/MagiTextTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NegRequestTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/CountingNumbersTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NeDigitsTest.java \
@@ -118,6 +119,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaNeLibraryTest
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CareRegisterTest   # care-register NG -> OK (owner's table)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaToneTest   # the tone and the closing words of ne / vi in the Japanese
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.MagiTextTest   # the Rust trials: which result is used, what the log says
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.TermStemTest   # a verb term counts conjugated (magi.236)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NegRequestTest   # a request not to (from MPtranslation)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CountingNumbersTest   # counting aloud without PLaMo (magi.399)
@@ -288,6 +290,9 @@ jobs:
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
           javac -encoding UTF-8 -d /tmp/jtsp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerParts.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerPartsTest.java
           java -cp /tmp/jtsp nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerPartsTest   # a recording cut where another person speaks
+          javac -encoding UTF-8 -d /tmp/jtvp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicePeople.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicePeopleTest.java app/src/main/java/nie/translator/rtranslator/tools/gui/PeopleColors.java app/src/test/java/nie/translator/rtranslator/tools/gui/PeopleColorsTest.java
+          java -cp /tmp/jtvp nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicePeopleTest   # who spoke, in one conversation (speakerColors)
+          java -cp /tmp/jtvp nie.translator.rtranslator.tools.gui.PeopleColorsTest   # the third and fourth person's colours
           # magi.414: the listening row's state, the per-utterance log line, which translation drafts are shown
           javac -encoding UTF-8 -d /tmp/jtir app/src/main/java/nie/translator/rtranslator/tools/InstantRow.java app/src/main/java/nie/translator/rtranslator/tools/UtteranceTimeline.java app/src/main/java/nie/translator/rtranslator/tools/FlowShadow.java app/src/main/java/nie/translator/rtranslator/tools/DraftThrottle.java \
             app/src/test/java/nie/translator/rtranslator/tools/InstantRowTest.java app/src/test/java/nie/translator/rtranslator/tools/UtteranceTimelineTest.java app/src/test/java/nie/translator/rtranslator/tools/DraftThrottleTest.java
@@ -374,6 +379,8 @@ jobs:
           javac -encoding UTF-8 -d /tmp/jtbc app/src/main/java/nie/translator/rtranslator/tools/BusyClock.java app/src/test/java/nie/translator/rtranslator/tools/BusyClockTest.java
           javac -encoding UTF-8 -d /tmp/jtsq app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java app/src/test/java/nie/translator/rtranslator/tools/StaleQueueDropTest.java
           java -cp /tmp/jtsq nie.translator.rtranslator.tools.StaleQueueDropTest   # magi.422: a stale voice sentence dropped (voiceQueueDropStale)
+          javac -encoding UTF-8 -d /tmp/jthb app/src/main/java/nie/translator/rtranslator/tools/HearBrake.java app/src/test/java/nie/translator/rtranslator/tools/HearBrakeTest.java
+          java -cp /tmp/jthb nie.translator.rtranslator.tools.HearBrakeTest   # nothing heard ahead while behind or in a long talk
           javac -encoding UTF-8 -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/HeardPart.java app/src/main/java/nie/translator/rtranslator/tools/WaitingParts.java app/src/main/java/nie/translator/rtranslator/tools/ScreenOffStore.java app/src/test/java/nie/translator/rtranslator/tools/ScreenOffStoreTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.ScreenOffStoreTest   # speech and text kept while the screen is off
           mkdir -p /tmp/jtap && javac -encoding UTF-8 -d /tmp/jtap app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java

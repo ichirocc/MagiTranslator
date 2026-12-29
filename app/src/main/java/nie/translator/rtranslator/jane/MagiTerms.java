@@ -26,13 +26,12 @@ final class MagiTerms {
         String r = MagiText.rust(kind, a.toArray(new String[0]));
         if (m == MagiText.ON && r != null) return read(r);
         List<Glossary.Term> j = jv.run();
-        if (m == MagiText.COMPARE) {
+        if (m != MagiText.ON) {
             StringBuilder b = new StringBuilder();
             if (j != null) for (Glossary.Term t : j) b.append(t.source).append('\t').append(t.target).append('\t').append(t.required ? "1" : "").append('\n');
-            java.util.function.BiConsumer<String, String> d = MagiText.onDiff;
-            if (!b.toString().equals(r) && d != null) d.accept(kind, fields[fields.length - 1]);
+            MagiText.compared(kind, b.toString(), r, fields[fields.length - 1]);
         }
-        return j;
+        return MagiText.usesRust(m, r) ? read(r) : j;
     }
 
     private static final java.util.concurrent.atomic.AtomicLong STAMPS = new java.util.concurrent.atomic.AtomicLong();

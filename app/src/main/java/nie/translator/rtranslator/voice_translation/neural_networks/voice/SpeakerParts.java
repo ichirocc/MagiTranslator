@@ -24,6 +24,18 @@ final class SpeakerParts {
         return out;
     }
 
+    /** the frames in which somebody speaks, one after the other, at most {@code most} samples of them */
+    static float[] spoken(float[] pcm, boolean[] speech, int most) {
+        float[] out = new float[Math.min(most / FRAME, speech.length) * FRAME];
+        int n = 0;
+        for (int f = 0; f < speech.length && n + FRAME <= out.length && (f + 1) * FRAME <= pcm.length; f++) {
+            if (!speech[f]) continue;
+            System.arraycopy(pcm, f * FRAME, out, n, FRAME);
+            n += FRAME;
+        }
+        return Arrays.copyOf(out, n);
+    }
+
     /** the sound cut at these samples, nothing lost or said twice; the sound itself (the same array) without a usable cut */
     static float[][] split(float[] pcm, int[] cuts) {
         if (cuts == null || cuts.length == 0) return new float[][]{pcm};

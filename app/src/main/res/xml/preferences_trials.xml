@@ -122,10 +122,40 @@
             android:summary="@string/preference_description_cap_part_join"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="capWholeNow"
+            android:defaultValue="false"
+            android:title="@string/preference_title_cap_whole_now"
+            android:summary="@string/preference_description_cap_whole_now"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="speakerSplit"
             android:defaultValue="false"
             android:title="@string/preference_title_speaker_split"
             android:summary="@string/preference_description_speaker_split"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="speakerColors"
+            android:defaultValue="false"
+            android:title="@string/preference_title_speaker_colors"
+            android:summary="@string/preference_description_speaker_colors"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.ListPreference
+            android:key="speakerColor3"
+            android:defaultValue="auto"
+            android:dependency="speakerColors"
+            android:title="@string/preference_title_speaker_color_3"
+            android:entries="@array/speaker_color_entries"
+            android:entryValues="@array/speaker_color_values"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.ListPreference
+            android:key="speakerColor4"
+            android:defaultValue="auto"
+            android:dependency="speakerColors"
+            android:title="@string/preference_title_speaker_color_4"
+            android:entries="@array/speaker_color_entries"
+            android:entryValues="@array/speaker_color_values"
+            app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="speculateAsr"
@@ -213,6 +243,18 @@
             android:summary="@string/preference_description_plamo_read_ahead"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="plamoColdNoHistory"
+            android:defaultValue="false"
+            android:title="@string/preference_title_plamo_cold_no_history"
+            android:summary="@string/preference_description_plamo_cold_no_history"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="plamoLongHistory"
+            android:defaultValue="false"
+            android:title="@string/preference_title_plamo_long_history"
+            android:summary="@string/preference_description_plamo_long_history"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="plamoTightJaCap"
             android:defaultValue="false"
             android:title="@string/preference_title_plamo_tight_ja_cap"
@@ -248,6 +290,11 @@
             android:key="tpuSmallBench"
             android:title="@string/preference_title_tpu_small_bench"
             android:summary="@string/preference_description_tpu_small_bench"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="tpuEncoderBench"
+            android:title="@string/preference_title_tpu_encoder_bench"
+            android:summary="@string/preference_description_tpu_encoder_bench"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="cpuThreadBudget"

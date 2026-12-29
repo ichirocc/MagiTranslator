@@ -405,6 +405,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (tpuPlamo != null) tpuPlamo.setOnPreferenceClickListener(preference -> { TpuPlamoBench.show(this); return true; });
         Preference tpuSmall = findPreference("tpuSmallBench");   //12-28: speaker, picture and speech encoder models on the TPU against the CPU
         if (tpuSmall != null) tpuSmall.setOnPreferenceClickListener(preference -> { TpuSmallBench.show(this); return true; });
+        Preference tpuEncoder = findPreference("tpuEncoderBench");   //12-29: the speech encoder's shape (random weights, 10 s) on the TPU
+        if (tpuEncoder != null) tpuEncoder.setOnPreferenceClickListener(preference -> { TpuSmallBench.showEncoder(this); return true; });
         Preference openLicenses = findPreference("openLicenses");
         if (openLicenses != null) openLicenses.setSummary(getString(R.string.settings_licenses_summary, nie.translator.rtranslator.BuildConfig.VERSION_NAME));   //magi.502
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });
@@ -654,7 +656,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //call the base onViewCreated, the only place androidx binds the screen), so the greying is applied by hand.
     //{dependent, parent, another parent}, parents first; all rows of a line are in the same file
     //12-25: the parents of the other lines (parakeetFirstDual, parakeetSoundTerms, parakeetNe, vietAsr) are always on now
-    static final String[][] DEPENDENCIES = {{"instantRowText", "instantRow"}, {"endAtSentence", "speculateAsr"}, {"myWordsSound", "userGlossary"}};
+    static final String[][] DEPENDENCIES = {{"instantRowText", "instantRow"}, {"endAtSentence", "speculateAsr"}, {"myWordsSound", "userGlossary"},
+            {"speakerColor3", "speakerColors"}, {"speakerColor4", "speakerColors"}};
 
     /** a dependent row is usable only while its parent switches are on and usable (as androidx's dependency does for one) */
     private void applyDependencies() {

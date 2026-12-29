@@ -220,6 +220,10 @@ public class PhraseSplitTest {
             yes(!PhraseSplit.askNepaliWhenShort(11, -0.12), "a longer part: as before");
             yes(!PhraseSplit.askNepaliWhenShort(4, -0.03), "clear Japanese is taken at once");
             yes(!PhraseSplit.askNepaliWhenShort(-1, -0.12), "unknown reads: as before");
+            yes(PhraseSplit.askNepaliAtStart(true, 18_516, 110), "18.5 s with Japanese all through: the Nepali model hears the start first");
+            yes(!PhraseSplit.askNepaliAtStart(true, 18_516, 9), "a short Japanese answer and a long rest: all of it is heard");
+            yes(!PhraseSplit.askNepaliAtStart(false, 29_000, 0), "nothing sure in Japanese: all of it is heard");
+            yes(!PhraseSplit.askNepaliAtStart(true, 7_764, 60), "a short part: all of it is heard");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, 3), "magi.398: はい with more speech reads still given to Whisper");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, -1), "magi.398: speech reads unknown: as before");
             yes(!PhraseSplit.skipWhisperAfterEmpty(5, 0.50), "magi.271: 5 voiced reads given to Whisper");
@@ -273,13 +277,19 @@ public class PhraseSplitTest {
         yes(PhraseSplit.joinHeld("それはいいです", "よね。", said).equals("それはいいですよね。") && PhraseSplit.joinHeld("それはいいです", "、私も。", said).equals("それはいいです、私も。"),
                 "held: よね or a comma goes on with it");
         yes(PhraseSplit.joinHeld("午後から散歩に", "行きます。", said).equals("午後から散歩に行きます。"), "held: a sentence cut in the middle is joined as it is");
-        // conversation mode: the part so far is heard ahead once per voice time, and cut when it is a whole sentence
-        yes(!PhraseSplit.hearAhead(10_200, 10_000, 5_000, 0) && PhraseSplit.hearAhead(10_300, 10_000, 5_000, 0), "ahead: after 300 ms of quiet");
-        yes(!PhraseSplit.hearAhead(10_400, 10_000, 5_000, 10_000) && PhraseSplit.hearAhead(11_400, 11_000, 5_000, 10_000), "ahead: once for a voice time, again after more speech");
-        yes(!PhraseSplit.hearAhead(10_400, 0, 0, 0) && !PhraseSplit.hearAhead(10_400, 4_000, 5_000, 0) && !PhraseSplit.hearAhead(12_000, 10_000, 5_000, 0),
+        // conversation mode: the part so far is heard ahead once per quiet, and cut when it is a whole sentence
+        yes(!PhraseSplit.hearAhead(10_200, 10_000, 5_000, 0, 0) && PhraseSplit.hearAhead(10_300, 10_000, 5_000, 0, 0), "ahead: after 300 ms of quiet");
+        yes(!PhraseSplit.hearAhead(10_400, 10_000, 5_000, 10_200, 0) && PhraseSplit.hearAhead(10_500, 10_000, 5_000, 10_200, 0), "ahead: the quiet counts from the last read over the room's level");
+        yes(!PhraseSplit.hearAhead(10_400, 10_000, 5_000, 0, 10_000) && PhraseSplit.hearAhead(11_400, 11_000, 5_000, 0, 10_000), "ahead: once for a quiet, again after more speech");
+        yes(!PhraseSplit.hearAhead(10_400, 0, 0, 0, 0) && !PhraseSplit.hearAhead(10_400, 4_000, 5_000, 0, 0) && !PhraseSplit.hearAhead(12_000, 10_000, 5_000, 0, 0),
                 "ahead: not without speech, not for speech before the cut, not once the usual cut is due");
-        yes(PhraseSplit.cutAtSentence(10_000, 5_000, 10_000) && !PhraseSplit.cutAtSentence(10_500, 5_000, 10_000) && !PhraseSplit.cutAtSentence(4_000, 5_000, 4_000)
-                && !PhraseSplit.cutAtSentence(0, 0, 0), "ahead: cut at a whole sentence only while nobody spoke since");
+        yes(PhraseSplit.cutAtSentence(10_300, 10_300, 10_000, 10_100) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_500, 0) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_000, 10_400)
+                && !PhraseSplit.cutAtSentence(0, 0, 0, 0) && !PhraseSplit.cutAtSentence(10_300, 9_000, 10_000, 0), "ahead: cut at a whole sentence only while it stayed quiet");
+        java.util.function.Predicate<String> ended = last -> last.endsWith("でした");
+        yes(PhraseSplit.capHold("今年は黒字です。昨年は赤字でした。", false, ended) == null && PhraseSplit.capHold("昨年は赤字でした。", false, ended) == null,
+                "cap: a last sentence said to its end is not held");
+        cs = PhraseSplit.capHold("今年は黒字です。昨年は赤字で。", false, ended);
+        yes(cs != null && cs[1].equals("昨年は赤字で"), "cap: a last sentence cut in the middle is held");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

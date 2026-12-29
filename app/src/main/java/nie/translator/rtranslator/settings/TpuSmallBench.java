@@ -61,7 +61,9 @@ import nie.translator.rtranslator.tools.CrashLog;
  */
 final class TpuSmallBench implements DefaultLifecycleObserver {
     static final String TAG = "tpu_small";
-    static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-1/";
+    static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/";
+    /** the speech encoder's shape with random weights, one 10-second signature; measured on the TPU only (its own button: 1.1 GB) */
+    static final String ENCODER = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-enc10-1/";
     static final int CPU_RUNS = 5, TPU_RUNS = 10;
 
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
@@ -72,7 +74,12 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     private volatile ParallelDownload download;
     private AlertDialog progress;
 
-    private TpuSmallBench(Fragment fragment) {
+    private final String base;
+    private final int title;
+
+    private TpuSmallBench(Fragment fragment, String base, int title) {
+        this.base = base;
+        this.title = title;
         this.fragment = fragment;
         this.global = (Global) fragment.requireActivity().getApplication();
     }
@@ -86,7 +93,22 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 .setMessage("話者を見分けるモデルと写真を読むモデルを、TPU と CPU の両方で同じ入力で動かし、"
                         + "速さと出力の近さを比べます（1〜2 分）。初回は測るためのファイル（合わせて約 115 MB）をダウンロードします。画面を開いたままにしてください。"
                         + "ファイルは「消す」まで残ります。")
-                .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment).start())
+                .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, BASE, R.string.preference_title_tpu_small_bench).start())
+                .setNegativeButton(android.R.string.cancel, null);
+        if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
+            deleteAll(dir(c));
+            android.widget.Toast.makeText(c, R.string.gpu_bench_deleted, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        b.show();
+    }
+
+    static void showEncoder(Fragment fragment) {
+        Context c = fragment.requireContext();
+        AlertDialog.Builder b = new AlertDialog.Builder(c)
+                .setTitle(R.string.preference_title_tpu_encoder_bench)
+                .setMessage("聞き取りの encoder と同じ形のモデル（重みは乱数、10 秒ぶんの音）を TPU で動かし、開く時間と 1 回の時間を測ります（1〜2 分）。"
+                        + "初回は測るためのファイル（約 1.1 GB）をダウンロードします。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。")
+                .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, ENCODER, R.string.preference_title_tpu_encoder_bench).start())
                 .setNegativeButton(android.R.string.cancel, null);
         if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
             deleteAll(dir(c));
@@ -108,7 +130,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
             return;
         }
         progress = new AlertDialog.Builder(fragment.requireContext())
-                .setTitle(R.string.preference_title_tpu_small_bench)
+                .setTitle(title)
                 .setMessage(fragment.getString(R.string.speed_bench_preparing))
                 .setNegativeButton(R.string.speed_bench_stop, (d, w) -> stop())
                 .setCancelable(false)
@@ -160,7 +182,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         ScrollView sv = new ScrollView(c);
         sv.addView(tv);
         new AlertDialog.Builder(c)
-                .setTitle(R.string.preference_title_tpu_small_bench)
+                .setTitle(title)
                 .setView(sv)
                 .setPositiveButton(android.R.string.ok, null)
                 .setNeutralButton(R.string.log_copy, (d, w) -> {
@@ -186,14 +208,14 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         if (!d.exists() && !d.mkdirs()) return "保存先を作れませんでした";
         JSONArray models;
         try {
-            models = new JSONObject(new String(get(BASE + "manifest.json"), StandardCharsets.UTF_8)).getJSONArray("models");
+            models = new JSONObject(new String(get(base + "manifest.json"), StandardCharsets.UTF_8)).getJSONArray("models");
         } catch (Exception e) {
             return "一覧を取れませんでした: " + e.getMessage();
         }
         StringBuilder out = new StringBuilder();
         out.append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date())).append("  ").append(CrashLog.version(global))
                 .append('\n').append(android.os.Build.MODEL).append("  ").append(android.os.Build.SOC_MODEL).append('\n')
-                .append("ファイル ").append(BASE.replaceAll(".*/download/|/$", "")).append('\n');
+                .append("ファイル ").append(base.replaceAll(".*/download/|/$", "")).append('\n');
         out.append("熱（始め） ").append(heat()).append('\n');
         Map<Environment.Option, String> opt = new HashMap<>();
         opt.put(Environment.Option.DispatchLibraryDir, global.getApplicationInfo().nativeLibraryDir);
@@ -205,15 +227,15 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 String name = m.getString("name");
                 line(out, "");
                 line(out, name);
-                JSONObject tf = m.getJSONObject("tpu"), cf = m.getJSONObject("cpu");
-                File tpu = new File(d, tf.getString("name")), cpu = new File(d, cf.getString("name"));
-                String cpuUrl = m.optString("cpu_url", BASE + cf.getString("name"));
-                String e = fetch(BASE + tf.getString("name"), tpu, tf);
-                if (e == null) e = fetch(cpuUrl, cpu, cf);
+                JSONObject tf = m.getJSONObject("tpu"), cf = m.optJSONObject("cpu");   // no "cpu": measured on the TPU only
+                File tpu = new File(d, tf.getString("name")), cpu = cf == null ? null : new File(d, cf.getString("name"));
+                String e = fetch(base + tf.getString("name"), tpu, tf);
+                if (e == null && cf != null) e = fetch(m.optString("cpu_url", base + cf.getString("name")), cpu, cf);
                 if (stopped) return null;
                 if (e != null) { line(out, "  " + e); continue; }
                 try {
-                    one(out, env, m.getJSONArray("signatures"), tpu, cpu, name);
+                    one(out, env, m.getJSONArray("signatures"), tpu, cpu, name, checkInputs(out, d, m.optJSONObject("check")),
+                            m.optJSONObject("check") == null ? 0.3f : (float) m.getJSONObject("check").optDouble("threshold", 0.3));
                 } catch (Throwable t) {   // one model failing must not hide the others
                     Log.w(TAG, name, t);
                     line(out, "  失敗: " + t);
@@ -230,10 +252,12 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     }
 
     /** the same made-up input through the original file on the CPU and the compiled file on the TPU, every signature */
-    private void one(StringBuilder out, Environment env, JSONArray sigs, File tpuFile, File cpuFile, String name) throws Exception {
+    private void one(StringBuilder out, Environment env, JSONArray sigs, File tpuFile, @Nullable File cpuFile, String name, List<File> checks, float threshold) throws Exception {
         Map<String, float[][]> want = new HashMap<>();
-        say(name + " を CPU で測っています");
+        List<float[]> wantReal = new ArrayList<>();
         long t0 = SystemClock.elapsedRealtime();
+        if (cpuFile != null) {
+        say(name + " を CPU で測っています");
         CompiledModel cpu = CompiledModel.create(cpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.CPU), env);
         try {
             long open = SystemClock.elapsedRealtime() - t0;
@@ -243,8 +267,10 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 want.put(sig.getString("sig"), runSig(cpu, sig, CPU_RUNS, ms));
                 line(out, "  CPU " + sig.getString("sig") + shapes(sig) + ": 開く " + open + " ms、1 回 中央値 " + median(ms) + " ms " + ms);
             }
+            for (File f : checks) if (!stopped) wantReal.add(runReal(cpu, sigs.getJSONObject(0), f));
         } finally {
             cpu.close();
+        }
         }
         if (stopped) return;
         say(name + " を TPU で測っています");
@@ -261,10 +287,63 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 StringBuilder near = new StringBuilder();
                 for (int o = 0; ref != null && o < got.length; o++) near.append(o == 0 ? "" : "、").append(near(ref[o], got[o]));
                 line(out, "  TPU " + sig.getString("sig") + ": 開く " + open + " ms、TPU で全部 " + full + "、1 回 中央値 " + median(ms.subList(1, ms.size())) + " ms " + ms
-                        + "（計算だけ " + tpu.getLastNativeInferenceDurationNanoseconds() / 1_000_000 + " ms）、CPU との近さ " + near);
+                        + "（計算だけ " + tpu.getLastNativeInferenceDurationNanoseconds() / 1_000_000 + " ms）" + (ref == null ? shapes(sig) : "、CPU との近さ " + near));
+            }
+            for (int i = 0; i < checks.size() && i < wantReal.size() && !stopped; i++) {
+                float[] a = wantReal.get(i), b = runReal(tpu, sigs.getJSONObject(0), checks.get(i));
+                long both = 0, either = 0, na = 0, nb = 0;
+                for (int j = 0; j < a.length && j < b.length; j++) {
+                    boolean x = a[j] > threshold, y = b[j] > threshold;
+                    if (x) na++;
+                    if (y) nb++;
+                    if (x && y) both++;
+                    if (x || y) either++;
+                }
+                line(out, String.format(Locale.ROOT, "  本物のページ %s: 文字と見た画素 CPU %d、TPU %d、重なり %.1f%%、%s",
+                        checks.get(i).getName().replaceAll("\\..*", ""), na, nb, either == 0 ? 100.0 : 100.0 * both / either, near(a, b)));
             }
         } finally {
             tpu.close();
+        }
+    }
+
+    /** the release's real inputs of a model (gzip of float32, already preprocessed); empty when it has none or one is missing */
+    private List<File> checkInputs(StringBuilder out, File d, @Nullable JSONObject check) throws Exception {
+        List<File> files = new ArrayList<>();
+        if (check == null) return files;
+        JSONArray ins = check.getJSONArray("inputs");
+        for (int i = 0; i < ins.length() && !stopped; i++) {
+            JSONObject f = ins.getJSONObject(i);
+            File to = new File(d, f.getString("name"));
+            String e = fetch(base + f.getString("name"), to, f);
+            if (e != null) { line(out, "  " + e); continue; }
+            files.add(to);
+        }
+        return files;
+    }
+
+    /** one run of a one-input model on a stored input; its first output */
+    private static float[] runReal(CompiledModel m, JSONObject sig, File gz) throws Exception {
+        String s = sig.getString("sig");
+        JSONObject x = sig.getJSONArray("inputs").getJSONObject(0);
+        float[] v = new float[x.getInt("n")];
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(new java.io.FileInputStream(gz)), 1 << 16))) {
+            byte[] raw = new byte[v.length * 4];
+            in.readFully(raw);
+            java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(v);
+        }
+        String outName = sig.getJSONArray("outputs").getString(0);
+        TensorBuffer in = m.createInputBuffer(x.getString("name"), s), o = m.createOutputBuffer(outName, s);
+        try {
+            in.writeFloat(v);
+            Map<String, TensorBuffer> ins = new HashMap<>(), outs = new HashMap<>();
+            ins.put(x.getString("name"), in);
+            outs.put(outName, o);
+            m.run(ins, outs, s);
+            return o.readFloat();
+        } finally {
+            in.close();
+            o.close();
         }
     }
 

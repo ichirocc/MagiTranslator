@@ -314,6 +314,9 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         //slot A = the first language, slot B = the second: {fill, on fill, text, soft}
         private final int[] slotA;
         private final int[] slotB;
+        //setting speakerColors: the third and the fourth person (AccentPalette)
+        private final int[] slot3;
+        private final int[] slot4;
         private final int ink3;
         private final int neutralFill;
         private final int neutralLine;
@@ -348,6 +351,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             badgeTargetPx = Math.round(28 * density);
             slotA = new int[]{GuiTools.getColor(c, R.attr.magiSpeakerA), GuiTools.getColor(c, R.attr.magiOnSpeakerA), GuiTools.getColor(c, R.attr.magiSpeakerAText), GuiTools.getColor(c, R.attr.magiSpeakerASoft)};
             slotB = new int[]{GuiTools.getColor(c, R.attr.magiSpeakerB), GuiTools.getColor(c, R.attr.magiOnSpeakerB), GuiTools.getColor(c, R.attr.magiSpeakerBText), GuiTools.getColor(c, R.attr.magiSpeakerBSoft)};
+            slot3 = nie.translator.rtranslator.tools.gui.AccentPalette.person(c, 3);
+            slot4 = nie.translator.rtranslator.tools.gui.AccentPalette.person(c, 4);
             ink3 = GuiTools.getColor(c, R.attr.colorTextLevel4);
             neutralFill = GuiTools.getColor(c, R.attr.colorBackgroundStrong);
             neutralLine = GuiTools.getColor(c, R.attr.magiLineStrong);
@@ -496,6 +501,10 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             //the first language is slot A wherever it appears (isMine: the first language spoke)
             int[] speaker = message.isMine() ? slotA : slotB;
             int[] reader = message.isMine() ? slotB : slotA;
+            //setting speakerColors: the colour of the person; grey while and when nobody can tell who spoke
+            int person = message.getPerson();
+            if (person > 0) speaker = person == 1 ? slotA : person == 2 ? slotB : person == 3 ? slot3 : slot4;
+            else if (person == 0) speaker = new int[]{neutralLine, ink3, ink3, neutralFill};
             if (look.sourceBadge == RowLook.BADGE_NEUTRAL) {
                 badgeSource.setText(LangBadge.UNKNOWN);
                 badgeSource.setTextColor(ink3);
@@ -505,7 +514,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 }
             } else {
                 badgeSource.setText(LangBadge.glyph(message.getSourceLanguage() == null ? null : message.getSourceLanguage().getLanguage()));
-                boolean dashed = look.sourceBadge == RowLook.BADGE_DASHED;
+                boolean dashed = look.sourceBadge == RowLook.BADGE_DASHED || person == 0;
                 badgeSource.setTextColor(dashed ? speaker[2] : speaker[1]);
                 if (badgeSourceShape != null) {
                     badgeSourceShape.setColor(dashed ? speaker[3] : speaker[0]);
@@ -514,7 +523,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 }
             }
             if (look.showName) {
-                sourceName.setText(nativeName(message.getSourceLanguage()));
+                String name = nativeName(message.getSourceLanguage());
+                sourceName.setText(person > 0 ? name + " " + person : name);   //the number too: colours alone do not tell everybody
                 sourceName.setTextColor(speaker[2]);
                 sourceName.setVisibility(View.VISIBLE);
             } else {

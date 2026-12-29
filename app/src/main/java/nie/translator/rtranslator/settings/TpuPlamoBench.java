@@ -285,11 +285,16 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                 sameTpu += starts ? 1 : 0;
                 firsts.add(tpu.firstLogits);
                 writeKv(new File(outDir, String.format(Locale.ROOT, "kv_%02d.npz", s)), kv, n);
-                refl.append(refLine(s, tgt, ids, n, tpu.firstLogits, tg));
+                refl.append(refLine(s, tgt, ids, n, tpu.firstLogits, tg, want, got));
                 if (steps.size() > 1) tpuStep.add(median(steps.subList(1, steps.size())));
                 line(out, String.format(Locale.ROOT, "%2d %s %d 語: TPU 読み %d ms（計算 %d）、受け渡し %d ms、CPU 読み %d ms（使い回し %d 語）、K %.4f V %.4f、受け渡し %s、TPU が書いた頭 %s",
                         s + 1, tgt, n, tpuRead.get(tpuRead.size() - 1), tpuNpu.get(tpuNpu.size() - 1), handOver.get(handOver.size() - 1), st[3] / 1000, st[1], k, v,
                         eq ? "同じ" : "違う", starts ? "同じ" : "違う"));
+                if (!eq) {   // the sentences are this file's own, so both translations can be shown
+                    line(out, "   原文: " + SENTENCES[s]);
+                    line(out, "   CPU だけ: " + want.trim());
+                    line(out, "   TPU で読む: " + got.trim());
+                }
             }
             if (stopped) return null;
             try (OutputStream os = new FileOutputStream(new File(outDir, "ref.jsonl"))) { os.write(refl.toString().getBytes(StandardCharsets.UTF_8)); }
@@ -301,6 +306,13 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             line(out, String.format(Locale.ROOT, "キャッシュの近さ（最悪の層）: K %.4f、V %.4f（PC の目安 K 0.997〜0.999、V 0.992〜）", worstK, worstV));
             line(out, "TPU で読み CPU で書いた訳が CPU だけの訳と同じ: " + same + " / " + m + "（受け渡しが全部使われた " + n0 + "）");
             line(out, "TPU が自分で書いた頭が CPU と同じ: " + sameTpu + " / " + m + "、1 語ごと " + (tpuStep.isEmpty() ? "?" : median(tpuStep) + " ms") + "（キャッシュの写しを含む）");
+            if (stopped) return null;
+            line(out, "");
+            line(out, "長い文（文をつないで読む長さを伸ばす。TPU は 128 語ずつ、CPU は書かずに読むだけ）");
+            longReads(out, tpu, cpu, 0);
+            if (stopped) return null;
+            line(out, "同じことを、CPU の 5 本がほかの計算で埋まっているとき（聞き取りと重なる場面の代わり）");
+            longReads(out, tpu, cpu, 5);
         } finally {
             env.close();
         }
@@ -309,6 +321,50 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         String result = out.toString();
         CrashLog.keepSpeedResult(global, result);
         return result;
+    }
+
+    /**
+     * Prompts of growing length (1, 3, 6, 12 of the sentences joined into one input): the TPU's reading time against
+     * the CPU's, with `busy` threads spinning beside both, as when hearing holds the cores.
+     */
+    private void longReads(StringBuilder out, Tpu tpu, PlamoEngine cpu, int busy) throws Exception {
+        AtomicBoolean spin = new AtomicBoolean(true);
+        List<Thread> load = new ArrayList<>();
+        for (int i = 0; i < busy; i++) {
+            Thread t = new Thread(() -> { double x = 1; while (spin.get()) x = Math.sqrt(x + 1.5); }, "tpuPlamoLoad");
+            t.start();
+            load.add(t);
+        }
+        try {
+            for (int count : new int[]{1, 3, 6, 12}) {
+                if (stopped) return;
+                StringBuilder text = new StringBuilder();
+                for (int i = 0; i < count; i++) text.append(SENTENCES[(i * 5 + count) % SENTENCES.length]);
+                String prompt = PlamoPrompt.build("ja", "vi", text.toString(), null, null, false);
+                int[] ids = cpu.tokenize(prompt);
+                if (ids == null) return;
+                int n = ids.length - 1;
+                if (n > CACHE - 8) break;
+                int[] body = Arrays.copyOf(ids, n);
+                say("長い文 " + n + " 語" + (busy > 0 ? "（CPU が埋まっているとき）" : ""));
+                List<Long> t = new ArrayList<>(), c = new ArrayList<>();
+                long reused = 0;
+                for (int r = 0; r < 3 && !stopped; r++) {
+                    long a = System.nanoTime();
+                    tpu.prefill(body);
+                    t.add((System.nanoTime() - a) / 1_000_000);
+                    cpu.complete(2, PlamoPrompt.build("ja", "vi", "はい。", null, null, false), 1, PlamoPrompt.STOPS);   // so the next read reuses only the shared head
+                    cpu.complete(2, prompt, 1, PlamoPrompt.STOPS);
+                    long[] st = cpu.lastStats();
+                    c.add(st[3] / 1000);
+                    reused = st[1];
+                }
+                line(out, String.format(Locale.ROOT, "  %d 語: TPU 読み %d ms %s、CPU 読み %d ms %s（使い回し %d 語）", n, median(t), t, median(c), c, reused));
+            }
+        } finally {
+            spin.set(false);
+            for (Thread t : load) t.join(2000);
+        }
     }
 
     /** the three files of the release, checked against its manifest.json (name, size, sha256); null when all are there */
@@ -516,14 +572,15 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         }
     }
 
-    /** one line in npu_ref's ref.jsonl form: n, dir, ids, prefill_p, first-step top5, the TPU's greedy ids */
-    private static String refLine(int s, String tgt, int[] ids, int n, float[] lg, int[] greedy) {
+    /** one line in npu_ref's ref.jsonl form: n, dir, ids, prefill_p, first-step top5, the TPU's greedy ids; and the two translations compared (CPU alone, and read by the TPU) */
+    private static String refLine(int s, String tgt, int[] ids, int n, float[] lg, int[] greedy, String cpu, String handed) {
         Integer[] order = new Integer[lg == null ? 0 : lg.length];
         for (int i = 0; i < order.length; i++) order[i] = i;
         java.util.Arrays.sort(order, (a, b) -> Float.compare(lg[b], lg[a]));
         StringBuilder b = new StringBuilder("{\"n\": ").append(s).append(", \"dir\": \"ja-").append(tgt).append("\", \"ids\": ").append(Arrays.toString(ids))
                 .append(", \"prefill_p\": ").append(n).append(", \"first_top5\": ").append(Arrays.toString(Arrays.copyOf(order, Math.min(5, order.length))))
-                .append(", \"greedy_out\": ").append(Arrays.toString(greedy)).append("}\n");
+                .append(", \"greedy_out\": ").append(Arrays.toString(greedy))
+                .append(", \"cpu\": ").append(JSONObject.quote(cpu)).append(", \"handed_over\": ").append(JSONObject.quote(handed)).append("}\n");
         return b.toString();
     }
 
