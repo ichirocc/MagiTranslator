@@ -13,7 +13,8 @@ import java.util.Map;
 /**
  * The adapter (a llama.cpp LoRA GGUF, the file PlamoEngine.setAdapter takes) as the extra inputs of the TPU model
  * set exported with tools/tpu/export_lora_inputs.py: {@code lora_a_{layer}_{qkv|o|gu|down}} [rank][in] and
- * {@code lora_b_...} [out][rank], row-major, B already times alpha / rank. All zeros = no adapter.
+ * {@code lora_b_...} [out][rank], row-major, B already times alpha / rank. All zeros = no adapter. A model made for a
+ * higher rank takes a smaller adapter with the ranks it lacks as zeros: the product B x A is the same.
  */
 public final class LoraInputs {
     private static final String[][] GROUPS = {{"attn_qkv", "qkv"}, {"attn_output", "o"}, {"ffn_up", "gu"}, {"ffn_down", "down"}};
@@ -21,8 +22,11 @@ public final class LoraInputs {
 
     private LoraInputs() { }
 
-    /** input name -> values; throws when the file is not such an adapter */
-    public static Map<String, float[]> read(File gguf) throws IOException {
+    /**
+     * input name -> values; throws when the file is not such an adapter
+     * @param wanted the number of values the model takes for an input name, 0: it has no such input
+     */
+    public static Map<String, float[]> read(File gguf, java.util.function.ToIntFunction<String> wanted) throws IOException {
         try (RandomAccessFile f = new RandomAccessFile(gguf, "r")) {
             ByteBuffer b = f.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, f.length()).order(ByteOrder.LITTLE_ENDIAN);
             if (b.getInt() != 0x46554747) throw new IOException("not a GGUF file");
@@ -65,12 +69,23 @@ public final class LoraInputs {
                 if (types[i] == F32) for (int j = 0; j < n; j++) v[j] = b.getFloat() * scale;
                 else if (types[i] == F16) for (int j = 0; j < n; j++) v[j] = half(b.getShort()) * scale;
                 else throw new IOException(names[i] + ": tensor type " + types[i]);
-                out.put(name, v);
+                out.put(name, widened(v, a, rank, wanted.applyAsInt(name)));
             }
             if (out.isEmpty()) throw new IOException("no LoRA tensors");
             for (String k : out.keySet()) if (!out.containsKey(k.startsWith("lora_a_") ? "lora_b_" + k.substring(7) : "lora_a_" + k.substring(7))) throw new IOException(k + " has no pair");
             return out;
         }
+    }
+
+    /** {@code v} with zeros for the ranks up to those of an input of {@code want} values; as it is when that is no higher rank */
+    static float[] widened(float[] v, boolean a, int rank, int want) {
+        int other = v.length / rank;
+        if (want <= v.length || want % other != 0) return v;
+        if (a) return java.util.Arrays.copyOf(v, want);   // [rank][in]: rows of zeros
+        int wide = want / other;
+        float[] out = new float[want];   // [out][rank]: every row longer
+        for (int o = 0; o < other; o++) System.arraycopy(v, o * rank, out, o * wide, rank);
+        return out;
     }
 
     /** the names of the model's adapter inputs, all of them */
