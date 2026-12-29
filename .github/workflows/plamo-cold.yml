@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       matrix:
-        way: [late, cold, coldwarm, none]
+        way: [late, cold, coldwarm, none, last]
     steps:
       - uses: actions/checkout@v7
         with:

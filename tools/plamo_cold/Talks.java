@@ -12,7 +12,7 @@ import nie.translator.rtranslator.plamo.PlamoEngine;
  *   late      setting off, no idle time to read ahead (now, in a quick exchange)
  *   cold      setting on, no idle time to read ahead (also a hot phone)
  *   coldwarm  setting on, read ahead after every sentence
- *   none      no sentence gets the conversation;   last: as none, a short one gets the turn before it
+ *   none      no sentence gets the conversation;   last: as none, with the turn before it (plamoBusyLastTurn)
  * Usage: java -Djava.library.path=rtranslator-native/target/release -cp ... Talks model.gguf talks.tsv way [threads]
  */
 public class Talks {
@@ -38,7 +38,7 @@ public class Talks {
             }
             String[] f = line.split("\t"), d = f[0].split("-");
             if (way.equals("none")) t.noHistoryNext();
-            if (way.equals("last")) { if (f[1].length() <= 10) t.lastTurnNext(); else t.noHistoryNext(); }
+            if (way.equals("last")) { if (PlamoTranslator.keepLastTurn(0, 0, f[1])) t.lastTurnNext(); else t.noHistoryNext(); }
             long r = sum[0];
             String out = t.translate(f[1], d[0], d[1]).text;
             r = sum[0] - r;
