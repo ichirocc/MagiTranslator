@@ -224,7 +224,8 @@ public class Recognizer extends NeuralNetworkApi {
         //onnxEnv = OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE);
         onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
 
-        whisperOnDemand = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_WHISPER_ON_DEMAND, false);
+        whisperOnDemand = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_WHISPER_ON_DEMAND, false)
+                && whisperFiles().length == WHISPER_FILES.length;   //a file missing: the usual start reports it
 
         new Thread(new Runnable() {
             @Override
@@ -256,6 +257,18 @@ public class Recognizer extends NeuralNetworkApi {
     public static final String KEY_WHISPER_ON_DEMAND = "whisperOnDemand";
     private final boolean whisperOnDemand;
     private long whisperUsedAt = 0;
+    private static final String[] WHISPER_FILES = {"Whisper_initializer.onnx", "Whisper_encoder.onnx", "Whisper_cache_initializer.onnx",
+            "Whisper_cache_initializer_batch.onnx", "Whisper_decoder.onnx", "Whisper_detokenizer.onnx"};
+
+    /** the files of the base Whisper that are there */
+    private java.io.File[] whisperFiles() {
+        java.util.List<java.io.File> there = new java.util.ArrayList<>();
+        for (String n : WHISPER_FILES) {
+            java.io.File f = new java.io.File(global.getFilesDir(), n);
+            if (f.isFile()) there.add(f);
+        }
+        return there.toArray(new java.io.File[0]);
+    }
 
     /** the base Whisper's sessions and vocabulary, opened together */
     private static final class WhisperSet {
@@ -347,7 +360,10 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean loadWhisperLocked() {
         if (initSession != null) return true;
         if (destroyed) return false;
-        long t0 = SystemClock.elapsedRealtime();
+        long t0 = SystemClock.elapsedRealtime(), bytes = 0;
+        for (java.io.File f : whisperFiles()) bytes += f.length();
+        //opened even when memory is short: it is the last recogniser left for the part, which would be lost
+        if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(global, bytes)) android.util.Log.w("performance", "Whisper opened on demand while memory is short");
         try {
             if (!publishWhisper(loadWhisper())) return false;
         } catch (Exception | OutOfMemoryError e) {

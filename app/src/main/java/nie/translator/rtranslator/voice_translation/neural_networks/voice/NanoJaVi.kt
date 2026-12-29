@@ -243,4 +243,8 @@ object NanoJaVi {
     /** Nano's vi->ja answer of [text] that its checks rejected, null when there is none (taken: asked once) */
     @JvmStatic
     fun rejectedAnswer(text: String): String? = synchronized(rejected) { rejected.remove(text) }
+
+    /** a conversation ended: its texts are not kept */
+    @JvmStatic
+    fun forgetRejected() { synchronized(rejected) { rejected.clear() } }
 }
