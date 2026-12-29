@@ -674,8 +674,8 @@ mod share_tests {
         assert_eq!(super::share(1, 64), equal, "the gap must not hand lane 1 every core");
         l.seats_now.store(1, Ordering::Release);
         assert_eq!(super::share(1, 64), (cores - 1).max(equal), "the cores lane 0 does not hold");
-        l.last_ns.store(0, Ordering::Release);   // lane 0 idle: no share
-        assert_eq!(super::share(1, 64), 64);
+        l.last_ns.store(0, Ordering::Release);   // lane 0 idle: no share, only the cores the system allows
+        assert_eq!(super::share(1, 64), 64.min(super::usable_cores()));
         super::set_adaptive_share(false);
         super::set_split(false);
     }
