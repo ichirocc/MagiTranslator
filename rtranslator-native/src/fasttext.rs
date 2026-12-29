@@ -318,6 +318,10 @@ impl Dictionary {
         if size < 0 || nwords < 0 || nlabels < 0 || nwords as i64 + nlabels as i64 > size as i64 {
             return Err(bad("invalid dictionary header"));
         }
+        // every word takes at least 2 bytes of the file: a count from a broken file must not size the allocation
+        if size as usize > c.b.len().saturating_sub(c.p) / 2 {
+            return Err(bad("invalid dictionary header"));
+        }
         let mut words = Vec::with_capacity(size as usize);
         for _ in 0..size {
             let start = c.p;

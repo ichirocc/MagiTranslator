@@ -61,7 +61,7 @@ enum Item {
 fn read_items(buf: &[u8]) -> Result<(HashMap<String, Item>, Option<String>), ModelError> {
     let mut p = 0usize;
     let u64_at = |p: &mut usize| -> Result<u64, ModelError> {
-        let s = buf.get(*p..*p + 8).ok_or_else(|| ModelError("truncated model".into()))?;
+        let s = p.checked_add(8).and_then(|e| buf.get(*p..e)).ok_or_else(|| ModelError("truncated model".into()))?;
         *p += 8;
         Ok(u64::from_le_bytes(s.try_into().unwrap()))
     };
@@ -70,6 +70,10 @@ fn read_items(buf: &[u8]) -> Result<(HashMap<String, Item>, Option<String>), Mod
         return err(format!("binary file version {version} != 1"));
     }
     let n = u64_at(&mut p)? as usize;
+    // a count from a broken file must not size an allocation (a failed one ends the process): every item has a 32-byte header
+    if n > buf.len() / 32 {
+        return err(format!("{n} items in a file of {} bytes", buf.len()));
+    }
     let mut headers = Vec::with_capacity(n);
     for _ in 0..n {
         let name_len = u64_at(&mut p)? as usize;
@@ -80,13 +84,16 @@ fn read_items(buf: &[u8]) -> Result<(HashMap<String, Item>, Option<String>), Mod
     }
     let mut names = Vec::with_capacity(n);
     for h in &headers {
-        let raw = buf.get(p..p + h.0).ok_or_else(|| ModelError("truncated names".into()))?;
+        let raw = p.checked_add(h.0).and_then(|e| buf.get(p..e)).ok_or_else(|| ModelError("truncated names".into()))?;
         let end = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
         names.push(String::from_utf8_lossy(&raw[..end]).into_owned());
         p += h.0;
     }
     let mut shapes = Vec::with_capacity(n);
     for h in &headers {
+        if h.2 > buf.len() / 4 {
+            return err("truncated shapes");
+        }
         let mut s = Vec::with_capacity(h.2);
         for i in 0..h.2 {
             let b = buf.get(p + 4 * i..p + 4 * i + 4).ok_or_else(|| ModelError("truncated shapes".into()))?;
@@ -96,11 +103,11 @@ fn read_items(buf: &[u8]) -> Result<(HashMap<String, Item>, Option<String>), Mod
         shapes.push(s);
     }
     let offset = u64_at(&mut p)? as usize;
-    p += offset;
+    p = p.checked_add(offset).ok_or_else(|| ModelError("truncated model".into()))?;
     let mut items = HashMap::new();
     let mut config = None;
     for ((h, name), shape) in headers.iter().zip(names).zip(shapes) {
-        let data = buf.get(p..p + h.3).ok_or_else(|| ModelError(format!("truncated data for {name}")))?;
+        let data = p.checked_add(h.3).and_then(|e| buf.get(p..e)).ok_or_else(|| ModelError(format!("truncated data for {name}")))?;
         p += h.3;
         if name.starts_with("special:") {
             if name == "special:model.yml" {
@@ -109,14 +116,14 @@ fn read_items(buf: &[u8]) -> Result<(HashMap<String, Item>, Option<String>), Mod
             }
             continue;
         }
-        let elements: usize = shape.iter().product();
+        let elements = shape.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).ok_or_else(|| ModelError(format!("item {name}: shape too large")))?;
         let item = match h.1 {
             TYPE_FLOAT32 => {
                 let v = data.chunks_exact(4).take(elements).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
                 Item::Float { shape, data: v }
             }
             TYPE_INTGEMM8 => {
-                if data.len() < elements + 4 {
+                if data.len() < elements.saturating_add(4) {
                     return err(format!("intgemm8 item {name} too short"));
                 }
                 let q: Vec<i8> = data[..elements].iter().map(|&b| b as i8).collect();
@@ -739,5 +746,30 @@ impl DecoderState {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod broken_file_tests {
+    use super::*;
+
+    fn words(v: &[u64]) -> Vec<u8> { v.iter().flat_map(|x| x.to_le_bytes()).collect() }
+
+    #[test]
+    fn counts_larger_than_the_file_are_errors() {
+        // version 1, then an item count no file of this size can hold
+        assert!(read_items(&words(&[1, u64::MAX])).is_err());
+        assert!(read_items(&words(&[1, 1 << 40])).is_err());
+        // one item whose name, shape or data length runs past the end
+        for h in [[u64::MAX, 0, 0, 0], [0, 0, u64::MAX, 0], [0, 0, 1 << 40, 0], [0, 0, 0, u64::MAX]] {
+            let mut f = words(&[1, 1]);
+            f.extend(words(&h));
+            f.extend(words(&[0]));
+            assert!(read_items(&f).is_err(), "{h:?}");
+        }
+        // the skip before the data is larger than the file
+        let mut f = words(&[1, 1, 0, 0, 0, 0]);
+        f.extend(words(&[u64::MAX]));
+        assert!(read_items(&f).is_err());
     }
 }
