@@ -2921,8 +2921,8 @@ public class Translator extends NeuralNetworkApi {
             //with its own input and languages: "Translation input:" is logged when a translation starts, so the line after an
             //output is the NEXT request's input (an outside log review paired them and saw wrong translations)
             android.util.Log.i("result", "Translation output (" + inputLanguage.getCode() + "->" + outputLanguage.getCode() + "): "
-                    + nie.translator.rtranslator.tools.PrivacyLog.text(finalResult)
-                    + "  <= input: " + nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate));
+                    + nie.translator.rtranslator.tools.PrivacyLog.line(finalResult)
+                    + "  <= input: " + nie.translator.rtranslator.tools.PrivacyLog.line(textToTranslate));
             //magi.214: Japanese of fillers only (えっと) gives "" on purpose: an empty success (the walkie-talkie listens
             //again without a bubble), not a failure shown as an error
             boolean onlyFillers = finalResult != null && finalResult.trim().isEmpty() && textToTranslate != null
