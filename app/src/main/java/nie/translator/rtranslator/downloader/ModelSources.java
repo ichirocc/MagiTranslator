@@ -36,12 +36,6 @@ public final class ModelSources {
     private static final Map<String, String> SHA256;
     static {
         Map<String, String> m = new HashMap<>();
-        m.put("Whisper_initializer.onnx", "dbf3281f2399b46527afbf0401a91174596222b79fa4e6646b0f2d49fb397d85");
-        m.put("Whisper_encoder.onnx", "0171be36c908738326f70c8a7f58049ba4786a07d7ea79c0e0f9e26550cdfb50");
-        m.put("Whisper_decoder.onnx", "704de24c96a812779f3d0d7ed2a47a37b070f44abb0d92ca5e19d31c727718df");
-        m.put("Whisper_cache_initializer.onnx", "6e303b22e38ea5a2f6c1e4c29ddbf11b047f77d8e7a99841182e709ee6b2d9d1");
-        m.put("Whisper_cache_initializer_batch.onnx", "6da66ede8430347e314a7341fa05481778ac945d5b028106a8340361fdc99986");
-        m.put("Whisper_detokenizer.onnx", "713447d18dc0f4cae0759f616aba98a909100185941f80844bf954ef12888e12");
         m.put("NLLB_cache_initializer.onnx", "4150b3cba7db9487a94e3b693f79d0f89772e75d80bffd0e60b06de1b574e3d9");
         m.put("NLLB_decoder.onnx", "86028825495fc34085c7ebb80fb5f0eaa18ac6600f9d4dbc55bc731cc6981159");
         m.put("NLLB_embed_and_lm_head.onnx", "2745a6f932237b8bb0c35ded54987ea3fc455b696215d48d32271c28c785dd50");
@@ -51,11 +45,9 @@ public final class ModelSources {
         m.put("Mozilla_vi.zip", "c6c2dc34448337c3ee61e5d0d10140771323a812b8bc7ea161619c221f3b751f");
         m.put("Madlad.zip", "ec3183e6106182938fe095d8e48057e2412ded278b560c2dc818c72cfedd682d");
         m.put("HY-MT.zip", "15d5dd9b0634fa0daac27fd50a06ec46c940eaadac2409d51361d3aa0ce3aff8");
-        m.put("Whisper_ne_v2.zip", "0f510d8a50f177a48e93c946c354dff3a44e41d7f694ec7ae13f320b57c1ec84");
         m.put("Parakeet_ja_v2.zip", "f0d579a332cce9a8fddd723aca6eafe0233d0cd81a3bbee7684dc2cfdc185c85");   //magi.240
         m.put("Parakeet_ja_v3.zip", "b2824ffbc3d5a46f43c6f4606f652dfd261cbae6b29957f57448393c958048d0");   //magi.248: decoder + joint apart
         m.put("Parakeet_ja_v4.zip", "c6253c2e219e400a98fad0adf21e1162457085bcfd46de5f11d8a107a8eb773b");   //magi.269: + CTC head
-        m.put("Whisper_ne_v3.zip", "7a0db407d4703b1e96d009ea216a2ec00a46e59405c0befa8fe4d53ade844d10");
         SHA256 = Collections.unmodifiableMap(m);
     }
 
@@ -96,6 +88,10 @@ public final class ModelSources {
         m.put("Speaker_campplus_zh_en.onnx", new String[]{
                 "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
                 "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"});
+        //the same model compiled for the Tensor G5's TPU, four windows of 1.5 s at once (setting speakerTpu)
+        m.put("Speaker_campplus_tpu_g5.tflite", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/campplus_b4_fp16_Google_Tensor_G5.tflite",
+                "dd9cae7922859ea063d132d854af2f431072950f7d262be17d479fc74bfa6393"});
         DIRECT = Collections.unmodifiableMap(m);
     }
 

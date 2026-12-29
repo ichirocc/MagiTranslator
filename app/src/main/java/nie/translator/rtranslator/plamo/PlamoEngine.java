@@ -73,6 +73,13 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public static volatile java.util.function.BooleanSupplier contention;
     /** magi.224: true while a translation generates (not a one-token warm-up): speech recognition waits for it */
     public static volatile boolean generating = false;
+    /** setting thermalProfile (CpuSplit sets it): told after {@link #generating} changed; null: nobody asks */
+    public static volatile Runnable generatingChanged;
+    private static void setGenerating(boolean now) {
+        generating = now;
+        Runnable r = generatingChanged;
+        if (r != null) r.run();
+    }
     public int threads() { return threads; }
     /** magi.421 (BUG-10, log only): the threads set now, and whether a call since {@link #resetContended()} ran on fewer */
     public int threadsNow() { return threadsNow; }
@@ -114,19 +121,21 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         DraftBridge bridge = new DraftBridge(draft, cancel, sourceRepeats);
         long t0 = System.nanoTime();
         byte[] out;
-        if (maxTokens > 1) generating = true;
         try {
+            if (maxTokens > 1) setGenerating(true);
             out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
         } finally {
-            generating = false;
+            setGenerating(false);
         }
         {   //every call, counts and times only (no text): a translation makes several calls (candidates, back-translation)
             //and Translator logs only the last one, so a 71 s translation on the device could not be broken down
             long[] st = nativeLastStats(handle);
             java.util.function.Consumer<String> log = callLog;
+            if (st != null && st.length >= 5 && maxTokens > 1 && out != null) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
+                    + (maxTokens > 1 ? " slotReused=" + percent(slotReuse[slot]) + "%" : "")
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                     + (out != null ? "" : cancel != null && cancel.getAsBoolean() ? " stopped" : " failed"));
         }
@@ -152,9 +161,17 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //recognition ended wrote 1.5 s more on 3 threads (device log magi.581, 51 ms a token instead of 32)
         boolean capped = threadBudget && nie.translator.rtranslator.tools.NativeLibs.isRust();
         int want = beside && !capped ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
+        //setting plamoThreadsCompare: every other call one thread fewer, so that one conversation's log compares the
+        //two counts under the same load (threads= and genMs in plamo_call; the translation does not depend on it)
+        if (compareThreads && want == threads && threads > 2 && (compareCalls++ & 1) == 1) want = threads - 1;
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
         if (beside) contended = true;
     }
+
+    public static final String THREADS_COMPARE_KEY = "plamoThreadsCompare";
+    private volatile boolean compareThreads;
+    private int compareCalls;
+    public void setCompareThreads(boolean on) { compareThreads = on; }
 
     private boolean exactReads;
 
@@ -185,6 +202,20 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         java.util.function.Consumer<String> log = callLog;
         if (log != null) log.accept("slot=" + slot + " read ahead " + (whole ? "whole" : "stopped") + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow);
         return true;
+    }
+
+    @Override
+    public synchronized int unread(int slot, String prefix) {
+        if (handle == 0 || slot < 0 || slot >= SLOTS) return -1;
+        try { return nativeUnread(handle, slot, prefix.getBytes(StandardCharsets.UTF_8)); } catch (UnsatisfiedLinkError e) { return -1; }
+    }
+
+    /** per slot, over the translations (not the one-token warm-ups): prompt tokens, and those the cache had */
+    private final long[][] slotReuse = new long[SLOTS][2];
+
+    /** the share of a slot's prompt tokens that came from its cache since the engine was opened, in percent */
+    static int percent(long[] promptAndReused) {
+        return promptAndReused[0] <= 0 ? 0 : (int) (100 * promptAndReused[1] / promptAndReused[0]);
     }
 
     /**
@@ -354,6 +385,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private static native boolean nativeImportPrefix(long handle, int slot, int[] ids, float[][] kv);
 
     private static native void nativeSetExactReads(long handle, boolean on);
+    private static native int nativeUnread(long handle, int slot, byte[] prefix);
     private static native boolean nativeWarm(long handle, int slot, byte[] prefix, int chunk, Object stop);
     private static native int nativePerformanceCores();
     private static native long nativeLoad(String path, int threads, int contextTokens);

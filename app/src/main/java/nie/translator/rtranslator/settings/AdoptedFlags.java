@@ -21,7 +21,7 @@ public final class AdoptedFlags {
 
     /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown */
     public static final String[] ALWAYS_ON = {
-            "geminiJaAsr",       // Japanese speech by Gemini (Whisper as fallback)
+            "geminiJaAsr",       // Japanese speech by Gemini where the Japanese model is not there
             // magi.297 (owner 12-12): geminiViAsr is a choice again (shown, on by default in preferences.xml)
             "cpuSplitLanes",     // recognition and translation each get their own lane of native workers
             "cpuAdaptiveShare",  // a free lane's cores go to the busy one
@@ -41,7 +41,7 @@ public final class AdoptedFlags {
             "jaTransferContext",     // care words told by what was said before
             "parakeetNe",            // Nepali heard by Parakeet
             "parakeetNeFirstDual",   // Parakeet ne tells Nepali from Japanese
-            "vietAsr",               // Vietnamese heard by VietASR (word errors 8-14% against Whisper's 21-39%)
+            "vietAsr",               // Vietnamese heard by VietASR (word errors 8-14%)
             "vietAsrFirstDual",      // VietASR tells Vietnamese from Japanese
             "parakeetFirstDual",     // Japanese is tried first; the two lines above work only with it (2,108 clips: vi 91 -> 95%, 0 of 471 ja taken for another)
             "jaPhrases",             // date and time words to digits before translating
@@ -66,7 +66,6 @@ public final class AdoptedFlags {
             // of speech detection (desk check of the 12-11 recordings: 0 samples over it); MIC again
             {"micVoiceRecognition", false},
             {"micNoiseSuppressor", false},   // Android's audio docs: no noise suppression for recognition (magi.229)
-            {"parakeetShadowJa", false},     // comparison log only (Parakeet is the main recognizer since magi.240)
             {"geminiAudioPrep", false},
             // magi.263 (owner 12-11: "has the comparison done its job? remove it if not needed"): Parakeet is the Japanese
             // recognizer (scores -0.002..-0.05 on long speech); the comparison picked Gemini's wrong text over a right
@@ -86,7 +85,6 @@ public final class AdoptedFlags {
             {"sceneControl", false},          // does what the finished A/B's B did; never took effect in the logs
             {"speculateStabilityLog", false}, // measurement only; no line in the logs
             {"jaFixDraft", false},            // no result came from it
-            {"dualCutInput", false},          // for Whisper's two-language path; the own models hear first now
             {"languagesNNQualityLow", false}, // only ja, ne and vi are used; they stay selectable with it off (FOCUS_LANGUAGES)
             // 12-25: the row is taken off the screen, the stored value is kept and still read (null: not set here)
             {"cpuCores", null},
@@ -95,8 +93,28 @@ public final class AdoptedFlags {
             {"BeamSizeSetting", null},
     };
 
-    /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
-    public static final String[] REMOVED = {"onlineTranslatorKey", "onlineTranslatorRegion"};
+    /**
+     * hidden settings the app reads from its own store ("default", Global/Recognizer/Translator), not from the screen's:
+     * the held value is written there too. languagesNNQualityLow was held off on the screen's store only, so a phone
+     * that had turned it on kept reading on while the settings log said off.
+     */
+    public static final String[] HELD_IN_OWN_STORE = {"languagesNNQualityLow"};
+
+    /** at start, after {@link #apply}: the held values of {@link #HELD_IN_OWN_STORE} in the app's own store */
+    public static void applyOwn(SharedPreferences own) {
+        SharedPreferences.Editor e = null;
+        for (Object[] h : HIDDEN) {
+            if (!(h[1] instanceof Boolean) || !java.util.Arrays.asList(HELD_IN_OWN_STORE).contains(h[0])) continue;
+            if (own.contains((String) h[0]) && own.getBoolean((String) h[0], !(Boolean) h[1]) == (Boolean) h[1]) continue;
+            if (e == null) e = own.edit();
+            e.putBoolean((String) h[0], (Boolean) h[1]);
+        }
+        if (e != null) e.commit();
+    }
+
+    /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret; 12-29: those of Whisper, removed) */
+    public static final String[] REMOVED = {"onlineTranslatorKey", "onlineTranslatorRegion",
+            "whisperOnDemand", "dualCutInput", "parakeetShadowJa"};
 
     /**
      * switches that came as off and are on by default now (the owner's choice): the old default was written into the
@@ -109,6 +127,20 @@ public final class AdoptedFlags {
     };
     static final String ON_ONCE_DONE = "onOnce.";
 
+    /**
+     * screenOffStop came as 30 minutes and is "0", never stop, since 12-29 (the owner's card: it goes on listening in
+     * silence with the screen off). The old default was written into the store like the switches above, so a stored 30
+     * becomes 0 one time; 10 and 60 were chosen and stay, and so does a 30 chosen later
+     */
+    static final String SCREEN_OFF_STOP = "screenOffStop", OLD_SCREEN_OFF_STOP = "30";
+
+    /**
+     * the owner's card of 12-29: switched off one time where they are on and do nothing because two microphones are read
+     * (TrialOverlap); on a phone where they work they stay, and a later choice in the settings screen stays
+     */
+    static final String[] OFF_ONCE = {"rustMic", "rustMicUnprocessed"};
+    static final String OFF_ONCE_DONE = "offOnce.";
+
     /** at start, before any of these settings is read (Global.onCreate) */
     public static void apply(SharedPreferences sp) {
         SharedPreferences.Editor e = null;
@@ -119,6 +151,17 @@ public final class AdoptedFlags {
             if (sp.getBoolean(ON_ONCE_DONE + k, false)) continue;
             if (e == null) e = sp.edit();
             e.putBoolean(k, true).putBoolean(ON_ONCE_DONE + k, true);
+        }
+        if (!sp.getBoolean(ON_ONCE_DONE + SCREEN_OFF_STOP, false)) {
+            if (e == null) e = sp.edit();
+            if (OLD_SCREEN_OFF_STOP.equals(sp.getString(SCREEN_OFF_STOP, null))) e.putString(SCREEN_OFF_STOP, "0");
+            e.putBoolean(ON_ONCE_DONE + SCREEN_OFF_STOP, true);
+        }
+        for (String k : OFF_ONCE) {
+            if (sp.getBoolean(OFF_ONCE_DONE + k, false)) continue;
+            if (e == null) e = sp.edit();
+            if (TrialOverlap.blockedByOn(k, key -> sp.getBoolean(key, false))) e.putBoolean(k, false);
+            e.putBoolean(OFF_ONCE_DONE + k, true);
         }
         for (Object[] h : HIDDEN) {
             if (h[1] instanceof Boolean && sp.getBoolean((String) h[0], !(Boolean) h[1]) != (Boolean) h[1]) {

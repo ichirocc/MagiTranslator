@@ -42,7 +42,7 @@
 | androidx.cardview | 1.0.0 | 1.0.0 | 最新 |
 | androidx.lifecycle:lifecycle-extensions | 2.2.0 | 2.2.0 | 廃止済みの最終版。置換はコード変更を伴うため別作業 |
 | com.microsoft.onnxruntime:onnxruntime-android | 1.30.0 | **1.31.1** | 1.32.0 は公開13日で見送り。`RunOptions.setTerminate`・`run(Map, RunOptions)` は存続（javac 通過）。arm64 .so の LOAD は 0x4000 整列（16KB ページ） |
-| ~~onnxruntime-extensions-android~~ | 0.13.0 | **撤去** | 使っていたのは Whisper_detokenizer.onnx の BpeDecoder だけ。ネイティブライブラリが 16KB 未整列（新版なし）のため Java の `WhisperDetokenizer` に置き換え（同じ出力を確認） |
+| ~~onnxruntime-extensions-android~~ | 0.13.0 | **撤去** | 使っていたのは Whisper_detokenizer.onnx の BpeDecoder だけ。ネイティブライブラリが 16KB 未整列（新版なし）のため Java の `WhisperDetokenizer` に置き換え（同じ出力を確認）。Whisper ごと 2026-12-29 に撤去 |
 | com.google.code.gson:gson | 2.14.0 | **2.15.0** | |
 | com.google.protobuf:protobuf-javalite | 4.33.5 | **4.36.2** | 4.37.0 は RC |
 | org.bouncycastle:bcprov-jdk15to18 | 1.83 | **1.87** | |

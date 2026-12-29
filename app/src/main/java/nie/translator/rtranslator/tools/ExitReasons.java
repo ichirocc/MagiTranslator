@@ -30,7 +30,7 @@ final class ExitReasons {
             ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
             for (ApplicationExitInfo e : am.getHistoricalProcessExitReasons(null, 0, SHOWN)) {
                 sb.append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date(e.getTimestamp())))
-                        .append("  ").append(name(e.getReason())).append("  status ").append(e.getStatus())
+                        .append("  ").append(where(e.getProcessName())).append(name(e.getReason())).append("  status ").append(e.getStatus())
                         .append("  pss ").append(e.getPss() / 1024).append(" MB  rss ").append(e.getRss() / 1024).append(" MB\n");
                 if (e.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE) continue;
                 try (InputStream in = e.getTraceInputStream()) {
@@ -55,8 +55,25 @@ final class ExitReasons {
             case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: return "使いすぎで終了";
             case ApplicationExitInfo.REASON_USER_REQUESTED: return "利用者が終了";
             case ApplicationExitInfo.REASON_EXIT_SELF: return "自分で終了";
+            //magi.614: read as kills for memory in a log review (12-29); these are the system's ordinary ends of a process
+            case 16: return "アプリの更新";   //REASON_PACKAGE_UPDATED (API 34)
+            case 11: return "利用者が止めた";   //REASON_USER_STOPPED (numbers: the plain-Java test has its own small ApplicationExitInfo)
+            case 12: return "頼っていた処理が終了";   //REASON_DEPENDENCY_DIED
+            case 8: return "権限の変更";   //REASON_PERMISSION_CHANGE
+            case 14: return "凍結中に終了";
+            case 15: return "アプリの状態の変更で終了";
             default: return "理由 " + reason;
         }
+    }
+
+    /**
+     * The NPU measurement runs once per version in a process of its own and ends itself with a signal: about 35 s after
+     * each update it was read as the app killed for lack of memory.
+     */
+    static String where(String process) {
+        int colon = process == null ? -1 : process.indexOf(':');
+        if (colon < 0) return "";
+        return process.endsWith(":npuprobe") ? "[NPU の測定（終わると自分で閉じる）] " : "[" + process.substring(colon + 1) + "] ";
     }
 
     /** The signal and the crashed thread's innermost frames of Android's record (tombstone.proto of AOSP). */

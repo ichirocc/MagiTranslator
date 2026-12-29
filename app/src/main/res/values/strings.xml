@@ -183,7 +183,6 @@
     <string name="title_fragment_user_data">Insert your data</string>
     <string name="title_fragment_download">Download of models</string>
     <string name="title_mozilla_voice">Performance Model for Voice Translation Modes</string>
-    <string name="title_whisper_ram_reduction">Speech Recognition RAM Reduction</string>
 
     <string name="title_activity_settings">Settings</string>
     <string name="title_activity_credit">APIs management</string>
@@ -199,7 +198,7 @@
     <string name="description_conversation">The Conversation mode is the main feature of MagiTranslator, it allows you to translate a conversation between several people in real time, for a better experience it is recommended to connect bluetooth headphones to the phone,
         furthermore the application will continue to work also in background and with the phone on standby (however, some phones may have performance issues when the app runs in the background)</string>
     <string name="description_walkie_talkie">Put the phone between two people and talk. It hears nearby voices, detects which of the two languages was spoken and translates into the other. It keeps working with the screen off.</string>
-    <string name="description_notice">MagiTranslator uses <a href="https://openai.com/index/whisper/">OpenAI\'s Whisper</a> for speech recognition and Madlad, HY-MT and other models for translation. These models require quite a bit of power and at least 6GB of RAM to run, so make sure you\'re using a modern smartphone to avoid slowdowns or crashes. MagiTranslator is based on MagiTranslator; for more info visit the GitHub project of the app <a href="https://github.com/ichirocc/MagiTranslator">here</a></string>
+    <string name="description_notice">MagiTranslator uses Parakeet (Japanese), IndicConformer (Nepali) and VietASR (Vietnamese) for speech recognition and Madlad, HY-MT and other models for translation. These models require quite a bit of power and at least 6GB of RAM to run, so make sure you\'re using a modern smartphone to avoid slowdowns or crashes. MagiTranslator is based on MagiTranslator; for more info visit the GitHub project of the app <a href="https://github.com/ichirocc/MagiTranslator">here</a></string>
     <string name="description_download">Downloading %1$s</string>
     <string name="description_transfer">Transferring %1$s in internal memory</string>
     <string name="description_unzip">Unzipping of %1$s</string>
@@ -213,7 +212,6 @@
     <string name="description_model_hy">Middleweight model created by Tencent; it has the best quality, better than Google Translate, comparable to Deepseek v3 and Gemini 3.0. \n\nModel: HY-MT-1.5 1.8B int8</string>
     <string name="description_model_madlad">Heavy model created by Google; it has a quality in-between the Mozilla and HY-MT models but supports 400 languages. \n\nModel: Madlad 3B int4</string>
     <string name="description_mozilla_voice">Use peformance models (Mozilla) for WalkieTalkie and Conversation modes to reduce latency in Real-Time translation modes, but with worse quality.</string>
-    <string name="description_whisper_ram_reduction">Reduce RAM consumption of Whisper model from 900MB to 500MB, but reduces its execution speed by 24%.</string>
     <string name="description_dictionaries">Translation dictionaries that will be used to improve the translation of single words.</string>
 
 
@@ -312,15 +310,15 @@
     <string name="title_plamo">PLaMo 3 Translate (Japanese ⇄ Nepali)</string>
     <string name="description_plamo">Built with PLaMo. Japanese ⇄ Nepali translation on the device (0.8B model, about 1 GB of RAM), run by this app\'s own engine and adapted for care work: it is given the care glossary, readings of names, the conversation so far and plain Japanese for dialect, and a translation with a serious error is redone with Madlad. Downloaded from Preferred Networks on Hugging Face after you accept the PLaMo Community License.</string>
     <string name="title_parakeet_ja">Japanese speech recognition (Parakeet)</string>
-    <string name="description_parakeet_ja">Parakeet fine-tuned by DeNA for spoken dialogue (dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0). In tests it made about half the errors of the current Whisper (10.6% on 20 hard sentences, Whisper about 23%). This version was trained further on words of care work. Once downloaded, it is used for Japanese recognition automatically (no restart needed).</string>
-    <string name="title_parakeet_ne">Nepali speech recognition (new model)</string>
-    <string name="description_parakeet_ne">The public model of AI4Bharat (IndicConformer-120M, MIT), trained further on care words, numbers, everyday talk and on writing nothing for noise and Japanese speech (second version). Its character error rate on read sentences was 6.9% (the Whisper above 24.6%), its word error rate on everyday conversations 26% (first version 41%, Whisper 88%), and it wrote text for 0% of the clips without speech (64%). Used for Nepali automatically once downloaded (no restart needed); the first version, if you have it, is used until then. With the setting "Hear Nepali with the new model" off, the model above is used again.</string>
+    <string name="description_parakeet_ja">Parakeet fine-tuned by DeNA for spoken dialogue (dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0). This version was trained further on words of care work. Japanese is heard by this model; without it, Japanese is not recognised.</string>
+    <string name="title_parakeet_ne">Nepali speech recognition</string>
+    <string name="description_parakeet_ne">The public model of AI4Bharat (IndicConformer-120M, MIT), trained further on care words, numbers, everyday talk and on writing nothing for noise and Japanese speech (second version). Its character error rate on read sentences was 6.9%, its word error rate on everyday conversations 26% (first version 41%), and it wrote text for 0% of the clips without speech. Nepali is heard by this model; the first version, if you have it, is used until it is downloaded. Without it, Nepali is not recognised.</string>
     <string name="preference_title_parakeet_ne">Hear Nepali with the new model</string>
-    <string name="preference_description_parakeet_ne">Used once it is downloaded. Off: the previous model (Whisper)</string>
+    <string name="preference_description_parakeet_ne">Used once it is downloaded</string>
     <string name="preference_title_parakeet_ne_first_dual">Tell Nepali from Japanese with the new model</string>
-    <string name="preference_description_parakeet_ne_first_dual">With Japanese and Nepali, a voice that is not clearly Japanese is heard by the new Nepali model first: text means Nepali, no text means Japanese. Off: Whisper decides, as before</string>
+    <string name="preference_description_parakeet_ne_first_dual">With Japanese and Nepali, a voice that is not clearly Japanese is heard by the Nepali model too: the language heard clearly is taken</string>
     <string name="title_viet_asr">Vietnamese speech recognition</string>
-    <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0), trained further on medical talk. In tests it got 6.3% of the words wrong in read speech, 11.8% in medical talk and 7.9% in dialects (the built-in Whisper 21.2%, 38.5% and 27.2%). It writes no punctuation and no capitals. Used for Vietnamese automatically once downloaded (no restart needed). On a phone that still has the earlier model, "Use the new Vietnamese model" in the advanced settings switches back to it.</string>
+    <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0), trained further on medical talk. In tests it got 6.3% of the words wrong in read speech, 11.8% in medical talk and 7.9% in dialects. It writes no punctuation and no capitals. Vietnamese is heard by this model; without it, only where the device\'s Gemini can hear it. On a phone that still has the earlier model, "Use the new Vietnamese model" in the advanced settings switches back to it.</string>
     <string name="preference_title_viet_asr_v2">Use the new Vietnamese model</string>
     <string name="preference_description_viet_asr_v2">Vietnamese is heard by the model trained further on medical talk. Off: the earlier model, from the next utterance on (no download)</string>
     <string name="preference_title_viet_asr_v3">Use the newest Vietnamese model</string>
@@ -329,6 +327,8 @@
     <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the settings "Split the talk by speaker" and "A colour for each speaker": it finds where another person begins to speak, and whose voice it is. Voices are not stored and do not leave the phone.</string>
     <string name="preference_title_speaker_colors">A colour for each speaker (trial)</string>
     <string name="preference_description_speaker_colors">Tells people apart by voice and gives up to four a colour and a number. The first two have the "Speaker colours". Short answers and voices that cannot be told are grey. Similar voices can be mixed up. Voices are held in memory only and forgotten when the conversation is closed. Needs "Voices of a conversation" from the model manager</string>
+    <string name="preference_title_speaker_language">Hear each speaker in their own language (trial)</string>
+    <string name="preference_description_speaker_language">A voice that has spoken one language only is heard in that language first, and less by the recognition of the other one (less heat). Unclear speech and short answers are heard in both as before. Voices are held in memory only and forgotten when the conversation is closed. For the automatic microphone. Needs "Voices of a conversation" from the model manager</string>
     <string name="preference_title_speaker_color_3">Colour of the third speaker</string>
     <string name="preference_title_speaker_color_4">Colour of the fourth speaker</string>
     <string-array name="speaker_color_entries">
@@ -349,14 +349,18 @@
         <item>mint</item>
         <item>grape</item>
     </string-array>
+    <string name="preference_title_speaker_tpu">Tell the voices on the TPU (trial)</string>
+    <string name="preference_description_speaker_tpu">For "Split the talk by speaker": the TPU of the Pixel 10 (Tensor G5) compares the voices, so that the processor is left to the recognition and the translation. The first recording is also compared by the processor, and when the answers differ, or the TPU does not work, the processor goes on as before. Colours are still told by the processor</string>
+    <string name="speaker_tpu_other_phone">This phone does not have the chip this is made for (Tensor G5, Pixel 10). The voices are told by the processor, as now.</string>
+    <string name="speaker_tpu_download">A file of about %1$d MB is downloaded for the TPU. Until it is there, the voices are told by the processor, as now.</string>
+    <string name="speaker_tpu_ready">The TPU file for the voices is ready</string>
+    <string name="speaker_tpu_failed">The TPU file for the voices could not be downloaded; the processor is used. To try again, turn the setting off and on (%1$s)</string>
     <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>
     <string name="preference_description_speaker_split">Automatic microphone: when the next person answers at once, their words are written and translated apart. People speaking at the same time and answers under 1.5 seconds are not split. Needs "Voices of a conversation" from the model manager. Voices are not stored</string>
     <string name="preference_title_viet_asr">Hear Vietnamese with the new model</string>
-    <string name="preference_description_viet_asr">Used once it is downloaded. Off: the built-in model (Whisper)</string>
+    <string name="preference_description_viet_asr">Used once it is downloaded</string>
     <string name="preference_title_viet_asr_first_dual">Tell Vietnamese from Japanese with the new model</string>
-    <string name="preference_description_viet_asr_first_dual">With Japanese and Vietnamese, a voice that is not clearly Japanese is heard by the new Vietnamese model first: three or more clear words mean Vietnamese. Otherwise Whisper decides, as before. Off: Whisper always decides</string>
-    <string name="title_whisper_ne">Nepali speech recognition</string>
-    <string name="description_whisper_ne">Whisper fine-tuned for Nepali (devrahulbanjara/whisper-small-nepali, Apache-2.0). The built-in model often writes Nepali as Hindi-like words; this model fixes that (test character error rate 26.8%, versus 33.0% for the previous Nepali model). Used automatically for Nepali once downloaded.</string>
+    <string name="preference_description_viet_asr_first_dual">With Japanese and Vietnamese, a voice that is not clearly Japanese is heard by the Vietnamese model too: the language heard clearly is taken</string>
     <string name="plamo_license_title">PLaMo Community License</string>
     <string name="plamo_license_message">This model is provided by Preferred Networks, Inc. under the PLaMo Community License. By downloading it you agree to that license. In particular:\n\n• Use the model only through this app\'s translation screens, do not copy it out of the app or run it in other software, and do not modify it.\n• Do not use translations to train other AI models.\n• Translations are not guaranteed to be correct: do not rely on them alone for medical, legal, financial or other important decisions.\n• Preferred Networks gives no warranty and has no liability for the model or its translations.\n• For use at work, first register on the Preferred Networks registration page. Such use is allowed only when the latest yearly sales of your company and of each affiliate are 1 billion yen or less; above that a commercial license is needed.\nRegistration: %2$s\n\nFull text: %1$s</string>
     <string name="plamo_license_accept">Accept and download</string>
@@ -422,17 +426,23 @@
     <string name="preference_title_speed_bench">Speed measurement</string>
     <string name="preference_title_gpu_encoder_bench">Measure recognition on the GPU</string>
     <string name="preference_description_gpu_encoder_bench">Speed, memory and heat of the speech encoder on the GPU against the CPU (downloads a 1.2 GB test file)</string>
+    <string name="preference_title_tpu_bench">TPU measurements</string>
+    <string name="preference_description_tpu_bench">Hearing, translation, telling speakers apart and reading pages on the TPU against the CPU. Tap, then choose one; each says how much it downloads before it starts</string>
     <string name="preference_title_tpu_encoder_bench">Measure the speech encoder on the TPU</string>
-    <string name="preference_description_tpu_encoder_bench">A model of the speech encoder\'s shape (random weights, 10 s of sound) on the TPU: opening time and time per run (downloads about 1.1 GB)</string>
+    <string name="preference_title_parakeet_tpu">Japanese hearing on the TPU (trial)</string>
+    <string name="preference_description_parakeet_tpu">The heavy part of hearing runs on the TPU, with the file that \"TPU measurements\", hearing, downloaded, for voices of up to 10 s. Longer voices, or any failure, as before. On works about 15 seconds after the app is opened again; off works at once</string>
+    <string name="tpu_encoder_bench_in_use">\"Japanese hearing on the TPU (trial)\" is on and hearing holds the same model. Measuring now would open it twice and the memory lines would be wrong. Turn the switch off, then measure</string>
+    <string name="parakeet_tpu_no_file">The file for the TPU is not there yet. Open \"TPU measurements\" and run the speech encoder once first. Until then hearing works as before</string>
+    <string name="preference_title_tpu_ocr_bench">Read pages on the TPU and compare</string>
     <string name="preference_title_tpu_small_bench">Measure speech and picture models on the TPU</string>
-    <string name="preference_description_tpu_small_bench">Speaker and picture-reading models on the TPU against the CPU: speed and closeness of the outputs (downloads about 115 MB)</string>
     <string name="preference_title_tpu_plamo_bench">Measure translation on the TPU</string>
-    <string name="preference_description_tpu_plamo_bench">PLaMo reads on the TPU and writes on the CPU: speed and sameness against the CPU alone (downloads about 1.4 GB)</string>
     <string name="preference_title_nano_compare">Nano and PLaMo compared</string>
     <string name="preference_description_nano_compare">Translates the prepared sentences with and without Gemini Nano and makes a table (a few minutes)</string>
     <string name="nano_compare_share">Share</string>
     <string name="gpu_bench_delete">Delete the file</string>
     <string name="gpu_bench_deleted">The test file was deleted</string>
+    <string name="tpu_bench_share">Share the files</string>
+    <string name="tpu_bench_share_none">No files to share yet</string>
     <string name="preference_description_speed_bench">Measures translation and recognition with each number of threads and keeps the result (a few minutes)</string>
     <string name="speed_bench_about">Measures how fast translation and recognition run with each number of CPU threads. It takes a few minutes.\n\n- Stop the conversation microphone first\n- Stay on this screen while it runs\n- A hot or charging phone can be slower than usual\n\nTwo made-up sentences (Japanese to Nepali) and 5 seconds of made-up sound are used, no conversation or recording. No setting is changed.</string>
     <string name="speed_bench_last">Last result</string>
@@ -448,6 +458,10 @@
     <string name="preference_title_cpu_decoder_threads">Threads per token (trial)</string>
     <string name="preference_title_cpu_thread_budget">Split the cores in half (trial)</string>
     <string name="preference_description_cpu_thread_budget">When recognition and translation overlap, the fast cores are shared 3 + 3</string>
+    <string name="preference_title_thermal_profile">Do less as the phone warms (trial)</string>
+    <string name="preference_description_thermal_profile">As the phone warms, recognition and translation use 6, then 4, then 3 cores, and hearing ahead and comparisons rest. A minute after it cools it goes back one step at a time</string>
+    <string name="preference_title_model_swap">Keep only the models in use (trial)</string>
+    <string name="preference_description_model_swap">While a photo is read, the hearing models leave memory; opening a conversation loads those of its two languages again. The first sentence after a photo may come a little later</string>
     <string-array name="cpu_cores_entries">
         <item>Auto (big + mid cores)</item>
         <item>All cores</item>
@@ -489,7 +503,7 @@
     <string name="preference_description_gemini_vi_asr">Vietnamese-only speech is recognised by on-device Gemini; the usual recognition is used when it is unavailable. Works only while the app is on screen</string>
     <string name="gemini_ja_asr_loading">Gemini speech recognition: loading (the first time can take a few minutes)…</string>
     <string name="gemini_ja_asr_ready">Gemini speech recognition: ready</string>
-    <string name="gemini_ja_asr_unavailable">Gemini speech recognition is not available on this device: Whisper is used</string>
+    <string name="gemini_ja_asr_unavailable">Gemini speech recognition is not available on this device: the app\'s own model is used</string>
     <string name="preference_title_nano_ja_vi">Faster Vietnamese translation</string>
     <string name="preference_description_nano_ja_vi">Long sentences get much faster. When it cannot translate well, the usual translation is used. Works only while the app is on screen</string>
     <string name="nano_ja_ne_loading">Gemini Nano translation: loading (the first time can take a few minutes)…</string>
@@ -497,16 +511,29 @@
     <string name="nano_ja_ne_unavailable">Gemini Nano 4 or newer is not available on this device: the usual translation is used</string>
     <string name="nano_jane_probe_started">Gemini Nano translation test started…</string>
     <string name="power_save_label">Power saving</string>
-    <string name="power_save_hint">Power saving is on: Gemini speech recognition is not used (Whisper recognises). Tap to open the battery saver settings.</string>
+    <string name="power_save_hint">Power saving is on: Gemini speech recognition is not used (the app\'s own model recognises). Tap to open the battery saver settings.</string>
     <string name="preference_title_mic_beamform">Aim two microphones at the voice</string>
+    <string name="trial_ended">“%1$s” has done its job and was switched off</string>
+    <string name="trial_ended_row">Its check passed, so it was switched off.</string>
+    <string name="trial_not_working_beside">Not working now: “%1$s” is on.</string>
+    <string name="trial_not_working_without">Not working now: “%1$s” is off.</string>
     <string name="preference_title_rust_mic">Microphone read in Rust (trial)</string>
     <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
     <string name="preference_title_plamo_read_ahead">Read the conversation ahead in small steps (trial)</string>
     <string name="preference_description_plamo_read_ahead">Between translations the conversation is read a little at a time for the next sentence, giving way at once to speech and to the next translation. Translations should start sooner. Not while the screen is off</string>
-    <string name="preference_title_plamo_cold_no_history">No rereading of the conversation after busy sentences (trial)</string>
-    <string name="preference_description_plamo_cold_no_history">After two or more sentences translated without the conversation, the next one goes without it too, and the conversation is read in the idle time after it. That sentence should come about a second sooner. A short answer that depends on what was said before can come out differently</string>
+    <string name="preference_title_plamo_cold_no_history">No waiting while the conversation is reread (trial)</string>
+    <string name="preference_description_plamo_cold_no_history">When much of the conversation has not been read yet (busy talk, the first reply in the other language, a hot phone), that sentence is translated without it and it is read in the idle time after. That sentence should come about a second sooner. Unless it is long, it still gets the sentence just before. On a hot phone nothing is read ahead. A sentence that depends on what was said earlier can come out differently</string>
+    <string name="preference_title_part_voice_check">Check for a voice before recognition (trial)</string>
+    <string name="preference_description_part_voice_check">Conversation mode: a recording without a voice in it (doors, dishes, coughs) is not recognised. A very short, soft reply can be missed.</string>
+    <string name="preference_title_viet_asr_score_floor">Unsure Vietnamese is not translated (trial)</string>
+    <string name="preference_description_viet_asr_score_floor">When only Vietnamese is heard, a sentence scored under -1.2 is dropped, not translated. A very short reply can be missed. Today it is translated however low its score.</string>
+    <string name="preference_title_vi_both_doubtful">Two translations that disagree are not shown (trial)</string>
+    <string name="preference_description_vi_both_doubtful">Vietnamese to Japanese: when Gemini Nano\'s translation fails its checks and PLaMo\'s shares no kanji or katakana with it, a note that the speech was unclear is shown instead.</string>
+    <string name="vi_both_doubtful">(The speech was not clear: no translation shown)</string>
     <string name="preference_title_plamo_long_history">Long sentences keep the conversation (trial)</string>
     <string name="preference_description_plamo_long_history">A sentence of 40 or more characters is translated with the conversation before it, as short ones are. Today it is translated alone. Translations of long sentences change; a sentence that had to wait is still translated alone.</string>
+    <string name="preference_title_noise_guard">Keep the noise reduction going (trial)</string>
+    <string name="preference_description_noise_guard">In a noisy place the noise reduction before Japanese recognition goes before other work. When it falls behind, work that can wait rests first; the sound is heard as it came only when that does not help</string>
     <string name="preference_title_coordinator">Hearing before everything else (trial)</string>
     <string name="preference_description_coordinator">While speech is being recognised, the translation of the sentence before pauses (0.8 s at most) and the CPU goes to recognition. The results stay the same; only the times change</string>
     <string name="preference_title_rust_flow_shadow">Conversation flow also counted in Rust (trial)</string>
@@ -540,6 +567,8 @@
     <string name="preference_title_ja_tone">Carry the tone into Japanese</string>
     <string name="preference_description_ja_tone">Close speech and closing words (है, nhé) of Nepali and Vietnamese show in the Japanese (飲んで, ね). Polite sentences stay polite</string>
     <string name="preference_description_fixed_terms">Words such as 明後日, अस्ति or hôm kia are given to the model with their translation as a hint</string>
+    <string name="preference_title_safety_check">Find wrong doses and lost \"do not\" (trial)</string>
+    <string name="preference_description_safety_check">Finds a translation where the unit of a number changed (2 tablets as 2 days, 64 times a minute as 64 minutes). It is translated once more, and marked to be checked when that is no better. For Vietnamese, also a \"do not\" that was lost. Used for photos too</string>
     <string name="preference_title_ja_below_zero">Read 氷点下 as minus (trial)</string>
     <string name="preference_description_ja_below_zero">氷点下5度 is given to PLaMo as -5度, so a lost minus sign is noticed and the sentence translated again (one temperature only, not a range)</string>
     <string name="preference_title_plamo_busy_no_examples">Skip examples when busy (trial)</string>
@@ -552,24 +581,31 @@
     <string name="preference_description_plamo_one_example">PLaMo gets at most 1 similar example instead of 3 (about as good; a shorter prompt, sooner)</string>
     <string name="preference_title_parakeet_valid_length">Parakeet: the real length with the tail padding (trial)</string>
     <string name="preference_description_parakeet_valid_length">The silence added after a part is left out of Parakeet\'s sound normalisation</string>
+    <string name="preference_title_asr_doubt">Mark Japanese that may be misheard (trial)</string>
+    <string name="preference_description_asr_doubt">Shows a line under a sentence when the speech recognition was probably wrong, for example beside loud voices. Nothing is removed or translated differently. About 1 in 50 right sentences gets the line too</string>
+    <string name="heard_needs_review">⚠ This may have been misheard. Please ask again</string>
     <string name="preference_title_ctc_one_char_tail">CTC check: one-kana endings (trial)</string>
     <string name="preference_description_ctc_one_char_tail">A sentence-final よ ね た す か な の that only the CTC head heard at the end is added</string>
     <string name="preference_title_cap_part_join">Join a sentence cut at the length cap (trial)</string>
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
     <string name="preference_title_cap_whole_now">A whole sentence at the length cap goes at once (trial)</string>
     <string name="preference_description_cap_whole_now">With the switch above: a last sentence said to its end is translated now and does not wait for the next part</string>
+    <string name="preference_title_mid_sentence_cut">Cut at a sentence end while still talking (trial)</string>
+    <string name="preference_description_mid_sentence_cut">Conversation mode, Japanese: long talk is heard every 3 seconds and cut where a sentence ends, so its translation starts before the speaker stops. Uses more of the processor</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
     <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). It rests by itself during a long talk, when translations wait and with the screen off. Needs \"Japanese first\" above</string>
     <string name="preference_title_end_at_sentence">Start translating at the end of a sentence (trial)</string>
     <string name="preference_description_end_at_sentence">Automatic microphone, Japanese: when what was said is a whole sentence (…ました, …ですか), the translation starts without the usual wait. Unfinished sentences are waited for as before. Works with \"Listen ahead\"</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>
     <string name="preference_description_speculate_stability_log">Numbers only in the log: no text is recorded, display and translation do not change. Needs \"Listen ahead\"</string>
+    <string name="preference_title_mic_steady_cut">Steadier automatic recording (trial)</string>
+    <string name="preference_description_mic_steady_cut">Automatic microphone: keeps more of the first word, ends a recording of over 8 s at a shorter pause, and does not recognise sounds without a voice. A whisper may be missed</string>
     <string name="preference_title_latency_guards">Avoid long waits (trial)</string>
     <string name="preference_description_latency_guards">Automatic recording is cut at 10 s. A translation missing one sentence is used rather than waiting for the slow fallback</string>
     <string name="preference_title_dual_guard">Skip doubtful results (trial)</string>
-    <string name="preference_description_dual_guard">Low-confidence recognitions and sentences ending in a cut word are not translated; the other recognizer is used when confidence is low</string>
+    <string name="preference_description_dual_guard">Low-confidence recognitions and sentences ending in a cut word are not translated</string>
     <string name="preference_title_parakeet_first_dual">Japanese first (trial)</string>
-    <string name="preference_description_parakeet_first_dual">With two languages, a voice that is clearly Japanese becomes text at once (Parakeet first, Whisper only when unsure)</string>
+    <string name="preference_description_parakeet_first_dual">With two languages, a voice that is clearly Japanese becomes text at once</string>
     <string name="preference_title_gate_denoised">Detect voice without noise (trial)</string>
     <string name="preference_description_gate_denoised">Steady noise (fan, air conditioner) is removed to find where speech starts. Recognition still gets the original sound</string>
     <string name="preference_title_scene_control">Adjust the mic by scene (trial)</string>
@@ -578,6 +614,8 @@
     <string name="preference_description_asr_topic_terms">Dictionary words of the current topic (medical, care, cooking, …) are preferred in recognition</string>
     <string name="preference_title_photo_order">Put a photo\'s text in reading order</string>
     <string name="preference_description_photo_order">Camera translation: tables row by row, a list beside a screen on its own, vertical writing tier by tier from the right. Any other photo keeps the order it was read in</string>
+    <string name="preference_title_photo_grid">Read a photo\'s table by its lines (trial)</string>
+    <string name="preference_description_photo_grid">Camera translation: the ruled lines of a table say where a cell ends, so words of two cells are not joined into one sentence. A photo without such lines is read as before</string>
     <string name="preference_title_ctc_digit_fill">Put back a number missed, from CTC (trial)</string>
     <string name="preference_description_ctc_digit_fill">With the dropped-sentence check on: when only the second decoding heard one number more and all else is the same, that number is put in</string>
     <string name="preference_title_parakeet_sound_terms">Put care terms right by their sound</string>
@@ -588,6 +626,8 @@
     <string name="preference_description_parakeet_ctc_check">A second decoding is run too, and a sentence dropped after a pause is added back</string>
     <string name="preference_title_plamo_short_history">Shorter context (trial)</string>
     <string name="preference_description_plamo_short_history">Only the last turn is passed to the translation, which starts sooner. The history on screen is not deleted</string>
+    <string name="preference_title_plamo_threads_compare">Compare translation thread counts (trial)</string>
+    <string name="preference_description_plamo_threads_compare">Every other translation uses one thread fewer, so one conversation\'s log shows which count is faster. Translations do not change. For measuring: turn it off afterwards.</string>
     <string name="preference_title_plamo_tight_ja_cap">Tighter length limit (trial)</string>
     <string name="preference_description_plamo_tight_ja_cap">Translations into Japanese stop sooner when the same words start repeating</string>
     <string name="preference_title_plamo_busy_last_turn">Pass the last turn when busy (trial)</string>
@@ -709,7 +749,9 @@
     <string name="back_confirm_title">End the conversation?</string>
     <string name="back_confirm_note">Listening stops and the conversation shown now is cleared.</string>
     <string name="back_confirm_leave">End the conversation</string>
-    <string name="nepali_unheard">Not understood. Please say it again.\nसुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="unheard">Not understood. Please say it again.</string>
+    <string name="unheard_ne">सुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="unheard_vi">Không nghe rõ. Vui lòng nói lại.</string>
     <string name="keep_confirm_on">Turn on</string>
     <string name="log_text_confirm">The sentences of the conversations and their translations will be kept in this phone\'s log from now on. What other people say is kept too: turn it on with their consent.</string>
     <string name="save_audio_confirm">Speech will be kept as recordings in Download/MagiTranslator on this phone from now on. Other people\'s voices are kept too: turn it on with their consent.</string>
@@ -772,4 +814,6 @@
     <string name="photo_maybe_removed">Perhaps crossed out: %1$s</string>
     <string name="photo_maybe_leave_out">Leave out</string>
     <string name="photo_fix_writer">The photo seems to show this too: maybe the writer\'s mistake</string>
+    <string name="speech_model_missing">The speech model of this language is not there. Get it in Settings, "Models"</string>
+    <string name="speech_model_not_loaded">The speech model could not be opened. Memory may be short: close other apps</string>
 </resources>

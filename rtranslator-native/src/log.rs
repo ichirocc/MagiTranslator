@@ -23,6 +23,7 @@ fn write(prio: i32, tag: &str, msg: &str) {
     #[cfg(target_os = "android")]
     {
         let (t, m) = (std::ffi::CString::new(tag).unwrap_or_default(), std::ffi::CString::new(msg.replace('\0', " ")).unwrap_or_default());
+        // SAFETY: two NUL-terminated strings that live through the call
         unsafe { __android_log_write(prio, t.as_ptr(), m.as_ptr()); }
     }
     #[cfg(not(target_os = "android"))]

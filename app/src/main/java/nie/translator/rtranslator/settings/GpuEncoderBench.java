@@ -374,6 +374,26 @@ final class GpuEncoderBench implements DefaultLifecycleObserver {
 
     private static long mb(long kb) { return kb < 0 ? -1 : kb / 1024; }
 
+    /** this process's memory now, as one line for a result (shared with TpuSmallBench) */
+    static String memory() {
+        return memory(memoryMb());
+    }
+
+    static String memory(long[] m) {
+        return "RSS " + m[0] + " MB、最大 " + m[1] + " MB、グラフィック " + m[2] + " MB、スマホの空き " + m[3] + " MB";
+    }
+
+    /** resident, highest resident and graphics memory of this process, and what the phone has left; MB, below 0: not read */
+    static long[] memoryMb() {
+        long free = -1;
+        try (InputStream in = new java.io.FileInputStream("/proc/meminfo")) {
+            for (String l : new String(readAll(in)).split("\n")) if (l.startsWith("MemAvailable:")) free = Long.parseLong(l.replaceAll("[^0-9]", ""));
+        } catch (IOException | NumberFormatException e) {
+            Log.w(TAG, "meminfo", e);
+        }
+        return new long[]{mb(vm("VmRSS")), mb(vm("VmHWM")), graphicsMb(), mb(free)};
+    }
+
     /** GPU memory as Android counts it for this process (graphics), MB */
     private static long graphicsMb() {
         Debug.MemoryInfo mi = new Debug.MemoryInfo();

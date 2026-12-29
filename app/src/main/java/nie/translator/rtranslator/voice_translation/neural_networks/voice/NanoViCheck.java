@@ -91,14 +91,35 @@ public final class NanoViCheck {
         return n.length() > 4 && n.length() < 9 && n.endsWith("0000") ? n.substring(0, n.length() - 4) + "万" : n;
     }
 
+    /**
+     * A Japanese 1 that Vietnamese says in words: {after the 1, what the answer then says}. Only with its own unit, so that a
+     * lost 1 is still found, and not for the time of day (1時). Before, "mỗi phút" for 1分間に, "một ngày" for 1日3回 and
+     * "một giọt" for 1滴 were thrown away and the slow HY-MT translated again (tools/golden, 12-29).
+     */
+    private static final Pattern[][] ONE_IN_WORDS = {
+            one("日(?!目)", "ngày"), one("分間?(?!目)", "phút"), one("時間(?!目)", "(?:giờ|tiếng)"), one("週間?(?!目)", "tuần"), one("[かカヵヶケ箇]月(?!目)", "tháng"),
+            one("滴", "giọt"), one("[錠粒](?!目)", "viên"), one("回(?!目)", "lần"), one("杯", "(?:ly|cốc|chén|bát|tách|thìa|muỗng)"), one("人(?!目)", "người")};
+
+    private static Pattern[] one(String unit, String said) {
+        return new Pattern[]{Pattern.compile(unit), Pattern.compile("(?<![\\p{L}\\p{M}])(?:một|mỗi|hàng|hằng) " + said + "(?![\\p{L}\\p{M}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)};
+    }
+
+    /** the 1 that ends at {@code at} in the source is in the answer as a word */
+    private static boolean oneInWords(String src, int at, String out) {
+        for (Pattern[] p : ONE_IN_WORDS) if (p[0].matcher(src).region(at, src.length()).lookingAt()) return p[1].matcher(out).find();
+        return false;
+    }
+
     /** every number written in digits in the source is in the answer */
     public static String numbers(String src, String out) {
         String o = halfDigits(out);
         //magi.438 (device 12-23 17:05): 「1文ずつ」 is "từng câu một" (one by one), not the number 1: both answers were
         //rejected and HY-MT took 278 s
-        Matcher m = DIGITS.matcher(ONE_BY_ONE.matcher(halfDigits(src)).replaceAll(""));
+        String read = ONE_BY_ONE.matcher(halfDigits(src)).replaceAll("");
+        Matcher m = DIGITS.matcher(read);
         String joined = GROUPED.matcher(o).replaceAll("");   //32.500 yên, 1,000,000円
-        while (m.find()) if (!o.contains(m.group()) && !joined.contains(m.group()) && !joined.contains(inMan(m.group()))) return "rejected (number " + m.group() + " lost)";
+        while (m.find()) if (!o.contains(m.group()) && !joined.contains(m.group()) && !joined.contains(inMan(m.group()))
+                && !(m.group().equals("1") && oneInWords(read, m.end(), o))) return "rejected (number " + m.group() + " lost)";
         return "ok";
     }
 
@@ -177,4 +198,35 @@ public final class NanoViCheck {
         if ((VI_NEG_STRONG.matcher(key).find() || VI_NEG_AT_ALL.matcher(key).find()) && !JA_NEG.matcher(ja).find() && !ja.contains("まだ") && !ja.matches("(?s).*な[。！!]?$")) return "rejected (negation lost)";
         return "ok";
     }
+
+    /** kanji and katakana: what a translation is about (kana endings and punctuation say little) */
+    private static String contentLetters(String ja) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < ja.length(); ) {
+            int c = ja.codePointAt(i); i += Character.charCount(c);
+            Character.UnicodeBlock u = Character.UnicodeBlock.of(c);
+            if (c == 0x30FC || c == 0x30FB) continue;   //ー ・
+            if (u == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS || u == Character.UnicodeBlock.KATAKANA) b.appendCodePoint(c);
+        }
+        return b.toString();
+    }
+
+    /**
+     * Setting viBothDoubtful: Nano's vi->ja answer was rejected and PLaMo's answer of the same sentence shares not one
+     * kanji or katakana letter with it, each having at least {@link #DOUBT_MIN_LETTERS}: the two models read two
+     * different sentences, which happens when the recognised Vietnamese is broken. True: neither is shown as a translation.
+     */
+    public static boolean bothDoubtful(String nanoRejected, String plamo) {
+        if (nanoRejected == null || plamo == null) return false;
+        String a = contentLetters(nanoRejected), b = contentLetters(plamo);
+        if (a.codePointCount(0, a.length()) < DOUBT_MIN_LETTERS || b.codePointCount(0, b.length()) < DOUBT_MIN_LETTERS) return false;
+        for (int i = 0; i < a.length(); ) {
+            int c = a.codePointAt(i); i += Character.charCount(c);
+            if (b.indexOf(c) >= 0) return false;
+        }
+        return true;
+    }
+
+    /** fewer content letters than this on either side: too short to call two readings different */
+    public static final int DOUBT_MIN_LETTERS = 3;
 }

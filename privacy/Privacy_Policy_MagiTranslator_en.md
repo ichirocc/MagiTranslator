@@ -25,7 +25,7 @@ Google's ML Kit, which reads the text of photos, has a part that sends usage fig
 
 ## 4. Information handled on the device
 
-The App handles the following information only on the user's device. Speech recognition and translation are done by models on the device (Whisper, PLaMo and others) and by functions built into the device (Android's on-device speech recognition, Gemini Nano / AICore). Nothing is sent to the internet for them.
+The App handles the following information only on the user's device. Speech recognition and translation are done by models on the device (Parakeet, PLaMo and others) and by functions built into the device (Android's on-device speech recognition, Gemini Nano / AICore). Nothing is sent to the internet for them.
 
 | Information | Used for | Kept |
 |---|---|---|

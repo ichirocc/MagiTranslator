@@ -48,6 +48,7 @@ public final class UtteranceTimeline {
         String engine = "-", pair = "-";
         boolean withdrawn;
         boolean done;   //written already; kept in the answer queue so later answers still meet their own audio
+        boolean stopped;   //dropped by reset/resetAll: the recogniser still answers the part it was running then
         String[] texts = new String[0];
         Entry(int id, int state, long now) { this.id = id; this.state = state; this.changed = now; }
     }
@@ -104,6 +105,23 @@ public final class UtteranceTimeline {
         return id;
     }
 
+    /** the same for the next part of the recording {@code after}: its answer comes right after that one's, before the
+     *  answers for what was handed on while the recording was looked at (setting speakerSplit takes seconds) */
+    public synchronized int handedPart(long now, int after) {
+        int id = handedPart(now);
+        Entry part = awaiting.peekLast();
+        if (part == null || part.id != id) return id;
+        List<Entry> order = new ArrayList<>(awaiting);
+        order.remove(order.size() - 1);
+        for (int i = 0; i < order.size(); i++) if (order.get(i).id == after) {
+            order.add(i + 1, part);
+            awaiting.clear();
+            awaiting.addAll(order);
+            break;
+        }
+        return id;
+    }
+
     /** the voice ended with nothing handed on (dropped recording, silence after the last part, cancelled) */
     public synchronized void voiceDiscarded(long now, String reason) {
         if (open == null) return;
@@ -121,7 +139,8 @@ public final class UtteranceTimeline {
         sweep(now);
         Entry e = awaiting.pollFirst();
         if (e != null) FlowShadow.matched(e.id);
-        if (e != null && e.done) FlowShadow.ended(e.id, "answer_after_end");
+        //an answer for a part dropped by a stop is expected (the running part is not interrupted): counted apart
+        if (e != null && e.done) FlowShadow.ended(e.id, e.stopped ? "answer_after_stop" : "answer_after_end");
         if (e == null || e.done) return 0;   //done: dropped meanwhile (cancelled, timed out), its answer is nothing
         e.asr = now;
         e.engine = engine == null || engine.isEmpty() ? "-" : engine;
@@ -197,6 +216,7 @@ public final class UtteranceTimeline {
      *  recogniser still answers what it was handed (empty, in order), so the answer queue is kept */
     public synchronized void reset(long now, String reason) {
         if (open != null) { Entry e = open; open = null; finish(e, now, "discarded:" + reason); }
+        for (Entry e : awaiting) if (!e.done) e.stopped = true;
         for (Entry e : new ArrayList<>(entries)) if (e.state != TRANSLATING) finish(e, now, "discarded:" + reason);
     }
 

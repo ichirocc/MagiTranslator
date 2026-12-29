@@ -11,9 +11,11 @@ public class JaCareAsrFixTest {
 
     public static void main(String[] args) {
         newYorkIsBathing();
+        firedLineNumbers();
         decimalsHeardAsTen();
         // magi.344: the context rules (setting jaTransferContext)
-        eq("12", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        eq("17", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        brokenSoundsOfCareWords();
         sameSoundByWhatWasSaidBefore();
         toldByWhatWasSaidBefore();
         eq("じゃあ移乗しましょう。", JaCareAsrFix.fixWithContext("じゃあ以上しましょう。", "車椅子のブレーキをかけてください。"));
@@ -455,6 +457,15 @@ public class JaCareAsrFixTest {
         eq("老犬の世話をしています。", JaCareAsrFix.fixWithContext("老犬の世話をしています。", "犬を飼っています。"));
         eq("移植の手術を受けました。", JaCareAsrFix.fixWithContext("移植の手術を受けました。", "肝臓が悪くなりました。"));
         eq("また施設のお祭りに行きます。", JaCareAsrFix.fixWithContext("また施設のお祭りに行きます。", "また来ます。"));
+        // 12-29: 口腔 / 移乗 heard as forms nobody uses in care talk
+        eq("口腔ケアをします。", JaCareAsrFix.fixWithContext("こうこうケアをします。", "食後に歯磨きをします。"));
+        eq("口腔ケアをお願いします。", JaCareAsrFix.fixWithContext("高校ケアをお願いします。", "入れ歯を外しました。"));
+        eq("口腔内を見ます。", JaCareAsrFix.fixWithContext("高校内を見ます。", "うがいをしました。"));
+        eq("移乗をします。", JaCareAsrFix.fixWithContext("委譲をします。", "車椅子のブレーキをかけます。"));
+        eq("高校の友達に会いました。", JaCareAsrFix.fixWithContext("高校の友達に会いました。", "歯医者の帰りです。"));
+        eq("高校野球を見ます。", JaCareAsrFix.fixWithContext("高校野球を見ます。", "食後に歯磨きをしました。"));
+        eq("こうこうと明かりがついています。", JaCareAsrFix.fixWithContext("こうこうと明かりがついています。", "入れ歯を洗いました。"));
+        eq("権限を委譲します。", JaCareAsrFix.fixWithContext("権限を委譲します。", "会議がありました。"));
     }
 
     /** 12-28 (magi.581 log): 1てん9億円 is 1.9億円; a count (2てん3回) stays */
@@ -466,5 +477,47 @@ public class JaCareAsrFixTest {
         eq("0.5ミリグラム飲みます。", JaCareAsrFix.fix("0てん5ミリグラム飲みます。"));
         for (String t : new String[]{"3点500円です。", "一年に2てん3回やってます。", "2てん3人来ます。", "2てん3日休みます。", "2てん3か月です。", "10てんのうち7てん取りました。", "3てんほど足りません。"})
             eq(t, JaCareAsrFix.fix(t));
+    }
+
+    /** 12-29: care words the model writes as no word (でん部, 犯座位, 陽弊, 離書), and 鼻骨 / 犯罪 by a sore or a bed position */
+    static void brokenSoundsOfCareWords() {
+        eq("臀部に発赤があります。", JaCareAsrFix.fix("でん部に発赤があります。"));
+        eq("ご飯にでんぶをのせました。", JaCareAsrFix.fix("ご飯にでんぶをのせました。"));
+        eq("半座位のまま様子を見ます。", JaCareAsrFix.fix("犯座位のまま様子を見ます。"));
+        eq("尿閉のときは、先生に連絡してください。", JaCareAsrFix.fix("陽弊のときは、先生に連絡してください。"));
+        eq("陽性でした。", JaCareAsrFix.fix("陽性でした。"));
+        eq("離床を進めます。", JaCareAsrFix.fix("離書を進めます。"));
+        eq("尾骨の除圧をお願いします。", JaCareAsrFix.fixWithContext("鼻骨の除圧をお願いします。", "体位交換をしました。"));
+        eq("尾骨の痛みは減りました。", JaCareAsrFix.fixWithContext("鼻骨の痛みは減りました。", "エアマットに替えました。"));
+        eq("鼻骨が折れているかもしれません。", JaCareAsrFix.fixWithContext("鼻骨が折れているかもしれません。", "鼻を強くぶつけました。"));
+        eq("鼻骨に異常はありません。", JaCareAsrFix.fixWithContext("鼻骨に異常はありません。", "顔のレントゲンです。"));
+        eq("半座位で休んでもらいます。", JaCareAsrFix.fixWithContext("犯罪で休んでもらいます。", "息が苦しそうです。"));
+        eq("犯罪に巻き込まれたそうです。", JaCareAsrFix.fixWithContext("犯罪に巻き込まれたそうです。", "警察が来ました。"));
+        eq("犯罪のニュースばかりです。", JaCareAsrFix.fixWithContext("犯罪のニュースばかりです。", "ベッドでテレビを見ています。"));
+        // the "not when" part sees both texts: care talk before, a dog, an operation or a phone now
+        eq("うちの犬は老犬です。", JaCareAsrFix.fixWithContext("うちの犬は老犬です。", "施設で介護しています。"));
+        eq("老犬と散歩しました。", JaCareAsrFix.fixWithContext("老犬と散歩しました。", "施設に入りました。"));
+        eq("携帯の画面が割れました。", JaCareAsrFix.fixWithContext("携帯の画面が割れました。", "とろみをつけています。"));
+        eq("移植の手術を受けました。", JaCareAsrFix.fixWithContext("移植の手術を受けました。", "認知症の方です。"));
+        eq("老健に入る方向です。", JaCareAsrFix.fixWithContext("老犬に入る方向です。", "特養の空きがありません。"));
+    }
+
+    /** 12-29: the asr_fix log line names the table lines that fired, numbers only */
+    static void firedLineNumbers() {
+        String fired = JaCareAsrFix.firedLines("ベッドに異常して");
+        eq("true", String.valueOf(!fired.isEmpty() && fired.matches("[0-9]+(,[0-9]+)*")));
+        eq("", JaCareAsrFix.firedLines("今日はいい天気です。"));
+        eq("true", String.valueOf(JaCareAsrFix.firedContextLines("じゃあ以上しましょう。", "車椅子のブレーキをかけてください。").matches("[0-9]+")));
+        eq("", JaCareAsrFix.firedContextLines("じゃあ以上しましょう。", "お茶を飲みましょう。"));
+        eq("", JaCareAsrFix.firedContextLines("うちの犬は老犬です。", "施設で介護しています。"));
+        try {
+            java.util.List<String> table = new java.util.ArrayList<>();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    JaCareAsrFix.class.getResourceAsStream("/jane/asr_care_fix.tsv"), java.nio.charset.StandardCharsets.UTF_8))) {
+                for (String l; (l = r.readLine()) != null; ) table.add(l);
+            }
+            String line = table.get(Integer.parseInt(fired.split(",")[0]) - 1);
+            eq("true", String.valueOf(line.contains("異常")));
+        } catch (java.io.IOException e) { eq("table read", e.toString()); }
     }
 }

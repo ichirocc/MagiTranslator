@@ -30,7 +30,7 @@ import ai.onnxruntime.OrtSession;
  * Measured before it came here: on the 20 FLEURS utterances whisper-small got most wrong, CER 10.6% (int8, the
  * shipped files) against about 23% for whisper-small; on Ken's recordings of 12-10 (TV news, a cooking show) 2-21%
  * against Whisper's 14-24%. Quiet speech far behind other sound may come back empty (trained to give nothing for
- * noise): Gemini's text is then used, as for a part Whisper drops.
+ * noise): Gemini's text is then used, where it is on.
  *
  * Pipeline, the same as tools/parakeet_ja/reference_decode.py (which matched NeMo's own transcription on all 20):
  * preemphasis 0.97, 512-point STFT (hop 160, Hann 400 centred, zero padding), power, 80 mel (the model's own
@@ -53,10 +53,12 @@ final class ParakeetJa {
 
     static final class Result {
         final String text;
-        /** average log probability of the chosen tokens (like Whisper's score: 0 sure, negative less so); 0 when empty */
+        /** average log probability of the chosen tokens (0 sure, negative less so); 0 when empty */
         final double score;
         final long featMs, encMs, decMs;
         final int frames, tokens;
+        /** the noise reducer found no voice in it (a noisy place): nothing was recognised */
+        boolean noVoice = false;
 
         /** magi.365 (setting parakeetCtcCheck): the CTC head's text, and what it wrote after the transducer's last
          *  piece; null / "" with the check off */
@@ -71,6 +73,13 @@ final class ParakeetJa {
         /** above 0: the sound of the part is Vietnamese whatever the text says (native sound_language.rs); NaN: not known */
         double vietnamese = Double.NaN;
 
+        /** how sure the CTC head was for each piece written (native Output.ctc_sure, 0 sure); NaN: not known */
+        double ctcSure = Double.NaN;
+
+        /** native flow::cut: the part can be cut between two sentences, here in the audio and here in the text; -1: no */
+        long cutMillis = -1;
+        int cutChars = -1;
+
         /** the same result with another text (the CTC tail added) */
         Result withText(String t) { return withText(t, score); }
 
@@ -79,6 +88,7 @@ final class ParakeetJa {
             r.ctcText = ctcText;
             r.ctcTail = ctcTail;
             r.vietnamese = vietnamese;
+            r.ctcSure = ctcSure;
             r.lastFrame = lastFrame;
             r.tailFrame = tailFrame;
             r.tailAgain = tailAgain;
@@ -119,8 +129,6 @@ final class ParakeetJa {
         return split(d) || new File(d, COMBINED).isFile();
     }
 
-    /** setting (off by default): compare mode, Whisper's text used and Parakeet's logged beside it (asr_model_diff) */
-    static final String KEY_SHADOW = "parakeetShadowJa";
 
     /** setting (on by default): the names in Settings favoured while decoding (ParakeetHotwords) */
     static final String KEY_NAMES = "parakeetNameBoost";
@@ -148,7 +156,11 @@ final class ParakeetJa {
     Result transcribeTail(float[] pcm, boolean pad, boolean valid) {
         if (noiseReduced != null) {
             pcm = NoiseReducer.heard(noiseReduced, pcm);
-            if (pcm == null) return new Result("", 0, 0, 0, 0, 0, 0);   //nobody speaks
+            if (pcm == null) {   //nobody speaks
+                Result nobody = new Result("", 0, 0, 0, 0, 0, 0);
+                nobody.noVoice = true;
+                return nobody;
+            }
         }
         Result r = pad ? transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1) : transcribe(pcm);
         if (r != null && r.tailFrame > 0 && !r.text.isEmpty() && CtcCheck.tailToAdd(r.text, r.ctcTail) != null) {
@@ -189,12 +201,12 @@ final class ParakeetJa {
     static final String KEY_PARALLEL = "parakeetParallel";
     /**
      * magi.397 setting parakeetFirstDual (off by default, to be measured): a two-language part with Japanese (ja+ne,
-     * the centre mic) is heard by Parakeet first; a sure Japanese text is taken at once and Whisper is not run.
+     * the centre mic) is heard by Parakeet first; a sure Japanese text is taken at once.
      * Device 12-19 06:52-06:55: Whisper's two rows took 4-6 s a 3 s part (3000 frames), Parakeet 1.1 s, and the
      * counting (「十八」「二十九」) lost to the Nepali row and was translated as made-up Japanese.
      */
     static final String KEY_FIRST_DUAL = "parakeetFirstDual";
-    /** a Parakeet text at least this sure (average log-probability) is Japanese speech without Whisper */
+    /** a Parakeet text at least this sure (average log-probability) is Japanese speech at once */
     static final double FIRST_DUAL_MIN_SCORE = -0.3;
 
     /** magi.406 setting dualGuard (off by default, to be measured): see Recognizer.sparse and DUAL_LOW_SCORE */
@@ -363,16 +375,97 @@ final class ParakeetJa {
     }
 
     private static native void nativeFree(long handle);
+    /** the part's features [t][80] and mask [t] for an encoder of mask.length frames; the frames, or -1 (too long: as before) */
+    private static native int nativeFeaturesFixed(long handle, float[] pcm, int valid, float[] features, float[] mask);
+    /** nativeTranscribe from an encoder output [len][d] computed elsewhere; stats null: the plain decoding (no names, no repairs) */
+    private static native String nativeTranscribeEncoded(long handle, float[] enc, int d, int len, double[] stats);
+
+    /**
+     * Trial screens only (the encoder on the TPU): the text the installed model's decoder writes from encoder outputs
+     * computed elsewhere, each [frames][d] frame-major with its valid frames. Plain decoding: no names, no repairs.
+     * Null when the model or the native library is not there; a null entry where one output could not be decoded.
+     */
+    @Nullable
+    static String[] textsFromEncoded(Context c, float[][] enc, int d, int[] frames) {
+        File dir = dir(c);
+        if (!split(dir) || !nie.translator.rtranslator.tools.NativeLibs.isRust()) return null;
+        long handle;
+        try {
+            handle = nativeLoad(dir.getPath());
+        } catch (UnsatisfiedLinkError e) {
+            return null;
+        }
+        if (handle == 0) return null;
+        try {
+            String[] out = new String[enc.length];
+            for (int i = 0; i < enc.length; i++) out[i] = nativeTranscribeEncoded(handle, enc[i], d, frames[i], null);
+            return out;
+        } catch (UnsatisfiedLinkError e) {   //a native library of before
+            return null;
+        } finally {
+            nativeFree(handle);
+        }
+    }
     private volatile long nativeHandle = 0;
+    /** trial (setting parakeetTpu): the encoder on the TPU for parts of up to 10 s; null: every part as before */
+    @Nullable
+    private volatile ParakeetTpu tpu;
+    private boolean released;
+
+    private static final long TPU_AFTER_MS = 15_000;
+
+    /** opened some seconds after the loading: the parts before it is open are recognised as before */
+    private void openTpu(Context app) {
+        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
+        new Thread(() -> {
+            //the translation model loads at the same moment and each asks for memory alone: this one asks when they are in
+            android.os.SystemClock.sleep(TPU_AFTER_MS);
+            synchronized (this) { if (released) return; }
+            ParakeetTpu t = ParakeetTpu.open(app);
+            if (t == null) return;
+            synchronized (this) {
+                if (!released) { tpu = t; return; }
+            }
+            t.close();
+        }, "parakeetTpu").start();
+    }
 
     boolean isNative() { return nativeHandle != 0; }
 
-    static boolean nameBoost(Context c) {
-        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
+    /**
+     * The part through the TPU's encoder: features and decoding native as ever, the encoder between them on the TPU.
+     * Null when the part is longer than the encoder takes or anything failed: the caller recognises as before.
+     */
+    @Nullable
+    private String transcribeOnTpu(long h, ParakeetTpu t, float[] pcm, int valid, double[] st) {
+        try {
+            long t0 = android.os.SystemClock.elapsedRealtime();
+            float[] x = new float[ParakeetTpu.T * ParakeetTpu.MELS], mask = new float[ParakeetTpu.T];
+            int frames = nativeFeaturesFixed(h, pcm, valid, x, mask);
+            if (frames <= 0) return null;
+            long t1 = android.os.SystemClock.elapsedRealtime();
+            float[] enc = t.run(x, mask, pcm.length / 16000.0);
+            if (enc == null) {   //failed, or closed by the switch: its memory is given back now, not at the next loading
+                synchronized (this) {
+                    if (tpu == t) tpu = null;
+                }
+                t.close();
+                Log.i(TAG, "the encoder on the TPU is let go: parts are recognised on the CPU from here");
+                return null;
+            }
+            long t2 = android.os.SystemClock.elapsedRealtime();
+            String text = nativeTranscribeEncoded(h, enc, ParakeetTpu.D, (frames - 1) / 8 + 1, st);
+            if (text == null) return null;
+            st[1] = t1 - t0;
+            st[2] = t2 - t1;
+            return text;
+        } catch (UnsatisfiedLinkError e) {   //a native library of before
+            return null;
+        }
     }
 
-    static boolean shadow(Context c) {
-        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SHADOW, false);
+    static boolean nameBoost(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
     }
 
     /** characters that differ between two texts (edit distance), punctuation and spaces left out */
@@ -402,8 +495,15 @@ final class ParakeetJa {
     /** loads the sessions and the preprocessing tables; null when something is missing or broken (logged) */
     /** magi.284: which download the files are (the log shows it): v4 has the CTC head (name spotting), v3 the
      *  split prediction / joint networks, v2 neither */
+    /** v5 (Parakeet_ja_v5.zip) is told from v4 by its encoder's size: they hold the same files */
+    static boolean isV5(File d) { return new File(d, "encoder.int8.onnx").length() == V5_ENCODER; }
+    private static final long V5_ENCODER = 623_795_248L;
+
+    /** whether the installed model is the one whose encoder the TPU file holds: another one's decoder writes other words from it */
+    static boolean fitsTpu(Context c) { return isV5(dir(c)); }
+
     static String modelVersion(File d) {
-        if (new File(d, "ctc_w.bin").isFile() && new File(d, "ctc_b.bin").isFile()) return "model v4 (CTC head: name spotting on)";
+        if (new File(d, "ctc_w.bin").isFile() && new File(d, "ctc_b.bin").isFile()) return (isV5(d) ? "model v5" : "model v4") + " (CTC head: name spotting on)";
         if (split(d)) return "model v3 (no CTC head: name spotting off, re-download for v4)";
         return "model v2 (re-download for v4)";
     }
@@ -446,6 +546,7 @@ final class ParakeetJa {
                 p.setSoundTerms(soundTerms(c));
                 p.setSentenceTerms(c);
                 p.setMyWords(c);
+                p.openTpu(c.getApplicationContext());
                 return p;
             }
             Log.w(TAG, "native not loaded: the sessions as before");
@@ -519,6 +620,13 @@ final class ParakeetJa {
 
     void close() {
         if (noiseReduced != null) NoiseReducer.close();
+        ParakeetTpu t;
+        synchronized (this) {
+            released = true;
+            t = tpu;
+            tpu = null;
+        }
+        if (t != null) t.close();
         if (nativeHandle != 0) { nativeFree(nativeHandle); nativeHandle = 0; }
         for (OrtSession s : new OrtSession[]{encoder, decoderJoint, predNet, joint}) {
             if (s != null) { try { s.close(); } catch (Exception ignored) {} }
@@ -573,8 +681,12 @@ final class ParakeetJa {
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
-            double[] st = new double[13];
-            String text = nativeTranscribe(h, pcm, valid, st);
+            double[] st = new double[16];
+            st[14] = st[15] = -1;   //a native library of before leaves them
+            ParakeetTpu onTpu = tpu;
+            String text = onTpu == null ? null : transcribeOnTpu(h, onTpu, pcm, valid, st);
+            boolean viaTpu = text != null;
+            if (text == null) text = nativeTranscribe(h, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
             int sep = text.indexOf('\u001f');
@@ -585,7 +697,8 @@ final class ParakeetJa {
                 ctcTail = f.length > 2 ? f[2] : "";
             }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
-                    + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
+                    + " frames (native" + (viaTpu ? ", encoder on the TPU " + (long) st[2] + " ms" : "") + ")" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
+                    + (st[5] > 0 && !Double.isNaN(st[13]) ? ", ctc_sure=" + Math.round(st[13] * 100) / 100.0 : "")
                     + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
             String fixes = soundTerms || myWordCount > 0 ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"
             if (fixes != null && !fixes.isEmpty()) {
@@ -598,8 +711,11 @@ final class ParakeetJa {
             res.ctcText = ctcText;
             res.ctcTail = ctcTail;
             res.vietnamese = st[10];
+            res.ctcSure = st[13];
             res.lastFrame = (int) st[11];
             res.tailFrame = (int) st[12];
+            res.cutMillis = (long) st[14];
+            res.cutChars = (int) st[15];
             return res;
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266

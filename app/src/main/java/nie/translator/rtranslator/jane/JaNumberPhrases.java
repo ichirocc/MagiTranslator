@@ -27,6 +27,19 @@ public final class JaNumberPhrases {
             // a share kept for somebody: read as "a room is reserved"
             {"(?<=(?<!部)分[はも])((?:[^。、！!？?は]{1,8}に)?)取ってあ(?=る|り)", "$1残してあ"}, {"(?<=(?<!部)分[はも])(お?部屋|居室|冷蔵庫|棚|机)取ってあ(?=る|り)", "$1に残してあ"},
             {"再来年", "2年後"}, {"おととし|一昨年", "2年前"},
+            // spoken numbers about the one in care (own sentences, 2026-12-29): 二、三回 came out as "200-300 times" (Nepali; 2〜3回 is right);
+            // サチュレーション garbled in both; 血圧、上が九十切ってます as "around 90" (Vietnamese); 二錠ずつ as "2 a day" / "2 each person" (Vietnamese);
+            // 入院してもう一か月になります as "one more month" (Vietnamese)
+            {"(?<![0-9０-９〇一二三四五六七八九十百千.．])[一1１]、[二2２](?=回|日|人|個|錠|時間|分|週間|か月|ヶ月|杯|口|本|枚|粒|度)", "1〜2"}, {"(?<![0-9０-９〇一二三四五六七八九十百千.．])[二2２]、[三3３](?=回|日|人|個|錠|時間|分|週間|か月|ヶ月|杯|口|本|枚|粒|度)", "2〜3"}, {"(?<![0-9０-９〇一二三四五六七八九十百千.．])[三3３]、[四4４](?=回|日|人|個|錠|時間|分|週間|か月|ヶ月|杯|口|本|枚|粒|度)", "3〜4"}, {"(?<![0-9０-９〇一二三四五六七八九十百千.．])[四4４]、[五5５](?=回|日|人|個|錠|時間|分|週間|か月|ヶ月|杯|口|本|枚|粒|度)", "4〜5"},
+            {"(?<![0-9０-９〇一二三四五六七八九十百千.．])[五5５]、[六6６](?=回|日|人|個|錠|時間|分|週間|か月|ヶ月|杯|口|本|枚|粒|度)", "5〜6"}, {"(?<![0-9０-９〇一二三四五六七八九十百千.．])[六6６]、[七7７](?=回|日|人|個|錠|時間|分|週間|か月|ヶ月|杯|口|本|枚|粒|度)", "6〜7"}, {"(?<![0-9０-９〇一二三四五六七八九十百千.．])[七7７]、[八8８](?=回|日|人|個|錠|時間|分|週間|か月|ヶ月|杯|口|本|枚|粒|度)", "7〜8"}, {"(?<![0-9０-９〇一二三四五六七八九十百千.．])[八8８]、[九9９](?=回|日|人|個|錠|時間|分|週間|か月|ヶ月|杯|口|本|枚|粒|度)", "8〜9"},
+            // 薬をつぶさないでください: "do not make the medicine tasteless" (Nepali); 細かくつぶさないで is read right in both
+            {"(?<=薬を|錠剤を)(?:つぶさ|潰さ)(?=ないで)", "細かくつぶさ"},
+            // 朝8昼5夕10水1200 (a care record, found by the Windows version): 水 read as Wednesday in both; 水分1200 is right. Not 月2水3 (a week plan)
+            {"(?<=[0-9０-９](?:[、,，]|[ 　])?)水(?=[0-9０-９]{3,4}(?![0-9０-９時:：]))", "水分"},
+            {"サチュレーション|サチュ(?=[、がはもを]|[0-9０-９〇一二三四五六七八九])", "酸素飽和度"},
+            {"血圧(?:は|、|が)?上が([0-9０-９〇一二三四五六七八九十百]+)を?切って", "上の血圧が$1を下回って"},
+            {"([0-9０-９一二三四五六七八九十]+)錠ずつ", "1回$1錠"},
+            {"(?<=て)もう([0-9０-９一二三四五六七八九十]+)(か月|ヶ月|カ月|年|週間|日)にな(?=り|る)", "から$1$2にな"},
             // 十分間に合います: "within ten minutes" in both languages (vi 2 of 3, ne 3 of 3); 余裕で間に合います is right
             {"(?<![0-9０-９一二三四五六七八九十百千])[十充]分間に(?=合|あ[いうえわ])", "余裕で間に"},
             {"(?<![0-9０-９])[1１一]日おき", "2日ごと"}, {"隔日で|隔日に", "2日ごとに"}, {"隔日", "2日ごと"},
@@ -39,6 +52,8 @@ public final class JaNumberPhrases {
 
     // 8時10分前 = 7時50分, as the clock is read; 8時10分前後 is about ten past eight
     private static final Pattern BEFORE = Patterns.of("(?<![0-9])([0-9]{1,2})時の?([0-9]{1,2})分前(?!後)");
+    // 八時十分前 in kanji: Vietnamese got "before 8:10" (for Nepali KanjiNumber has made it 8時10分前 before this)
+    private static final Pattern KANJI_BEFORE = Patterns.of("(?<![0-9０-９〇一二三四五六七八九十百])(?:十[一二]?|[一二三四五六七八九])時の?(?:五|十五|十|二十)分前(?!後)");
     private static final Pattern SHARE = Patterns.of("(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])(?!セット|回|本|錠|秒|個|枚|杯|粒|包|日|人|時|種|袋|件|歩|キロ|km|kg|mg|ml|cm)");
     // //magi.432 not when a counter follows: 30分の3セット is three sets of 30 minutes, not 3/30
 
@@ -51,6 +66,7 @@ public final class JaNumberPhrases {
             // idioms and older words in plain Japanese: done for Nepali before this, for Vietnamese only here (顔が広い, 耳が遠い, 手が離せません)
             String t = SourceWords.ja(JaRequests.rewrite(JaIdioms.rewrite(JaNormalizer.modernize(ja))));
             for (int i = 0; i < WORDS.length; i++) t = WORD_P[i].matcher(t).replaceAll(WORDS[i][1]);
+            if (t.contains("分前")) t = KANJI_BEFORE.matcher(t).replaceAll(m -> Matcher.quoteReplacement(KanjiNumber.toDigits(m.group())));
             return share(before(t));
         } catch (RuntimeException e) {
             return ja;
@@ -58,7 +74,7 @@ public final class JaNumberPhrases {
     }
 
     /** {@link #apply} for Nepali, with the requests that only Nepali gets wrong. Never throws. */
-    static String forNepali(String ja) { return MagiText.pick("phrne", () -> forNepaliJava(ja), ja); }
+    static String forNepali(String ja) { return MagiText.pick("whone", () -> forNepaliJava(ja), ja); }
 
     private static String forNepaliJava(String ja) {
         String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
@@ -79,7 +95,7 @@ public final class JaNumberPhrases {
             + "(?=(?:(?!ので|(?<![一-龯々ァ-ヶー])から|のに|けど|ため|ても|でも|なら)[^。、！!？?]){1,14}ないで(?:ください|下さい|ね|よ|[。！!]|$))");
 
     /** {@link #apply} for Vietnamese: also says who acts in an offer (窓を閉めましょうか -> 私が窓を閉めましょうか). Never throws. */
-    public static String forVietnamese(String ja) { return MagiText.pick("phrvi", () -> forVietnameseJava(ja), ja); }
+    public static String forVietnamese(String ja) { return MagiText.pick("whovi", () -> forVietnameseJava(ja), ja); }
 
     private static String forVietnameseJava(String ja) {
         String t = apply(ja);

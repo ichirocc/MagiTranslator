@@ -1,0 +1,38 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+/** Plain Java: the rule and the marks of AsrDoubt. The sentences are made up. */
+public class AsrDoubtTest {
+    static int fail = 0;
+
+    static void check(boolean ok, String what) {
+        System.out.println((ok ? "ok   " : "FAIL ") + what);
+        if (!ok) fail++;
+    }
+
+    public static void main(String[] a) {
+        String s = "明日の朝は八時に食堂へ集まってください。";
+        check(!AsrDoubt.doubtful(s, -0.05, -0.2), "both sure: not marked");
+        check(AsrDoubt.doubtful(s, -0.2, -0.6), "a sure score, the CTC head unsure: marked");
+        check(!AsrDoubt.doubtful(s, -0.2, -0.3), "a sure score, the CTC head fairly sure: not marked");
+        check(AsrDoubt.doubtful(s, -0.31, -0.01), "an unsure score alone: marked");
+        check(!AsrDoubt.doubtful(s, -0.2, Double.NaN) && AsrDoubt.doubtful(s, -0.5, Double.NaN), "CTC head not known: the score decides");
+        check(!AsrDoubt.doubtful("そうですね。", -0.9, -3) && !AsrDoubt.doubtful("", -0.9, -3) && !AsrDoubt.doubtful(null, -0.9, -3), "short, empty, null: left alone");
+
+        AsrDoubt.clear();
+        check(!AsrDoubt.isMarked(s) && !AsrDoubt.isMarked(null), "nothing marked");
+        AsrDoubt.record(s, true);
+        check(AsrDoubt.isMarked(s), "marked");
+        check(AsrDoubt.isMarked("明日の朝は8時に食堂へ集まってください"), "still marked with a word put right");
+        check(AsrDoubt.isMarked("おはようございます。" + s + "お願いします。"), "marked inside a longer row");
+        check(!AsrDoubt.isMarked("夕方の五時に玄関で待っていてください。"), "another sentence is not");
+        check(!AsrDoubt.isMarked("食堂へ"), "a piece of it is not");
+        AsrDoubt.record(s, false);
+        check(!AsrDoubt.isMarked(s), "heard well afterwards: the mark goes");
+        AsrDoubt.record(s, true);
+        for (int i = 0; i < 40; i++) AsrDoubt.record("" + (char) (0x4E00 + 3 * i) + (char) (0x5E00 + 3 * i) + (char) (0x6E00 + 3 * i), true);
+        check(!AsrDoubt.isMarked(s), "only the latest are kept");
+        AsrDoubt.clear();
+        if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
+        System.out.println("AsrDoubtTest: all passed");
+    }
+}

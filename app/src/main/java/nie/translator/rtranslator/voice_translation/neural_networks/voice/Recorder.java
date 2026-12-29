@@ -102,6 +102,13 @@ public class Recorder {
     /** device 12-20 09:42-09:54: automatic recordings of 12-20 s (TV, voices) held the queue 15 s behind */
     static final int AUTO_PART_CAP_MILLIS = 10 * 1000;
     private volatile boolean latencyGuards;
+    /** setting micSteadyCut (trial, off by default): where an automatic recording begins and ends (AutoCut) */
+    private volatile boolean steadyCut;
+    /** for AutoCut (audio thread only): samples of the near speech going on, of all near speech in this recording, since
+     *  the last automatic recording ended, and whether that one ended at the shorter wait */
+    private int nearRunSamples = 0;
+    private long autoSpeechSamples = 0, sinceAutoEnd = Long.MAX_VALUE;
+    private boolean endedEarly = false;
     private static final int MAX_SPEECH_LENGTH_MILLIS = 29 * 1000; //original: 30 * 1000
     private final Callback mCallback;
     private int sampleRate;
@@ -190,12 +197,18 @@ public class Recorder {
      *  whole sentence (jane.SentenceEnd) and no voice came after it, instead of after the usual quiet */
     public static final String KEY_END_AT_SENTENCE = "endAtSentence";
     private volatile boolean endAtSentence;
+    /** setting midSentenceCut (PhraseSplit.MID_SENTENCE_CUT_KEY), read when a recording starts */
+    private volatile boolean midSentenceCut;
+    /** the last hearing mid-speech: when it was handed on (its token), where the part began then, whether it is back */
+    private volatile long midToken = 0;
+    private int midStartIndex = -1;
+    private volatile boolean midBusy = false;
+    /** a cut found by it: {token, samples from the start of the part}; taken by the audio thread */
+    private volatile long[] midCutFound = null;
     /** the voice time (voiceToken) after which a whole sentence had been said; 0: none */
     private volatile long sentenceSaid = 0;
     /** conversation mode: the token of the part heard ahead (speechToken) */
     private volatile long aheadToken = 0;
-    /** manual mode: the last read over the room's level (PhraseSplit.TAIL_LOUD_RATIO); audio thread */
-    private long manualLastLoudMillis = 0;
     /**
      * The timestamp when the current voice is started.
      */
@@ -681,7 +694,10 @@ public class Recorder {
         gateDenoised = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(SpectralLevel.KEY, false);   //magi.375
         speculate = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_SPECULATE, false);   //magi.409
         endAtSentence = speculate && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_END_AT_SENTENCE, false);
+        midSentenceCut = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PhraseSplit.MID_SENTENCE_CUT_KEY, false);
+        midBusy = false; midCutFound = null; midToken = 0;
         latencyGuards = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_LATENCY_GUARDS, false);   //magi.408
+        steadyCut = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AutoCut.KEY, false);
         tvSkip = stereo && openedTv;
         if (tvSkip) { tvPath.start(); Log.i(TAG, "tvSkip: " + (tvPath.learning() ? "learning the TV for " + TvPath.LEARN_FRAMES / 10 + " s" : "TV path learnt")); }
         commands.clear();
@@ -811,6 +827,7 @@ public class Recorder {
                         }
                         headIndex = ring.head;
                         tailIndex = ring.tail;
+                        if (sinceAutoEnd != Long.MAX_VALUE) sinceAutoEnd += size;
                         //we notify volume level
                         notifyVolumeLevel(mBuffer, oldTailIndex, tailIndex);
                         //we do the rest of voice processing
@@ -820,6 +837,7 @@ public class Recorder {
                                 mVoiceStartedMillis = now;
                                 isRecording = true;
                                 mCallback.onVoiceStart();
+                                if (!isManualMode && steadyCut) prevVoiceLength = AutoCut.startSamples(prevVoiceLength, nearRunSamples, sinceAutoEnd, endedEarly, sampleRate);
                                 if (getMBufferSize() > prevVoiceLength) {
                                     if (tailIndex - prevVoiceLength >= 0) {
                                         startVoiceIndex = tailIndex - prevVoiceLength;
@@ -858,7 +876,7 @@ public class Recorder {
                                 executeEnd();
                             } else if (isManualMode && phraseSplitting && keepListening && endAtSentence
                                     && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)
-                                    && PhraseSplit.cutAtSentence(aheadToken, sentenceSaid, manualLastSpeechMillis, manualLastLoudMillis)) {
+                                    && PhraseSplit.cutAtSentence(aheadToken, sentenceSaid, manualLastSpeechMillis)) {
                                 // conversation mode: the part heard ahead is a whole sentence and nobody spoke since
                                 executePhrase(now, false, "sentence");
                             } else if (isManualMode && phraseSplitting && keepListening && manualLastSpeechMillis != 0
@@ -894,8 +912,14 @@ public class Recorder {
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
                             boolean whole = !isManualMode && endAtSentence && sentenceSaid == mLastVoiceHeardMillis;
                             if (whole) Log.d(TAG, "automatic recording: a whole sentence, ended after " + (now - mLastVoiceHeardMillis) + " ms of quiet");
-                            if (whole || (now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
+                            int timeout = global.getSpeechTimeout();
+                            int wait = isManualMode || !steadyCut ? timeout
+                                    : AutoCut.waitMillis(getMBufferRangeSize(startVoiceIndex, tailIndex) * 1000L / sampleRate, timeout);
+                            if (whole || (now - mLastVoiceHeardMillis > wait) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
+                                boolean early = !whole && wait < timeout && now - mLastVoiceHeardMillis <= timeout && !shouldVirtualMuteMic();
+                                if (early) Log.d(TAG, "automatic recording: long, ended after " + (now - mLastVoiceHeardMillis) + " ms of quiet");
                                 executeEnd();
+                                endedEarly = early;
                             } else if (!isManualMode && speculate && now - mLastVoiceHeardMillis >= (endAtSentence ? SENTENCE_QUIET_MILLIS : SPECULATE_QUIET_MILLIS)
                                     && speculatedVoice != mLastVoiceHeardMillis) {
                                 //magi.409: quiet for a moment: the recording so far is heard now, while the end is waited for
@@ -903,12 +927,29 @@ public class Recorder {
                                 mCallback.onSpeculate(copyVoice(startVoiceIndex, tailIndex), speculatedVoice);
                             }
                         }
-                        if (isManualMode && aheadToken != 0 && (manualLastSpeechMillis > aheadToken || manualLastLoudMillis > aheadToken)) {
-                            aheadToken = 0;   // somebody spoke after it, or the end of a word came late: not the part any more
+                        long[] found = midCutFound;
+                        if (found != null) {
+                            midCutFound = null;
+                            // the part is still the one that was heard: cut between its two sentences, the rest goes on
+                            if (isManualMode && isRecording && found[0] == midToken && midStartIndex == startVoiceIndex
+                                    && found[1] > 0 && found[1] < getMBufferRangeSize(startVoiceIndex, tailIndex)) {
+                                executePhrase(now, false, "sentence in speech", (int) found[1]);
+                            }
+                        }
+                        if (isManualMode && phraseSplitting && keepListening && midSentenceCut && isRecording
+                                && partSpeechStartMillis > phraseCutMillis && now - manualLastSpeechMillis < PhraseSplit.HEAR_AHEAD_QUIET_MILLIS
+                                && PhraseSplit.hearMidSpeech(now, partSpeechStartMillis, midToken, midBusy)) {
+                            midToken = now;
+                            midStartIndex = startVoiceIndex;
+                            midBusy = true;
+                            mCallback.onMidSpeech(copyVoice(startVoiceIndex, tailIndex), now);
+                        }
+                        if (isManualMode && aheadToken != 0 && manualLastSpeechMillis > aheadToken) {
+                            aheadToken = 0;   // somebody spoke after it: not the part any more
                         }
                         if (isManualMode && phraseSplitting && keepListening && endAtSentence && isRecording
-                                && PhraseSplit.hearAhead(now, manualLastSpeechMillis, phraseCutMillis, manualLastLoudMillis, speculatedVoice)) {
-                            speculatedVoice = Math.max(manualLastSpeechMillis, manualLastLoudMillis);
+                                && PhraseSplit.hearAhead(now, manualLastSpeechMillis, phraseCutMillis, speculatedVoice)) {
+                            speculatedVoice = manualLastSpeechMillis;
                             aheadToken = now;
                             mCallback.onSpeculate(PhraseSplit.trimLead(copyVoice(startVoiceIndex, tailIndex), sampleRate,
                                     partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1), now);
@@ -949,6 +990,9 @@ public class Recorder {
         lastRecognisedSpeechMillis = 0;
         highPass.reset();   //magi.187: a new recording
         spectralLevel.reset();   //magi.375
+        nearRunSamples = 0;
+        sinceAutoEnd = Long.MAX_VALUE;
+        endedEarly = false;
     }
 
     /** Runs on the dying audio thread, after ProcessVoice has released everything. */
@@ -1008,14 +1052,16 @@ public class Recorder {
         long endNow = System.currentTimeMillis();
         //magi.217: automatic mode, almost no voiced speech: still handed on (the recognizer answers it, so listening
         //resumes as after any result) but marked not to be recognised
-        lastVoiceUnvoiced = !isManualMode && !silentTail && data.length > 0 && PhraseSplit.unvoicedPart(autoSpeechReads, autoVoicedReads);
+        lastVoiceUnvoiced = !isManualMode && !silentTail && data.length > 0 && (PhraseSplit.unvoicedPart(autoSpeechReads, autoVoicedReads)
+                || steadyCut && AutoCut.noVoice(autoSpeechSamples, autoVoicedReads, sampleRate));
+        if (!isManualMode) { sinceAutoEnd = 0; endedEarly = false; }
         //magi.307: the end of an automatic recording too (only cut parts were kept): the recognizer skips it while busy
         if (!isManualMode && speculate && data.length > 0) PhraseSplit.putSpeculationToken(data, mLastVoiceHeardMillis);   //magi.409
         if (!isManualMode && !silentTail && data.length > 0) PhraseSplit.putPartVoicing(data, autoVoicedReads, autoMaxVoicing, autoSpeechReads, true);
         //BUG-25: the last part of a manual recording too: without its counts the recognizer could not tell noise from speech.
         //magi.486: not after a cut at the cap: speech carried over is not counted, so a real sentence would be "more than was said"
         if (isManualMode && data.length > 0 && !partCarried) PhraseSplit.putPartVoicing(data, partVoicedReads, partMaxVoicing, partSpeechReads, false);
-        if (!isManualMode) Log.d(TAG, "automatic recording: speech reads " + autoSpeechReads + ", voiced reads " + autoVoicedReads + (lastVoiceUnvoiced ? ": not recognised" : ""));
+        if (!isManualMode) Log.d(TAG, "automatic recording: speech reads " + autoSpeechReads + ", voiced reads " + autoVoicedReads + ", a read " + readSize * 1000 / Math.max(1, sampleRate) + " ms" + (lastVoiceUnvoiced ? ": not recognised" : ""));
         autoCounting = false;
         Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : noSpeech ? "no speech read, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
                 + (phraseCutMillis > 0 ? ", " + (endNow - phraseCutMillis) + " ms after the last cut" : "")
@@ -1110,6 +1156,17 @@ public class Recorder {
         return mLastVoiceHeardMillis == Long.MAX_VALUE ? 0 : mLastVoiceHeardMillis;
     }
 
+    /** the token of the last hearing mid-speech (onMidSpeech) */
+    public long midToken() { return midToken; }
+
+    /** the hearing mid-speech of this token is back. cutMillis: where the part can be cut between two sentences, from
+     *  its start; -1: nowhere (or it was not heard) */
+    public void midHeard(long token, long cutMillis) {
+        if (token != midToken) return;
+        if (cutMillis > 0) midCutFound = new long[]{token, cutMillis * sampleRate / 1000};
+        midBusy = false;
+    }
+
     /** whether the setting endAtSentence is on for this recording */
     public boolean endsAtSentence() { return endAtSentence; }
 
@@ -1191,19 +1248,24 @@ public class Recorder {
      *              the end (PhraseSplit.quietestCut) instead of at this instant, and the audio after that point
      *              starts the next part
      */
-    private void executePhrase(long now, boolean atCap, String reason) {
+    private void executePhrase(long now, boolean atCap, String reason) { executePhrase(now, atCap, reason, -1); }
+
+    /** @param cutAt setting midSentenceCut: samples from the start of the part where its first sentence ends (the text
+     *              is known: midToken); the audio after it starts the next part, as at the cap. -1: not such a cut */
+    private void executePhrase(long now, boolean atCap, String reason, int cutAt) {
         if (mLastVoiceHeardMillis == Long.MAX_VALUE) return;
         long previousCut = phraseCutMillis;
         final float[] all = copyVoice(startVoiceIndex, tailIndex);
-        final int cut = atCap ? PhraseSplit.quietestCut(all, sampleRate) : all.length;
+        final int cut = cutAt > 0 ? Math.min(cutAt, all.length) : atCap ? PhraseSplit.quietestCut(all, sampleRate) : all.length;
         float[] cutData = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
         //magi.219: the silence kept before the first speech (up to SILENCE_KEEP_MILLIS) is trimmed to LEAD_SILENCE_MILLIS:
         //Gemini's time grows with the audio (12-09 17:54:17: 「こんにちは。」 in 12.2 s, Gemini 3.56 s, Whisper 1.18 s)
-        if (!atCap) cutData = PhraseSplit.trimLead(cutData, sampleRate, partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1);
+        if (!atCap && cutAt <= 0) cutData = PhraseSplit.trimLead(cutData, sampleRate, partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1);
         final float[] data = cutData;
         if (atCap) Log.d(TAG, "phrase cut at the cap: at " + (cut * 1000L / Math.max(1, sampleRate)) + " ms, "
                 + ((all.length - cut) * 1000L / Math.max(1, sampleRate)) + " ms go to the next part");
-        int keep = Math.min(all.length, (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate));   //magi.212: never more than was there
+        //a cut between two sentences keeps no lead-in: the end of the first sentence would be heard again in the next part
+        int keep = cutAt > 0 ? all.length - cut : Math.min(all.length, (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate));   //magi.212: never more than was there
         startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
         // the cut's own time: speech carried over to the next part counts as said after it (else a recording that
         // ended right after the cap judged the carried audio silence and dropped it)
@@ -1227,7 +1289,8 @@ public class Recorder {
             unvoiced = true;
         }
         PhraseSplit.putPartVoicing(data, partVoicedReads, partMaxVoicing, partSpeechReads, !isManualMode);   //magi.271, 307
-        if (isManualMode && aheadToken != 0 && !atCap && data.length > 0) PhraseSplit.putSpeculationToken(data, aheadToken);
+        if (cutAt > 0) { if (data.length > 0) PhraseSplit.putSpeculationToken(data, midToken); }
+        else if (isManualMode && aheadToken != 0 && !atCap && data.length > 0) PhraseSplit.putSpeculationToken(data, aheadToken);
         aheadToken = 0;
         if (unvoiced) Log.i(TAG, "part not recognised: speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);
         clearPartCounts();
@@ -1239,7 +1302,7 @@ public class Recorder {
         }
         //magi.239: the speaker stopped at this cut (the recording goes on): a part held for the next one waits
         //HELD_MAX, not the 15 s cap (device 12-10 13:38: 「…この」 waited 15 s after 「speaker stopped」)
-        if (!atCap) mCallback.onPartSpeech(false);
+        if (!atCap && cutAt <= 0) mCallback.onPartSpeech(false);
     }
 
     private int getMBufferSize(){
@@ -1391,11 +1454,14 @@ public class Recorder {
             }
             boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
             boolean confirmed = noiseGate.startConfirmed(nearSpeech);
+            int readSamples = getMBufferRangeSize(begin, end);
+            nearRunSamples = nearSpeech ? Math.min(nearRunSamples + readSamples, mBuffer.length) : 0;
             //magi.217: automatic mode counts speech and voiced reads too (device 12-09 16:15-16:16: three ja+ne parts
             //of BGM singing and knocks recognised); a read before the start counts when it confirms the start
             if (nearSpeech) {
-                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoMaxVoicing = 0; autoCounting = true; autoSpeechStartMillis = System.currentTimeMillis(); tvPath.resetPart(); }
+                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoMaxVoicing = 0; autoSpeechSamples = 0; autoCounting = true; autoSpeechStartMillis = System.currentTimeMillis(); tvPath.resetPart(); }
                 autoSpeechReads++;
+                autoSpeechSamples += readSamples;
                 double v = Voicing.periodicity(buffer, begin, end, sampleRate);
                 if (v >= Voicing.VOICED) autoVoicedReads++;
                 if (v > autoMaxVoicing) autoMaxVoicing = v;   //magi.308
@@ -1418,7 +1484,6 @@ public class Recorder {
             if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
             boolean near = noiseGate.isNear(level);
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
-            if (level >= PhraseSplit.TAIL_LOUD_RATIO * noiseGate.background()) manualLastLoudMillis = System.currentTimeMillis();
             //magi.292: a read the VAD hears as speech is not the room's quiet level (a speaker under the threshold next
             //to a TV raised it with their own voice: desk sim TV 450 + speaker 600, heard 4% -> 68%)
             if (micAb != null && !isSystemSpeaking) micAb.read(level, voiceHeard, near, noiseGate, true, gateDenoised);
@@ -1667,6 +1732,11 @@ public class Recorder {
         /** magi.409: automatic mode, quiet for a moment: the recording so far, to be heard before it ends.
          *  token: the recorder's last voice time, given again to the audio that is handed on (PhraseSplit) */
         public void onSpeculate(@NonNull float[] data, long token) {
+        }
+
+        /** setting midSentenceCut, conversation mode: the part so far while the speaker goes on, from its very start.
+         *  The receiver answers with {@link Recorder#midHeard(long, long)} once, whatever it did */
+        public void onMidSpeech(@NonNull float[] data, long token) {
         }
 
         /** while somebody speaks, every {@link NoiseReducer#FEED_EVERY_MS}: the recording so far */

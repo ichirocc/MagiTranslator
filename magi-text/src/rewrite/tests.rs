@@ -511,7 +511,7 @@ fn vietnamese_numbers_told() {
         ),
         (
             "Số phòng là một hai ba, chín giờ tối.",
-            "Số phòng là 123, chín giờ tối.",
+            "Số phòng là 123, 9 giờ tối.",
         ),
         (
             "Số phòng là hai không ba, ba bà ở đó.",
@@ -897,4 +897,29 @@ fn juppun() {
     ] {
         assert_eq!(crate::check::numbers::to_digits(ja), want, "{ja}");
     }
+}
+
+/// fixed_terms_own.tsv is copied by hand: the same rows as fixed_terms_more.tsv of the app (left out where the app is not beside this crate).
+#[test]
+fn fixed_terms_of_the_app() {
+    let app = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../app/src/main/resources/jane/fixed_terms_more.tsv"
+    );
+    let Ok(app) = std::fs::read_to_string(app) else {
+        return;
+    };
+    let rows = |t: &str| {
+        let mut r: Vec<String> = t
+            .lines()
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(str::to_owned)
+            .collect();
+        r.sort();
+        r
+    };
+    assert_eq!(
+        rows(&app),
+        rows(include_str!("../rules/fixed_terms_own.tsv"))
+    );
 }
