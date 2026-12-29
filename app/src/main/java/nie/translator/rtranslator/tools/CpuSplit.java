@@ -27,6 +27,8 @@ public final class CpuSplit {
     private static volatile int cfgThreads, cfgCores, cfgSmallM;
     private static volatile boolean cfgAdaptive;
     private static volatile boolean limited = false;
+    /** cpuThreadBudget on and the native pool takes the split (cores of their own while an encoder runs): no thread caps from here */
+    private static volatile boolean ownCores = false;
     /** whether recognition tells here when it starts and ends (cpuThreadBudget, or thermalProfile, which goes before it) */
     public static boolean budget() { return budget || ThermalControl.level() != null; }
 
@@ -201,10 +203,15 @@ public final class CpuSplit {
 
     private static void setBudget(boolean on) {
         budget = on;
-        if (!on) { nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(0); limitRecognition(false); }
+        //the pool pins recognition to its half of the cores while an encoder runs and the rest of the work to the other
+        //half; where the system refuses that (not in front), or the screen is off, it shares the cores as without this
+        boolean own = false;
+        if (NativeLibs.isRust()) try { nativeSetOwnCores(on ? limitedThreads() : 0); own = on; } catch (UnsatisfiedLinkError ignored) { }
+        ownCores = own;
+        if (!on || own) { nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(0); limitRecognition(false); }
         nie.translator.rtranslator.plamo.PlamoEngine.threadBudget = budget();
         shareByHeat();
-        Log.i("cpu_split", "thread budget (half the cores each when both run): " + (on ? "on" : "off"));
+        Log.i("cpu_split", "thread budget (half the cores each when both run): " + (!on ? "off" : own ? "on, cores of their own " + limitedThreads() : "on, thread caps"));
     }
 
     /** magi.401: half of the performance cores, at least 2 */
@@ -230,8 +237,12 @@ public final class CpuSplit {
     }
 
     /** magi.401: recognition starts (budget on): the translation capped to the other half; limit: recognition takes half */
-    public static void recognitionStarts(boolean limit) {
+    public static void recognitionStarts(boolean limit) { recognitionStarts(limit, true); }
+
+    /** pooled: the recognizer's encoder tells the native pool while it runs (Parakeet, Zipformer; not Whisper), so the pool splits the cores itself */
+    public static void recognitionStarts(boolean limit, boolean pooled) {
         if (ThermalControl.level() != null) { hearing(true); return; }
+        if (ownCores && pooled) return;
         int perf = nie.translator.rtranslator.plamo.PlamoEngine.performanceCores();
         nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(Math.max(2, perf - limitedThreads()));
         //hearing first: the native pool already gives recognition the larger share beside a translation (weights 4 to 2).
@@ -257,6 +268,7 @@ public final class CpuSplit {
 
     private static native void nativeSet(boolean on);
     private static native void nativeConfigure(int threads, int cores, int smallMThreads, boolean adaptiveShare);
+    private static native void nativeSetOwnCores(int hearing);
     private static native void nativeHearingFirst(boolean on);
     private static native void nativeHeat(int thermalStatus);
     private static native void nativeScreenOff(boolean off);

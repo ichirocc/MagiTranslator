@@ -410,7 +410,7 @@
     <string name="preference_title_cpu_threads">計算スレッド数（試）</string>
     <string name="preference_title_cpu_decoder_threads">1語ずつの計算のスレッド数（試）</string>
     <string name="preference_title_cpu_thread_budget">コアを半分ずつ使う（試）</string>
-    <string name="preference_description_cpu_thread_budget">聞き取りと翻訳が重なるとき、高性能コアを3＋3で分けます</string>
+    <string name="preference_description_cpu_thread_budget">聞き取りの計算中だけ、聞き取りを速いコア半分に、翻訳を残り半分に固定します</string>
     <string name="preference_title_thermal_profile">熱に合わせて3段階で下げる（試）</string>
     <string name="preference_description_thermal_profile">スマホが熱くなると、聞き取りと翻訳に使うコアを6→4→3に減らし、先に聞く処理と比べる試しを休みます。冷えて1分たつと1段ずつ戻します</string>
     <string name="preference_title_model_swap">使うモデルだけをメモリに置く（試）</string>

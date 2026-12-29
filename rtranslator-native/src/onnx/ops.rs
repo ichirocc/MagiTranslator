@@ -82,6 +82,7 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             other => Err(format!("operator {other} is not implemented yet")),
         },
         ("rt", "ElementwiseChain") => super::chain::elementwise_chain(node, ins),
+        ("rt", "Swoosh") => swoosh(node, ins),
         ("com.microsoft", "FusedMatMul") => matmul_viewed(node, ins, node.attr_i("transA", 0) != 0, node.attr_i("transB", 0) != 0, node.attr_f("alpha", 1.0)),
         ("com.microsoft", "DynamicQuantizeMatMul") => {
             // the logits of a cached decoder: only the last rows the caller asked for (see onnx::LOGITS_LAST_ROWS)
@@ -1791,6 +1792,44 @@ pub fn eigen_plog(v: f32) -> f32 {
     q = x.mul_add(q, 1.0);
     let r = p / q;
     e.mul_add(std::f32::consts::LN_2, r)
+}
+
+/// fuse::fuse_swoosh: each value through the steps of the eleven operators, in their order (Max as binary_arith,
+/// Exp as f32::exp, Log as eigen_log: its packet form but for the last len % 4 values).
+fn swoosh(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    let a = get(ins, 0)?;
+    let x = a.as_f32()?;
+    let c: Vec<f32> = ["c0", "c1", "c2", "c3", "c4", "c5"].iter().map(|k| node.attr_f(k, f32::NAN)).collect();
+    let body = x.len() / 4 * 4;
+    let mut out = vec![0f32; x.len()];
+    let len = 4096;
+    let nth = if x.len() < 2 * len { 1 } else { super::par::threads() };
+    // form 1 (fuse_swoosh_where): Log(Exp(t) + c3), and t itself where that is infinite
+    if node.attr_i("form", 0) == 1 {
+        super::par::chunks(&mut out, len, nth, |ci, chunk| {
+            for (i, o) in chunk.iter_mut().enumerate() {
+                let i = ci * len + i;
+                let v = x[i];
+                let t = v - c[0];
+                let s = t.exp() + c[3];
+                let l = if i < body { eigen_plog(s) } else { s.ln() };
+                *o = ((if l == f32::INFINITY { t } else { l }) - v * c[4]) - c[5];
+            }
+        });
+        return Ok(vec![Tensor::f32(a.shape.clone(), out)]);
+    }
+    super::par::chunks(&mut out, len, nth, |ci, chunk| {
+        for (i, o) in chunk.iter_mut().enumerate() {
+            let i = ci * len + i;
+            let v = x[i];
+            let t = v - c[0];
+            let m = if c[1].is_nan() || t.is_nan() { f32::NAN } else { c[1].max(t) };
+            let s = c[3] + (-(c[2] - t).abs()).exp();
+            let l = if i < body { eigen_plog(s) } else { s.ln() };
+            *o = ((m + l) - v * c[4]) - c[5];
+        }
+    });
+    Ok(vec![Tensor::f32(a.shape.clone(), out)])
 }
 
 /// Log over a buffer as Eigen evaluates it: packets of 4, scalar logf tail.
