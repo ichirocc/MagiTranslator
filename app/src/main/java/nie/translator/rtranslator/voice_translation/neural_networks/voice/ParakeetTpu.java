@@ -113,6 +113,10 @@ public final class ParakeetTpu implements Closeable {
             Log.i(TAG, "switched on, but the checked file is not there (the trial screen's measurement downloads it): hearing stays on the CPU");
             return null;
         }
+        if (!ParakeetJa.fitsTpu(c)) {
+            Log.w(TAG, "the installed Japanese model is not v5, whose encoder the file holds: hearing stays on the CPU");
+            return null;
+        }
         if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(c, f.length())) {   // beside the CPU model, which stays for the long parts
             Log.w(TAG, "not enough free memory for the TPU model: hearing stays on the CPU");
             return null;

@@ -410,10 +410,15 @@ final class ParakeetJa {
     private volatile ParakeetTpu tpu;
     private boolean released;
 
-    /** opened beside the loading (it takes up to two seconds): the parts before it is open are recognised as before */
+    private static final long TPU_AFTER_MS = 15_000;
+
+    /** opened some seconds after the loading: the parts before it is open are recognised as before */
     private void openTpu(Context app) {
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
         new Thread(() -> {
+            //the translation model loads at the same moment and each asks for memory alone: this one asks when they are in
+            android.os.SystemClock.sleep(TPU_AFTER_MS);
+            synchronized (this) { if (released) return; }
             ParakeetTpu t = ParakeetTpu.open(app);
             if (t == null) return;
             synchronized (this) {
@@ -492,8 +497,15 @@ final class ParakeetJa {
     /** loads the sessions and the preprocessing tables; null when something is missing or broken (logged) */
     /** magi.284: which download the files are (the log shows it): v4 has the CTC head (name spotting), v3 the
      *  split prediction / joint networks, v2 neither */
+    /** v5 (Parakeet_ja_v5.zip) is told from v4 by its encoder's size: they hold the same files */
+    static boolean isV5(File d) { return new File(d, "encoder.int8.onnx").length() == V5_ENCODER; }
+    private static final long V5_ENCODER = 623_795_248L;
+
+    /** whether the installed model is the one whose encoder the TPU file holds: another one's decoder writes other words from it */
+    static boolean fitsTpu(Context c) { return isV5(dir(c)); }
+
     static String modelVersion(File d) {
-        if (new File(d, "ctc_w.bin").isFile() && new File(d, "ctc_b.bin").isFile()) return "model v4 (CTC head: name spotting on)";
+        if (new File(d, "ctc_w.bin").isFile() && new File(d, "ctc_b.bin").isFile()) return (isV5(d) ? "model v5" : "model v4") + " (CTC head: name spotting on)";
         if (split(d)) return "model v3 (no CTC head: name spotting off, re-download for v4)";
         return "model v2 (re-download for v4)";
     }

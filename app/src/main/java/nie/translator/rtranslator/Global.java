@@ -164,7 +164,6 @@ public class Global extends Application {
         nie.translator.rtranslator.tools.AppForeground.init(this);  //magi.175: Nano is not called in the background
         nie.translator.rtranslator.tools.CrashLog.install(this);  //keeps the last crash for Settings > show log
         mainHandler = new Handler(Looper.getMainLooper());
-        nie.translator.rtranslator.npu.NpuProbe.schedule(this, mainHandler);   //magi.193: NNAPI measurement, once per version
         nie.translator.rtranslator.tools.SceneLog.init(this);   //magi.362: background-sound log (off by default)
         nie.translator.rtranslator.tools.AudioDump.init(this);  //optional: the recognised Japanese audio for debugging
         nie.translator.rtranslator.tools.PrivacyLog.init(this);  //no conversation content in release logs

@@ -606,6 +606,10 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         String[] texts = nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTrial.textsFromEncoded(
                 global, outs.toArray(new float[0][]), read.get(0).getInt("d"), frames);
         if (texts == null) { line(out, "  文字: 日本語の聞き取りモデルが入っていないので、文字までは出していません"); return; }
+        if (!nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTrial.fitsTpu(global)) {
+            line(out, "  文字: 入っている日本語の聞き取りモデルが v5 ではないので、比べられません。モデルの管理で入れ直してから測ってください");
+            return;
+        }
         clips = texts.length;
         for (int i = 0; i < texts.length; i++) {
             String want = read.get(i).getString("text");
