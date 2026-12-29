@@ -164,14 +164,15 @@ public final class PlamoTranslator {
         // 200 characters too (two long turns stayed whole for one more translation: only the turn count was checked)
         cutHistoryIfOver();
     }
-    static final int BUSY_LAST_TURN_CHARS = 10;
     /** magi.349: the last turn is given only when it was kept this recently */
     static final long LAST_TURN_RECENT_MS = 30_000L;
     public static boolean recentTurn(long now, long lastTurnAt) { return lastTurnAt > 0 && now - lastTurnAt <= LAST_TURN_RECENT_MS; }
 
-    /** true when a sentence skipped from the history as busy still gets the turn just before it: short, nothing behind */
-    public static boolean keepLastTurn(int behind, String text) {
-        return behind == 0 && text != null && text.trim().length() <= BUSY_LAST_TURN_CHARS;
+    /** true when a sentence skipped from the history as busy still gets the turn just before it: under {@link #LONG_CHARS}
+     *  and not very busy ({@link #busyNoExamples(long, int)}). It was 10 characters and nothing behind; without any turn
+     *  "higher than usual" of a blood pressure became "more expensive" (public model, tools/plamo_cold) */
+    public static boolean keepLastTurn(long waitedMs, int behind, String text) {
+        return text != null && text.trim().length() < LONG_CHARS && !busyNoExamples(waitedMs, behind);
     }
 
     /** the next translation, skipped from the history as busy, gets the last turn only (as an example, retry slot) */
