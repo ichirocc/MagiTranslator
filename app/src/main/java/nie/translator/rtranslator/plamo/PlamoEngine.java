@@ -33,9 +33,23 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         return libraryLoaded;
     }
 
-    /** Big and middle cores (the slowest cluster left out); the default thread count. */
+    /** Big and middle cores (the slowest cluster left out). */
     public static int performanceCores() {
         return loadLibrary() ? Math.max(1, nativePerformanceCores()) : 1;
+    }
+
+    /**
+     * The threads of a translation unless told otherwise. Pixel 10 Pro XL, speed test of magi.625, cool phone, two
+     * sentences: 3 threads 4838 ms, 4: 3837, 5: 3903, 6: 3864 (2: 10887). A fifth and a sixth only take cores from
+     * hearing and the noise reduction, and warm the phone.
+     */
+    static final int ENOUGH_THREADS = 4;
+
+    static int defaultThreads(int cores) { return Math.max(1, Math.min(cores, ENOUGH_THREADS)); }
+
+    /** a translation of {@code threads} beside a recognition: two cores, or with cpuThreadBudget half of them, left free */
+    static int threadsBeside(int threads, int cores, boolean budget) {
+        return Math.min(threads, Math.max(2, budget ? cores / 2 : cores - 2));
     }
 
     private long handle;
@@ -47,13 +61,13 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     /**
-     * @param threads 0 = {@link #performanceCores()}
+     * @param threads 0 = {@link #defaultThreads}
      * @param contextTokens prompt + translation budget (PFML3 header, history, glossary, text, output)
      */
     public static PlamoEngine open(File gguf, int threads, int contextTokens) throws IOException {
         if (!loadLibrary()) throw new IOException("PLaMo engine not available on this device");
         if (!gguf.isFile()) throw new IOException("model file missing");
-        int t = threads > 0 ? threads : performanceCores();
+        int t = threads > 0 ? threads : defaultThreads(performanceCores());
         long h = nativeLoad(gguf.getAbsolutePath(), t, contextTokens);
         if (h == 0) throw new IOException("cannot load the PLaMo model");
         PlamoEngine e = new PlamoEngine(h, contextTokens);
@@ -244,7 +258,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     private void setThreadsForNow() {
-        //magi.212: speech recognition running beside (5 workers on the same 6 cores): PLaMo takes 2 fewer threads for
+        //magi.212: speech recognition running beside (5 workers on the same 6 cores): PLaMo leaves 2 cores free for
         //this call (device magi.208: promptMs 220 alone, 648 with recognition overlapping at 6 threads)
         java.util.function.BooleanSupplier busy = contention;
         //magi.401 (setting cpuThreadBudget): half of the threads instead (recognition takes the other half)
@@ -253,7 +267,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //runs and cleared when it ends), so the call keeps its threads: fixed at the start, a call begun 1.1 s before
         //recognition ended wrote 1.5 s more on 3 threads (device log magi.581, 51 ms a token instead of 32)
         boolean capped = threadBudget && nie.translator.rtranslator.tools.NativeLibs.isRust();
-        int want = beside && !capped ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
+        int want = beside && !capped ? threadsBeside(threads, performanceCores(), threadBudget) : threads;
         //setting plamoThreadsCompare: every other call one thread fewer, so that one conversation's log compares the
         //two counts under the same load (threads= and genMs in plamo_call; the translation does not depend on it)
         if (compareThreads && want == threads && threads > 2 && (compareCalls++ & 1) == 1) want = threads - 1;
