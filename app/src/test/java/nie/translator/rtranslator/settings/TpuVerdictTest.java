@@ -12,6 +12,7 @@ public class TpuVerdictTest {
     public static void main(String[] a) {
         String good = TpuVerdict.hearing(8, 8, 91, 295, 200, 1200, 2400);
         check(good.contains("合格"), good);
+        check(TpuVerdict.passed(good) && !TpuVerdict.passed(TpuVerdict.hearing(7, 8, 91, 295, 200, 1200, 2400)), "passed() reads the verdict");
         check(TpuVerdict.hearing(8, 8, 300, 60_000, 5_000, 1536, 3072).contains("合格"), "exactly on every line passes");
         String text = TpuVerdict.hearing(7, 8, 91, 295, 200, 1200, 2400);
         check(text.contains("使えません") && text.contains("1 本"), text);

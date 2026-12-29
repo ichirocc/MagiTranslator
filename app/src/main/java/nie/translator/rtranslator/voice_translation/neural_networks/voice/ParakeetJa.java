@@ -414,6 +414,43 @@ final class ParakeetJa {
 
     private static final long TPU_AFTER_MS = 15_000;
 
+    /** lets go of the CPU encoder's weights (load false, about 640 MB) or reads them now; a part for the CPU reads them by itself */
+    private static native boolean nativeCpuEncoder(long handle, boolean load);
+    /** without a long part for this time the CPU encoder is let go again (seldom: each time leaves the process 20-60 MB larger) */
+    private static final long CPU_ENCODER_KEPT_MS = 10 * 60_000;
+    /** a part this long is about to pass what the TPU's encoder takes: the CPU encoder is read while the voice goes on */
+    static final long LONG_PART_MS = 7_000;
+    /** the model whose parts go to the TPU, null: none */
+    @Nullable
+    private static volatile ParakeetJa onTpu;
+    /** while the TPU does the encoding: when the CPU encoder was last needed, 0: let go */
+    private long cpuEncoderAt;
+    /** let go and not read since */
+    private volatile boolean cpuEncoderGone;
+
+    /** the recording passed LONG_PART_MS; returns at once */
+    static void longPart() {
+        ParakeetJa p = onTpu;
+        if (p != null) new Thread(() -> p.cpuEncoder(true), "parakeetCpuEncoder").start();
+    }
+
+    /** only while the TPU does the encoding: true = needed for a long part, false = a part went through the TPU */
+    private void cpuEncoder(boolean needed) {
+        long h = nativeHandle, now = android.os.SystemClock.elapsedRealtime();
+        synchronized (this) {   //not around the native call: reading takes seconds, and short parts go on meanwhile
+            if (h == 0 || tpu == null) return;
+            if (needed) cpuEncoderAt = now;
+            else if (cpuEncoderAt == 0 || now - cpuEncoderAt < CPU_ENCODER_KEPT_MS) return;
+            else cpuEncoderAt = 0;
+        }
+        try {
+            boolean done = nativeCpuEncoder(h, needed);
+            if (done) cpuEncoderGone = !needed;
+            if (done) Log.i(TAG, needed ? "CPU encoder ready for a long part in " + (android.os.SystemClock.elapsedRealtime() - now) + " ms"
+                    : "CPU encoder let go: the TPU does the encoding");
+        } catch (UnsatisfiedLinkError ignored) { }   //a native library of before: it stays
+    }
+
     /** opened some seconds after the loading: the parts before it is open are recognised as before */
     private void openTpu(Context app) {
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
@@ -424,7 +461,12 @@ final class ParakeetJa {
             ParakeetTpu t = ParakeetTpu.open(app);
             if (t == null) return;
             synchronized (this) {
-                if (!released) { tpu = t; return; }
+                if (!released) {
+                    tpu = t;
+                    onTpu = this;
+                    cpuEncoderAt = 1;   //let go at the first part the TPU has done, not before it proved itself
+                    return;
+                }
             }
             t.close();
         }, "parakeetTpu").start();
@@ -448,6 +490,7 @@ final class ParakeetJa {
             if (enc == null) {   //failed, or closed by the switch: its memory is given back now, not at the next loading
                 synchronized (this) {
                     if (tpu == t) tpu = null;
+                    if (onTpu == this) onTpu = null;
                 }
                 t.close();
                 Log.i(TAG, "the encoder on the TPU is let go: parts are recognised on the CPU from here");
@@ -625,6 +668,7 @@ final class ParakeetJa {
             released = true;
             t = tpu;
             tpu = null;
+            if (onTpu == this) onTpu = null;
         }
         if (t != null) t.close();
         if (nativeHandle != 0) { nativeFree(nativeHandle); nativeHandle = 0; }
@@ -683,10 +727,23 @@ final class ParakeetJa {
         if (h != 0) {
             double[] st = new double[16];
             st[14] = st[15] = -1;   //a native library of before leaves them
-            ParakeetTpu onTpu = tpu;
-            String text = onTpu == null ? null : transcribeOnTpu(h, onTpu, pcm, valid, st);
+            ParakeetTpu t = tpu;
+            String text = t == null ? null : transcribeOnTpu(h, t, pcm, valid, st);
             boolean viaTpu = text != null;
-            if (text == null) text = nativeTranscribe(h, pcm, valid, st);
+            if (t != null) cpuEncoder(!viaTpu);
+            if (text == null) {
+                boolean gone = cpuEncoderGone;
+                long asked = android.os.SystemClock.elapsedRealtime();
+                text = nativeTranscribe(h, pcm, valid, st);
+                if (text == null && gone) {   //its weights could not be read again (memory): the sentence is not given up at once
+                    Log.w(TAG, "the CPU encoder did not come back: tried once more");
+                    android.os.SystemClock.sleep(1000);
+                    text = nativeTranscribe(h, pcm, valid, st);
+                }
+                if (text != null) cpuEncoderGone = false;
+                if (gone) Log.i(TAG, "a part of " + pcm.length / 16 + " ms needed the CPU encoder, which had been let go: "
+                        + (text == null ? "lost" : "recognised") + " in " + (android.os.SystemClock.elapsedRealtime() - asked) + " ms with the reading");
+            }
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
             int sep = text.indexOf('\u001f');
