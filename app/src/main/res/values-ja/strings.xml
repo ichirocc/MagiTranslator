@@ -380,8 +380,6 @@
     <string name="nano_compare_share">共有</string>
     <string name="gpu_bench_delete">ファイルを消す</string>
     <string name="gpu_bench_deleted">測る用のファイルを消しました</string>
-    <string name="tpu_bench_share">ファイルを共有</string>
-    <string name="tpu_bench_share_none">共有するファイルがまだありません</string>
     <string name="preference_description_speed_bench">翻訳と聞き取りの速さを、スレッドの数ごとに測って記録に残します（数分）</string>
     <string name="speed_bench_about">翻訳と聞き取りの速さを、CPU のスレッドの数ごとに測ります。数分かかります。\n\n・会話のマイクを止めてから始めてください\n・測っているあいだは、この画面のまま待ってください\n・熱いときや充電中は、ふだんより遅く出ることがあります\n\n測るのは、作った例文 2 つ（日本語からネパール語）と、作った音 5 秒です。会話や録音は使いません。設定は変わりません。</string>
     <string name="speed_bench_last">前の結果</string>
