@@ -67,7 +67,7 @@ final class ExitReasons {
      * The NPU measurement runs once per version in a process of its own and ends itself with a signal: about 35 s after
      * each update it was read as the app killed for lack of memory.
      */
-    private static String where(String process) {
+    static String where(String process) {
         int colon = process == null ? -1 : process.indexOf(':');
         if (colon < 0) return "";
         return process.endsWith(":npuprobe") ? "[NPU の測定（終わると自分で閉じる）] " : "[" + process.substring(colon + 1) + "] ";
