@@ -183,7 +183,8 @@ final class JaSubject {
             // and 140 of 160 (Vietnamese); with 利用者さんが right in both. A sentence that names who ate (私は…) does not start with the meal; no bare ご飯 (朝ごはん would be cut after 朝)
             + "|(?:朝食|昼食|夕食|(?:朝|昼|夕|晩)(?:ご飯|ごはん)|お昼|おやつ|汁物|主食|副食|おかず|おかゆ|お粥|みそ汁|味噌汁|スープ|ゼリー|果物|牛乳|お茶|パン|デザート)"
             + "(?:は|、|を)(?:半分|全部|[一二三四五六七八九十0-9０-９]+割|少し(?:だけ)?|ほとんど|三分の一|[0-9０-９一二三四]分の[0-9０-９一二三]|一口も|1口も|おかわり)"
-            + "(?:くらい|ぐらい|ほど)?(?=食べ|飲み|飲ん|残し|召し上が|し(?:ました|た)))");
+            // the eater's own taste (おいしかった, お腹いっぱい) says it is the speaker
+            + "(?:くらい|ぐらい|ほど)?(?![^。！!？?]*(?:おいしかった|美味しかった|うまかった|まずかった|お腹いっぱい|おなかいっぱい|満腹))(?=食べ|飲み|飲ん|残し|召し上が|し(?:ました|た)))");
 
     /**
      * What staff watch in a resident: 薬を飲むのを嫌がっています came out as "I do not like taking medicine", お茶でむせていました as "I was choking"
