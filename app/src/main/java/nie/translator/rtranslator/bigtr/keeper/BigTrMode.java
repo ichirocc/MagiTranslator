@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import nie.translator.rtranslator.bigtr.BigTr;
+import nie.translator.rtranslator.bigtr.Guide;
 import nie.translator.rtranslator.bigtr.Mode;
 import nie.translator.rtranslator.jane.PlamoTranslator;
 
@@ -46,6 +47,16 @@ public final class BigTrMode {
      *  cell again, so nothing counts as connected before an answer that is not "stopped" */
     private static volatile boolean needsRun;
     private static String phaseLogged = "";
+    private static volatile long phaseAt;
+    /** why the model chosen last was not taken, null: it was; askedAt: sent, and not told back by the state yet */
+    private static volatile String refused;
+    private static volatile long askedAt;
+    /** after the end by the user: what became of the machine; null: nothing to say */
+    private static volatile String afterStop;
+    /** how many sentences the large model and the phone translated since the start, and the waits for the former */
+    private static int there, here;
+    private static String lastReason;
+    private static final java.util.ArrayDeque<Long> times = new java.util.ArrayDeque<>();
 
     /** at the app's start: the switch is not kept (starting the app alone connects nothing) */
     public static void atStart(Context context) {
@@ -58,6 +69,14 @@ public final class BigTrMode {
         final Context app = context.getApplicationContext();
         if (on) {
             mode.switchedOn();
+            refused = afterStop = null;
+            askedAt = phaseAt = 0;
+            phaseLogged = "";
+            synchronized (times) {
+                there = here = 0;
+                lastReason = null;
+                times.clear();
+            }
             prepareOnTap = true;   //the tap is the user's word for the model they chose before
             PlamoTranslator.remote = (src, tgt, text, conversation) -> complete(app, src, tgt, text);
             watch(app);
@@ -67,6 +86,7 @@ public final class BigTrMode {
             final BigTr c = client();
             if (tell && c != null) {
                 needsRun = true;
+                afterStop = "使っていた割り当てを返しています";
                 new Thread(() -> {
                     c.command("stop", null, true);
                     //the machine is given back a few seconds after the stop: the log says when it stopped answering
@@ -76,13 +96,90 @@ public final class BigTrMode {
                         boolean answers = false;
                         try { answers = c.refresh(Mode.PROBE_WAIT_MS) != null; } catch (RuntimeException e) { /*no answer*/ }
                         long s = (SystemClock.elapsedRealtime() - t0) / 1000;
-                        if (!answers) { Log.i(TAG, "after stop: no answer from " + s + " s"); return; }
-                        if (i == 11) Log.w(TAG, "after stop: still answers at " + s + " s");
+                        if (!answers) {
+                            note(app, "終わる: " + s + " 秒で返事が無くなりました");
+                            after("返事が無くなりました。使っていた割り当ては返っている見込みです");
+                            return;
+                        }
+                        if (i == 11) {
+                            note(app, "終わる: " + s + " 秒たっても返事があります");
+                            after("まだ動いているようです。「ページを見る」から、ランタイムを終わらせてください");
+                        }
                     }
                 }, "bigtr-stop").start();
             }
         }
-        Log.i(TAG, "switch " + (on ? "on" : "off"));
+        PreferenceManager.getDefaultSharedPreferences(app).edit().putBoolean(KEY, on).apply();
+        note(app, on ? "はじめる" : "終わる");
+        changed();
+    }
+
+    /** counts, states and reasons only, never a sentence: the record the user can open and share */
+    private static void note(Context app, String line) {
+        KeepLog.get(app).add("訳: " + line);
+    }
+
+    private static void after(String text) {
+        if (mode.state() == Mode.State.OFF) afterStop = text;
+        changed();
+    }
+
+    /** one line on what became of the machine after the user ended the mode; null: nothing to say */
+    static String afterStop() {
+        return mode.state() == Mode.State.OFF ? afterStop : null;
+    }
+
+    /** what the screen shows now */
+    public static Guide guide(Context context) {
+        Guide.Now n = new Guide.Now();
+        n.state = mode.state();
+        n.waitsForUser = waitsForUser();
+        n.runAgain = needsRun;
+        n.model = chosenName(context);
+        n.phase = mode.phase();
+        n.progress = mode.progress();
+        n.etaS = mode.etaS();
+        n.noRoom = mode.noRoom();
+        n.errorKind = mode.errorKind();
+        n.refused = refused;
+        long now = SystemClock.elapsedRealtime();
+        n.asked = askedAt > 0 && now - askedAt < 15_000 || prepareOnTap && chosen(context) != null;
+        n.ended = mode.ended();
+        n.minutesInStep = phaseAt == 0 ? 0 : (int) ((now - phaseAt) / 60_000);
+        n.minutesLeft = mode.minutesLeft(System.currentTimeMillis() / 1000);
+        synchronized (times) {
+            n.there = there;
+            n.here = here;
+            n.lastReason = lastReason;
+            java.util.List<Long> t = new java.util.ArrayList<>(times);
+            java.util.Collections.sort(t);
+            n.middleMs = t.isEmpty() ? 0 : t.get(t.size() / 2);
+        }
+        return Guide.of(n);
+    }
+
+    /** the name of the model chosen last as the list gave it; its id when no name was kept */
+    static String chosenName(Context context) {
+        String id = chosen(context);
+        return id == null ? null : context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).getString(MODEL_KEY + "Name", id);
+    }
+
+    /** the user's tap: this model is fetched and read now */
+    static void prepare(Context context, String id) {
+        final Context app = context.getApplicationContext();
+        refused = null;
+        askedAt = SystemClock.elapsedRealtime();
+        note(app, "モデル " + id + " の準備を頼む");
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("model", id);
+        command("prepare", args, true, r -> {
+            refused = r == null ? "no_answer" : r.get("error") != null ? String.valueOf(r.get("error")) : null;
+            if (refused != null) {
+                askedAt = 0;
+                note(app, "準備を始められない: " + refused);
+            }
+            changed();
+        });
         changed();
     }
 
@@ -92,8 +189,8 @@ public final class BigTrMode {
     }
 
     /** the user tapped a model in the list: kept for the next time, and not prepared a second time by the watcher */
-    static void chose(Context context, String id) {
-        context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString(MODEL_KEY, id).apply();
+    static void chose(Context context, String id, String name) {
+        context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString(MODEL_KEY, id).putString(MODEL_KEY + "Name", name).apply();
         prepareOnTap = false;
     }
 
@@ -185,7 +282,7 @@ public final class BigTrMode {
                 Mode.State now = mode.state();
                 String label = label();
                 if (now != before) {
-                    Log.i(TAG, "state " + before + " -> " + now);
+                    note(app, "状態 " + before + " → " + now + (now == Mode.State.ENDED ? "（" + mode.ended() + "）" : ""));
                     before = now;
                     if (now != Mode.State.PREPARING) tell(app, label);
                 }
@@ -228,15 +325,17 @@ public final class BigTrMode {
         mode.health(h);
         if (h == null) return;
         String phase = h.phase + (h.errorKind != null ? " " + h.errorKind : "");
-        if (!phase.equals(phaseLogged)) { phaseLogged = phase; Log.i(TAG, "phase " + phase + (h.progress >= 0 ? " " + h.progress + "%" : "")); }
+        if (!phase.equals(phaseLogged)) { 
+            long at = SystemClock.elapsedRealtime();
+            note(app, "段 " + (phaseLogged.isEmpty() || phaseAt == 0 ? "" : phaseLogged + "（" + (at - phaseAt) / 1000 + " 秒）→ ") + phase);
+            phaseLogged = phase;
+            phaseAt = at;
+        }
         if ("idle".equals(h.phase) && prepareOnTap) {
             prepareOnTap = false;
             String model = chosen(app);
             if (model == null) return;   //never chosen: nothing is prepared until the user picks one in the list
-            Map<String, Object> args = new LinkedHashMap<>();
-            args.put("model", model);
-            Map<String, Object> r = c.command("prepare", args, true);
-            Log.i(TAG, "prepare (the model chosen before): " + (r == null ? "no answer" : r.get("error") != null ? r.get("error") : r.get("state")));
+            prepare(app, model);   //their tap on "はじめる" stands for it
         }
     }
 
@@ -252,6 +351,17 @@ public final class BigTrMode {
         main.post(() -> Toast.makeText(app, text, Toast.LENGTH_LONG).show());
     }
 
+    /** one sentence more; {@code reason}: why it stayed on the phone, null: it did not */
+    private static void count(String reason, long ms) {
+        synchronized (times) {
+            lastReason = reason;
+            if (reason != null) { here++; return; }
+            there++;
+            times.addLast(ms);
+            if (times.size() > 50) times.removeFirst();
+        }
+    }
+
     private static String complete(Context app, String src, String tgt, String text) {
         long t0 = SystemClock.elapsedRealtime();
         lastHeard = t0;
@@ -259,12 +369,15 @@ public final class BigTrMode {
         BigTr c = client();
         if (c == null) {
             mode.sent(false, "no_bridge", t0);
+            count("no_bridge", 0);
             return null;
         }
         if (c.health() == null) c.refresh();
         BigTr.Outcome o = c.translate(BigTr.newId("u"), src, tgt, text, null, null, null);
         long t1 = SystemClock.elapsedRealtime();
         mode.sent(o.remote(), o.reason, t1);
+        count(o.remote() ? null : o.reason, t1 - t0);
+        note(app, src + "→" + tgt + " " + BigTr.chars(text) + " 字 " + (o.remote() ? "" : "スマホの中で（" + o.reason + "）") + (t1 - t0) + " ms");
         if (o.remote()) lastPing = t1;   //a translation counts as use on the other side
         Log.i(TAG, src + "->" + tgt + " " + BigTr.chars(text) + " chars: " + (o.remote() ? "remote model=" + o.model : "own (" + o.reason + ")")
                 + " in " + (t1 - t0) + " ms; " + c.counts());

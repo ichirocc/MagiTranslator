@@ -1,0 +1,134 @@
+package nie.translator.rtranslator.bigtr;
+
+/**
+ * What the screen of the high-accuracy mode says now: which of the four steps, one heading, one explanation, and the one
+ * button that goes on. Plain Java, tested on the desk. The words name no server, notebook or graphics card.
+ */
+public final class Guide {
+    /** what the one large button does */
+    public enum Act { START, PAGE, CHOOSE, AGAIN, TALK, NONE }
+
+    /** what is known now; filled in by BigTrMode */
+    public static final class Now {
+        public Mode.State state = Mode.State.OFF;
+        /** the page does not answer: the user signs in and presses play there; runAgain: it was stopped before */
+        public boolean waitsForUser, runAgain;
+        /** the model's name, null: none chosen yet */
+        public String model;
+        /** idle, download, load, selftest, ready, error as the other side tells it; "" not told yet */
+        public String phase = "";
+        public int progress = -1, etaS = -1;
+        /** no memory for a large model was given: none can be prepared */
+        public boolean noRoom;
+        public String errorKind;
+        /** why the last model was not taken (too_big, busy, no_answer ...), null: it was */
+        public String refused;
+        /** a chosen model is on its way to being prepared, though the other side does not tell it yet */
+        public boolean asked;
+        public String ended;
+        public int minutesInStep, minutesLeft = -1;
+        /** sentences translated by the large model / by the phone since the start, and the middle of its times */
+        public int there, here;
+        public long middleMs;
+        /** why the last sentence stayed on the phone, null: it did not */
+        public String lastReason;
+    }
+
+    public static final String[] STEPS = {"つなぐ", "モデル", "準備", "会話"};
+
+    /** 0 to 3, the step the user is in; -1: off or over */
+    public final int step;
+    public final String title, text, button;
+    public final Act act;
+    /** something went wrong (shown in the colour of a warning) */
+    public final boolean warn;
+
+    private Guide(int step, boolean warn, String title, String text, Act act, String button) {
+        this.step = step;
+        this.warn = warn;
+        this.title = title;
+        this.text = text;
+        this.act = act;
+        this.button = button;
+    }
+
+    public static Guide of(Now n) {
+        switch (n.state) {
+            case OFF: return new Guide(-1, false, "使っていません",
+                    "スマホの外の大きなモデルが訳します。聞き取った文はスマホの外へ出ます。準備には 10〜25 分かかる見込みです。まとまった会話の前に始めてください。", Act.START, "はじめる");
+            case ENDED: return new Guide(-1, "other".equals(n.ended) || "silent".equals(n.ended), "終わりました",
+                    ("idle".equals(n.ended) ? "使わない時間が続いたので、自動で終わりました。"
+                            : "max".equals(n.ended) ? "時間の上限になったので、自動で終わりました。"
+                            : "user".equals(n.ended) ? ""
+                            : "stopped".equals(n.ended) ? "使わない時間が続いたか、時間の上限になりました。"
+                            : "other".equals(n.ended) ? "つないだ先が新しくなり、準備したモデルが消えました。" : "返事が無くなりました。")
+                            + "いまはスマホの中のモデルで訳しています。", Act.START, "もう一度はじめる");
+            case UNAVAILABLE: return new Guide(3, true, "返事を待っています",
+                    "返事が続けて来なかったので、いまはスマホの中のモデルで訳しています。10 秒ごとに確かめ、戻れば自動で続けます。", Act.TALK, "会話に戻る");
+            case READY: return new Guide(3, false, "使えます", ready(n), Act.TALK, "会話に戻る");
+            default: return preparing(n);
+        }
+    }
+
+    private static Guide preparing(Now n) {
+        if (n.waitsForUser) return new Guide(0, false, n.runAgain ? "▶ をもう 1 度押してください" : "ログインして ▶ を押してください",
+                "次の画面で Google にログインし、▶ を 1 度押します。つながると、この画面に自動で戻ります。\nパスキーは使えないことがあります。そのときは「別の方法を試す」からパスワードで入ってください。", Act.PAGE, "ページを開く");
+        if ("download".equals(n.phase)) return step(n, "モデルを受け取っています" + (n.progress > 0 ? " " + n.progress + "%" : ""));
+        if ("load".equals(n.phase)) return step(n, "モデルを読み込んでいます" + (n.progress > 0 ? " " + n.progress + "%" : ""));
+        if ("selftest".equals(n.phase)) return step(n, "試しに訳して確かめています");
+        if (n.asked) return step(n, "準備を始めています");
+        if (n.errorKind != null || "error".equals(n.phase)) {
+            String kind = n.errorKind == null ? "" : n.errorKind;
+            switch (kind) {
+                case "download": return new Guide(2, true, "モデルを受け取れませんでした", "通信が切れたか、置き場所が足りません。もう一度押すと、最初からやり直します。", Act.AGAIN, "もう一度準備する");
+                case "oom": return new Guide(1, true, "このモデルは大きすぎて動きません", "もっと小さいモデルを選んでください。", Act.CHOOSE, "別のモデルを選ぶ");
+                case "selftest": return new Guide(1, true, "試しの訳が正しく出ませんでした", "このモデルは会話に使わず、止めてあります。別のモデルを選んでください。", Act.CHOOSE, "別のモデルを選ぶ");
+                default: return new Guide(2, true, "モデルを動かせませんでした", "もう一度準備するか、下の「モデルを選び直す」で別のモデルにしてください。", Act.AGAIN, "もう一度準備する");
+            }
+        }
+        if (n.noRoom) return new Guide(1, true, "いまは動かせません", NONE_FITS, Act.PAGE, "ページを開く");
+        if (n.refused != null) return new Guide(1, true, "準備を始められませんでした", refused(n.refused), Act.CHOOSE, "モデルを選ぶ");
+        return new Guide(1, false, "つながりました。モデルを選んでください", "選んだモデルの受け取りが、ここで始まります。", Act.CHOOSE, "モデルを選ぶ");
+    }
+
+    private static Guide step(Now n, String title) {
+        return new Guide(2, false, title, (n.model == null ? "" : n.model + "\n") + (n.minutesInStep > 0 ? "この段で " + n.minutesInStep + " 分たちました。" : "")
+                + (n.etaS > 0 ? "残りは目安で " + Math.max(1, Math.round(n.etaS / 60f)) + " 分です。" : "")
+                + "終わるまでは、スマホの中のモデルで訳します。この画面は閉じてもかまいません。", Act.TALK, "会話に戻る");
+    }
+
+    private static String ready(Now n) {
+        StringBuilder s = new StringBuilder();
+        if (n.model != null) s.append(n.model).append('\n');
+        if (n.minutesLeft >= 0) s.append(n.minutesLeft <= Mode.SOON_MIN ? "あと " + n.minutesLeft + " 分で終わります。続けるときは「30 分延ばす」を押してください。" : "あと " + n.minutesLeft + " 分").append('\n');
+        if (n.there + n.here == 0) return s.append("会話を始めると、ここに訳した数が出ます。").toString();
+        s.append("訳した文: 大きなモデル ").append(n.there).append("、スマホの中 ").append(n.here);
+        if (n.there > 0) s.append(String.format(java.util.Locale.ROOT, "（返事まで %.1f 秒）", n.middleMs / 1000.0));
+        if (n.lastReason != null) s.append("\n直前の文はスマホの中で訳しました: ").append(reason(n.lastReason));
+        return s.toString();
+    }
+
+    /** why a sentence stayed on the phone, in words */
+    static String reason(String r) {
+        switch (r) {
+            case "timeout": return "返事が間に合いませんでした";
+            case "too_long": return "文が長すぎました";
+            case "lang": return "この言語は扱えません";
+            case "no_bridge": return "つながりが切れました";
+            default: return "いまは受け付けていません（" + r + "）";
+        }
+    }
+
+    /** why a model is not prepared, in words */
+    public static String refused(String error) {
+        switch (error) {
+            case "too_big": return "選んだモデルは、いまの割り当てには入りません。小さいモデルを選んでください。";
+            case "busy": return "別の準備が進んでいます。終わってから選び直してください。";
+            case "no_answer": return "返事がありませんでした。もう一度選んでください。";
+            case "none_fits": return NONE_FITS;
+            default: return "もう一度選んでください（" + error + "）。";
+        }
+    }
+
+    public static final String NONE_FITS = "いまは、どのモデルも動かせません。大きなモデル用の割り当てが付いていないようです。使える量が尽きたか、混んでいるときに起こります。ページで割り当て（ランタイムのタイプ）を確かめるか、時間をおいてやり直してください。";
+}

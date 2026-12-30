@@ -42,6 +42,8 @@ public class KeeperActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        seen = BigTrMode.connected();
         log = KeepLog.get(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -122,8 +124,13 @@ public class KeeperActivity extends Activity {
     }
 
     private void showLog() {
-        final String text = "高精度の訳 " + BuildConfig.VERSION_NAME + " / Android " + Build.VERSION.RELEASE + "\n" + log.text();
-        new AlertDialog.Builder(this)
+        showLog(this);
+    }
+
+    /** the record: times, states, counts and reasons, never a sentence */
+    static void showLog(Activity a) {
+        final String text = "高精度の訳 " + BuildConfig.VERSION_NAME + " / Android " + Build.VERSION.RELEASE + "\n" + KeepLog.get(a).text();
+        new AlertDialog.Builder(a)
                 .setTitle("記録")
                 .setMessage(text)
                 .setPositiveButton("共有", (d, w) -> {
@@ -131,7 +138,7 @@ public class KeeperActivity extends Activity {
                     i.setType("text/plain");
                     i.putExtra(Intent.EXTRA_SUBJECT, "高精度の訳の記録");
                     i.putExtra(Intent.EXTRA_TEXT, text);
-                    startActivity(Intent.createChooser(i, "記録を共有"));
+                    a.startActivity(Intent.createChooser(i, "記録を共有"));
                 })
                 .setNegativeButton("閉じる", null)
                 .show();
@@ -152,20 +159,27 @@ public class KeeperActivity extends Activity {
     /** the one line above the page: what only the user can do here */
     private String guide() {
         String at = keeper == null ? null : keeper.location();
-        if (at != null && at.contains("accounts.google.")) return "ログインしてください";
+        if (at != null && at.contains("accounts.google.")) return "ログインしてください（パスキーが使えないときは「別の方法を試す」→ パスワード）";
+        if (BigTrMode.connected()) return "つながっています";
+        if (!BigTrMode.on()) return "高精度の訳は終わっています";
         if (BigTrMode.runAgain()) return "▶ をもう 1 度押してください（前の回は終わっています）";
         return "▶ を 1 度押してください（画面の確かめが出たら押してください）";
     }
 
+    /** the page answered already when it was opened: the user only looks at it */
+    private boolean seen;
     /** the page answers: nothing is left to do here. Without a model chosen before, the list comes next. */
     private final Runnable watch = new Runnable() {
         @Override
         public void run() {
             if (isFinishing() || isDestroyed()) return;
             if (BigTrMode.connected()) {
-                if (BigTrMode.on() && BigTrMode.chosen(KeeperActivity.this) == null) BigTrDetailActivity.open(KeeperActivity.this, true);
-                finish();
-                return;
+                if (!seen) {   //opened by the user to look at the page itself: it stays
+                    android.widget.Toast.makeText(KeeperActivity.this, "つながりました", android.widget.Toast.LENGTH_LONG).show();
+                    if (BigTrMode.on()) BigTrDetailActivity.open(KeeperActivity.this, BigTrMode.chosen(KeeperActivity.this) == null);
+                    finish();
+                    return;
+                }
             }
             refresh();
             status.postDelayed(this, 1000);

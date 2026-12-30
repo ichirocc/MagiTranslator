@@ -17,9 +17,24 @@ public final class Mode {
 
     private State state = State.OFF;
     private String boot;
-    private int fails, probesLeft, progress = -1;
+    private int fails, probesLeft, progress = -1, etaS = -1;
+    private boolean noRoom;
     private long nextProbeAt, stopAt, idleStopAt;
-    private String errorKind;
+    private String errorKind, phase = "", ended;
+
+    /** idle, download, load, selftest, ready, error as told last; "": nothing told since the switch */
+    public synchronized String phase() { return phase; }
+
+    public synchronized int progress() { return progress; }
+
+    /** seconds until the model is ready, as a guess; -1: not told */
+    public synchronized int etaS() { return etaS; }
+
+    /** the other side has told that no memory for a large model was given */
+    public synchronized boolean noRoom() { return noRoom; }
+
+    /** why the mode is over: idle, max (the limit), user, stopped (not told why), other (another machine), silent */
+    public synchronized String ended() { return ended; }
 
     public synchronized State state() { return state; }
 
@@ -30,6 +45,10 @@ public final class Mode {
         fails = 0;
         progress = -1;
         errorKind = null;
+        phase = "";
+        etaS = -1;
+        noRoom = false;
+        ended = null;
         stopAt = idleStopAt = 0;
     }
 
@@ -45,23 +64,27 @@ public final class Mode {
     public synchronized void health(BigTr.Health h) {
         if (h == null || state == State.OFF || state == State.ENDED || state == State.UNAVAILABLE) return;
         if (boot != null && h.boot != null && !boot.equals(h.boot)) {   //another machine: what was known is gone
-            end();
+            end("other");
             return;
         }
         if (h.boot != null) boot = h.boot;
         take(h);
-        if ("stopped".equals(h.phase)) end();
+        if ("stopped".equals(h.phase)) end(h.why == null ? "stopped" : h.why);
         else state = h.ready ? State.READY : State.PREPARING;
     }
 
     private void take(BigTr.Health h) {
         progress = h.progress;
         errorKind = h.errorKind;
+        phase = h.phase;
+        etaS = h.etaS;
+        noRoom = h.gpuGb == 0;
         stopAt = h.stopAt;
         idleStopAt = h.idleStopAt;
     }
 
-    private void end() {
+    private void end(String why) {
+        ended = why;
         state = State.ENDED;
         boot = null;
     }
@@ -94,8 +117,9 @@ public final class Mode {
             fails = 0;
             return;
         }
-        if (h != null && ("stopped".equals(h.phase) || (boot != null && h.boot != null && !boot.equals(h.boot)))) { end(); return; }
-        if (--probesLeft <= 0) { end(); return; }
+        if (h != null && "stopped".equals(h.phase)) { end(h.why == null ? "stopped" : h.why); return; }
+        if (h != null && boot != null && h.boot != null && !boot.equals(h.boot)) { end("other"); return; }
+        if (--probesLeft <= 0) { end("silent"); return; }
         nextProbeAt = now + PROBE_EVERY_MS;
     }
 

@@ -144,17 +144,6 @@
             android:title="@string/preference_title_clause_draft"
             android:summary="@string/preference_description_clause_draft"
             app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="bigTr"
-            android:defaultValue="false"
-            android:title="@string/preference_title_big_tr"
-            android:summary="@string/preference_description_big_tr"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.Preference
-            android:key="openBigTr"
-            android:title="@string/preference_title_open_big_tr"
-            android:summary="@string/preference_description_open_big_tr"
-            app:iconSpaceReserved="false" />
         <androidx.preference.Preference
             android:key="kaggleTrial"
             android:title="@string/preference_title_kaggle_trial"

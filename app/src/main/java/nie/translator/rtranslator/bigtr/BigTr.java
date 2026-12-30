@@ -57,6 +57,12 @@ public final class BigTr {
         public final int progress;
         /** why the preparation failed (download, load, oom, selftest), null: it did not */
         public final String errorKind;
+        /** why it stopped (user, idle, max), null: not told */
+        public final String why;
+        /** the memory the large model may use, 0: none was given, -1: not told */
+        public final double gpuGb;
+        /** seconds until the model is ready, as a guess; -1: not told */
+        public final int etaS;
 
         Health(Map<String, Object> m) {
             ready = Boolean.TRUE.equals(m.get("ready"));
@@ -75,6 +81,9 @@ public final class BigTr {
             idleStopAt = m.get("idle_stop_at") instanceof Number ? ((Number) m.get("idle_stop_at")).longValue() : 0;
             progress = m.get("progress") instanceof Number ? ((Number) m.get("progress")).intValue() : -1;
             errorKind = m.get("error_kind") instanceof String ? (String) m.get("error_kind") : null;
+            why = m.get("why") instanceof String ? (String) m.get("why") : null;
+            gpuGb = m.get("gpu_gb") instanceof Number ? ((Number) m.get("gpu_gb")).doubleValue() : -1;
+            etaS = m.get("eta_s") instanceof Number ? ((Number) m.get("eta_s")).intValue() : -1;
         }
 
         private static int limit(Object limits, String key, int or) {

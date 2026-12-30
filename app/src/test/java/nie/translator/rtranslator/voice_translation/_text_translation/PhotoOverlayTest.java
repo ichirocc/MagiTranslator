@@ -84,8 +84,8 @@ public class PhotoOverlayTest {
         eq(PhotoOverlay.place(PhotoOverlay.pieces(apart), TextParts.lines(PhotoLines.join(PhotoMarks.blocks(apart))), said).size(), 1, "a time in its own column hinders nothing");
 
         //a line that starts with a misread time is two parts: the lines after it keep their places
-        List<PhotoMarks.Row> timed = Arrays.asList(row(0, "10:圓 入浴", 0, 0, 24, 0), row(1, "散歩の記録", 0, 60, 24, 0));
-        eq(texts(PhotoOverlay.place(PhotoOverlay.pieces(timed), TextParts.lines("10:圓 入浴\n散歩の記録"), new String[]{"10:圓", "Bathing", "Walks"})).toString(), "[散歩の記録=Walks]", "a misread time on a line");
+        List<PhotoMarks.Row> timed = Arrays.asList(row(0, "17:0口 入浴", 0, 0, 24, 0), row(1, "散歩の記録", 0, 60, 24, 0));
+        eq(texts(PhotoOverlay.place(PhotoOverlay.pieces(timed), TextParts.lines("17:0口 入浴\n散歩の記録"), new String[]{"17:0口", "Bathing", "Walks"})).toString(), "[散歩の記録=Walks]", "a misread time on a line");
 
         //small words and vertical writing stay as they are
         List<PhotoMarks.Row> small = Arrays.asList(row(0, "小さな字です", 0, 0, 8, 0));
