@@ -336,6 +336,7 @@ pub fn with_terminate_flag<T>(flag: Option<&std::sync::atomic::AtomicBool>, f: i
 }
 
 pub(crate) fn terminated() -> bool {
+    // SAFETY: the pointer is a flag that with_terminate_flag borrows until it puts the old one back
     CANCEL.with(|c| { let p = c.get(); !p.is_null() && unsafe { (*p).load(std::sync::atomic::Ordering::Relaxed) } })
 }
 
@@ -357,7 +358,7 @@ pub fn with_shared_inputs<T>(inputs: &HashMap<String, std::sync::Arc<Tensor>>, f
 pub(crate) fn shared_input<'a>(name: &str) -> Option<&'a Tensor> {
     let p = SHARED.with(|c| c.get());
     if p.is_null() { return None; }
-    // the map outlives the run: with_shared_inputs holds it and restores the pointer on return or panic
+    // SAFETY: the map outlives the run: with_shared_inputs holds it and restores the pointer on return or panic
     unsafe { (*p).get(name).map(|a| &**a) }
 }
 

@@ -373,7 +373,6 @@ fn worker(sh: &'static Shared) {
     if pin { pin_to(&active_cpus()); }
     let mut side = 0u8;
     super::par::mark_worker();
-    crate::boost::this_thread_works();
     let mut seen = 0u64;
     let mut seated = true;
     loop {

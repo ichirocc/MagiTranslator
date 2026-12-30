@@ -54,6 +54,9 @@ fn dot_nib(q: &[u8], x: &[i8], hi: bool) -> i32 {
 
 /// SDOT (dotprod, the Tensor G5 has it): 16 products summed into 4 i32 lanes per instruction; exact
 /// integers, so the same sums as the widening path below.
+///
+/// # Safety
+/// The CPU has dotprod (`use_sdot`).
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn sdot(acc: std::arch::aarch64::int32x4_t, a: std::arch::aarch64::int8x16_t, b: std::arch::aarch64::int8x16_t) -> std::arch::aarch64::int32x4_t {
@@ -70,6 +73,8 @@ fn use_sdot() -> bool { crate::onnx::qgemm_neon::available() }
 #[inline(always)]
 fn dot_nib(q: &[u8], x: &[i8], hi: bool) -> i32 {
     use std::arch::aarch64::*;
+    assert!(q.len() >= 32 && x.len() >= 32);
+    // SAFETY: 32 values of each are read (asserted above); sdot only where use_sdot says so
     unsafe {
         if use_sdot() {
             let mut acc = vdupq_n_s32(0);
@@ -93,6 +98,9 @@ fn dot_nib(q: &[u8], x: &[i8], hi: bool) -> i32 {
 }
 
 /// sum over 16 lanes of w * x (w in -32..31, x i8), NEON.
+///
+/// # Safety
+/// 16 values can be read at `x`.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn dot16(w: std::arch::aarch64::int8x16_t, x: *const i8) -> i32 {
@@ -139,6 +147,8 @@ fn q4k_dots(qs: &[u8], a: &Q8K, sc: &[u8; 8], m: &[u8; 8]) -> ([i32; 8], i32) {
     #[cfg(target_arch = "aarch64")]
     if use_sdot() {
         use std::arch::aarch64::*;
+        assert!(qs.len() >= 128);
+        // SAFETY: use_sdot; 128 bytes of qs (asserted) and the 256 values of the block a are read, 8 of sc, m and bs32
         unsafe {
             let mask = vdupq_n_u8(0xF);
             let z = vdupq_n_s32(0);
@@ -177,6 +187,7 @@ fn q4k_dots(qs: &[u8], a: &Q8K, sc: &[u8; 8], m: &[u8; 8]) -> ([i32; 8], i32) {
 fn q6k_acc(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
     let d = f16_to_f32(le16(blk, 208));
     let mut isum = 0i32;
+    // SAFETY: le16 above read the last two of the 210 bytes of blk; the loops read bytes 0..208 and the 256 values of a
     #[cfg(target_arch = "aarch64")]
     unsafe {
         use std::arch::aarch64::*;
@@ -279,6 +290,8 @@ impl Unpacked {
 /// sum of w[i] * x[i] over 16 values (exact)
 #[inline(always)]
 fn dot16i(w: &[i8], x: &[i8]) -> i32 {
+    let (w, x) = (&w[..16], &x[..16]);
+    // SAFETY: 16 values of each (sliced above)
     #[cfg(target_arch = "aarch64")]
     unsafe { return dot16(std::arch::aarch64::vld1q_s8(w.as_ptr()), x.as_ptr()); }
     #[allow(unreachable_code)]
@@ -291,6 +304,8 @@ fn dot32i(w: &[i8], x: &[i8]) -> i32 {
     #[cfg(target_arch = "aarch64")]
     if use_sdot() {
         use std::arch::aarch64::*;
+        let (w, x) = (&w[..32], &x[..32]);
+        // SAFETY: use_sdot; 32 values of each (sliced above)
         unsafe {
             let acc = sdot(vdupq_n_s32(0), vld1q_s8(w.as_ptr()), vld1q_s8(x.as_ptr()));
             return vaddvq_s32(sdot(acc, vld1q_s8(w.as_ptr().add(16)), vld1q_s8(x.as_ptr().add(16))));
@@ -306,6 +321,7 @@ fn q4k_acc_u(u: &Unpacked, a: &Q8K, gemm: bool, acc: f32) -> f32 {
     let done = if use_sdot() {
         // 8 dots of 32 values in vector lanes, pairwise-added (no horizontal add per sub-block); exact integers
         use std::arch::aarch64::*;
+        // SAFETY: use_sdot; the arrays of u (256, 16, 8 values) and a (256, 8) have fixed lengths, read within them
         unsafe {
             let z = vdupq_n_s32(0);
             let mut v = [z; 8];
@@ -339,6 +355,7 @@ fn q6k_acc_u(u: &Unpacked, a: &Q8K, gemm: bool, acc: f32) -> f32 {
     let done = if use_sdot() {
         // the scale multiplies the lanes before the one horizontal add (the same integer sum)
         use std::arch::aarch64::*;
+        // SAFETY: use_sdot; 16 x 16 values of the 256 of u.w and a.qs
         unsafe {
             let mut t = vdupq_n_s32(0);
             for g in 0..16 {
@@ -359,6 +376,8 @@ fn q6k_acc_u(u: &Unpacked, a: &Q8K, gemm: bool, acc: f32) -> f32 {
 /// magi.190: whether two weight columns and two prompt rows take the i8mm path (q4k_dots_2x2; aarch64 only)
 #[cfg(target_arch = "aarch64")]
 fn use_mmla() -> bool { crate::onnx::qgemm_neon::i8mm() }
+/// # Safety
+/// The CPU has i8mm (`use_mmla`).
 #[cfg(target_arch = "aarch64")]
 #[inline]
 #[target_feature(enable = "i8mm")]
@@ -373,6 +392,9 @@ unsafe fn smmla(acc: std::arch::aarch64::int32x4_t, a: std::arch::aarch64::int8x
 /// [r0c0, r0c1, r1c0, r1c1] are exact integers, so after the same scale, min term and q4k_finish the result of each
 /// (row, column) is bit for bit q4k_acc_u's (test mmla_matches_sdot, run on aarch64 under qemu in CI).
 /// Returns the (dots, bias) of r0c0, r0c1, r1c0, r1c1.
+///
+/// # Safety
+/// The CPU has i8mm (`use_mmla`).
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "i8mm")]
 unsafe fn q4k_dots_2x2(u0: &Unpacked, u1: &Unpacked, a0: &Q8K, a1: &Q8K) -> [([i32; 8], i32); 4] {
@@ -405,6 +427,9 @@ unsafe fn q4k_dots_2x2(u0: &Unpacked, u1: &Unpacked, a0: &Q8K, a1: &Q8K) -> [([i
 /// interleaved for SMMLA (32 x [8 of row 0, 8 of row 1]), `bi` the two columns' the same way. The GEMM finish uses
 /// only the sum over the 8 sub-blocks of dot x scale, an exact integer, so it is summed in vector lanes here
 /// instead of 8 dots per (row, column) through memory. Returns [r0c0, r0c1, r1c0, r1c1].
+///
+/// # Safety
+/// The CPU has i8mm; 2 * QK_K values can be read at `ai` and at `bi`.
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "i8mm")]
 unsafe fn q4k_isum_2x2(ai: *const i8, bi: *const i8, scv: &[std::arch::aarch64::int32x4_t; 8]) -> std::arch::aarch64::int32x4_t {
@@ -422,6 +447,9 @@ unsafe fn q4k_isum_2x2(ai: *const i8, bi: *const i8, scv: &[std::arch::aarch64::
 }
 
 /// q4k_isum_2x2 for Q6_K: 16 groups of 16 values, each with its own scale
+///
+/// # Safety
+/// As `q4k_isum_2x2`.
 #[cfg(target_arch = "aarch64")]
 #[target_feature(enable = "i8mm")]
 unsafe fn q6k_isum_2x2(ai: *const i8, bi: *const i8, scv: &[std::arch::aarch64::int32x4_t; 16]) -> std::arch::aarch64::int32x4_t {
@@ -553,6 +581,7 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                                     u.q6k(b0);
                                     u1.q6k(b1);
                                     interleave_pair(&u.w, &u1.w, &mut bp[o..o + 2 * QK_K]);
+                                    // SAFETY: 4 values loaded from an array of 4
                                     scv6.push(std::array::from_fn(|i| unsafe { vld1q_s32([u.sc[i], u1.sc[i], u.sc[i], u1.sc[i]].as_ptr()) }));
                                     dd.push([u.d, 0.0, u1.d, 0.0]);
                                     continue;
@@ -560,11 +589,13 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                                 u.q4k(b0);
                                 u1.q4k(b1);
                                 interleave_pair(&u.w, &u1.w, &mut bp[o..o + 2 * QK_K]);
+                                // SAFETY: 4 values loaded from an array of 4; below 8 from the arrays of 8
                                 scv.push(std::array::from_fn(|i| unsafe { vld1q_s32([u.sc[i], u1.sc[i], u.sc[i], u1.sc[i]].as_ptr()) }));
                                 mins.push(unsafe { [[vld1q_s32(u.m.as_ptr()), vld1q_s32(u.m.as_ptr().add(4))], [vld1q_s32(u1.m.as_ptr()), vld1q_s32(u1.m.as_ptr().add(4))]] });
                                 dd.push([u.d, u.dmin, u1.d, u1.dmin]);
                             }
                         }
+                        // SAFETY: 8 values of bs32 (its length) and m
                         let bias = |a: &Q8K, m: &[int32x4_t; 2]| unsafe { vaddvq_s32(vmlaq_s32(vmulq_s32(m[0], vld1q_s32(a.bs32.as_ptr())), m[1], vld1q_s32(a.bs32.as_ptr().add(4)))) };
                         let mut r = 0;
                         while r + 1 < gemm_rows {
@@ -578,6 +609,7 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                                     let (o0, o1) = ((tiled + 2 * j) * rows, (tiled + 2 * j + 1) * rows);
                                     if !q4 {
                                         // q6k_acc_u's GEMM branch with the same integer sum
+                                        // SAFETY: mm: i8mm is there; ap is block b of row pair r / 2 in a_pairs, bp has a whole pair at i (< np * nb); t holds 4
                                         unsafe { vst1q_s32(t.as_mut_ptr(), q6k_isum_2x2(ap, bp.as_ptr().add(i * 2 * QK_K), &scv6[i])) };
                                         chunk[o0 + r] = (t[0] as f32).mul_add(d0 * x0.d, chunk[o0 + r]);
                                         chunk[o1 + r] = (t[1] as f32).mul_add(d1 * x0.d, chunk[o1 + r]);
@@ -585,6 +617,7 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                                         chunk[o1 + r + 1] = (t[3] as f32).mul_add(d1 * x1.d, chunk[o1 + r + 1]);
                                         continue;
                                     }
+                                    // SAFETY: as for Q6_K above
                                     unsafe { vst1q_s32(t.as_mut_ptr(), q4k_isum_2x2(ap, bp.as_ptr().add(i * 2 * QK_K), &scv[i])) };
                                     chunk[o0 + r] = q4k_finish_gemm(t[0], bias(x0, &mins[i][0]), d0, n0, x0.d, chunk[o0 + r]);
                                     chunk[o1 + r] = q4k_finish_gemm(t[1], bias(x0, &mins[i][1]), d1, n1, x0.d, chunk[o1 + r]);
@@ -621,6 +654,7 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                                 let mut r = r0;
                                 while r + 1 < rows {
                                     let (x0, x1) = (&acts[r][b], &acts[r + 1][b]);
+                                    // SAFETY: mm: i8mm is there
                                     let t = unsafe { q4k_dots_2x2(&u, &u1, x0, x1) };
                                     acc0[r] = q4k_finish(t[0].0, t[0].1, u.d, u.dmin, x0.d, false, acc0[r]);
                                     acc1[r] = q4k_finish(t[1].0, t[1].1, u1.d, u1.dmin, x0.d, false, acc1[r]);
@@ -650,13 +684,16 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                             if !a_pairs.is_empty() {
                                 use std::arch::aarch64::*;
                                 interleave_pair(&u.w, &u1.w, &mut bpair);
+                                // SAFETY: 4 values loaded from an array of 4; below 8 from the arrays of 8
                                 let scv: [int32x4_t; 8] = std::array::from_fn(|j| unsafe { vld1q_s32([u.sc[j], u1.sc[j], u.sc[j], u1.sc[j]].as_ptr()) });
                                 let (m0, m1) = unsafe { ([vld1q_s32(u.m.as_ptr()), vld1q_s32(u.m.as_ptr().add(4))], [vld1q_s32(u1.m.as_ptr()), vld1q_s32(u1.m.as_ptr().add(4))]) };
+                                // SAFETY: 8 values of bs32 (its length) and m
                                 let bias = |a: &Q8K, m: &[int32x4_t; 2]| unsafe { vaddvq_s32(vmlaq_s32(vmulq_s32(m[0], vld1q_s32(a.bs32.as_ptr())), m[1], vld1q_s32(a.bs32.as_ptr().add(4)))) };
                                 while r + 1 < gemm_rows {
                                     let (x0, x1) = (&acts[r][b], &acts[r + 1][b]);
                                     let ap = a_pairs.as_ptr().wrapping_add((r / 2 * nb + b) * QK_K * 2);
                                     let mut t = [0i32; 4];
+                                    // SAFETY: pair: i8mm is there; ap is block b of row pair r / 2 in a_pairs, bpair one whole pair; t holds 4
                                     unsafe { vst1q_s32(t.as_mut_ptr(), q4k_isum_2x2(ap, bpair.as_ptr(), &scv)) };
                                     acc[r] = q4k_finish_gemm(t[0], bias(x0, &m0), u.d, u.dmin, x0.d, acc[r]);
                                     acc1[r] = q4k_finish_gemm(t[1], bias(x0, &m1), u1.d, u1.dmin, x0.d, acc1[r]);
@@ -667,6 +704,7 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                             }
                             while r + 1 < rows {
                                 let (x0, x1) = (&acts[r][b], &acts[r + 1][b]);
+                                // SAFETY: mm: i8mm is there
                                 let t = unsafe { q4k_dots_2x2(&u, &u1, x0, x1) };
                                 acc[r] = q4k_finish(t[0].0, t[0].1, u.d, u.dmin, x0.d, r < gemm_rows, acc[r]);
                                 acc1[r] = q4k_finish(t[1].0, t[1].1, u1.d, u1.dmin, x0.d, r < gemm_rows, acc1[r]);

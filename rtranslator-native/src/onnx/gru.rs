@@ -29,7 +29,7 @@ fn times(panel: &[f32], x: &[f32]) -> [f32; WIDE] {
     use std::arch::aarch64::*;
     assert!(panel.len() >= x.len() * WIDE);
     let mut out = [0f32; WIDE];
-    // the reads stay within x.len() * WIDE weights (asserted above), the writes within WIDE values
+    // SAFETY: the reads stay within x.len() * WIDE weights (asserted above), the writes within WIDE values
     unsafe {
         let mut sum = [vdupq_n_f32(0.0); WIDE / 4];
         for (i, &v) in x.iter().enumerate() {

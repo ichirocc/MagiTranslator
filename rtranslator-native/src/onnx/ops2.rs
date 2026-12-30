@@ -503,6 +503,7 @@ pub fn fast_gelu_in_place(v: &mut [f32]) {
     #[cfg(target_arch = "aarch64")]
     if super::ops::gelu_neon_on() {
         let n4 = v.len() / 4 * 4;
+        // SAFETY: NEON is part of aarch64; it reads and writes whole chunks of the slice only
         unsafe { fast_gelu_neon(&mut v[..n4]) };
         for x in &mut v[n4..] { *x = fast_gelu_one(*x); }
         return;
@@ -512,6 +513,9 @@ pub fn fast_gelu_in_place(v: &mut [f32]) {
 
 /// fast_gelu_one on 4 lanes: max/min as f32::max/min (NaN-ignoring: vmaxnm/vminnm), mul_add as fused vfma, the
 /// division IEEE (vdiv): every lane rounds exactly as the scalar code.
+///
+/// # Safety
+/// NEON, which every aarch64 CPU has.
 #[cfg(target_arch = "aarch64")]
 unsafe fn fast_gelu_neon(v: &mut [f32]) {
     use std::arch::aarch64::*;

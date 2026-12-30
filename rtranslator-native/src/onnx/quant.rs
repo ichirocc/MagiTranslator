@@ -47,6 +47,7 @@ pub fn quantize_u8(x: &[f32], scale: f32, zp: u8) -> Vec<u8> {
     let mut q = vec![0u8; x.len()];
     let qp = &super::par::SendPtr(q.as_mut_ptr());
     super::par::for_ranges(x.len(), 1 << 14, &|lo, hi| {
+        // SAFETY: the ranges of for_ranges are disjoint parts of 0..q.len(), and q outlives the call
         let o = unsafe { std::slice::from_raw_parts_mut(qp.0.add(lo), hi - lo) };
         for (d, &v) in o.iter_mut().zip(&x[lo..hi]) { *d = ((v / scale).round_ties_even() + zp as f32).clamp(0.0, 255.0) as u8; }
     });
@@ -82,6 +83,8 @@ fn quantize_positions(a: &Tensor, x: &[f32], nrows: usize) -> (Vec<u8>, Vec<f32>
             let z = if s == 0.0 { 0.0 } else { (0.0 - mn / s).clamp(0.0, 255.0).round_ties_even() };
             let s = if s == 0.0 { 1.0 } else { s };
             let z = z as u8;
+            // SAFETY: row r (in one range only) writes its own scale, zero point and d values; the vectors have nrows, nrows
+            // and nrows * d values and outlive the call
             unsafe {
                 *sp.0.add(r) = s;
                 *zp.0.add(r) = z;
@@ -212,12 +215,14 @@ fn qgemm(a: &Tensor, aq: AInts, azps: &[i32], ascales: &[f32], b: &Tensor, bzp: 
                 let (ap, rp) = (&super::par::SendPtr(a8.as_mut_ptr()), &super::par::SendPtr(rowsum.as_mut_ptr()));
                 super::par::for_ranges(m, (1 << 14) / k.max(1) + 1, &|i0, i1| {
                     for i in i0..i1 {
+                        // SAFETY: row i alone writes its k (<= kp) bytes of a8 (m x kp) and rowsum[i] (below); each i is in one range
                         let (row, mut sum) = (unsafe { std::slice::from_raw_parts_mut(ap.0.add(i * kp), k) }, 0i32);
                         let base = pa * m * k + i * k;
                         match aq {
                             AInts::U8(v) => for (d, &x) in row.iter_mut().zip(&v[base..base + k]) { *d = (x ^ 0x80) as i8; sum += *d as i32; },
                             AInts::I32(v) => for (d, &x) in row.iter_mut().zip(&v[base..base + k]) { *d = (x - 128) as i8; sum += *d as i32; },
                         }
+                        // SAFETY: as above, i < m = rowsum.len()
                         unsafe { *rp.0.add(i) = sum };
                     }
                 });
@@ -233,6 +238,7 @@ fn qgemm(a: &Tensor, aq: AInts, azps: &[i32], ascales: &[f32], b: &Tensor, bzp: 
                 let mut d = d.borrow_mut();
                 if d.len() < m * w { d.resize(m * w, 0); }
                 let d = &mut d[..m * w];
+                // SAFETY: available() was asked above; p comes from q::pack
                 unsafe { q::dots_pre(a8, ai, m, p, j0, j1, d) };
                 // row by row over plain slices (vectorised): the same integer as sum((a - azp) * (b - bzp)), times
                 // a_scale * b_scale computed as before, then the bias
@@ -507,6 +513,7 @@ pub fn matmul_integer(ins: &[Option<&Tensor>], last_rows: usize) -> R {
             super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
                 let w = j1 - j0;
                 let mut d = vec![0i32; m * w];
+                // SAFETY: available() was asked above; p comes from q::pack
                 unsafe { q::dots(a8, m, p, j0, j1, &mut d) };
                 for i in 0..m {
                     let za8 = za(pa, i) - 128;
@@ -679,6 +686,7 @@ pub(crate) fn conv_integer_pointwise_neon(node: &super::model::Node, x: &Tensor,
         super::par::for_column_chunks_k(&mut yt, on, m, c, |j0, j1, o| {
             let wdt = j1 - j0;
             let mut d = vec![0i32; on * wdt];
+            // SAFETY: available() was asked above; p comes from q::pack
             unsafe { q::dots(a8r, on, p, j0, j1, &mut d) };
             for i in 0..on {
                 for jj in 0..wdt {
