@@ -942,7 +942,8 @@ public class Recorder {
                         }
                         if (isManualMode && phraseSplitting && keepListening && midSentenceCut && isRecording
                                 && partSpeechStartMillis > phraseCutMillis && now - manualLastSpeechMillis < PhraseSplit.HEAR_AHEAD_QUIET_MILLIS
-                                && PhraseSplit.hearMidSpeech(now, partSpeechStartMillis, midToken, midBusy)) {
+                                && PhraseSplit.hearMidSpeech(now, partSpeechStartMillis, midToken, midBusy)
+                                && !PhraseSplit.midTooLate(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate)) {
                             midToken = now;
                             midStartIndex = startVoiceIndex;
                             midBusy = true;

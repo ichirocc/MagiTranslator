@@ -552,6 +552,15 @@ public final class PhraseSplit {
      * streams, 60 of public voices, about 30 s each, no pauses; error against the script): cut at the cap 12.1% / 9.9%,
      * cut between two sentences 8.1% / 6.5%; the first word waits 6.2 / 7.3 s instead of 13.0 s
      */
+    /** no hearing mid-speech starts this close to the length cap: it would still run when the part is cut there, and
+     *  the hearing of the cut part waits behind it for nothing (device magi.642 12-30: 0.9 s behind one of 12 s) */
+    static final int MID_BEFORE_CAP_MILLIS = 2000;
+
+    /** whether a part of {@code partSamples} is too close to {@link #PART_CAP_MILLIS} for a hearing mid-speech */
+    public static boolean midTooLate(int partSamples, int sampleRate) {
+        return sampleRate > 0 && (long) partSamples * 1000 > (long) (PART_CAP_MILLIS - MID_BEFORE_CAP_MILLIS) * sampleRate;
+    }
+
     public static boolean hearMidSpeech(long now, long partStart, long lastMid, boolean busy) {
         return !busy && partStart != 0 && now - partStart >= MID_MIN_PART_MILLIS && (lastMid < partStart || now - lastMid >= MID_STEP_MILLIS);
     }
