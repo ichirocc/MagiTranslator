@@ -68,6 +68,17 @@ final class MissedVoice {
         float gain = Math.max(1f, Math.min(MAX_GAIN, PEAK / (float) peak));
         short[][] out = new short[window.length / frame][frame];
         for (int i = 0; i < out.length * frame; i++) out[i / frame][i % frame] = (short) Math.round(window[i] * gain);
+        if (RustSound.on()) {
+            short[] rust = window.clone();
+            if (RustSound.louder(rust)) {
+                boolean same = true;
+                for (int i = 0; i < out.length * frame; i++) {
+                    same &= out[i / frame][i % frame] == rust[i];
+                    out[i / frame][i % frame] = rust[i];
+                }
+                RustSound.count(same);
+            }
+        }
         return out;
     }
 }

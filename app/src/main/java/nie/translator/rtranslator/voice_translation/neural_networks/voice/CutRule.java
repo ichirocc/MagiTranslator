@@ -71,7 +71,10 @@ public final class CutRule {
     private static volatile String failed;
     private static long asked, different;
 
-    static void set(boolean on) { rust = on && failed == null; }
+    static void set(boolean on) {
+        rust = on && failed == null;
+        RustSound.set(on);
+    }
 
     /** the answer the recorder follows: of Rust with the setting on, otherwise {@link #choose} */
     static int next(State s) {
@@ -119,7 +122,7 @@ public final class CutRule {
     /** the counts since the app started, for the log; null when never on */
     public static synchronized String line() {
         return failed != null ? "off after " + failed : asked == 0 ? null : "cuts asked=" + asked + " different=" + different
-                + ", hearings asked=" + hearAsked + " different=" + hearDifferent + ", quietest places asked=" + quietAsked + " different=" + quietDifferent;
+                + ", hearings asked=" + hearAsked + " different=" + hearDifferent + ", quietest places asked=" + quietAsked + " different=" + quietDifferent + RustGate.line() + RustSound.line();
     }
 
     /** -1 after a panic */

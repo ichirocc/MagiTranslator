@@ -55,7 +55,7 @@ public class Recognizer extends NeuralNetworkApi {
 
     public Recognizer(Global global, final boolean returnResultOnlyAtTheEnd, final NeuralNetworkApi.InitListener initListener) {
         nie.translator.rtranslator.tools.FlowShadow.set(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
-                .getBoolean(nie.translator.rtranslator.tools.FlowShadow.KEY, false) && nie.translator.rtranslator.tools.NativeLibs.isRust());
+                .getBoolean(nie.translator.rtranslator.tools.FlowShadow.KEY, false) && nie.translator.rtranslator.tools.NativeLibs.available());
         this.global = global;
         //onnxEnv = OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE);
         onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();

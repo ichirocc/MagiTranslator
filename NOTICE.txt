@@ -9,8 +9,8 @@ This product is derived from RTranslator (https://github.com/niedev/RTranslator)
 Copyright Luca Martino, licensed under the Apache License, Version 2.0.
 Modifications for MagiTranslator (Japanese <-> Nepali / Japanese <-> Vietnamese) are by the MagiTranslator contributors.
 
-llama.cpp (app/src/main/cpp/src/libs/llama.cpp)
-Copyright (c) 2023-2026 The ggml authors. Licensed under the MIT License (libs/llama.cpp/LICENSE).
+llama.cpp (rtranslator-native/src/plamo is written after it)
+Copyright (c) 2023-2026 The ggml authors. Licensed under the MIT License (rtranslator-native/licenses/llama.cpp-LICENSE.txt).
 
 Built with PLaMo.
 The optional Japanese <-> Nepali model "PLaMo 3 Translate" is provided by Preferred Networks, Inc. under the

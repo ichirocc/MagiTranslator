@@ -1,4 +1,4 @@
-// Compares Rust PLaMo computations with an arm64 llama.cpp dump (tools/plamo/dump.cpp).
+// Compares Rust PLaMo computations with a dump written by an arm64 build of llama.cpp.
 use rtranslator_native::plamo::{act::*, attn::*, gguf::Gguf, matmul::*, quant::*, rope::*};
 use std::collections::HashMap;
 

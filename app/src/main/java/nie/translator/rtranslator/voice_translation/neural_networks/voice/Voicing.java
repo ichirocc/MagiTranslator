@@ -35,6 +35,15 @@ public final class Voicing {
     /** magi.216: the same for float samples (a part as the recognizer gets it) */
     public static double periodicity(float[] audio, int sampleRate) {
         if (audio == null || sampleRate <= 0) return 0;
+        if (!RustSound.on()) return best(audio, sampleRate);
+        double rust = RustSound.periodicity(audio, sampleRate);
+        if (rust >= 0 && audio.length > RustSound.BOTH_MAX_SAMPLES) return rust;
+        double java = best(audio, sampleRate);
+        if (rust >= 0) RustSound.count(rust == java);
+        return rust >= 0 ? rust : java;
+    }
+
+    private static double best(float[] audio, int sampleRate) {
         int frame = Math.max(64, sampleRate * 32 / 1000);
         int minLag = sampleRate / 400, maxLag = sampleRate / 70;
         double best = 0;
@@ -68,6 +77,13 @@ public final class Voicing {
             System.arraycopy(buffer, 0, lin, buffer.length - begin, end);
             return periodicity(lin, 0, lin.length, sampleRate);
         }
+        double java = best(buffer, begin, end, sampleRate);
+        double rust = RustSound.on() ? RustSound.periodicity(buffer, begin, end, sampleRate) : -1;
+        if (rust >= 0) RustSound.count(rust == java);
+        return rust >= 0 ? rust : java;
+    }
+
+    private static double best(short[] buffer, int begin, int end, int sampleRate) {
         int frame = Math.max(64, sampleRate * 32 / 1000);
         int minLag = sampleRate / 400, maxLag = sampleRate / 70;
         double best = 0;

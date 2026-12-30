@@ -45,7 +45,7 @@ final class RustMic {
     /** a started stream, or null (logged; the caller then uses AudioRecord) */
     @Nullable
     static RustMic open(Context c, int sampleRate) {
-        if (!NativeLibs.isRust()) return null;
+        if (!NativeLibs.available()) return null;
         android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c);
         int preset = preset(sp.getBoolean(KEY_UNPROCESSED, false), sp.getBoolean(Recorder.KEY_VOICE_RECOGNITION_SOURCE, false));
         long h;
