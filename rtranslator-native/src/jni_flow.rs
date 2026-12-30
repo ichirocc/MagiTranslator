@@ -54,3 +54,32 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
         last_speech, last_cut, last_recognised, session_start, ahead_at, sentence_for, part_speech_start,
     }) as jint).unwrap_or(-1)
 }
+
+/// setting rustFlow: whether the part so far is heard at this read (flow::cut::hear): bit 1 mid-speech, bit 2 ahead
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_CutRule_nativeHear(
+    _: JNIEnv, _: JClass, flags: jint, samples: jint, sample_rate: jint, now: jlong, last_speech: jlong, last_cut: jlong, part_speech_start: jlong,
+    last_mid: jlong, mid_busy: jni::sys::jboolean, last_ahead: jlong, heard_for: jlong,
+) -> jint {
+    use crate::flow::cut::{hear, HearState};
+    if flags & 7 != 7 { return 0; } // conversation mode only
+    catch_unwind(|| {
+        let h = hear(&HearState {
+            mid_sentence: flags & 32 != 0, end_at_sentence: flags & 16 != 0, samples: samples as i64, sample_rate: sample_rate as i64, now, last_speech,
+            last_cut, part_speech_start, last_mid, mid_busy: mid_busy != 0, last_ahead, heard_for,
+        });
+        h.mid as jint | (h.ahead as jint) << 1
+    }).unwrap_or(-1)
+}
+
+/// setting rustFlow: where a part at the length cap is cut (flow::cut::quietest_cut); -1: the audio could not be read
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_CutRule_nativeQuietest(
+    env: JNIEnv, _: JClass, part: jni::objects::JFloatArray, sample_rate: jint,
+) -> jint {
+    let Ok(n) = env.get_array_length(&part) else { return -1 };
+    let mut a = vec![0f32; n as usize];
+    if env.get_float_array_region(&part, 0, &mut a).is_err() { return -1; }
+    catch_unwind(|| crate::flow::cut::quietest_cut(&a, sample_rate.max(0) as usize) as jint).unwrap_or(-1)
+}
