@@ -2872,6 +2872,11 @@ public class FixedExpressionsTest {
         eq(JaRequests.forNepali("髭もそれました。"), "髭も剃れました。", "beard shaved");
         eq(JaRequests.forNepali("それました。"), "それました。", "それ stays");
         eq(JaRequests.forNepali("残留音もクリアでした。"), "残留音もありませんでした。", "no residue sound");
+        eq(JaRequests.forNepali("友だちと会う時間を間違えないでください。"), "友だちと会う時間を間違えないでください。", "one thing: 間違えない stays");
+        eq(JaRequests.forNepali("田中さんは糖尿病なので、甘いものは控えています。"), "田中さんは糖尿病なので、甘いものは控えています。", "控えています stays");
+        eq(JaRequests.forNepali("インスリンの前にある箱を取ってください。"), "インスリンの前にある箱を取ってください。", "a place stays");
+        eq(JaRequests.forNepali("鼻水を2口すすった。"), "鼻水を2口すすった。", "runny nose stays");
+        eq(JaRequests.forNepali("味噌汁を2口飲まれた。"), "味噌汁を2すすり飲まれた。", "soup sips");
         eq(JaRequests.forNepali("麦茶を2口飲まれる。"), "麦茶を2すすり飲まれる。", "sips of a drink");
         eq(JaRequests.forNepali("紅茶はひと口ずつ召し上がる。"), "紅茶は1すすり召し上がる。", "sips, honorific");
         eq(JaRequests.forNepali("お茶をふた口ほど飲まれました。"), "お茶を約2すすり飲まれました。", "sips, about");
