@@ -245,3 +245,39 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let after = with_recorder(recorder, |r| { r.read(i[0].max(0) as usize, &settings, &read); r.snapshot() });
     after.is_some_and(|s| env.set_long_array_region(&state, 0, &s).is_ok()) as jboolean
 }
+
+/// setting rustFlow: the answer for a two-language part (flow::choose::two) from what Recognizer.java found out (RustChoice.java):
+/// the answer in the low 4 bits (15: a fact is missing), the facts read above them; -1 after a panic
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustChoice_nativeTwo(
+    mut env: JNIEnv, _: JClass, flags: jint, audio_ms: jlong, speech_reads: jint, facts: jint, loud: jdouble,
+    ja: JString, ja_score: jdouble, ne: JString, ne_score: jdouble, vi: JString, vi_score: jdouble,
+) -> jint {
+    use crate::flow::choose::{two, Answer, Heard, Lang, Part};
+    let on = |bit: i32| flags >> bit & 1 != 0;
+    let lang = |bits: i32| match bits & 3 { 0 => Lang::Ja, 1 => Lang::Ne, _ => Lang::Vi };
+    let fact = |n: i32| match facts >> (2 * n) & 3 { 0 => None, f => Some(f == 2) };
+    let mut heard = |s: &JString, score: f64| {
+        if s.is_null() { return None; }
+        let text: String = env.get_string(s).ok()?.into();
+        Some(Some(Heard { text, score, ..Default::default() }))
+    };
+    let mut heard = [heard(&ja, ja_score), heard(&ne, ne_score), heard(&vi, vi_score)];
+    if let Some(Some(h)) = &mut heard[0] { (h.no_voice, h.sounds_vietnamese) = (on(12), on(13)); }
+    let p = Part {
+        langs: [lang(flags), lang(flags >> 2)], audio_ms, speech_reads, usable: [on(4), on(5), on(6)], first: [on(7), on(8), on(9)], guard: on(10), ahead: on(11),
+        heard, only: [fact(0), fact(1), fact(2)], made_up: [fact(3), fact(4), fact(5)], voiced: fact(6), any_voice: fact(7), nepali_start: fact(8),
+        loud: (loud >= 0.0).then_some(loud),
+    };
+    catch_unwind(|| {
+        let (answer, used) = two(&p);
+        used as jint * 16 | match answer {
+            Ok(Answer::Take(l)) => l as jint,
+            Ok(Answer::Unheard) => 3,
+            Ok(Answer::Nothing) => 4,
+            Ok(Answer::NoModel) => 5,
+            Err(_) => 15,
+        }
+    }).unwrap_or(-1)
+}

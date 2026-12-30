@@ -548,8 +548,21 @@ public class Recognizer extends NeuralNetworkApi {
     /** a part heard in two languages (the centre mic): the Japanese model first; what neither model is sure of: decideTwo */
     private boolean hearTwo(DataContainer data) {
         boolean ja = "ja".equals(bareLanguage(data.languageCode)) || "ja".equals(bareLanguage(data.languageCode2));
-        if (ja && ParakeetJa.enabled(global) && ensureParakeet() && parakeetFirstInDual(data)) return true;
-        return data.gen == generation.get() && decideTwo(data);
+        data.choice = RustChoice.create(CutRule.on());
+        final boolean ahead = speculated != null;
+        boolean done = ja && ParakeetJa.enabled(global) && ensureParakeet() && parakeetFirstInDual(data) || data.gen == generation.get() && decideTwo(data);
+        if (data.choice != null && done && data.gen == generation.get()) compareChoice(data, ahead);
+        return done;
+    }
+
+    /** setting rustFlow: the same part decided by Rust from the same facts */
+    private void compareChoice(DataContainer d, boolean ahead) {
+        boolean ne = "ne".equals(bareLanguage(d.languageCode)) || "ne".equals(bareLanguage(d.languageCode2)), vi = "vi".equals(bareLanguage(d.languageCode)) || "vi".equals(bareLanguage(d.languageCode2));
+        if (ne && ParakeetNe.enabled(global) && parakeetNe == null || vi && VietAsr.enabled(global) && vietAsr == null) d.choice.skip();   //on, but not loaded
+        int models = (ParakeetJa.enabled(global) ? 1 : 0) | (ParakeetNe.enabled(global) ? 2 : 0) | (VietAsr.enabled(global) ? 4 : 0);
+        d.choice.compare(RustChoice.of(bareLanguage(d.languageCode)), RustChoice.of(bareLanguage(d.languageCode2)), d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0],
+                PhraseSplit.partSpeechReads(d.data), models, (ParakeetNe.firstInDual(global) ? 2 : 0) | (VietAsr.firstInDual(global) ? 4 : 0), ParakeetJa.dualGuard(global), ahead);
+        d.choice = null;
     }
 
     /**
@@ -565,12 +578,18 @@ public class Recognizer extends NeuralNetworkApi {
         String ta = usable(d, one, a, audioMs, b), tb = usable(d, two, b, audioMs, a);
         double sa = a == null ? 0 : a.score, sb = b == null ? 0 : b.score;
         double loud = TwoLanguageRule.loudSeconds(d.data);
+        if (d.choice != null) d.choice.loud(loud);
         int pick = TwoLanguageRule.pick(one, ta, sa, two, tb, sb, loud);
-        if (pick != 0 && !anyVoice(d.data)) pick = 0;
+        if (pick != 0) {
+            boolean voice = anyVoice(d.data);
+            if (d.choice != null) d.choice.fact(RustChoice.ANY_VOICE, voice);
+            if (!voice) pick = 0;
+        }
         android.util.Log.i("result", "two languages, neither sure: " + one + " " + Heard.numbers(a) + ", " + two + " " + Heard.numbers(b)
                 + ", loud for " + Math.round(loud * 10) / 10.0 + " s"
                 + " -> " + (pick == 0 ? "nothing" : pick == 1 ? one : two));
         String language = pick == 1 ? one : two;
+        if (d.choice != null) d.choice.answer(pick == 0 ? RustChoice.UNHEARD : RustChoice.of(language));
         if (pick != 0 && "ne".equals(language)) {
             takeNepali(d, d.nepaliFirst, pick == 1);
             return true;
@@ -613,15 +632,15 @@ public class Recognizer extends NeuralNetworkApi {
         if (d.gen != generation.get()) return null;
         switch (String.valueOf(language)) {
             case "ja":
-                if (d.parakeetFirst == null && !d.japaneseFailed && ParakeetJa.enabled(global) && ensureParakeet()) d.parakeetFirst = transcribeJapanesePart(d.data);
+                if (d.parakeetFirst == null && !d.japaneseFailed && ParakeetJa.enabled(global) && ensureParakeet()) noteHeard(d, d.parakeetFirst = transcribeJapanesePart(d.data), RustChoice.JA);
                 return d.parakeetFirst == null ? null : new Heard(d.parakeetFirst.text, d.parakeetFirst.score);
             case "ne":
                 if (d.nepaliFirst == null) d.nepaliFirst = d.nepaliEarly;
-                if (d.nepaliFirst == null && ParakeetNe.enabled(global) && ensureParakeetNe()) d.nepaliFirst = hearNepali(d.data);
+                if (d.nepaliFirst == null && ParakeetNe.enabled(global) && ensureParakeetNe()) noteHeard(d, d.nepaliFirst = hearNepali(d.data), RustChoice.NE);
                 return d.nepaliFirst == null ? null : new Heard(d.nepaliFirst.text, d.nepaliFirst.score);
             case "vi":
                 if (d.vietnameseFirst == null) d.vietnameseFirst = d.vietnameseEarly;
-                if (d.vietnameseFirst == null && VietAsr.enabled(global) && ensureVietAsr()) d.vietnameseFirst = hearVietnamese(d);
+                if (d.vietnameseFirst == null && VietAsr.enabled(global) && ensureVietAsr()) d.vietnameseFirst = noted(d, hearVietnamese(d));
                 return d.vietnameseFirst == null ? null : new Heard(d.vietnameseFirst.text, d.vietnameseFirst.score);
             default:
                 return null;
@@ -640,7 +659,22 @@ public class Recognizer extends NeuralNetworkApi {
             android.util.Log.i("result", "two languages: short Japanese at " + Math.round(h.score * 100) / 100.0 + ": not taken");
             return "";
         }
-        return madeUpAnyEngine(ja ? "parakeet" : "vi".equals(language) ? "vietasr" : "parakeet ne", h.text, d.data) ? "" : h.text;
+        boolean madeUp = madeUpAnyEngine(ja ? "parakeet" : "vi".equals(language) ? "vietasr" : "parakeet ne", h.text, d.data);
+        if (d.choice != null) d.choice.fact(RustChoice.MADE_UP + Math.max(0, RustChoice.of(language)), madeUp);
+        return madeUp ? "" : h.text;
+    }
+
+    /** for {@link RustChoice}: what a model wrote for the part; null: it failed */
+    private static void noteHeard(DataContainer d, @Nullable ParakeetJa.Result r, int language) {
+        if (d.choice == null) return;
+        if (r == null) d.choice.skip();
+        else if (language == RustChoice.JA) d.choice.japanese(r.text, r.score, r.noVoice, r.vietnamese);
+        else d.choice.heard(language, r.text, r.score);
+    }
+
+    private static VietAsr.Result noted(DataContainer d, @Nullable VietAsr.Result r) {
+        if (d.choice != null) { if (r == null) d.choice.skip(); else d.choice.heard(RustChoice.VI, r.text, r.score); }
+        return r;
     }
 
     /** the Japanese model is downloaded (Global: an app updated from a version that used Whisper) */
@@ -1069,12 +1103,14 @@ public class Recognizer extends NeuralNetworkApi {
         if (!first && !("ja".equals(one) && "ne".equals(two)) || !ParakeetNe.firstInDual(global) || !ensureParakeetNe()) return false;
         if (startMs > 0 && d.nepaliEarly == null) {
             ParakeetJa.Result start = hearNepali(java.util.Arrays.copyOf(d.data, startMs * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000)));
+            if (d.choice != null) d.choice.fact(RustChoice.NEPALI_START, start == null || !start.text.isEmpty());
             if (start != null && start.text.isEmpty()) {
                 android.util.Log.i(ParakeetNe.TAG, "first (two languages): nothing in the first " + startMs + " ms of a long Japanese part: not Nepali");
                 return false;
             }
         }
         ParakeetJa.Result r = d.nepaliEarly != null ? d.nepaliEarly : hearNepali(d.data);
+        noteHeard(d, r, RustChoice.NE);
         if (r == null) return false;
         d.nepaliFirst = r;
         if (r.text.isEmpty()) return false;
@@ -1083,6 +1119,7 @@ public class Recognizer extends NeuralNetworkApi {
             return false;
         }
         android.util.Log.i(ParakeetNe.TAG, "first (two languages): Nepali taken");
+        if (d.choice != null) d.choice.answer(RustChoice.NE);
         takeNepali(d, r, first);
         return true;
     }
@@ -1201,16 +1238,19 @@ public class Recognizer extends NeuralNetworkApi {
         String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
         boolean first = "vi".equals(one) && "ja".equals(two);
         if (!first && !("ja".equals(one) && "vi".equals(two)) || !VietAsr.firstInDual(global) || !ensureVietAsr()) return false;
-        VietAsr.Result r = d.vietnameseEarly != null ? d.vietnameseEarly : hearVietnamese(d);
+        VietAsr.Result r = noted(d, d.vietnameseEarly != null ? d.vietnameseEarly : hearVietnamese(d));
         if (r == null) return false;
         d.vietnameseFirst = r;
         if (r.text.isEmpty()) return false;
         boolean enough = sure ? r.clear(VietAsr.TAKE_OVER_SURE) : sounds || r.clear(VietAsr.TAKE_FROM);
-        if (!enough || madeUpAnyEngine("vietasr", r.text, d.data)) {
+        boolean madeUp = enough && madeUpAnyEngine("vietasr", r.text, d.data);
+        if (enough && d.choice != null) d.choice.fact(RustChoice.MADE_UP + RustChoice.VI, madeUp);
+        if (!enough || madeUp) {
             android.util.Log.i(VietAsr.TAG, "first (two languages): unsure, not taken at once");
             return false;
         }
         android.util.Log.i(VietAsr.TAG, "first (two languages): Vietnamese taken" + (sounds ? " by its sound" : ""));
+        if (d.choice != null) d.choice.answer(RustChoice.VI);
         dumpAudio(d);
         answerEngine = "vietasr";
         String text = d.gen != generation.get() ? UNDEFINED_TEXT : r.text;   //stopped meanwhile: still answered, with nothing
@@ -1851,7 +1891,9 @@ public class Recognizer extends NeuralNetworkApi {
 
     private boolean speaksOnly(DataContainer d, String language) {
         VoiceLanguage v = voiceLanguage;
-        return v != null && v.anybody(language) && language.equals(v.only(d.data));
+        boolean only = v != null && v.anybody(language) && language.equals(v.only(d.data));
+        if (d.choice != null) d.choice.fact(RustChoice.ONLY + RustChoice.of(language), only);
+        return only;
     }
 
     /**
@@ -1865,10 +1907,11 @@ public class Recognizer extends NeuralNetworkApi {
         String other = "ja".equals(one) ? two : "ja".equals(two) ? one : null;
         if ("ne".equals(other) && ParakeetNe.firstInDual(global) && speaksOnly(d, other) && ensureParakeetNe()) {
             ParakeetJa.Result r = d.nepaliEarly = hearNepali(d.data);
+            noteHeard(d, r, RustChoice.NE);
             return r != null && ParakeetNe.clear(r.text, r.score) && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, 0);
         }
         if ("vi".equals(other) && VietAsr.firstInDual(global) && speaksOnly(d, other) && ensureVietAsr()) {
-            VietAsr.Result r = d.vietnameseEarly = hearVietnamese(d);
+            VietAsr.Result r = d.vietnameseEarly = noted(d, hearVietnamese(d));
             return r != null && r.clear(VietAsr.TAKE_OVER_SURE) && vietnameseFirstInDual(d, false, true);
         }
         return false;
@@ -1921,6 +1964,7 @@ public class Recognizer extends NeuralNetworkApi {
         }
         long ms = SystemClock.elapsedRealtime() - t0;
         long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        noteHeard(d, r, RustChoice.JA);
         if (r == null) {
             android.util.Log.i("parakeet_ja", "first (two languages): no result in " + ms + " ms");
             d.japaneseFailed = true;
@@ -1945,8 +1989,11 @@ public class Recognizer extends NeuralNetworkApi {
         //the noise reducer found no voice, and no frame of it is voiced: noise, for the Nepali model too. Its word alone is not
         //enough: of 168 pieces of Nepali speech in noise (desk, FLEURS) it took 6 for no voice, and the Nepali model wrote 3 of
         //them; all 6 have voiced frames. A whisper in a quiet place never comes here
-        if (r.noVoice && Voicing.periodicity(d.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) < Voicing.VOICED) {
+        boolean voiceless = r.noVoice && Voicing.periodicity(d.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) < Voicing.VOICED;
+        if (r.noVoice && d.choice != null) d.choice.fact(RustChoice.VOICED, !voiceless);
+        if (voiceless) {
             if (d.gen != generation.get()) return false;
+            if (d.choice != null) d.choice.answer(RustChoice.NOTHING);
             android.util.Log.i("parakeet_ja", "first (two languages): no voice in the noise: not recognised");
             dumpNoise(d.data);   //saved like the other parts taken for noise: whether a voice was in it can be heard later
             notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
@@ -1973,6 +2020,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (p.isEmpty() && (neither || PhraseSplit.emptyShortInDual(PhraseSplit.partSpeechReads(d.data)))) {
             if (d.gen != generation.get()) return false;
             android.util.Log.i("parakeet_ja", "first (two languages): nothing written" + (neither ? ", nor by the model of the other language" : ", short"));
+            if (d.choice != null) d.choice.answer(RustChoice.UNHEARD);
             answerUnheard(d, 0);
             return true;
         }
@@ -1984,6 +2032,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (d.gen != generation.get()) return false;   //stopped meanwhile: answered empty by hear()
         dumpAudio(d);
         android.util.Log.i("parakeet_ja", "first (two languages): Japanese taken");
+        if (d.choice != null) d.choice.answer(RustChoice.JA);
         d.parakeetFirst = r = ctcChecked(r, d);
         p = r.text;
         weighDoubt(r);
@@ -2218,6 +2267,8 @@ public class Recognizer extends NeuralNetworkApi {
         private ParakeetJa.Result nepaliEarly = null;
         private VietAsr.Result vietnameseEarly = null;
         private boolean notVietnamese() { return vietnameseFirst != null && vietnameseFirst.text.isEmpty(); }
+        /** setting rustFlow: what was found out about this two-language part, for Rust; null: off */
+        private RustChoice choice = null;
         /** the Japanese model failed on it: not run again */
         private boolean japaneseFailed = false;
 

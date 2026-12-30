@@ -124,7 +124,7 @@ public final class CutRule {
     /** the counts since the app started, for the log; null when never on */
     public static synchronized String line() {
         return failed != null ? "off after " + failed : asked == 0 ? null : "cuts asked=" + asked + " different=" + different
-                + ", hearings asked=" + hearAsked + " different=" + hearDifferent + ", quietest places asked=" + quietAsked + " different=" + quietDifferent + RustGate.line() + RustSound.line() + RustRecorder.line();
+                + ", hearings asked=" + hearAsked + " different=" + hearDifferent + ", quietest places asked=" + quietAsked + " different=" + quietDifferent + RustGate.line() + RustSound.line() + RustRecorder.line() + RustChoice.line();
     }
 
     /** -1 after a panic */

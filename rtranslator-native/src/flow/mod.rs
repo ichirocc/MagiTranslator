@@ -17,6 +17,7 @@
 //! - Every utterance ends ([`End`]): shown, nothing said, joined into the next, or shown without a translation and why.
 //!   Every text heard is shown in exactly one row. None is dropped.
 
+pub mod choose;
 pub mod cut;
 pub mod gate;
 pub mod recorder;
