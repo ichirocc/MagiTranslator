@@ -178,6 +178,11 @@ public final class NoiseGate {
         nearRun = 0;
     }
 
+    /** how many times louder than the background near speech has to be */
+    public double ratio() {
+        return ratio;
+    }
+
     /** the level a block needs to be near speech now */
     public double threshold() {
         return threshold;

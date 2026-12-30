@@ -148,6 +148,11 @@ public final class AdoptedFlags {
      */
     static final String[] OFF_ONCE = {"rustMic", "rustMicUnprocessed"};
     static final String OFF_ONCE_DONE = "offOnce.";
+    /**
+     * switched off one time wherever it is on: with two microphones mixed, minutes went by in which hardly any read was
+     * taken for a voice (device magi.638, 645, 647; one microphone: 35 of 35 parts heard). A later choice stays
+     */
+    static final String OFF_ONCE_ALWAYS = "micBeamform";
 
     /** at start, before any of these settings is read (Global.onCreate) */
     public static void apply(SharedPreferences sp) {
@@ -170,6 +175,10 @@ public final class AdoptedFlags {
             if (e == null) e = sp.edit();
             if (TrialOverlap.blockedByOn(k, key -> sp.getBoolean(key, false))) e.putBoolean(k, false);
             e.putBoolean(OFF_ONCE_DONE + k, true);
+        }
+        if (!sp.getBoolean(OFF_ONCE_DONE + OFF_ONCE_ALWAYS, false)) {
+            if (e == null) e = sp.edit();
+            e.putBoolean(OFF_ONCE_ALWAYS, false).putBoolean(OFF_ONCE_DONE + OFF_ONCE_ALWAYS, true);
         }
         for (Object[] h : HIDDEN) {
             if (h[1] instanceof Boolean && sp.getBoolean((String) h[0], !(Boolean) h[1]) != (Boolean) h[1]) {

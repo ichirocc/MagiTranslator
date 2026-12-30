@@ -57,7 +57,9 @@ public final class JaAnalyzer {
             {WhConcept.WHICH, Patterns.of("どれ|(?<![なほ])どの|どちら|どっち|何|どこ|どう")},
     };
 
-    static final Pattern OBLIGATION = Patterns.of("(なければ(なら|なり|いけ)|なくては(なら|なり|いけ)|ないと(いけ|だめ|ダメ)|なきゃ|なくちゃ|べき)");
+    // なきゃ / なくちゃ before a negative past in the same sentence is a condition (行かなきゃ会えなかった = had I not gone,
+    // I could not have met), not "must"; なきゃいけなかった stays "had to"
+    static final Pattern OBLIGATION = Patterns.of("(なければ(なら|なり|いけ)|なくては(なら|なり|いけ)|ないと(いけ|だめ|ダメ)|(?:なきゃ|なくちゃ)(?:(?=いけ|だめ|ダメ|なら|なり)|(?![^。！？!?]{0,24}なかった))|べき)");
     static final Pattern REQUEST = Patterns.of("(ください|下さい|(?:て|(?<!どこ)で)(くれ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな|[。！!？?]|$)|ちょうだい|もらえ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな)|いただけ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな))|(?<!よろしく)お願い(?!し(?:まし|てい|た)|する(?:か|の)|でき(?:ます|る)(?![か?？])))");
     static final Pattern CONJECTURE = Patterns.of("(でしょう(?!か)|だろう|かもしれ|と思い|と思う|みたい|らしい|はず)");
     static final Pattern PERMISSION = Patterns.of("[てで]も(いい|良い|よい|大丈夫|かまわ|構わ)");

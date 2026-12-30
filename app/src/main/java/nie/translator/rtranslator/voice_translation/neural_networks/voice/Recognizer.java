@@ -263,6 +263,7 @@ public class Recognizer extends NeuralNetworkApi {
         final long handedAt = SystemClock.elapsedRealtime();
         final nie.translator.rtranslator.tools.HeardPart part = waits(data, languageCode, null, contextKey, true, utterance);
         if (part != null) handedIn.incrementAndGet();
+        stopOtherSpeculation(data);
         if (!enqueue(part, new Runnable() {
             @Override
             public void run() {
@@ -319,6 +320,7 @@ public class Recognizer extends NeuralNetworkApi {
         final long handedAt = SystemClock.elapsedRealtime();
         final nie.translator.rtranslator.tools.HeardPart part = waits(data, languageCode1, languageCode2, 0, !unvoiced, utterance);
         if (part != null) handedIn.incrementAndGet();
+        stopOtherSpeculation(data);
         if (!enqueue(part, new Runnable() {
             @Override
             public void run() {
@@ -1678,7 +1680,7 @@ public class Recognizer extends NeuralNetworkApi {
             synchronized (lock) {
                 if (parakeet == null) return;
                 long t0 = SystemClock.elapsedRealtime();
-                ParakeetJa.Result r = transcribeJapanesePart(data);
+                ParakeetJa.Result r = transcribeSpeculation(data, token);
                 aheadResult = r;
                 aheadToken = token;
                 aheadGen = gen;
@@ -1692,6 +1694,43 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         });
+    }
+
+    private final Object speculationLock = new Object();
+    /** the token of the hearing ahead or mid-speech that runs now; 0: none */
+    private long speculationRuns;
+    private boolean speculationStopped;
+
+    /**
+     * A part was handed in while a hearing ahead or mid-speech runs. When the part carries that hearing's token its
+     * text will be used and it runs on; otherwise nobody will read it, and the part would only wait behind it (device
+     * magi.645 12-30: 0.6 s behind one, then heard again), so its decoding is stopped
+     */
+    private void stopOtherSpeculation(float[] handedIn) {
+        synchronized (speculationLock) {
+            if (speculationRuns == 0 || speculationStopped || speculationRuns == PhraseSplit.speculationToken(handedIn)) return;
+            speculationStopped = true;
+            ParakeetJa.stopHearing(true);
+        }
+    }
+
+    /** transcribeJapanesePart for a hearing ahead or mid-speech; null when it was stopped for a part handed in */
+    private ParakeetJa.Result transcribeSpeculation(float[] data, long token) {
+        synchronized (speculationLock) { speculationRuns = token; speculationStopped = false; }
+        ParakeetJa.Result r = null;
+        boolean stopped;
+        try {
+            r = transcribeJapanesePart(data);
+        } finally {
+            synchronized (speculationLock) {
+                stopped = speculationStopped;
+                speculationRuns = 0;
+                speculationStopped = false;
+                if (stopped) ParakeetJa.stopHearing(false);
+            }
+        }
+        if (stopped) android.util.Log.i("speculate", "stopped: a part with other audio was handed in");
+        return stopped ? null : r;
     }
 
     /** the answer to a hearing mid-speech: where the part can be cut (ms from its start), -1: nowhere or not heard */
@@ -1718,7 +1757,7 @@ public class Recognizer extends NeuralNetworkApi {
                     long t0 = SystemClock.elapsedRealtime();
                     boolean translating = nie.translator.rtranslator.plamo.PlamoEngine.generating;
                     started++;   //an encoder pass beside the translation as any other: its log said asrOverlap=false
-                    ParakeetJa.Result r = transcribeJapanesePart(data);
+                    ParakeetJa.Result r = transcribeSpeculation(data, token);
                     long audio = data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0], ms = SystemClock.elapsedRealtime() - t0;
                     String counts = PhraseSplit.countMid(0, token, audio, ms);
                     boolean sure = r != null && r.text != null && r.score >= ParakeetJa.FIRST_DUAL_MIN_SCORE && japaneseScript(r.text)

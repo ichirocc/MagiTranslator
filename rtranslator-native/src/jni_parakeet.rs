@@ -221,3 +221,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSetCtcCheck(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
     crate::parakeet::CTC_CHECK.store(on != 0, std::sync::atomic::Ordering::Relaxed);
 }
+
+/// a hearing ahead of the cut that nobody waits for any more is stopped (true), the flag cleared when it has returned
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeStopHearing(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
+    crate::parakeet::STOP.store(on != 0, std::sync::atomic::Ordering::Relaxed);
+}

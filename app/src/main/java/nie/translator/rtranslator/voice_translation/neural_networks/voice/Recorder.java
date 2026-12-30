@@ -219,6 +219,7 @@ public class Recorder {
     private final boolean useBluetoothHeadset;
     /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
     private final NoiseGate noiseGate;
+    private final GateRelief gateRelief = new GateRelief();   //listening with a button: a voice under the gate over a sound that is not a voice
     /** magi.322: setting abCompareMic, null when off */
     private final MicAbGate micAb;
     /** magi.292: set when manual mode starts again, consumed on the audio thread */
@@ -1202,6 +1203,8 @@ public class Recorder {
     private double windowMaxLevel = 0;   //audio thread only
     /** reads of the window that were a voice under the gate, and over the gate but no voice (audio thread only) */
     private int windowFarVoices = 0, windowNearNoises = 0;
+    /** VAD frames of the window asked, and those too quiet to be asked (anySpeechChunk) */
+    private int windowVadAsked = 0, windowVadQuiet = 0;
 
     /** as above, keeping the last {@code keepSamples} (at most what there is) */
     private void executeSkip(long now, int keepSamples) {
@@ -1215,7 +1218,8 @@ public class Recorder {
             //speech kept out by the gate (max near or over the threshold) - the per-buffer "volume" line is gone (magi.144)
             boolean silenced = clientSilenced();
             Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s), max level " + Math.round(windowMaxLevel)
-                    + (isManualMode ? ", voice under the gate " + windowFarVoices + " reads, over it without a voice " + windowNearNoises : "")
+                    + (isManualMode ? ", voice under the gate " + windowFarVoices + " reads, over it without a voice " + windowNearNoises
+                            + ", frames asked " + windowVadAsked + ", too quiet to ask " + windowVadQuiet : "")
                     + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background())
                     + ", amplitude threshold " + amplitudeThreshold() + "/" + global.getAmplitudeThreshold()
                     + (stereo ? ", beam lag " + beamformer.lag() + " corr " + Math.round(beamformer.lastCorrelation() * 100) / 100.0 : "") + (isManualMode ? ", manual" : "") + (silenced ? ", SILENCED by the system" : ""));
@@ -1245,7 +1249,7 @@ public class Recorder {
                 }
             }
             windowMaxLevel = 0;
-            windowFarVoices = 0; windowNearNoises = 0;
+            windowFarVoices = 0; windowNearNoises = 0; windowVadAsked = 0; windowVadQuiet = 0;
             silenceDroppedMs = 0;
             silenceLoggedMillis = now;
         }
@@ -1504,8 +1508,8 @@ public class Recorder {
             // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
             double level = gateLevel(buffer, begin, end);   //magi.375
             if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
-            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
-            boolean near = noiseGate.isNear(level);
+            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); gateRelief.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
+            boolean near = gateRelief.near(level, noiseGate);
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
             if (voiceHeard && !near) windowFarVoices++;
             if (near && !voiceHeard) windowNearNoises++;
@@ -1515,6 +1519,10 @@ public class Recorder {
             if (!isSystemSpeaking) {
                 noiseGate.observe(level, voiceHeard);
                 if (gateDenoised) rawRoom.observe(lastRawLevel, voiceHeard);   //magi.378: as the live gate (magi.292)
+                if (gateRelief.read(level, voiceHeard, near, noiseGate)) {
+                    Log.i(TAG, "gate relief " + (gateRelief.active() ? "on" : "off") + ": line " + Math.round(gateRelief.line(noiseGate))
+                            + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background()));
+                }
             }
             if (near && voiceHeard) {
                 long t = System.currentTimeMillis();
@@ -1597,7 +1605,11 @@ public class Recorder {
             chunk[fill++] = buffer[i];
             if (Math.abs(buffer[i]) > threshold) loud++;
             if (fill == VAD_FRAME_SIZE) {
-                if (loud >= 15 && vad.isSpeech(chunk)) return true;
+                if (loud < 15) windowVadQuiet++;
+                else {
+                    windowVadAsked++;
+                    if (vad.isSpeech(chunk)) return true;
+                }
                 fill = 0;
                 loud = 0;
             }
