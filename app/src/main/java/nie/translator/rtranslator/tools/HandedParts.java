@@ -14,9 +14,13 @@ public final class HandedParts {
         public final int utterance, recording;
         /** the part was cut at the length cap */
         public final boolean capCut;
+        /** the part begins with speech the part before it held too */
+        public final boolean leadSpoken;
         /** parts handed on before it whose answer never came: the recognizer answers one button's parts in turn */
         public int lost;
-        Part(int utterance, int recording, boolean capCut) { this.utterance = utterance; this.recording = recording; this.capCut = capCut; }
+        Part(int utterance, int recording, boolean capCut, boolean leadSpoken) {
+            this.utterance = utterance; this.recording = recording; this.capCut = capCut; this.leadSpoken = leadSpoken;
+        }
     }
 
     private static final int REMEMBERED = 64;
@@ -25,8 +29,8 @@ public final class HandedParts {
     private int lost, twice, unknown;
 
     /** @param recording the recording's id for its last part, minus the id for a part cut off while it goes on */
-    public synchronized void handed(int utterance, int recording, boolean capCut) {
-        parts.addLast(new Part(utterance, recording, capCut));
+    public synchronized void handed(int utterance, int recording, boolean capCut, boolean leadSpoken) {
+        parts.addLast(new Part(utterance, recording, capCut, leadSpoken));
     }
 
     /**

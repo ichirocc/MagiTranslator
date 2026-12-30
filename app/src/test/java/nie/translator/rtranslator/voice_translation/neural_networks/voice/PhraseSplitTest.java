@@ -235,6 +235,12 @@ public class PhraseSplitTest {
                 "magi.395: a word followed by a whole word in the previous part is not a lead-in heard twice");
         yes(PhraseSplit.dropOverlap("ベッドに移乗してから食事をします", "ベッドにもどります").equals("ベッドにもどります"),
                 "words far from the end are not the lead-in");
+        yes(PhraseSplit.leadInSpoken(true, false, -1) && PhraseSplit.leadInSpoken(false, false, 300), "lead-in: speech in it at the cap and after a short pause");
+        yes(!PhraseSplit.leadInSpoken(false, false, 1530) && !PhraseSplit.leadInSpoken(false, false, 1022) && !PhraseSplit.leadInSpoken(false, true, 0)
+                && !PhraseSplit.leadInSpoken(false, false, -1), "lead-in: nothing heard twice after a pause, between two sentences, or unknown");
+        float[] led = new float[1];
+        PhraseSplit.putLeadSpoken(led);
+        yes(!PhraseSplit.takeLeadSpoken(new float[1]) && PhraseSplit.takeLeadSpoken(led) && !PhraseSplit.takeLeadSpoken(led), "lead-in: the mark is the part's own, once");
         yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
         yes(PhraseSplit.spoken(6, 6) && PhraseSplit.spoken(8, 4), "spoken: speech");
         yes(!PhraseSplit.spoken(3, 3) && !PhraseSplit.spoken(64, 3) && !PhraseSplit.spoken(20, 9) && !PhraseSplit.spoken(-1, -1) && !PhraseSplit.spoken(-1, 9), "spoken: short, noise or unknown");
@@ -253,6 +259,9 @@ public class PhraseSplitTest {
         cs = PhraseSplit.capHold(talk + "。" + talk, true);
         yes(cs != null && cs[1].equals(talk), "cap: joined, but an earlier sentence can go: the last is held");
         java.util.function.Predicate<String> said = h -> h.endsWith("でした") || h.endsWith("いいです");
+        yes(PhraseSplit.joinHeld("風邪なんで", "風邪なんで。", x -> false).equals("風邪なんで。"), "held: the same words said again are not written twice");
+        yes(PhraseSplit.joinHeld("お茶を", "お茶を飲みたいです。", x -> false).equals("お茶を飲みたいです。"), "held: a next part that begins with the held words is taken alone");
+        yes(PhraseSplit.joinHeld("古田さんを", "お風呂に連れて行ってください。", x -> false).equals("古田さんをお風呂に連れて行ってください。"), "held: other words are joined as before");
         yes(PhraseSplit.joinHeld("昨年は赤字でした", "来年は黒字の見込みです。", said).equals("昨年は赤字でした。来年は黒字の見込みです。"),
                 "held: a sentence said to its end gets its 。 back");
         yes(PhraseSplit.joinHeld("それはいいです", "よね。", said).equals("それはいいですよね。") && PhraseSplit.joinHeld("それはいいです", "、私も。", said).equals("それはいいです、私も。"),

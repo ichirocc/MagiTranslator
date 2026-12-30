@@ -39,6 +39,13 @@ public class JaCareAsrFixTest {
         wordsOfTheRecords();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
+        // magi.638: a letter the model's vocabulary lacks is written " ?? "
+        eq("南箕輪村。", JaCareAsrFix.fix("南 ?? 村。"));
+        eq("南箕輪村田畑。", JaCareAsrFix.fix("南 ?? 村田端。"));
+        eq("南箕輪村に住んでいます。", JaCareAsrFix.fix("南 ?? 輪村に住んでいます。"));
+        eq("箕輪町です。", JaCareAsrFix.fix(" ?? 輪町です。"));
+        eq("南の村です。", JaCareAsrFix.fix("南の村です。"));
+        eq("三輪町です。", JaCareAsrFix.fix("三輪町です。"));
         eq("車椅子からベッドに移乗をしてください", JaCareAsrFix.fix("車椅子からベッドに上をしてください"));
         eq("ベッドから車椅子へ移乗します。", JaCareAsrFix.fix("ベッドから車椅子へ以上します。"));
         eq("トイレへの移乗介助をお願いします。", JaCareAsrFix.fix("トイレへの異常介助をお願いします。"));

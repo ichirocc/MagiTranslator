@@ -594,7 +594,7 @@ public class Translator extends NeuralNetworkApi {
 
     /** what PLaMo and Nano read for a ja<->vi text: "có đau đâu" as "không đau đâu", 8時10分前 as 7時50分 */
     private static String jaViRead(String text, String src) {
-        return "ja".equals(src) ? nie.translator.rtranslator.jane.JaNumberPhrases.closed(nie.translator.rtranslator.jane.JaNumberPhrases.forVietnamese(text)) : nie.translator.rtranslator.jane.ViNormalizer.forViJa(text);
+        return "ja".equals(src) ? nie.translator.rtranslator.jane.JaNumberPhrases.closed(nie.translator.rtranslator.jane.JaNumberPhrases.forVietnamese(nie.translator.rtranslator.jane.JaNormalizer.dropUnread(text))) : nie.translator.rtranslator.jane.ViNormalizer.forViJa(text);
     }
 
     /** the words of a ja<->vi text that PLaMo and Nano are given with their translation */
@@ -805,7 +805,7 @@ public class Translator extends NeuralNetworkApi {
                 plamoEngine.mark();
                 r = pt.translate(text, in.getCode(), out.getCode());
                 if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
-                if (pt.historyUnread >= 0) Log.i("plamo", "no history for this sentence (cold: " + pt.historyUnread + " tokens of it not read yet)");
+                if (pt.historyUnread >= 0) Log.i("plamo", "history left out but its last turn (cold: " + pt.historyUnread + " tokens of it not read yet)");
                 if (pt.historyExpired > 0) Log.i("plamo", "history dropped: " + pt.historyExpired + " turn(s) older than " + (nie.translator.rtranslator.jane.PlamoTranslator.HISTORY_IDLE_MS / 60000) + " min");
                 if (pt.historyCopied) Log.i("plamo", "plamo+history repeated an earlier turn for another input: translated again without the conversation");
                 if (pt.numberRepaired != null) Log.i("plamo", "num-repair: the zeros of a number put back as said (numberRepair)");   //magi.421, no number in the log

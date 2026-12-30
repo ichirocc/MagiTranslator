@@ -342,8 +342,14 @@ public final class PhraseSplit {
      * their 。; of 184,222 cuts inside a sentence that it takes for an end, 29,185 get one, nearly all before another
      * sentence written without its own mark (「そうです」「そうですね」)
      */
+    /** a held text of fewer characters is joined even when the next part begins with it (「ね」+「ねえ」) */
+    static final int SAID_AGAIN_MIN_CHARS = 3;
+
     public static String joinHeld(String held, String next, java.util.function.Predicate<String> whole) {
         String n = next.trim();
+        //the speaker said the held words again (nobody answered them for 2 s), or the lead-in heard them again: once
+        String h = held.trim().replaceAll("[。．.！？!?、,，]+$", "");
+        if (h.length() >= SAID_AGAIN_MIN_CHARS && n.startsWith(h)) return next;
         boolean stop = whole.test(held) && !n.isEmpty() && !JA_GOES_ON.matcher(n).lookingAt();
         return stop ? held + "。" + next : held + next;
     }
@@ -360,6 +366,33 @@ public final class PhraseSplit {
     //magi.395: 4 -> 2 (device 12-19 06:57:24: 「…ベッド動きます。」 then 「ベッドは上に…」 lost its ベッド, 4 characters
     //after it were a whole word, not a cut syllable; the cut one of 「…中村さんめん」 is 2)
     static final int OVERLAP_END_SLACK = 2;
+
+    /** speech this shortly before a cut can be inside the lead-in: its length and two reads of the microphone */
+    static final long LEAD_SPEECH_MILLIS = LEAD_IN_MILLIS + 240;
+
+    /**
+     * Whether the part after a cut begins with speech the part before it held too. Not after a pause longer than the
+     * lead-in: the same words at its start were then said again (device magi.638: the start of a care instruction was
+     * dropped, 2.8 s after a short sentence with the same words).
+     *
+     * @param betweenSentences cut between two sentences: the next part gets no lead-in
+     * @param quietMillis      from the last speech to the cut; negative: unknown
+     */
+    public static boolean leadInSpoken(boolean atCap, boolean betweenSentences, long quietMillis) {
+        return !betweenSentences && (atCap || quietMillis >= 0 && quietMillis < LEAD_SPEECH_MILLIS);
+    }
+
+    /** the parts handed on that begin with such speech, until {@link #takeLeadSpoken} asks for them */
+    private static final java.util.ArrayDeque<float[]> leadSpoken = new java.util.ArrayDeque<>();
+
+    public static synchronized void putLeadSpoken(float[] data) {
+        leadSpoken.addLast(data);
+        while (leadSpoken.size() > 4) leadSpoken.pollFirst();
+    }
+
+    public static synchronized boolean takeLeadSpoken(float[] data) {
+        return leadSpoken.removeIf(a -> a == data);
+    }
 
     /**
      * The next part of a recording without the words it heard again: each part starts with the last 0.5 s before
