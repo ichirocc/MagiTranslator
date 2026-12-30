@@ -255,7 +255,9 @@ public class BigTrDetailActivity extends Activity {
         final Route[] all = Route.values();
         CharSequence[] names = new CharSequence[all.length];
         for (int i = 0; i < all.length; i++) names[i] = all[i].label;
-        new AlertDialog.Builder(this).setTitle("大きなモデルを使う先")
+        AlertDialog.Builder box = new AlertDialog.Builder(this);
+        if (KaggleKey.stored(this)) box.setNeutralButton("Kaggle の鍵を消す", (d, w) -> { KaggleKey.forget(this); say("消しました"); });
+        box.setTitle("大きなモデルを使う先")
                 .setSingleChoiceItems(names, Retranslate.route(this).ordinal(), (d, i) -> {
                     Retranslate.route(this, all[i]);
                     d.dismiss();

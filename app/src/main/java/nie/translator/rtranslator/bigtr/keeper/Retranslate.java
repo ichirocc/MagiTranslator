@@ -127,7 +127,14 @@ public final class Retranslate {
         //kept before the put: an answer lost on the way back does not lose a run that is there
         prefs(app).edit().putString(JOB, job).putInt(MIN, min).putLong(AT, System.currentTimeMillis()).commit();
         r.failure = KaggleBatch.put(KaggleHttp::call, user, key, body);
-        if (r.failure != null) { forget(app); return r; }
+        if (r.failure != null) {
+            forget(app);
+            if (r.failure.contains("（401")) {   //the key is refused: it is asked for again
+                KaggleKey.forget(app);
+                r.failure = "鍵が正しくありません。もう一度設定してください";
+            }
+            return r;
+        }
         stage = Stage.WAITING;
         return fetch(app, user, key);
     }

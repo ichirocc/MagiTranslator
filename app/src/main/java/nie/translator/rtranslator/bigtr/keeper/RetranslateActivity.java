@@ -256,7 +256,7 @@ public class RetranslateActivity extends Activity {
             else wantsKey = !BigTrMode.on();
         }
         put(go, start ? "大きなモデルを始める" : wantsKey ? "最初の設定をする" : done() ? ticked.size() + " 文をこの訳に替える" : ticked.size() + " 文を訳し直す");
-        boolean can = start || wantsKey || !ticked.isEmpty() && (done() || Retranslate.next(this) != null);
+        boolean can = start || wantsKey || !ticked.isEmpty() && (done() || Retranslate.next(this) != null && !Retranslate.mayRun(this));
         go.setEnabled(can);
         go.setAlpha(can ? 1 : 0.5f);
         go.setVisibility(Retranslate.busy() || entries.isEmpty() ? View.GONE : View.VISIBLE);
