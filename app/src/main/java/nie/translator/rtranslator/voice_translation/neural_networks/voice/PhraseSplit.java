@@ -254,6 +254,18 @@ public final class PhraseSplit {
         return java.util.Arrays.copyOfRange(part, (int) (part.length - keep), part.length);
     }
 
+    /** the noise reduction starts this much before where the recognition will hear the part from (trimLead), so that
+     *  what it is handed later still begins inside what it worked on */
+    static final int SO_FAR_MARGIN_MILLIS = 250;
+
+    /** samples at the start of a part of {@code size} samples that the noise reduction leaves out: the silence kept before
+     *  the speech (up to SILENCE_KEEP_MILLIS), as {@link #trimLead} with SO_FAR_MARGIN_MILLIS more; -1 speech: none */
+    public static int soFarSkip(int size, int sampleRate, long speechMillisFromEnd) {
+        if (speechMillisFromEnd < 0 || sampleRate <= 0) return 0;
+        long keep = (speechMillisFromEnd + LEAD_SILENCE_MILLIS + SO_FAR_MARGIN_MILLIS) * sampleRate / 1000;
+        return (int) Math.max(0, size - keep);
+    }
+
     /** samples of SILENCE_KEEP_MILLIS */
     public static int silenceKeepSamples(int sampleRate) {
         return (int) ((long) SILENCE_KEEP_MILLIS * Math.max(0, sampleRate) / 1000);

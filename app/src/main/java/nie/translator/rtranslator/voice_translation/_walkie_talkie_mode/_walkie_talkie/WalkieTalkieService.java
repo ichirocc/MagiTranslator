@@ -575,9 +575,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
     public static final int GET_FIRST_LANGUAGE = 24;
     public static final int GET_SECOND_LANGUAGE = 25;
     public static final int START_MANUAL_RECOGNITION = 26;
+    private boolean isManualListening() { return manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage; }
+
     /** the manual recording is dropped (screen left, or recording stopped in the background) */
     private void cancelManualListening() {
-        if (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage) {
+        if (isManualListening()) {
             manualRecordingId++;   //a result already on its way belongs to no recording now
             //a held part was fully recognised: translated now (it was lost before), not dropped
             flushHeld();
@@ -739,6 +741,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 //the screen went away (settings, home, back) while a manual recording ran: it was stopped
                                 //like the button, so the half-said audio was recognised and translated behind the settings
                                 //screen (device log magi.28, twice). Dropped instead.
+                                if (message.getData().getBoolean("unlessOtherApp") && otherAppShown()) {
+                                    if (isManualListening()) Log.i("background", "another app shown: listening goes on");
+                                    break;
+                                }
                                 cancelManualListening();
                                 break;
                             case STOP_MANUAL_RECOGNITION:
@@ -2055,10 +2061,12 @@ public class WalkieTalkieService extends VoiceTranslationService {
             super.sendToService(bundle);
         }
 
-        /** Drops a manual recording without recognising it (the screen is going away). */
-        public void cancelManualListening() {
+        /** Drops a manual recording without recognising it (the screen is going away).
+         *  @param unlessOtherApp it goes on when no screen of this app came instead */
+        public void cancelManualListening(boolean unlessOtherApp) {
             Bundle bundle = new Bundle();
             bundle.putInt("command", CANCEL_MANUAL_LISTENING);
+            bundle.putBoolean("unlessOtherApp", unlessOtherApp);
             super.sendToService(bundle);
         }
     }

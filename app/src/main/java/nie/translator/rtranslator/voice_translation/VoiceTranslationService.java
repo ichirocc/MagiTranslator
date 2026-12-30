@@ -458,6 +458,9 @@ public abstract class VoiceTranslationService extends GeneralService {
         @Override public void onActivityDestroyed(@androidx.annotation.NonNull android.app.Activity a) {}
     };
 
+    /** no screen of this app is shown, the settings neither (main thread) */
+    protected final boolean otherAppShown() { return shownActivities.isEmpty() && settingsShown.isEmpty(); }
+
     /** the app's screens are no longer visible (checked again here: another screen of the app may have come up) */
     private void stopInBackground() {
         if (destroyed || stoppedInBackground) return;
@@ -470,7 +473,9 @@ public abstract class VoiceTranslationService extends GeneralService {
         //recording as "another app shown" 60 s after the screen went off)
         android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
         boolean locked = km != null && km.isKeyguardLocked();
-        if (pm != null && (!pm.isInteractive() || locked)) {
+        //magi.654 (the owner, 12-30): another app in front counts as the screen off too; only the settings stop recording
+        boolean otherApp = otherAppShown() && pm != null && pm.isInteractive() && !locked;
+        if (otherApp || pm != null && (!pm.isInteractive() || locked)) {
             //magi.325 (Ken 12-14: chosen in the settings): with the screen off, recording stops once no voice came for
             //the chosen time (a forgotten microphone overnight: device 12-10, 6 hours of household noise; a manual
             //recording left on cut every 29 s); 0 = never (magi.324 as it was)
@@ -496,7 +501,7 @@ public abstract class VoiceTranslationService extends GeneralService {
             try { while (screenWakeLock.isHeld()) screenWakeLock.release(); } catch (RuntimeException ignored) {}
             screenWakeLock = null;
         }
-        if (!again) android.util.Log.i("background", (screenOffIdle ? "screen off and no voice for " + screenOffStopMillis() / 60000 + " min"
+        if (!again) android.util.Log.i("background", (screenOffIdle ? (otherApp ? "another app shown" : "screen off") + " and no voice for " + screenOffStopMillis() / 60000 + " min"
                 : !settingsShown.isEmpty() ? "settings shown" : "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s") + ": recording stopped, wake lock released");
     }
 

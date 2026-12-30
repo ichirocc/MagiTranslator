@@ -56,7 +56,7 @@ final class LogUpload {
     static void save(Context c, Uri uri) {
         Toast.makeText(c, R.string.log_drive_saving, Toast.LENGTH_SHORT).show();
         new Thread(() -> {
-            boolean ok = write(c, uri, CrashLog.read(c));
+            boolean ok = write(c, uri, CrashLog.readAll(c));
             say(c, ok ? R.string.log_drive_saved : R.string.log_drive_failed);
         }, "log-upload").start();
     }
