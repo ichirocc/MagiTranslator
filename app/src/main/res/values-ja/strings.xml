@@ -262,7 +262,7 @@
     <string name="exit_app_confirm">MagiTranslator を終了しますか？実行中の翻訳と音声モードは止まります。</string>
     <string name="exit_app_ok">終了</string>
     <string name="preference_title_reset_flags">お試しのスイッチを戻す</string>
-    <string name="preference_description_reset_flags">お試しの画面のスイッチ、端末内の Gemini とカメラ翻訳のスイッチ、「話し始めたらすぐ表示」「聞き取り中の文も表示」「ベトナム語を速く訳す」を最初の状態に戻して、アプリを終了します。ログのスイッチ、スライダー、会話モード、わたしの言語、画面オフ中の録音、文字の大きさ、「名前・数字に色を付ける」、「元の文も表示」、テーマと色、名前と辞書はそのままです。</string>
+    <string name="preference_description_reset_flags">お試しの画面のスイッチ、端末内の Gemini とカメラ翻訳のスイッチ、「話し始めたらすぐ表示」「聞き取り中の文も表示」「ベトナム語を速く訳す」を最初の状態に戻して、アプリを終了します。ログのスイッチ、スライダー、会話モード、わたしの言語、画面オフ・ほかのアプリの間の録音、文字の大きさ、「名前・数字に色を付ける」、「元の文も表示」、テーマと色、名前と辞書はそのままです。</string>
     <string name="reset_flags_confirm">お試しのスイッチを最初の状態に戻して、アプリを終了します。よろしいですか？</string>
     <string name="reset_flags_ok">戻して終了</string>
     <string name="preference_title_delete_all_data">すべてのデータを消す</string>
@@ -603,7 +603,7 @@
     <string name="preference_description_ab_compare_translation">同じ日本語の文を Gemini Nano でもネパール語に訳し、ログに書きます。表示は変わりません。端末の負荷が増えます</string>
     <string name="preference_title_ab_compare_mic">比較：マイクの雑音判定</string>
     <string name="preference_description_ab_compare_mic">同じ音を別の判定基準にも通し、声をどれだけ拾えたかをログに書きます。録音と聞き取りは変わりません</string>
-    <string name="preference_title_screen_off_stop">画面オフ中の録音</string>
+    <string name="preference_title_screen_off_stop">画面オフ・ほかのアプリの間の録音</string>
     <string-array name="screen_off_stop_entries">
         <item>止めない（電池を使います）</item>
         <item>声がなければ10分で止める</item>

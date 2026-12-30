@@ -157,8 +157,20 @@ public class VoiceTranslationActivity extends GeneralActivity {
         intentIsNew = true;
     }
 
+    private boolean stopping;
+
+    @Override
+    protected void onStop() {
+        stopping = true;
+        super.onStop();
+    }
+
+    /** this screen itself goes out of sight and is to come back (home, another app, another screen), not only a part of it */
+    public boolean isHiding() { return stopping && !leaving && !isFinishing() && !isChangingConfigurations(); }
+
     @Override
     protected void onStart() {
+        stopping = false;
         leaving = false;   //before the screens start: the app is shown again, the conversation may connect
         //magi.420: after Back a return to the app does not start listening by itself. Decided here, before the screen's
         //onStart reads it (onNewIntent comes before onStart; onResume removes the extras afterwards)

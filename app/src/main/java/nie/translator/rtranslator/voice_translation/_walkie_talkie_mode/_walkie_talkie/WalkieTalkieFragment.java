@@ -1116,13 +1116,19 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             screenOff = pm != null && !pm.isInteractive();
         } catch (Exception ignored) { }
         if (screenOff) Log.d("voice", "screen off: listening goes on");
-        if (!screenOff && !isMicAutomatic && walkieTalkieServiceCommunicator != null) {
+        //another app is shown (the owner, 12-30: Japanese was no longer heard in the background, while the automatic
+        //microphone went on for a minute): the button's recording goes on too. The service knows whether one of our own
+        //screens, or the settings, came instead, and drops the recording then
+        boolean hiding = activity != null && activity.isHiding();
+        if (!screenOff && hiding && !isMicAutomatic && walkieTalkieServiceCommunicator != null) {
+            walkieTalkieServiceCommunicator.cancelManualListening(true);
+        } else if (!screenOff && !isMicAutomatic && walkieTalkieServiceCommunicator != null) {
             //dropped, not recognised: stopping like the button translated the half-said audio behind the next screen
             //magi.212: always asked (the service checks whether a manual recording runs): in conversation mode the
             //recording goes on between parts while no button shows it listening (device 12-09 04:26:36-04:28: the
             //settings screen open, rustling recognised and saved five times behind it)
             {
-                walkieTalkieServiceCommunicator.cancelManualListening();
+                walkieTalkieServiceCommunicator.cancelManualListening(false);
                 //magi.210: the service's onVoiceEnded is dropped below (handler cleared): the look is reset here
                 if (leftMicrophone != null) leftMicrophone.onVoiceEnded(false);
                 if (rightMicrophone != null) rightMicrophone.onVoiceEnded(false);
