@@ -197,7 +197,7 @@ public final class MagiText {
     private static volatile long tablesOf = -1;
 
     /** gives the Rust the user's dictionaries, again after each change (DictOverlay.generation) */
-    private static void giveTables() throws java.io.IOException {
+    static void giveTables() throws java.io.IOException {
         if (tablesOf == DictOverlay.generation()) return;
         synchronized (MagiText.class) {
             long g = DictOverlay.generation();

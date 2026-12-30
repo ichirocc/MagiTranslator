@@ -232,13 +232,25 @@ public final class Glossary {
     public List<Term> termsJaNe(String ja, Map<String, String> memory, int max) {
         if (ja == null || ja.isEmpty()) return new ArrayList<>();
         if (memory != null) return termsJaNeJava(ja, memory, max);
-        return MagiTerms.find("given_ja_ne", stamp(0), () -> {
-            Map<String, String> all = new LinkedHashMap<>();
-            Map<String, Boolean> req = new LinkedHashMap<>();
-            allJaNe(null, all, req);
-            return rows(all, req);
-        }, () -> termsJaNeJava(ja, null, max), ja, max);
+        return MagiTerms.find("given_ja_ne", stamp(0), this::rowsJaNe, () -> termsJaNeJava(ja, null, max), ja, max);
     }
+
+    private List<Term> rowsJaNe() {
+        Map<String, String> all = new LinkedHashMap<>();
+        Map<String, Boolean> req = new LinkedHashMap<>();
+        allJaNe(null, all, req);
+        return rows(all, req);
+    }
+
+    private List<Term> rowsNeJa() {
+        Map<String, String> all = new LinkedHashMap<>();
+        Map<String, Boolean> req = new LinkedHashMap<>();
+        allNeJa(all, req);
+        return rows(all, req);
+    }
+
+    /** the lists of both directions given to the Rust: their stamps, a space between */
+    String given() { return MagiTerms.giveRows("given_ja_ne", stamp(0), this::rowsJaNe) + " " + MagiTerms.giveRows("given_ne_ja", stamp(1), this::rowsNeJa); }
 
     private static List<Term> rows(Map<String, String> all, Map<String, Boolean> req) {
         List<Term> out = new ArrayList<>();
@@ -350,12 +362,7 @@ public final class Glossary {
      */
     public List<Term> termsNeJa(String ne, int max) {
         if (ne == null || ne.isEmpty()) return new ArrayList<>();
-        return MagiTerms.find("given_ne_ja", stamp(1), () -> {
-            Map<String, String> all = new LinkedHashMap<>();
-            Map<String, Boolean> req = new LinkedHashMap<>();
-            allNeJa(all, req);
-            return rows(all, req);
-        }, () -> termsNeJaJava(ne, max), ne, max);
+        return MagiTerms.find("given_ne_ja", stamp(1), this::rowsNeJa, () -> termsNeJaJava(ne, max), ne, max);
     }
 
     private void allNeJa(Map<String, String> all, Map<String, Boolean> req) {

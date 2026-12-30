@@ -14,6 +14,7 @@ pub mod name_hints;
 pub mod neg_request;
 pub mod parity;
 pub mod phrases;
+pub mod plamo;
 pub mod post;
 pub mod prep;
 pub mod quality;

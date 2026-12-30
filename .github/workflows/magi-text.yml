@@ -36,3 +36,6 @@ jobs:
       # rustTextCompare runs it (tools/jni-host). Fails on a difference, as "magi-text on Android" does
       - name: The same answers as the Java
         run: sh magi-text/tools/parity.sh
+      # made-up conversations: the whole way of a sentence (PlamoTranslator and src/plamo)
+      - name: The same conversations as the Java
+        run: sh magi-text/tools/plamo_parity.sh

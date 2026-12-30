@@ -2240,6 +2240,7 @@ public class Translator extends NeuralNetworkApi {
                             : nie.translator.rtranslator.tools.NoiseGuard.othersRest() ? "noise reduction is slow" : null;
                     nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
                             sp.getBoolean("rustText", false), compare && rest == null), rest);
+                    nie.translator.rtranslator.jane.PlamoTranslator.setRust(sp.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.RUST_KEY, false));
                 }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))

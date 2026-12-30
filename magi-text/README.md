@@ -48,3 +48,15 @@ While the Java is still the source (until the app's default is the Rust, issue 3
 8. `sh magi-text/tools/changed.sh [table ...]` lists the sentences whose text for the model, hints or call differ
    between `origin/main` and this checkout (`BASE=<ref>` for another commit). A table is lines of src, tgt, sentence;
    sentences that may not be in the repository are given this way and stay outside it.
+
+## The way of a sentence (src/plamo)
+
+`plamo` is jane/PlamoTranslator for Japanese and Nepali: the phrase book, the conversation, the examples, the prompts,
+the second tries and the choice between the answers. The app keeps the conversation and gives it with each sentence
+(jane/RustPlamo.java); the model, the clock and the high-accuracy mode are asked through one function.
+
+- The setting rustPlamo (a trial, off) uses it; what it cannot take goes the Java's way.
+- With rustTextCompare the Java's answer is used and the Rust goes the same way beside it by what the model answered the
+  Java: the model does not run twice. Differences are counted under the kind `plamo`.
+- A change to PlamoTranslator.java needs the same in `src/plamo/run.rs`; `sh magi-text/tools/plamo_parity.sh` runs
+  made-up conversations through both and prints the first call, prompt or answer that differs.

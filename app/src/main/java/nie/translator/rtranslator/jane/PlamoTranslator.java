@@ -41,6 +41,9 @@ public final class PlamoTranslator {
      *  retried: 25 s lost); the conversation prefix is the same for each piece, so its cache is reused */
     static final int MAX_PIECE_CHARS = 150;
 
+    /** the clock; made up in the comparison of tools/plamo_parity.sh */
+    static java.util.function.LongSupplier clock = System::currentTimeMillis;
+
     private final TextCompletion model;
     private final Glossary glossary;
     private volatile PhraseBook phrases = new PhraseBook();
@@ -132,11 +135,28 @@ public final class PlamoTranslator {
     /** true when the conversation is not to be read ahead on a hot phone (the next sentence copes, see above) */
     public boolean restsWhenHot() { return coldNoHistory && countsUnread; }
 
+    /** set while rustTextCompare is on: what is asked of the clock and the models, for {@link RustPlamo} beside this */
+    private RustPlamo.Tape tape;
+
+    private long now() {
+        long t = clock.getAsLong();
+        RustPlamo.Tape to = tape;
+        if (to != null && Thread.currentThread() == taping) to.add("=" + t, "now");
+        return t;
+    }
+    private Thread taping;
+
+    private int unread(int slot, String prefix) {
+        int n = model.unread(slot, prefix);
+        if (tape != null) tape.add("=" + n, "unread", String.valueOf(slot), prefix);
+        return n;
+    }
+
     private int unread(String src) {
         List<PlamoPrompt.Turn> h = history(src);
         if (h.isEmpty()) return 0;
         boolean ja = "ja".equals(src);
-        int n = model.unread(ja ? SLOT_JA_NE : SLOT_NE_JA, PlamoPrompt.prefix(src, ja ? "ne" : "ja", h));
+        int n = unread(ja ? SLOT_JA_NE : SLOT_NE_JA, PlamoPrompt.prefix(src, ja ? "ne" : "ja", h));
         countsUnread = n >= 0;
         return n;
     }
@@ -145,10 +165,10 @@ public final class PlamoTranslator {
      *  device magi.638 11:01, a hot phone: 86 tokens unread in the conversation's slot, 163 read in the retry slot
      *  with the turn before it (llama.cpp's server picks the slot by the longest common prefix the same way) */
     private int retryUnread(String src, String tgt, boolean lastOnly) {
-        if (!lastOnly || !recentTurn(System.currentTimeMillis(), lastTurnAt)) return 0;
+        if (!lastOnly || !recentTurn(now(), lastTurnAt)) return 0;
         List<PlamoPrompt.Turn> h = history(src);
         if (h.isEmpty()) return 0;
-        return Math.max(0, model.unread(SLOT_RETRY, PlamoPrompt.prefix(src, tgt, h.subList(h.size() - 1, h.size()))));
+        return Math.max(0, unread(SLOT_RETRY, PlamoPrompt.prefix(src, tgt, h.subList(h.size() - 1, h.size()))));
     }
 
     /** magi.363 (pending item B): the setting for a shorter conversation history, off by default. Device logs put
@@ -288,7 +308,9 @@ public final class PlamoTranslator {
     //magi.237: TERM_MISSING too (device 12-10 12:06-12:07: translations waited 12-14 s behind such retries); kept marked
     private boolean skipRetry(JaNeTranslator.Candidate first) {
         java.util.function.BooleanSupplier b = backlog;
-        if (b == null || !b.getAsBoolean()) return false;
+        boolean waits = b != null && b.getAsBoolean();
+        if (tape != null && b != null) tape.add(waits ? "=" : "-", "backlog");
+        if (!waits) return false;
         for (TranslationValidator.Issue i : first.issues) if (i.hard && i.kind != TranslationValidator.Kind.NUMBER_LOST && i.kind != TranslationValidator.Kind.TERM_MISSING) return false;
         // magi.419 (device 12-21 16:41:44): 8億5000万 came out a hundred times too large and the retry was skipped.
         // A lost number of 5 digits or more is retried even when the queue is backed up
@@ -346,8 +368,205 @@ public final class PlamoTranslator {
     }
 
     public JaNeTranslator.Result translate(String text, String src, String tgt) throws Exception {
+        int m = MagiText.mode();
+        if (m == MagiText.OFF || text == null || !("ja".equals(src) && "ne".equals(tgt) || "ne".equals(src) && "ja".equals(tgt))) return translateJava(text, src, tgt);
+        if (RustPlamo.on && (m == MagiText.ON || m == MagiText.ON_COMPARE)) {
+            JaNeTranslator.Result r = translateRust(text, src);
+            if (r != null) return r;
+        }
+        return m == MagiText.ON ? translateJava(text, src, tgt) : translateBoth(text, src, tgt);
+    }
+
+    /** the setting rustPlamo, with rustText: the whole way of a sentence in Rust */
+    public static final String RUST_KEY = RustPlamo.KEY;
+    public static void setRust(boolean on) { RustPlamo.on = on; }
+    /** for the log: null when off, else how many sentences the Rust left to the Java */
+    public static String rustLine() { return RustPlamo.on ? "whole sentences, left to java=" + RustPlamo.LEFT : null; }
+
+    /** the conversation and what is logged of the last sentence, as the Rust's State::parts names them */
+    private synchronized List<String> conversationFields() {
+        List<String> f = new ArrayList<>();
+        for (String[] t : turns) Collections.addAll(f, "turn", t[0] + RustPlamo.BETWEEN + t[1]);
+        Collections.addAll(f, "last_turn_at", String.valueOf(lastTurnAt),
+                "ja", (usedJaNe ? 1 : 0) + " " + unusedJaNe + " " + sinceJaNe + " " + cachedTurnsJaNe,
+                "ne", (usedNeJa ? 1 : 0) + " " + unusedNeJa + " " + sinceNeJa + " " + cachedTurnsNeJa,
+                "nano", flag(nanoHandlesJaNe), "read_ahead", flag(readAhead), "counts_unread", flag(countsUnread),
+                "counted", lastCount + " " + lastCountAt,
+                "history_expired", String.valueOf(historyExpired), "history_unread", String.valueOf(historyUnread),
+                "retry_skipped", flag(retrySkipped), "history_copied", flag(historyCopied));
+        if (lastQuestionJa != null) Collections.addAll(f, "question", lastQuestionJa);
+        if (numberRepaired != null) Collections.addAll(f, "number_repaired", numberRepaired);
+        return f;
+    }
+
+    private static String flag(boolean b) { return b ? "1" : ""; }
+
+    /** the conversation, the settings and the glossaries for the Rust; {@code log}: the parts log line is asked for */
+    private synchronized List<String> rustFields(boolean log) {
+        List<String> f = conversationFields();
+        Collections.addAll(f, "books", glossary.given() + " " + phrases.given() + " " + UserGlossary.given(),
+                "history", historyTurns + " " + historyMaxTurns + " " + historyMaxChars,
+                "tight_ja_cap", flag(tightJaCap), "cold_no_history", flag(coldNoHistory), "counting_fix", flag(countingFix),
+                "number_repair", flag(numberRepair), "polite", flag(polite), "examples", flag(useExamples),
+                "most_examples", String.valueOf(maxExamples(oneExample)), "example_similarity", String.valueOf(minExampleSimilarity),
+                "below_zero", flag(JaBelowZero.enabled), "user_names", namesSetting, "parts", flag(log && partsLog != null));
+        return f;
+    }
+
+    /** rustFields and the next sentence with how it is translated ({@link #noHistoryNext()} ...) */
+    private List<String> sentenceFields(String text, String src, boolean log) {
+        List<String> f = rustFields(log);
+        Collections.addAll(f, "text", text, "from", src);
+        if (noHistoryNext) Collections.addAll(f, "no_history", "1");
+        if (lastTurnNext) Collections.addAll(f, "last_turn", "1");
+        if (noExamplesNext) Collections.addAll(f, "no_examples", "1");
+        if (apartNext) Collections.addAll(f, "apart", "1");
+        if (only.get() != null) Collections.addAll(f, "alone", "1");
+        if (draftListener != null) Collections.addAll(f, "draft", "1");
+        return f;
+    }
+
+    private synchronized void take(List<String> conversationAfter, long started, List<String[]> turnsBefore) {
+        List<String[]> after = new ArrayList<>();
+        String question = null, repaired = null;
+        boolean same = conversation == started && turns.equals(turnsBefore);   //not forgotten, no other turn added meanwhile
+        for (int i = 0; i + 1 < conversationAfter.size(); i += 2) {
+            String v = conversationAfter.get(i + 1);
+            switch (conversationAfter.get(i)) {
+                case "history_expired": historyExpired = Integer.parseInt(v); break;
+                case "history_unread": historyUnread = Integer.parseInt(v); break;
+                case "retry_skipped": retrySkipped = !v.isEmpty(); break;
+                case "history_copied": historyCopied = !v.isEmpty(); break;
+                case "number_repaired": repaired = v; break;
+                case "read_ahead": readAhead = !v.isEmpty(); break;
+                case "counts_unread": countsUnread = !v.isEmpty(); break;
+                case "nano": nanoHandlesJaNe = !v.isEmpty(); break;
+                case "counted": lastCount = Integer.parseInt(v.split(" ")[0]); lastCountAt = Long.parseLong(v.split(" ")[1]); break;
+                case "turn": after.add(v.split(RustPlamo.BETWEEN, -1)); break;
+                case "question": question = v; break;
+                case "last_turn_at": if (same) lastTurnAt = Long.parseLong(v); break;
+                case "ja": if (same) {
+                    String[] n = v.split(" ");
+                    usedJaNe = n[0].equals("1"); unusedJaNe = Integer.parseInt(n[1]); sinceJaNe = Integer.parseInt(n[2]); cachedTurnsJaNe = Integer.parseInt(n[3]);
+                } break;
+                case "ne": if (same) {
+                    String[] n = v.split(" ");
+                    usedNeJa = n[0].equals("1"); unusedNeJa = Integer.parseInt(n[1]); sinceNeJa = Integer.parseInt(n[2]); cachedTurnsNeJa = Integer.parseInt(n[3]);
+                } break;
+                default:
+            }
+        }
+        numberRepaired = repaired;
+        if (!same) return;
+        turns.clear();
+        turns.addAll(after);
+        lastQuestionJa = question;
+    }
+
+    private static String[] farFields(String src, String tgt, String text, List<PlamoPrompt.Turn> conversation) {
+        List<String> f = new ArrayList<>(Arrays.asList(src, tgt, text));
+        if (conversation != null) for (PlamoPrompt.Turn t : conversation) Collections.addAll(f, t.source, t.translation);
+        return f.toArray(new String[0]);
+    }
+
+    /** What the Rust asks while it translates or reads ahead, answered by this translator's models. */
+    private final class Asked implements RustPlamo.Asked {
+        final java.util.function.BooleanSupplier stop;
+        final java.util.function.Consumer<String> draft = draftListener;
+        final Remote alone = only.get(), far = remote;
+        Exception thrown;
+
+        Asked(java.util.function.BooleanSupplier stop) { this.stop = stop; }
+
+        @Override public String ask(String what, String[] a) {
+            try {
+                String r = answer(what, a);
+                return r == null ? "-" : "=" + r;
+            } catch (Exception e) {
+                thrown = e;
+                return RustPlamo.failed(e);
+            }
+        }
+
+        private String answer(String what, String[] a) throws Exception {
+            switch (what) {
+                case "now": return String.valueOf(clock.getAsLong());
+                case "complete": {
+                    int slot = Integer.parseInt(a[0]), most = Integer.parseInt(a[2]);
+                    if (stop != null) return model.complete(slot, a[1], most, PlamoPrompt.STOPS);   // reading ahead
+                    String before = a[4].isEmpty() ? null : a[4].substring(1);
+                    return model.complete(slot, a[1], most, before == null || draft == null ? null
+                            : part -> draft.accept(before + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), Integer.parseInt(a[3]), PlamoPrompt.STOPS);
+                }
+                case "unread": return String.valueOf(model.unread(Integer.parseInt(a[0]), a[1]));
+                case "backlog": { java.util.function.BooleanSupplier b = backlog; return b != null && b.getAsBoolean() ? "" : null; }
+                case "far": {
+                    if (far == null) return null;
+                    List<PlamoPrompt.Turn> turnsOf = new ArrayList<>();
+                    for (int i = 3; i + 1 < a.length; i += 2) turnsOf.add(new PlamoPrompt.Turn(a[i], a[i + 1]));
+                    try { return far.complete(a[0], a[1], a[2], turnsOf); } catch (RuntimeException e) { return null; }   //the mode never stops a translation
+                }
+                case "alone": return alone.complete(a[0], a[1], a[2], null);
+                case "rescue": { Rescue r = rescue; return r == null ? null : r.translate(a[0], a[1], a[2]); }
+                case "parts": {
+                    java.util.function.Consumer<String> parts = partsLog;
+                    if (parts != null) parts.accept(a[0]);
+                    return null;
+                }
+                case "read_ahead": return model.readAhead(Integer.parseInt(a[0]), a[1], stop) ? "" : null;
+                case "stop": return stop.getAsBoolean() ? "" : null;
+                default: throw new IllegalArgumentException(what);
+            }
+        }
+    }
+
+    /** the way of {@link #translateJava} in Rust; null: not by it, nothing of the conversation changed */
+    private JaNeTranslator.Result translateRust(String text, String src) throws Exception {
+        Asked asked = new Asked(null);
+        List<String> fields;
+        List<String[]> before;
+        long started;
+        synchronized (this) { fields = sentenceFields(text, src, true); before = new ArrayList<>(turns); started = conversation; }
+        RustPlamo.Done done = RustPlamo.run(asked, fields);
+        if (done == null) return null;
+        noHistoryNext = lastTurnNext = noExamplesNext = apartNext = false;
+        take(done.conversation, started, before);
+        if (done.how.equals("=")) return done.result();
+        throw asked.thrown != null ? asked.thrown : new IllegalStateException(done.how.substring(1));
+    }
+
+    /** the Java's way, and the Rust's beside it with the same answers of the models: compared as the rules are ({@link MagiText#compared}) */
+    private JaNeTranslator.Result translateBoth(String text, String src, String tgt) throws Exception {
+        List<String> fields, none = new ArrayList<>();
+        long started;
+        synchronized (this) { fields = sentenceFields(text, src, false); started = conversation; }
+        if (remote == null) none.add("far");
+        if (rescue == null) none.add("rescue");
+        if (backlog == null) none.add("backlog");
+        RustPlamo.Tape t = new RustPlamo.Tape(none);
+        JaNeTranslator.Result r = null;
+        String how = "=";
+        taping = Thread.currentThread();
+        tape = t;
+        try {
+            return r = translateJava(text, src, tgt);
+        } catch (Exception e) {
+            how = RustPlamo.failed(e);
+            throw e;
+        } finally {
+            tape = null;
+            List<String> after = conversationFields();
+            if (conversation == started) {   //forgotten meanwhile: another conversation than the Rust's
+                RustPlamo.Done done = RustPlamo.run(t, fields);
+                String java = RustPlamo.describe(how, r, after), rust = done == null ? null : done + (t.over() ? "" : "\nasked otherwise: " + t.other);
+                MagiText.compared("plamo", java, rust, text);
+            }
+        }
+    }
+
+    private JaNeTranslator.Result translateJava(String text, String src, String tgt) throws Exception {
         answeredFar.clear();
-        historyExpired = expireHistory(System.currentTimeMillis());
+        historyExpired = expireHistory(now());
         // a conversation cleared (language change) while this runs: its turn is not added to the new one
         synchronized (this) { conversationAtStart = conversation; }
         int coldAt = "ja".equals(src) ? unusedJaNe : unusedNeJa;
@@ -384,11 +603,14 @@ public final class PlamoTranslator {
             return fromJa ? jaToNe(text) : neToJa(text);
         } finally {
             if (apart) synchronized (this) { lastQuestionJa = conversationAtStart == conversation ? asked : null; }
+            apart = false;   //only this sentence: a turn of Nano's after it was not kept
         }
     }
 
     /** true while the lines of one text are translated: the text is one turn of the conversation, not one per line */
     private boolean inLines;
+    /** what stands before the line in the text shown */
+    private String linesBefore = "";
 
     /** Each line on its own (rules, hints and checks too), with its mark and line break put back as they were. */
     private JaNeTranslator.Result byLine(String text, List<TextLines.Line> lines, boolean fromJa) throws Exception {
@@ -401,6 +623,7 @@ public final class PlamoTranslator {
                 out.append(l.mark);
                 if (!l.text.isEmpty()) {
                     String before = out.toString();
+                    linesBefore = before;
                     draftListener = whole == null ? null : part -> whole.accept(before + part);
                     JaNeTranslator.Result r = fromJa ? jaToNe(l.text) : neToJa(l.text);
                     boolean fillers = fromJa && JaNormalizer.normalize(l.text).isEmpty();
@@ -412,6 +635,7 @@ public final class PlamoTranslator {
             }
         } finally {
             inLines = false;
+            linesBefore = "";
             draftListener = whole;
         }
         String t = out.toString();
@@ -429,7 +653,7 @@ public final class PlamoTranslator {
         String q = historyTurns > 0 ? lastQuestionJa : null;
         lastQuestionJa = null;
         //magi.403 (setting countingFix): 「に。」「さん。」 right after counting: the next number (before the phrase book)
-        long now = System.currentTimeMillis();
+        long now = now();
         int before = countingFix && now - lastCountAt <= COUNT_FOLLOW_MS ? lastCount : -1;
         lastCount = -1;
         String follow = CountingNumbers.followNe(norm, before);
@@ -504,10 +728,12 @@ public final class PlamoTranslator {
 
     /** the names the user registered with a reading (名前・よく使う言葉: 漢字=カナ), {written, katakana} */
     private volatile List<String[]> userNames = Collections.emptyList();
+    private volatile String namesSetting = "";
 
     /** magi.642: the registered names reached only Nano; a one-kanji given name (not in the tables, as it is a word
      *  too) before さん lost its hint, the model read it as a word and the name was gone from the Nepali */
     public void setUserNames(String setting) {
+        namesSetting = setting == null ? "" : setting;
         List<String[]> out = new ArrayList<>();
         if (setting != null) {
             for (String e : setting.split("[,，、・\\n\\s]+")) {
@@ -759,11 +985,14 @@ public final class PlamoTranslator {
         String alt;
         try {
             alt = r.translate(source, src, tgt);
+            if (tape != null) tape.add(alt == null ? "-" : "=" + alt, "rescue", source, src, tgt);
         } catch (java.io.IOException e) {
+            if (tape != null) tape.add(RustPlamo.failed(e), "rescue", source, src, tgt);
             String why = e.getMessage();
             if (why != null && why.contains("cancel")) throw e;   // a cancelled request stays cancelled
             return best;
         } catch (RuntimeException e) {
+            if (tape != null) tape.add(RustPlamo.failed(e), "rescue", source, src, tgt);
             return best;
         }
         if (alt == null || alt.trim().isEmpty()) return best;
@@ -1349,17 +1578,19 @@ public final class PlamoTranslator {
         Remote alone = only.get();
         if (alone != null) {
             String got = alone.complete(src, tgt, text, null);
+            if (tape != null) tape.add(got == null ? "-" : "=" + got, "alone", src, tgt, text);
             if (got == null || got.trim().isEmpty()) throw new IllegalStateException("no answer");
             return PlamoPrompt.clean(Normalizer.normalize(got, Normalizer.Form.NFC));
         }
         Remote far = remote;
         if (far != null && !answeredFar.contains(text)) {
             String got = null;
+            List<PlamoPrompt.Turn> turnsOf = history == null ? null : history.subList(0, conversationTurns(src, history));
             try {
-                int n = Math.max(0, Math.min(conversationTurns(src, history), history == null ? 0 : history.size()));
-                got = far.complete(src, tgt, text, history == null ? null : history.subList(0, n));
+                got = far.complete(src, tgt, text, turnsOf);
             } catch (RuntimeException ignored) {   //the mode never stops a translation
             }
+            if (tape != null) tape.add(got == null ? "-" : "=" + got, "far", farFields(src, tgt, text, turnsOf));
             if (got != null && !got.trim().isEmpty()) {
                 answeredFar.add(text);
                 farAnswer = true;
@@ -1382,8 +1613,17 @@ public final class PlamoTranslator {
             } catch (RuntimeException ignored) {
             }
         }
-        String out = model.complete(slot, prompt, maxTokens(text, "ja".equals(tgt), tightJaCap), draft == null ? null
-                : part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), repeats, PlamoPrompt.STOPS);
+        int most = maxTokens(text, "ja".equals(tgt), tightJaCap);
+        String[] taped = {String.valueOf(slot), prompt, String.valueOf(most), String.valueOf(repeats), draft == null ? "" : "=" + linesBefore + prefix};
+        String out;
+        try {
+            out = model.complete(slot, prompt, most, draft == null ? null
+                    : part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), repeats, PlamoPrompt.STOPS);
+        } catch (Exception e) {
+            if (tape != null) tape.add(RustPlamo.failed(e), "complete", taped);
+            throw e;
+        }
+        if (tape != null) tape.add("=" + (out == null ? "" : out), "complete", taped);
         return PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
     }
 
@@ -1474,6 +1714,20 @@ public final class PlamoTranslator {
      * behind it.
      */
     public void warmUp(java.util.function.BooleanSupplier stop) throws Exception {
+        if (RustPlamo.on && (MagiText.mode() == MagiText.ON || MagiText.mode() == MagiText.ON_COMPARE)) {
+            Asked asked = new Asked(stop);
+            List<String> fields;
+            List<String[]> before;
+            long started;
+            synchronized (this) { fields = rustFields(false); before = new ArrayList<>(turns); started = conversation; }
+            fields.addAll(Arrays.asList("warm", ""));
+            RustPlamo.Done done = RustPlamo.run(asked, fields);
+            if (done != null) {
+                take(done.conversation, started, before);
+                if (asked.thrown != null) throw asked.thrown;
+                return;
+            }
+        }
         List<PlamoPrompt.Turn> ja, ne;
         synchronized (this) { ja = history("ja"); ne = history("ne"); }   //magi.212: one snapshot (a turn added between made ne shorter: subList threw)
         if (historyTurns == 0 || ja.isEmpty()) return;
@@ -1503,7 +1757,7 @@ public final class PlamoTranslator {
     private synchronized List<PlamoPrompt.Turn> lastTurn(String src) {
         //magi.349 (desk check): a turn marked for review is not remembered, so the last turn kept can be an older
         //talk: only one said just before
-        if (!lastTurnOnly || !recentTurn(System.currentTimeMillis(), lastTurnAt)) return Collections.emptyList();
+        if (!lastTurnOnly || !recentTurn(now(), lastTurnAt)) return Collections.emptyList();
         List<PlamoPrompt.Turn> h = history(src);
         return h.isEmpty() ? Collections.<PlamoPrompt.Turn>emptyList() : Collections.singletonList(h.get(h.size() - 1));
     }
@@ -1532,7 +1786,7 @@ public final class PlamoTranslator {
         if (apart || inLines || historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;
         if (fragmentJa(ja)) return r;   //magi.319: a cut piece is not kept as context
         turns.add(new String[]{ja, ne});
-        lastTurnAt = System.currentTimeMillis();
+        lastTurnAt = now();
         cutHistoryIfOver();
         return r;
     }

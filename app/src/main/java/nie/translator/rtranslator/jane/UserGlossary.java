@@ -75,6 +75,12 @@ public final class UserGlossary {
         return g.stamp;
     }
 
+    /** the user's rows given to the Rust: their stamp, "" when there is none */
+    static String given() {
+        List<Row> all = rows();
+        return all.isEmpty() ? "" : MagiTerms.give("given_my_words", stampOf(all), () -> lines(all));
+    }
+
     private static String lines(List<Row> all) {
         StringBuilder b = new StringBuilder();
         for (Row r : all) b.append('\n').append(r.ja).append('\t').append(r.reading).append('\t').append(r.ne).append('\t').append(r.vi);
