@@ -1288,6 +1288,7 @@ fn matmul_shaped(ins: &[Option<&Tensor>], sa: Option<Vec<usize>>, sb: Option<Vec
         super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
             #[cfg(target_arch = "aarch64")]
             {
+                // SAFETY: xa holds m * k values, yb k * n, o m rows of j1 - j0 columns, j1 <= n; NEON is part of aarch64
                 unsafe { sgemm_neon(xa, yb, m, n, k, ta, j0, j1, skb, alpha, o) };
                 return;
             }
@@ -1328,7 +1329,7 @@ fn matmul_shaped(ins: &[Option<&Tensor>], sa: Option<Vec<usize>>, sb: Option<Vec
         super::pool::run(nb * parts, nth, &|t| super::par::serial(|| {
             let (bi, pi) = (t / parts, t % parts);
             let (i0, i1) = (pi * rp, ((pi + 1) * rp).min(m));
-            // disjoint rows of the output, one task each
+            // SAFETY: disjoint rows of the output (nb * m * n values, which outlive the call), one task each
             let o = unsafe { std::slice::from_raw_parts_mut(op.0.add(bi * m * n + i0 * n), (i1 - i0) * n) };
             run_rows(bi, i0, i1, o);
         }));
@@ -1344,6 +1345,9 @@ fn matmul_shaped(ins: &[Option<&Tensor>], sa: Option<Vec<usize>>, sb: Option<Vec
 /// The SGEMM above as a NEON register-blocked kernel (4 rows x 16 columns of accumulators): per output the
 /// same fma chain over each K-block (vfmaq_f32 is the fused multiply-add of `mul_add`), alpha per block,
 /// blocks added to C, so the results are identical to the portable loop.
+///
+/// # Safety
+/// `xa` holds m * k values, `yb` k * n, `o` m * (j1 - j0), and j0 <= j1 <= n.
 #[cfg(target_arch = "aarch64")]
 #[allow(clippy::too_many_arguments)]
 unsafe fn sgemm_neon(xa: &[f32], yb: &[f32], m: usize, n: usize, k: usize, ta: bool, j0: usize, j1: usize, skb: usize, alpha: f32, o: &mut [f32]) {
@@ -1408,6 +1412,9 @@ unsafe fn sgemm_neon(xa: &[f32], yb: &[f32], m: usize, n: usize, k: usize, ta: b
 }
 
 /// Rows i..i+rows (rows <= 4), columns js..j1 of the SGEMM: 4x16 vector tiles, scalar for < 4 columns.
+///
+/// # Safety
+/// As `sgemm_neon`, with i + rows <= m and j0 <= js.
 #[cfg(target_arch = "aarch64")]
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]

@@ -25,9 +25,6 @@ public final class NativeLibs {
         return available;
     }
 
-    /** The older name of {@link #available}, for Recorder.java until its cut rules are in Rust. */
-    public static boolean isRust() { return available(); }
-
     /** Loads the library for a class that cannot do without it; UnsatisfiedLinkError where it is not there. */
     public static void load() {
         System.loadLibrary(NAME);

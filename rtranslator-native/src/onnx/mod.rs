@@ -27,9 +27,6 @@ pub struct Session {
     pub model: Model,
     /// The model file's name (for the per-run timing log).
     pub name: String,
-    /// Built once from this session on first use by a caller that runs the model natively (the native Whisper
-    /// decoder); empty otherwise.
-    pub ext: std::sync::OnceLock<Option<std::sync::Arc<dyn std::any::Any + Send + Sync>>>,
     /// What a run drops after each node (dead_after), worked out at the first run.
     dead: std::sync::OnceLock<Vec<Vec<String>>>,
 }
@@ -37,7 +34,7 @@ pub struct Session {
 impl Session {
     pub fn new(mut model: Model, name: String) -> Session {
         gru::prepare(&mut model.graph);
-        Session { _weights: quant::Weights::new(model.graph.tensors()), model, name, ext: std::sync::OnceLock::new(), dead: std::sync::OnceLock::new() }
+        Session { _weights: quant::Weights::new(model.graph.tensors()), model, name, dead: std::sync::OnceLock::new() }
     }
 
     pub fn load(path: &str) -> Result<Session, String> {
@@ -87,8 +84,6 @@ impl Session {
     /// Runs the graph. `inputs` maps input names to tensors; returns the
     /// graph outputs in order.
     pub fn run(&self, inputs: HashMap<String, Tensor>) -> Result<Vec<Tensor>, String> {
-        // the base Whisper encoder / cache initializer run natively (src/whisper_native.rs: the same outputs)
-        let inputs = match crate::whisper_native::try_run(self, inputs) { Ok(out) => return out, Err(inputs) => inputs };
         let mut env = inputs;
         run_nodes(&self.model.graph, &mut env, &[], Some(self.dead()))?;
         let g = &self.model.graph;
@@ -108,19 +103,6 @@ impl Session {
     /// log shows where the time goes.
     fn run_timed(&self, inputs: HashMap<String, Tensor>, dead: Option<&[Vec<String>]>) -> Result<HashMap<String, Tensor>, String> {
         let t0 = std::time::Instant::now();
-        // the app runs every model through here (jni_ort): the base Whisper encoder / cache initializer run
-        // natively as in run() (magi.47-48 checked only run(), so the app's encoder still went through the interpreter)
-        let inputs = match crate::whisper_native::try_run(self, inputs) {
-            Ok(out) => {
-                let out = out?;
-                let total = t0.elapsed().as_secs_f64();
-                if total > 0.3 { crate::log::info("rt_profile", &format!("{} {:.0}ms threads={}: native{}", self.name, total * 1000.0, par::threads(),
-                    if !self.model.graph.inputs.iter().any(|i| i == "input_features") { "" }
-                    else if crate::whisper_native::LAST_INT8.load(std::sync::atomic::Ordering::Relaxed) { " (int8 attention)" } else { " (exact attention)" })); }
-                return Ok(self.model.graph.outputs.iter().cloned().zip(out).collect());
-            }
-            Err(inputs) => inputs,
-        };
         let mut env = inputs;
         let prev = RUN_PROFILE.with(|p| p.replace(Some(HashMap::new())));
         let r = run_nodes(&self.model.graph, &mut env, &[], dead);
@@ -354,6 +336,7 @@ pub fn with_terminate_flag<T>(flag: Option<&std::sync::atomic::AtomicBool>, f: i
 }
 
 pub(crate) fn terminated() -> bool {
+    // SAFETY: the pointer is a flag that with_terminate_flag borrows until it puts the old one back
     CANCEL.with(|c| { let p = c.get(); !p.is_null() && unsafe { (*p).load(std::sync::atomic::Ordering::Relaxed) } })
 }
 
@@ -375,7 +358,7 @@ pub fn with_shared_inputs<T>(inputs: &HashMap<String, std::sync::Arc<Tensor>>, f
 pub(crate) fn shared_input<'a>(name: &str) -> Option<&'a Tensor> {
     let p = SHARED.with(|c| c.get());
     if p.is_null() { return None; }
-    // the map outlives the run: with_shared_inputs holds it and restores the pointer on return or panic
+    // SAFETY: the map outlives the run: with_shared_inputs holds it and restores the pointer on return or panic
     unsafe { (*p).get(name).map(|a| &**a) }
 }
 

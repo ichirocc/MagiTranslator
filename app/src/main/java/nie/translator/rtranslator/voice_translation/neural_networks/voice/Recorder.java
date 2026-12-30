@@ -279,7 +279,7 @@ public class Recorder {
         // n to n: the speakers are 1-3 m away, their voice is less above the room's sound than at the phone
         this.noiseGate = new NoiseGate(global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
         this.rustGate = RustGate.create(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CutRule.KEY, false)
-                && nie.translator.rtranslator.tools.NativeLibs.isRust(), noiseGate.ratio());
+                && nie.translator.rtranslator.tools.NativeLibs.available(), noiseGate.ratio());
         this.rawRoom = new NoiseGate(global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);   //magi.378
         this.micAb = MicAbGate.create(global, global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
         headIndex = 0;
@@ -750,7 +750,7 @@ public class Recorder {
         gateDenoised = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(SpectralLevel.KEY, false);   //magi.375
         speculate = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_SPECULATE, false);   //magi.409
         endAtSentence = speculate && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_END_AT_SENTENCE, false);
-        CutRule.set(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CutRule.KEY, false) && nie.translator.rtranslator.tools.NativeLibs.isRust());
+        CutRule.set(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CutRule.KEY, false) && nie.translator.rtranslator.tools.NativeLibs.available());
         midSentenceCut = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PhraseSplit.MID_SENTENCE_CUT_KEY, false);
         midBusy = false; midCutFound = null; midToken = 0;
         latencyGuards = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_LATENCY_GUARDS, false);   //magi.408

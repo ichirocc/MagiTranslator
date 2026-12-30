@@ -41,6 +41,7 @@ pub fn f16_to_f32(h: u16) -> f32 {
 pub fn f16_slice_to_f32(src: &[u16], dst: &mut [f32]) {
     let n = src.len().min(dst.len());
     let mut i = 0;
+    // SAFETY: i + 4 <= n, the length of the shorter slice; FCVTL is part of aarch64
     #[cfg(target_arch = "aarch64")]
     unsafe {
         use std::arch::aarch64::*;

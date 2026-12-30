@@ -119,45 +119,19 @@ public class Global extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        //magi.193: the NNAPI probe's own process needs none of the app's start-up (models, AICore, logs)
         String proc = android.app.Application.getProcessName();
-        if (proc != null && proc.endsWith(":npuprobe")) return;
         //the kept notebook page (high-accuracy mode) runs in GeckoView's own processes (:tab, :gpu ...): none of the app's start-up there
         if (proc != null && proc.contains(":")) return;
         nie.translator.rtranslator.tools.ScreenOffKeeper.removeOld(this);
         //the user's changes to the built-in dictionaries (Settings, 内蔵の辞書を見る・直す), before any dictionary is read
         nie.translator.rtranslator.jane.DictOverlay.init(getFilesDir());
-        //magi.203: adopted / held settings first (npuEncoder is read right below; apply() runs again later, harmless)
+        //magi.203: adopted / held settings first (geluNeon is read right below; apply() runs again later, harmless)
         nie.translator.rtranslator.settings.AdoptedFlags.apply(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this));
         nie.translator.rtranslator.settings.AdoptedFlags.applyOwn(getSharedPreferences("default", MODE_PRIVATE));
         //magi.188: setting geluNeon off (A/B of the speed; on by default): the native library's Gelu runs scalar. Read
         //once by the library at its first Gelu, so set here before any model runs; a change applies after a restart
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("geluNeon", true)) {
             try { android.system.Os.setenv("RTRANSLATOR_NO_GELU_NEON", "1", true); } catch (android.system.ErrnoException ignored) {}
-        }
-        //magi.196: setting npuEncoder (off by default, A/B): an encoder's layers on the NPU through NNAPI, in
-        //float16; the first runs are checked against the CPU. Read by the library at its first encoder run
-        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("npuEncoder", false)) {
-            try {
-                java.io.File cache = new java.io.File(getFilesDir(), "npu_cache");
-                //noinspection ResultOfMethodCallIgnored
-                cache.mkdirs();
-                android.system.Os.setenv("RTRANSLATOR_NPU_ENCODER", "f16", true);
-                android.system.Os.setenv("RTRANSLATOR_NPU_CACHE", cache.getPath(), true);
-            } catch (android.system.ErrnoException ignored) {}
-        }
-        //magi.208: setting npuStage1 (off by default): encoder layer 0 as an int8 graph on the NPU, measured once per
-        //session against the CPU (two recognitions of 10 s or more: the first calibrates, the second is measured); never
-        //used for recognition. Read by the library at its first encoder run
-        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("npuStage1", false)) {
-            try {
-                android.system.Os.setenv("RTRANSLATOR_NPU_STAGE1", "1", true);
-                //magi.210: where the probe keeps its stage while the driver works (a crash leaves it: not run again)
-                android.system.Os.setenv("RTRANSLATOR_NPU_STAGE1_DIR", getFilesDir().getAbsolutePath(), true);
-            } catch (android.system.ErrnoException ignored) {}
-        } else {
-            //turned off: the next time it is turned on, the probe runs again
-            new java.io.File(getFilesDir(), "npu_stage1_marker").delete();
         }
         //before the VAD and any model: the app's ONNX sessions share one bounded CPU pool (set only at the first environment)
         nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.initialize();
