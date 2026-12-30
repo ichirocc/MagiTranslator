@@ -6,21 +6,7 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
-import java.nio.LongBuffer;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
-
-import ai.onnxruntime.OnnxTensor;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtException;
-import ai.onnxruntime.OrtSession;
 
 /**
  * magi.240 (Ken 12-10: 「Parakeet 0.6B ja を私のスマホ特化して、アプリで動くようにする」): Japanese speech recognition
@@ -35,8 +21,8 @@ import ai.onnxruntime.OrtSession;
  * Pipeline, the same as tools/parakeet_ja/reference_decode.py (which matched NeMo's own transcription on all 20):
  * preemphasis 0.97, 512-point STFT (hop 160, Hann 400 centred, zero padding), power, 80 mel (the model's own
  * filterbank, mel_fb.bin), log(x + 2^-24), per-feature normalisation; the int8 FastConformer encoder; greedy TDT
- * decoding one frame at a time with decoder_joint (token + duration logits). Runs on the app's ONNX interpreter
- * (rtranslator-native), CPU (the Pixel's big cores, the shared pool); no new library.
+ * decoding one frame at a time. All of it in one native call (rtranslator-native src/parakeet.rs), the encoder on the
+ * CPU or on the TPU (ParakeetTpu); without the native library nothing is recognised here.
  */
 final class ParakeetJa {
     private static final String TAG = "parakeet_ja";
@@ -47,11 +33,8 @@ final class ParakeetJa {
     static final String DIR = "Parakeet_ja";
     private static final String[] FILES = {"encoder.int8.onnx", "vocab.txt", "mel_fb.bin", "window.bin", "config.json"};
     /** magi.248 (Parakeet_ja_v3): the prediction network and the joint apart: the LSTM runs once per emitted token
-     *  instead of on every frame (v2's decoder_joint, still read when it is what is installed) */
+     *  instead of on every frame. v2's one decoder_joint file is not read any more: it is downloaded anew */
     private static final String[] SPLIT = {"decoder.int8.onnx", "joint.int8.onnx"};
-    private static final String COMBINED = "decoder_joint.int8.onnx";
-    /** a greedy step emits at most this many tokens on one frame before it moves on (NeMo's max_symbols) */
-    private static final int MAX_SYMBOLS = 10;
 
     static final class Result {
         final String text;
@@ -102,22 +85,10 @@ final class ParakeetJa {
         }
     }
 
-    private final OrtEnvironment env;
-    private OrtSession encoder, decoderJoint, predNet, joint;
-    private String[] vocab;
-    private float[] melFb;   //[features][nFft/2+1]
-    private float[] window;  //nFft, the analysis window centred
-    private int nFft, hop, features, blank, vocabSize, predLayers, predHidden;
-    private float preemph, logGuard;
-    private int[] durations;
-    private String encIn0, encIn1, djEnc, djTarget, djTargetLen, djS1, djS2;
-
     /** set for the Japanese model: the sound goes through {@link NoiseReducer} first */
     @Nullable private Context noiseReduced;
 
-    private ParakeetJa(OrtEnvironment env) {
-        this.env = env;
-    }
+    private ParakeetJa() {}
 
     static File dir(Context c) {
         return new File(c.getFilesDir(), DIR);
@@ -128,11 +99,10 @@ final class ParakeetJa {
         File d = dir(c);
         if (new File(d, nie.translator.rtranslator.downloader.Downloader.UNPACKING).exists()) return false;
         for (String f : FILES) if (!new File(d, f).isFile()) return false;
-        return split(d) || new File(d, COMBINED).isFile();
+        return split(d);
     }
 
-
-    /** setting (on by default): the names in Settings favoured while decoding (ParakeetHotwords) */
+    /** setting (on by default): the names in Settings favoured while decoding (parakeet.rs Hotwords) */
     static final String KEY_NAMES = "parakeetNameBoost";
 
     /** magi.259 setting (on by default): silence added after the part before decoding. The 12-11 log: 「はい、足をね」
@@ -256,16 +226,6 @@ final class ParakeetJa {
 
     static boolean parallel(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_PARALLEL, true);
-    }
-
-    /** magi.265 setting (on by default, owner 12-11 "improve the hundreds of calls"): the whole recognition (features,
-     *  encoder, the decoding loop with the names) in one native call (rtranslator-native src/parakeet.rs) instead of
-     *  one JNI round trip per prediction / joint run; the features on all cores. Off, or when it cannot load: the
-     *  sessions below as before */
-    static final String KEY_NATIVE = "parakeetNative";
-
-    static boolean nativeMode(Context c) {
-        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NATIVE, true);
     }
 
     private static native long nativeLoad(String dir);
@@ -571,8 +531,6 @@ final class ParakeetJa {
         }
     }
 
-    boolean isNative() { return nativeHandle != 0; }
-
     /**
      * The part through the TPU's encoder: features and decoding native as ever, the encoder between them on the TPU,
      * in overlapping windows for a part over 10 s (TpuWindows). Null when the part is too long for it or anything failed: the caller recognises as before.
@@ -623,9 +581,7 @@ final class ParakeetJa {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, true) && installed(c);
     }
 
-    /** loads the sessions and the preprocessing tables; null when something is missing or broken (logged) */
-    /** magi.284: which download the files are (the log shows it): v4 has the CTC head (name spotting), v3 the
-     *  split prediction / joint networks, v2 neither */
+    /** magi.284: which download the files are (the log shows it): v4 has the CTC head (name spotting), v3 not */
     /** v5 (Parakeet_ja_v5.zip) is told from v4 by its encoder's size: they hold the same files */
     static boolean isV5(File d) { return new File(d, "encoder.int8.onnx").length() == V5_ENCODER; }
     private static final long V5_ENCODER = 623_795_248L;
@@ -635,16 +591,15 @@ final class ParakeetJa {
 
     static String modelVersion(File d) {
         if (new File(d, "ctc_w.bin").isFile() && new File(d, "ctc_b.bin").isFile()) return (isV5(d) ? "model v5" : "model v4") + " (CTC head: name spotting on)";
-        if (split(d)) return "model v3 (no CTC head: name spotting off, re-download for v4)";
-        return "model v2 (re-download for v4)";
+        return "model v3 (no CTC head: name spotting off, re-download for v5)";
     }
 
-    /** A model of the same file form in another folder ({@link ParakeetNe}), only with the native decoder: no sessions,
-     *  no names, no CTC check. null when it cannot be loaded (logged) */
+    /** A model of the same file form in another folder ({@link ParakeetNe}): no names, no CTC check. null when it cannot
+     *  be loaded (logged) */
     @Nullable
-    static ParakeetJa loadNative(File d, String tag, OrtEnvironment env) {
+    static ParakeetJa loadNative(File d, String tag) {
         long t0 = System.currentTimeMillis();
-        ParakeetJa p = new ParakeetJa(env);
+        ParakeetJa p = new ParakeetJa();
         p.tag = tag;
         try {
             if (split(d) && nie.translator.rtranslator.tools.NativeLibs.available()) p.nativeHandle = nativeLoad(d.getPath());
@@ -657,97 +612,17 @@ final class ParakeetJa {
     }
 
     @Nullable
-    static ParakeetJa load(Context c, OrtEnvironment env) {
-        long t0 = System.currentTimeMillis();
-        ParakeetJa p = new ParakeetJa(env);
-        p.noiseReduced = c.getApplicationContext();
+    static ParakeetJa load(Context c) {
         File d = dir(c);
-        if (nativeMode(c) && split(d)) {
-            try {
-                if (nie.translator.rtranslator.tools.NativeLibs.available()) p.nativeHandle = nativeLoad(d.getPath());
-            } catch (UnsatisfiedLinkError e) {
-                p.nativeHandle = 0;
-            }
-            if (p.nativeHandle != 0) {
-                try {
-                    p.vocab = new String(readAll(new File(d, "vocab.txt")), StandardCharsets.UTF_8).split("\n", -1);
-                } catch (IOException e) {
-                    p.vocab = new String[0];
-                }
-                Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call), " + modelVersion(d));
-                p.setSoundTerms(soundTerms(c));
-                p.setSentenceTerms(c);
-                p.setMyWords(c);
-                p.openTpu(c.getApplicationContext(), false);
-                return p;
-            }
-            Log.w(TAG, "native not loaded: the sessions as before");
-        }
-        try {
-            org.json.JSONObject cfg = new org.json.JSONObject(new String(readAll(new File(d, "config.json")), StandardCharsets.UTF_8));
-            p.nFft = cfg.getInt("n_fft");
-            p.hop = cfg.getInt("hop");
-            p.features = cfg.getInt("features");
-            p.preemph = (float) cfg.optDouble("preemph", 0.97);
-            p.logGuard = (float) cfg.optDouble("log_zero_guard", Math.pow(2, -24));
-            p.blank = cfg.getInt("blank");
-            p.vocabSize = cfg.getInt("vocab_size");
-            p.predLayers = cfg.getInt("pred_layers");
-            p.predHidden = cfg.getInt("pred_hidden");
-            org.json.JSONArray du = cfg.optJSONArray("durations");
-            if (du == null || du.length() == 0) p.durations = new int[]{0, 1, 2, 3, 4};
-            else { p.durations = new int[du.length()]; for (int i = 0; i < du.length(); i++) p.durations[i] = du.getInt(i); }
-            if (!"per_feature".equals(cfg.optString("normalize", "per_feature")) || !"constant".equals(cfg.optString("pad_mode", "constant"))) {
-                Log.w(TAG, "unexpected preprocessing in config.json: " + cfg);
-                return null;
-            }
-            p.melFb = floats(new File(d, "mel_fb.bin"));
-            float[] w = floats(new File(d, "window.bin"));
-            p.window = new float[p.nFft];
-            int off = (p.nFft - w.length) / 2;
-            System.arraycopy(w, 0, p.window, off, w.length);
-            if (p.melFb.length != p.features * (p.nFft / 2 + 1)) { Log.w(TAG, "mel_fb.bin has " + p.melFb.length + " values"); return null; }
-            p.vocab = new String(readAll(new File(d, "vocab.txt")), StandardCharsets.UTF_8).split("\n", -1);
-            try (OrtSession.SessionOptions so = new OrtSession.SessionOptions(); OrtSession.SessionOptions so2 = new OrtSession.SessionOptions()) {
-                nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(so);
-                nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(so2);
-                //magi.242 (NEON stage 3): BASIC fuses quantize -> MatMulInteger -> Cast -> Mul -> Add into one
-                //DynamicQuantizeMatMul (217 in the encoder, packed at load); the same outputs bit for bit
-                so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
-                so2.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
-                p.encoder = env.createSession(new File(d, "encoder.int8.onnx").getPath(), so);
-                if (split(d)) {
-                    p.predNet = env.createSession(new File(d, SPLIT[0]).getPath(), so2);
-                    p.joint = env.createSession(new File(d, SPLIT[1]).getPath(), so2);
-                } else {
-                    p.decoderJoint = env.createSession(new File(d, COMBINED).getPath(), so2);
-                }
-            }
-            String[] ei = p.encoder.getInputNames().toArray(new String[0]);
-            if (p.joint != null) {
-                if (ei.length < 2 || p.predNet.getInputNames().size() < 3 || p.joint.getInputNames().size() < 2) { Log.w(TAG, "unexpected inputs of the split decoder"); p.close(); return null; }
-                p.encIn0 = pick(ei, "audio_signal", 0); p.encIn1 = pick(ei, "length", 1);
-                Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms, " + modelVersion(d) + " (split decoder; vocab " + p.vocabSize + ", durations " + java.util.Arrays.toString(p.durations) + ")");
-                return p;
-            }
-            String[] di = p.decoderJoint.getInputNames().toArray(new String[0]);
-            if (ei.length < 2 || di.length < 5) { Log.w(TAG, "unexpected inputs " + java.util.Arrays.toString(ei) + " / " + java.util.Arrays.toString(di)); p.close(); return null; }
-            //by name where NeMo's export names them, else by position (the export's order)
-            p.encIn0 = pick(ei, "audio_signal", 0); p.encIn1 = pick(ei, "length", 1);
-            p.djEnc = pick(di, "encoder_outputs", 0); p.djTarget = pick(di, "targets", 1); p.djTargetLen = pick(di, "target_length", 2);
-            p.djS1 = pick(di, "input_states_1", 3); p.djS2 = pick(di, "input_states_2", 4);
-            Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms, " + modelVersion(d) + " (vocab " + p.vocabSize + ", durations " + java.util.Arrays.toString(p.durations) + ")");
-            return p;
-        } catch (Exception | OutOfMemoryError e) {
-            Log.w(TAG, "not loaded: " + e);
-            p.close();
-            return null;
-        }
-    }
-
-    private static String pick(String[] names, String want, int pos) {
-        for (String n : names) if (n.equals(want)) return n;
-        return names[pos];
+        ParakeetJa p = loadNative(d, TAG);
+        if (p == null) return null;
+        p.noiseReduced = c.getApplicationContext();
+        Log.i(TAG, modelVersion(d));
+        p.setSoundTerms(soundTerms(c));
+        p.setSentenceTerms(c);
+        p.setMyWords(c);
+        p.openTpu(c.getApplicationContext(), false);
+        return p;
     }
 
     void close() {
@@ -760,22 +635,10 @@ final class ParakeetJa {
         }
         if (t != null) t.close();
         if (nativeHandle != 0) { nativeFree(nativeHandle); nativeHandle = 0; }
-        for (OrtSession s : new OrtSession[]{encoder, decoderJoint, predNet, joint}) {
-            if (s != null) { try { s.close(); } catch (Exception ignored) {} }
-        }
-        encoder = decoderJoint = predNet = joint = null;
-    }
-
-    float[][] features(float[] pcm) { return features(pcm, -1); }
-
-    float[][] features(float[] pcm, int valid) {
-        return new ParakeetFeatures(nFft, hop, features, preemph, logGuard, melFb, window).compute(pcm, valid);
     }
 
     // ------------------------------------------------------------------ recognition
 
-    @Nullable
-    private ParakeetHotwords hotwords;
     private java.util.List<String> hotwordNames = java.util.Collections.emptyList();
     private java.util.List<String> hotwordTerms = java.util.Collections.emptyList();
 
@@ -788,21 +651,14 @@ final class ParakeetJa {
         //failure was taken as set and never sent again)
         if (names.equals(hotwordNames) && terms.equals(hotwordTerms)) return;
         long h = nativeHandle;
-        if (h != 0) {
-            long t0 = android.os.SystemClock.elapsedRealtime();
-            long r = nativeSetNames(h, names.toArray(new String[0]), terms.toArray(new String[0]));
-            Log.i(TAG, "favoured table rebuilt in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");   //magi.369
-            if (r < 0) { Log.w(TAG, "favoured names not set (native " + r + ")"); return; }
-            hotwordNames = new java.util.ArrayList<>(names);
-            hotwordTerms = new java.util.ArrayList<>(terms);
-            Log.i(TAG, "favoured: names " + Math.max(0, r / 100000) + " of " + names.size() + ", terms " + Math.max(0, r % 100000) + " of " + terms.size() + " (native)");
-            return;
-        }
-        hotwords = names.isEmpty() && terms.isEmpty() ? null : new ParakeetHotwords(names, terms, vocab);
+        if (h == 0) return;
+        long t0 = android.os.SystemClock.elapsedRealtime();
+        long r = nativeSetNames(h, names.toArray(new String[0]), terms.toArray(new String[0]));
+        Log.i(TAG, "favoured table rebuilt in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");   //magi.369
+        if (r < 0) { Log.w(TAG, "favoured names not set (native " + r + ")"); return; }
         hotwordNames = new java.util.ArrayList<>(names);
         hotwordTerms = new java.util.ArrayList<>(terms);
-        Log.i(TAG, "favoured: names " + (hotwords == null ? 0 : hotwords.size()) + " of " + names.size()
-                + ", terms " + (hotwords == null ? 0 : hotwords.terms()) + " of " + terms.size());
+        Log.i(TAG, "favoured: names " + Math.max(0, r / 100000) + " of " + names.size() + ", terms " + Math.max(0, r % 100000) + " of " + terms.size());
     }
 
     /** recognises 16 kHz mono audio; null on an error (logged) */
@@ -812,235 +668,70 @@ final class ParakeetJa {
     @Nullable
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
-        if (h != 0) {
-            double[] st = new double[16];
-            st[14] = st[15] = -1;   //a native library of before leaves them
-            ParakeetTpu t = tpu;
-            String text = t == null ? null : transcribeOnTpu(h, t, pcm, valid, st);
-            if (text != null && !t.trusted()) {   //the first parts: the CPU's text is used, the TPU's only compared with it
-                String byTpu = text;
-                java.util.Arrays.fill(st, 0);
-                st[14] = st[15] = -1;
+        if (h == 0) { Log.w(tag, "transcribe after close"); return null; }   //magi.266
+        double[] st = new double[16];
+        st[14] = st[15] = -1;   //a native library of before leaves them
+        ParakeetTpu t = tpu;
+        String text = t == null ? null : transcribeOnTpu(h, t, pcm, valid, st);
+        if (text != null && !t.trusted()) {   //the first parts: the CPU's text is used, the TPU's only compared with it
+            String byTpu = text;
+            java.util.Arrays.fill(st, 0);
+            st[14] = st[15] = -1;
+            text = nativeTranscribe(h, pcm, valid, st);
+            if (text != null && !t.compared(text.split("\u001f", -1)[0], byTpu.split("\u001f", -1)[0])) {
+                synchronized (this) {
+                    if (tpu == t) tpu = null;
+                }
+                t.close();
+            }
+            t = null;
+        }
+        if (text == null && stopAsked) return null;   //stopped, not failed: no second try on the CPU
+        boolean viaTpu = t != null && text != null;
+        if (t != null) cpuEncoder(!viaTpu);
+        if (text == null) {
+            boolean gone = cpuEncoderGone;
+            long asked = android.os.SystemClock.elapsedRealtime();
+            text = nativeTranscribe(h, pcm, valid, st);
+            if (text == null && stopAsked) return null;
+            if (text == null && gone) {   //its weights could not be read again (memory): the sentence is not given up at once
+                Log.w(tag, "the CPU encoder did not come back: tried once more");
+                android.os.SystemClock.sleep(1000);
                 text = nativeTranscribe(h, pcm, valid, st);
-                if (text != null && !t.compared(text.split("\u001f", -1)[0], byTpu.split("\u001f", -1)[0])) {
-                    synchronized (this) {
-                        if (tpu == t) tpu = null;
-                    }
-                    t.close();
-                }
-                t = null;
             }
-            if (text == null && stopAsked) return null;   //stopped, not failed: no second try on the CPU
-            boolean viaTpu = t != null && text != null;
-            if (t != null) cpuEncoder(!viaTpu);
-            if (text == null) {
-                boolean gone = cpuEncoderGone;
-                long asked = android.os.SystemClock.elapsedRealtime();
-                text = nativeTranscribe(h, pcm, valid, st);
-                if (text == null && stopAsked) return null;
-                if (text == null && gone) {   //its weights could not be read again (memory): the sentence is not given up at once
-                    Log.w(tag, "the CPU encoder did not come back: tried once more");
-                    android.os.SystemClock.sleep(1000);
-                    text = nativeTranscribe(h, pcm, valid, st);
-                }
-                if (text != null) cpuEncoderGone = false;
-                if (gone) Log.i(tag, "a part of " + pcm.length / 16 + " ms needed the CPU encoder, which had been let go: "
-                        + (text == null ? "lost" : "recognised") + " in " + (android.os.SystemClock.elapsedRealtime() - asked) + " ms with the reading");
-            }
-            if (text == null) { Log.w(tag, "native decoding failed"); return null; }
-            String ctcText = null, ctcTail = "";
-            int sep = text.indexOf('\u001f');
-            if (sep >= 0) {   //magi.365: text US ctc US tail
-                String[] f = text.split("\u001f", -1);
-                text = f[0];
-                ctcText = f.length > 1 ? f[1] : "";
-                ctcTail = f.length > 2 ? f[2] : "";
-            }
-            Log.i(tag, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
-                    + " frames (native" + (viaTpu ? ", encoder on the TPU " + (long) st[2] + " ms" + (pcm.length / 160 + 1 > TpuWindows.T ? " in " + TpuWindows.starts(pcm.length / 160 + 1).length + " windows" : "") : "") + ")" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
-                    + (st[5] > 0 && !Double.isNaN(st[13]) ? ", ctc_sure=" + Math.round(st[13] * 100) / 100.0 : "")
-                    + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
-            String fixes = soundTerms || myWordCount > 0 ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"
-            if (fixes != null && !fixes.isEmpty()) {
-                String[] f = fixes.trim().split("\n");
-                int ear = 0;
-                for (String line : f) if (line.endsWith("\tear")) ear++;
-                Log.i(tag, f.length + " term(s) by sound" + (sentenceTerms ? " and sentence, " + ear + " found by ear" : "") + (nie.translator.rtranslator.tools.PrivacyLog.textOn() ? ": " + String.join("; ", f).replace('\t', ' ') : ""));
-            }
-            Result res = new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
-            res.ctcText = ctcText;
-            res.ctcTail = ctcTail;
-            res.vietnamese = st[10];
-            res.ctcSure = st[13];
-            res.lastFrame = (int) st[11];
-            res.tailFrame = (int) st[12];
-            res.cutMillis = (long) st[14];
-            res.cutChars = (int) st[15];
-            return res;
+            if (text != null) cpuEncoderGone = false;
+            if (gone) Log.i(tag, "a part of " + pcm.length / 16 + " ms needed the CPU encoder, which had been let go: "
+                    + (text == null ? "lost" : "recognised") + " in " + (android.os.SystemClock.elapsedRealtime() - asked) + " ms with the reading");
         }
-        if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266
-        long t0 = System.currentTimeMillis();
-        float[][] mel = features(pcm, valid);
-        int frames = mel[0].length;
-        float[] flat = new float[features * frames];
-        for (int m = 0; m < features; m++) System.arraycopy(mel[m], 0, flat, m * frames, frames);
-        long t1 = System.currentTimeMillis();
-        float[] enc;
-        int dModel, encLen;
-        try (OnnxTensor a = OnnxTensor.createTensor(env, FloatBuffer.wrap(flat), new long[]{1, features, frames});
-             OnnxTensor l = OnnxTensor.createTensor(env, LongBuffer.wrap(new long[]{frames}), new long[]{1})) {
-            Map<String, OnnxTensor> in = new HashMap<>();
-            in.put(encIn0, a);
-            in.put(encIn1, l);
-            try (OrtSession.Result r = encoder.run(in)) {
-                OnnxTensor out = (OnnxTensor) r.get(0);
-                long[] shape = out.getInfo().getShape();   //[1, d, T']
-                dModel = (int) shape[1];
-                int t = (int) shape[2];
-                FloatBuffer fb = out.getFloatBuffer();
-                enc = new float[fb.remaining()];
-                fb.get(enc);
-                long len = t;
-                if (r.size() > 1) {
-                    LongBuffer lb = ((OnnxTensor) r.get(1)).getLongBuffer();
-                    if (lb != null && lb.remaining() > 0) len = lb.get(0);
-                }
-                encLen = (int) Math.min(t, len);
-                if (encLen != t) Log.d(TAG, "encoded length " + encLen + " of " + t);
-                encLen = Math.min(encLen, t);
-                //keep the frame stride of the full tensor
-                frames = t;
-            }
-        } catch (OrtException | RuntimeException e) {
-            Log.w(TAG, "encoder: " + e);
-            return null;
+        if (text == null) { Log.w(tag, "native decoding failed"); return null; }
+        String ctcText = null, ctcTail = "";
+        int sep = text.indexOf('\u001f');
+        if (sep >= 0) {   //magi.365: text US ctc US tail
+            String[] f = text.split("\u001f", -1);
+            text = f[0];
+            ctcText = f.length > 1 ? f[1] : "";
+            ctcTail = f.length > 2 ? f[2] : "";
         }
-        long t2 = System.currentTimeMillis();
-        StringBuilder text = new StringBuilder();
-        double logSum = 0;
-        int tokens = 0;
-        float[] s1 = new float[predLayers * predHidden], s2 = new float[predLayers * predHidden];
-        int last = blank;
-        float[] col = new float[dModel];
-        int t = 0, emitted = 0;
-        ParakeetHotwords hw = hotwords;
-        if (hw != null) hw.reset();
-        final boolean splitMode = joint != null;
-        float[][] pred = null;   //split: the prediction network's output and new states for (last, s1, s2)
-        int predRuns = 0, jointRuns = 0;
-        try {
-            if (splitMode) { pred = predict(last, s1, s2); predRuns++; }
-            while (t < encLen) {
-                if (!splitMode) for (int dd = 0; dd < dModel; dd++) col[dd] = enc[dd * frames + t];
-                float[] logits;
-                float[] n1, n2;
-                if (splitMode) {
-                    //magi.266: one frame per run (magi.264's windows quantized several frames together: up to 1.9 apart)
-                    for (int dd = 0; dd < dModel; dd++) col[dd] = enc[dd * frames + t];
-                    logits = jointLogits(col, pred[0]);
-                    jointRuns++;
-                    n1 = pred[1];
-                    n2 = pred[2];
-                } else try (OnnxTensor e = OnnxTensor.createTensor(env, FloatBuffer.wrap(col), new long[]{1, dModel, 1});
-                     OnnxTensor tg = OnnxTensor.createTensor(env, IntBuffer.wrap(new int[]{last}), new long[]{1, 1});
-                     OnnxTensor tl = OnnxTensor.createTensor(env, IntBuffer.wrap(new int[]{1}), new long[]{1});
-                     OnnxTensor a1 = OnnxTensor.createTensor(env, FloatBuffer.wrap(s1), new long[]{predLayers, 1, predHidden});
-                     OnnxTensor a2 = OnnxTensor.createTensor(env, FloatBuffer.wrap(s2), new long[]{predLayers, 1, predHidden})) {
-                    Map<String, OnnxTensor> in = new HashMap<>();
-                    in.put(djEnc, e); in.put(djTarget, tg); in.put(djTargetLen, tl); in.put(djS1, a1); in.put(djS2, a2);
-                    try (OrtSession.Result r = decoderJoint.run(in)) {
-                        logits = floatsOf((OnnxTensor) r.get(0));
-                        n1 = floatsOf((OnnxTensor) r.get(r.size() - 2));
-                        n2 = floatsOf((OnnxTensor) r.get(r.size() - 1));
-                    }
-                }
-                int nTok = vocabSize + 1;
-                float[] pickFrom = hw == null ? logits : hw.boosted(logits, nTok);   //names favoured (the score stays the model's)
-                int tok = 0;
-                for (int k = 1; k < nTok; k++) if (pickFrom[k] > pickFrom[tok]) tok = k;
-                int step = 0;
-                if (logits.length > nTok) {
-                    int bestD = nTok;
-                    for (int k = nTok + 1; k < logits.length; k++) if (logits[k] > logits[bestD]) bestD = k;
-                    int di = bestD - nTok;
-                    step = di < durations.length ? durations[di] : 1;
-                }
-                if (tok != blank) {
-                    //log-softmax of the chosen token among the tokens (blank included)
-                    double mx = logits[tok], z = 0;
-                    for (int k = 0; k < nTok; k++) z += Math.exp(logits[k] - mx);
-                    logSum += -Math.log(z);
-                    tokens++;
-                    if (tok < vocab.length) text.append(vocab[tok]);
-                    if (hw != null) hw.emitted(tok);
-                    last = tok;
-                    s1 = n1;
-                    s2 = n2;
-                    if (splitMode) { pred = predict(last, s1, s2); predRuns++; }
-                    emitted++;
-                }
-                if (step > 0) { t += step; emitted = 0; }
-                else if (tok == blank || emitted >= MAX_SYMBOLS) { t += 1; emitted = 0; }
-            }
-        } catch (OrtException | RuntimeException e) {
-            Log.w(TAG, "decoding: " + e);
-            return null;
+        Log.i(tag, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
+                + " frames (native" + (viaTpu ? ", encoder on the TPU " + (long) st[2] + " ms" + (pcm.length / 160 + 1 > TpuWindows.T ? " in " + TpuWindows.starts(pcm.length / 160 + 1).length + " windows" : "") : "") + ")" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
+                + (st[5] > 0 && !Double.isNaN(st[13]) ? ", ctc_sure=" + Math.round(st[13] * 100) / 100.0 : "")
+                + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
+        String fixes = soundTerms || myWordCount > 0 ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"
+        if (fixes != null && !fixes.isEmpty()) {
+            String[] f = fixes.trim().split("\n");
+            int ear = 0;
+            for (String line : f) if (line.endsWith("\tear")) ear++;
+            Log.i(tag, f.length + " term(s) by sound" + (sentenceTerms ? " and sentence, " + ear + " found by ear" : "") + (nie.translator.rtranslator.tools.PrivacyLog.textOn() ? ": " + String.join("; ", f).replace('\t', ' ') : ""));
         }
-        long t3 = System.currentTimeMillis();
-        if (splitMode) Log.i(TAG, "decoding: " + predRuns + " prediction runs, " + jointRuns + " joint runs for " + encLen + " frames");
-        String out = text.toString().replace('▁', ' ').trim();
-        return new Result(out, tokens == 0 ? 0 : logSum / tokens, t1 - t0, t2 - t1, t3 - t2, encLen, tokens);
-    }
-
-    /** magi.248: the prediction network on the last token: {pred [H], h [L*H], c [L*H]} */
-    private float[][] predict(int last, float[] h, float[] c) throws OrtException {
-        try (OnnxTensor tg = OnnxTensor.createTensor(env, IntBuffer.wrap(new int[]{last}), new long[]{1, 1});
-             OnnxTensor a1 = OnnxTensor.createTensor(env, FloatBuffer.wrap(h), new long[]{predLayers, 1, predHidden});
-             OnnxTensor a2 = OnnxTensor.createTensor(env, FloatBuffer.wrap(c), new long[]{predLayers, 1, predHidden})) {
-            Map<String, OnnxTensor> in = new HashMap<>();
-            in.put("targets", tg); in.put("h_in", a1); in.put("c_in", a2);
-            try (OrtSession.Result r = predNet.run(in)) {
-                return new float[][]{floatsOf((OnnxTensor) r.get(0)), floatsOf((OnnxTensor) r.get(1)), floatsOf((OnnxTensor) r.get(2))};
-            }
-        }
-    }
-
-    /** magi.248: the joint of one encoder frame and the prediction: token logits, then duration logits */
-    private float[] jointLogits(float[] frame, float[] pred) throws OrtException {
-        try (OnnxTensor f = OnnxTensor.createTensor(env, FloatBuffer.wrap(frame), new long[]{1, 1, frame.length});
-             OnnxTensor g = OnnxTensor.createTensor(env, FloatBuffer.wrap(pred), new long[]{1, 1, pred.length})) {
-            Map<String, OnnxTensor> in = new HashMap<>();
-            in.put("encoder_frame", f); in.put("pred", g);
-            try (OrtSession.Result r = joint.run(in)) {
-                return floatsOf((OnnxTensor) r.get(0));
-            }
-        }
-    }
-
-    private static float[] floatsOf(OnnxTensor t) {
-        FloatBuffer b = t.getFloatBuffer();
-        float[] v = new float[b.remaining()];
-        b.get(v);
-        return v;
-    }
-
-    private static byte[] readAll(File f) throws IOException {
-        try (FileInputStream in = new FileInputStream(f)) {
-            byte[] b = new byte[(int) f.length()];
-            int off = 0;
-            while (off < b.length) {
-                int r = in.read(b, off, b.length - off);
-                if (r < 0) break;
-                off += r;
-            }
-            return b;
-        }
-    }
-
-    private static float[] floats(File f) throws IOException {
-        ByteBuffer bb = ByteBuffer.wrap(readAll(f)).order(ByteOrder.LITTLE_ENDIAN);
-        float[] v = new float[bb.remaining() / 4];
-        bb.asFloatBuffer().get(v);
-        return v;
+        Result res = new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
+        res.ctcText = ctcText;
+        res.ctcTail = ctcTail;
+        res.vietnamese = st[10];
+        res.ctcSure = st[13];
+        res.lastFrame = (int) st[11];
+        res.tailFrame = (int) st[12];
+        res.cutMillis = (long) st[14];
+        res.cutChars = (int) st[15];
+        return res;
     }
 }

@@ -41,7 +41,7 @@ fn strings(env: &mut JNIEnv, a: &JObjectArray) -> Vec<String> {
     v
 }
 
-/// the names and terms favoured (ParakeetHotwords); returns names kept * 100000 + terms kept
+/// the names and terms favoured (parakeet.rs Hotwords); returns names kept * 100000 + terms kept
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSetNames<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, names: JObjectArray<'l>, terms: JObjectArray<'l>) -> jlong {
     let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return -1 };

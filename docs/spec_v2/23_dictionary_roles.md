@@ -4,7 +4,7 @@
 
 ## 0. 前提の訂正: 「800語」は翻訳モデルではなく音声認識に渡る
 
-800語は **Parakeet（日本語の音声認識）が聞き取りで優先する語**（`ParakeetHotwords.MAX_TERMS = 800`、`AsrTerms`）。
+800語は **Parakeet（日本語の音声認識）が聞き取りで優先する語**（`parakeet.rs` の `MAX_TERMS = 800`、`AsrTerms`）。
 翻訳モデル（PLaMo）に渡る用語は**1文あたり最大24語**（`PlamoTranslator.MAX_TERMS = 24`、`Glossary.termsJaNe`）で、
 その文に出てくる語だけが選ばれる。両者は別物で、同じ辞書から作られる。
 

@@ -28,7 +28,7 @@ public final class AdoptedFlags {
             // magi.295 (owner 12-12 "retire the options that have done their job"): on by default, measured, never turned off
             "parakeetTpu",       // 12-30 (owner: "build the trials in"): hearing on the Tensor G5's TPU; other chips and a missing file: the CPU as before
             "parakeetTailPad",   // 0.5 s of silence after a part: measured with parakeet_tail (magi.259-290), comparison removed in magi.293
-            "parakeetNative",    // features + encoder + decoding in one Rust call
+            "parakeetNative",    // not read any more: features, encoder and decoding are only in Rust
             "geluNeon",          // same results, faster (magi.188 A/B)
             // magi.407 (owner 12-20 "flags whose job is done are removed"): on by default since they came, never turned off
             "parakeetJa",        // Parakeet is the Japanese recognizer (since magi.240)

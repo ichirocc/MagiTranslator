@@ -45,7 +45,7 @@ public final class AsrTerms {
         //magi.369: the topic decides what fits the 800. magi.410: the user's priority words stay ahead of the topic
         base = t != null && !t.isEmpty() && AsrTopicTerms.enabled ? topicOrdered(base, priority, System.currentTimeMillis()) : AsrTopicTerms.order(base, System.currentTimeMillis());
         if (!AsrContextTerms.enabled) return base;
-        //magi.332: the words of the last minutes first (the native table keeps at most ParakeetHotwords.MAX_TERMS)
+        //magi.332: the words of the last minutes first (the native table keeps at most Hotwords::MAX_TERMS)
         List<String> ctx = AsrContextTerms.get().terms(System.currentTimeMillis(), base);   //magi.338: dictionary terms heard
         if (ctx.isEmpty()) return base;
         java.util.LinkedHashSet<String> joined = new java.util.LinkedHashSet<>(ctx);

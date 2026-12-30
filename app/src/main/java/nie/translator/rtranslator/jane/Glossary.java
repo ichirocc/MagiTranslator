@@ -82,7 +82,7 @@ public final class Glossary {
     public int userSize() { return userTerms.size() + userReverse.size(); }
 
     /** magi.242: the Japanese side of the terms (user and built-in dictionaries first), for the speech recognizer
-     *  (Parakeet favours them, ParakeetHotwords); stem patterns (~) left out */
+     *  (Parakeet favours them, parakeet.rs Hotwords); stem patterns (~) left out */
     public List<String> japaneseTerms() {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
         //desk check: the user's own files are loaded after the built-in lists, so the latest first (Parakeet keeps
