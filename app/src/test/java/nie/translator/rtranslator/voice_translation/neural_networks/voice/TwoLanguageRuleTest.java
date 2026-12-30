@@ -12,7 +12,10 @@ public class TwoLanguageRuleTest {
     public static void main(String[] args) {
         is(1, TwoLanguageRule.pick("ja", "お茶をください", -0.3, "vi", "", 0, 1.5), "only the Japanese model wrote");
         is(2, TwoLanguageRule.pick("ja", "", 0, "vi", "tôi bị đau đầu", -0.3, 1.5), "only the Vietnamese model wrote");
-        is(0, TwoLanguageRule.pick("ja", "", 0, "vi", "à", -0.1, 1.5), "one Vietnamese word: not speech");
+        is(0, TwoLanguageRule.pick("ja", "", 0, "vi", "à", -0.4, 1.5), "one unsure Vietnamese word: not speech");
+        is(2, TwoLanguageRule.pick("ja", "", 0, "vi", "vâng", -0.1, 1.5), "one sure Vietnamese word: a reply");
+        is(2, TwoLanguageRule.pick("ja", "バン", -0.45, "vi", "vâng ạ", -0.2, 1.5), "a sure short reply over unsure Japanese");
+        is(1, TwoLanguageRule.pick("ja", "はい", -0.25, "vi", "hai", -0.3, 1.5), "Japanese surer than one Vietnamese word");
         is(0, TwoLanguageRule.pick("ja", "あ", -1.3, "vi", "tôi bị đau", -0.7, 1.5), "both unsure: nothing");
         is(1, TwoLanguageRule.pick("ja", "お茶をください", -0.3, "vi", "ô cha ồ", -0.5, 1.5), "both wrote: the surer one");
         is(2, TwoLanguageRule.pick("ja", "トイビ", -0.5, "vi", "tôi bị đau đầu", -0.2, 1.5), "the same, Vietnamese");
