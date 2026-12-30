@@ -97,14 +97,6 @@
             android:entryValues="@array/accent_palette_values"
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
-        <androidx.preference.ListPreference
-            android:key="fontScale"
-            android:title="@string/font_scale"
-            android:entries="@array/font_scale_entries"
-            android:entryValues="@array/font_scale_values"
-            android:defaultValue="1.0"
-            app:useSimpleSummaryProvider="true"
-            app:iconSpaceReserved="false" />
         <androidx.preference.Preference
             android:key="openDisplay"
             android:title="@string/settings_open_display"

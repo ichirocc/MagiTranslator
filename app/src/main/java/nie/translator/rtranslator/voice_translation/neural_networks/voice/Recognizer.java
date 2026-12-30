@@ -1948,6 +1948,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (r.noVoice && Voicing.periodicity(d.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) < Voicing.VOICED) {
             if (d.gen != generation.get()) return false;
             android.util.Log.i("parakeet_ja", "first (two languages): no voice in the noise: not recognised");
+            dumpNoise(d.data);   //saved like the other parts taken for noise: whether a voice was in it can be heard later
             notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
             return true;
         }

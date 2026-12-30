@@ -153,8 +153,6 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         //solid, the other keeps its tint (the centre one stays solid while open: it is listening all the time)
         leftMicrophone.setSolidOnlyWhileListening(true);
         rightMicrophone.setSolidOnlyWhileListening(true);
-        leftMicrophone.setLiveIndicator(view.findViewById(R.id.liveDotFirst));
-        rightMicrophone.setLiveIndicator(view.findViewById(R.id.liveDotSecond));
         emptyHintFirst = view.findViewById(R.id.emptyHintFirst);
         emptyHintSecond = view.findViewById(R.id.emptyHintSecond);
         createStage(view);
@@ -1468,6 +1466,12 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                 s = SPINNER[spinnerFrame] + " " + busyLabel.getContext().getString(rec ? R.string.status_recognizing_short : R.string.status_translating_short)
                         + busyLabel.getContext().getString(R.string.status_stuck) + " " + (ms / 1000) + "s";
             }
+            if (stage != null) stage.work(s, rec, stuck);
+            if (stage != null && stage.isShown()) {   //said there; the label stays the name of the microphone
+                quietLabel();
+                busyTicker.postDelayed(this, stuck ? SPINNER_MS : 1000);
+                return;
+            }
             busyLabel.setText(s);
             //magi.415: the theme's error colour (0xFFE53935 was 3.87:1 on the chip; this is 5.99 light / 9.56 dark)
             if (stuck) busyLabel.setTextColor(GuiTools.getColor(busyLabel.getContext(), R.attr.colorError));
@@ -1475,6 +1479,16 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             busyTicker.postDelayed(this, stuck ? SPINNER_MS : 1000);
         }
     };
+
+    /** the label under the centre microphone says its name again */
+    private void quietLabel() {
+        if (busyPulse != null) busyPulse.cancel();
+        busyPulse = null;
+        busyLabel.setAlpha(1f);
+        if (busyLabel.getBackground() != null) busyLabel.getBackground().setAlpha(255);
+        if (busyLabelColors != null) busyLabel.setTextColor(busyLabelColors);
+        if (busyLabelIdleText != null && !busyLabelIdleText.toString().contentEquals(busyLabel.getText())) busyLabel.setText(busyLabelIdleText);
+    }
 
     private void showBusy(int state) {
         showBusy(state, nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE);
@@ -1488,15 +1502,12 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         busyTicker.removeCallbacks(busyTick);
         busyClock.update(state, progress, android.os.SystemClock.elapsedRealtime());   //magi.379: BUSY_* are BusyClock's 0/1/2
         if (busyClock.state() == nie.translator.rtranslator.tools.BusyClock.IDLE) {
-            if (busyPulse != null) busyPulse.cancel();
-            busyPulse = null;
-            busyLabel.setAlpha(1f);
-            if (busyLabel.getBackground() != null) busyLabel.getBackground().setAlpha(255);
-            busyLabel.setTextColor(busyLabelColors);
-            busyLabel.setText(busyLabelIdleText);
+            quietLabel();
+            if (stage != null) stage.work(null, false, false);
             return;
         }
         busyTick.run();
+        if (stage != null && stage.isShown()) return;
         if (busyPulse == null) {
             //magi.415 (review): the chip behind the text pulses, not the text (a text at alpha 0.6 was under 4.5:1 for a
             //part of every cycle, red included). With the chip faded the text is on the dock's background, where its

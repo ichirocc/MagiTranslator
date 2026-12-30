@@ -48,7 +48,7 @@ public final class FlagDefaults {
      * here or in AdoptedFlags (FlagDefaultsTest checks it, so a new switch is not forgotten again).
      */
     public static final String[] KEPT = {
-            "conversationMode", "fontScale", "screenOffStop", "markRecognition",
+            "conversationMode", "screenOffStop", "markRecognition",
             "logConversationText", "saveRecognitionAudio", "sceneLog", "accentPalette", "speakerColor3", "speakerColor4",
             "talkStage", "reviewBox", "recordCards", "photoGuide", "photoAutoShutter", "speakerSplit", "speakerColors",
     };

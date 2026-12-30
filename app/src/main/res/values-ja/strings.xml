@@ -183,7 +183,6 @@
     <string name="description_dictionaries">単語の翻訳を改善するための翻訳辞書</string>
     <string name="preference_title_mic_sensitivity">マイクの感度</string>
     <string name="preference_title_languages_quality">品質の低い言語も表示</string>
-    <string name="preference_title_show_original_transcription">元の文も表示</string>
     <string name="preference_title_language">わたしの言語</string>
     <string name="preference_title_speech_timeout">話し終わりの待ち時間</string>
     <string name="preference_title_prev_voice_duration">話し始めの前を含める長さ</string>
@@ -191,7 +190,6 @@
     <string name="preference_title_models_manager">翻訳データ</string>
     <string name="preference_description_mic_sensitivity">小さい声を拾いたいときは上げます</string>
     <string name="preference_description_languages_quality">翻訳や聞き取りの品質が低い言語も選べるようにします</string>
-    <string name="preference_description_show_original_transcription_msg_preference">訳に加えて、聞き取った元の文も表示します</string>
     <string name="preference_description_speech_timeout">短いほど早く訳が出ます。長いほど途中で切れにくくなります</string>
     <string name="preference_description_prev_voice_duration">最初の音が切れるときは長くします</string>
     <string name="preference_description_beam_size">上げると遅くなります（文字入力の翻訳だけ。日本語⇔ネパール語は常に4以上）</string>

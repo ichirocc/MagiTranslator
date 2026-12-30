@@ -217,7 +217,6 @@
 
     <string name="preference_title_mic_sensitivity">Microphone sensitivity</string>
     <string name="preference_title_languages_quality">Show low quality languages</string>
-    <string name="preference_title_show_original_transcription">Show the original text too</string>
     <string name="preference_title_language">My language</string>
     <string name="preference_title_speech_timeout">Wait after speech ends</string>
     <string name="preference_title_prev_voice_duration">Audio kept before speech</string>
@@ -226,7 +225,6 @@
 
     <string name="preference_description_mic_sensitivity">Raise it to pick up quiet voices</string>
     <string name="preference_description_languages_quality">Languages with low translation or listening quality can be chosen too</string>
-    <string name="preference_description_show_original_transcription_msg_preference">Shows the text heard together with its translation</string>
     <string name="preference_description_speech_timeout">Shorter: the translation comes sooner. Longer: speech is cut less often</string>
     <string name="preference_description_prev_voice_duration">Make it longer when the first sound is cut</string>
     <string name="preference_description_beam_size">Higher is slower (typed translation only; Japanese⇔Nepali always uses 4 or more)</string>

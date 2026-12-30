@@ -5,6 +5,8 @@ import android.view.View;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
+
 import java.util.List;
 
 import nie.translator.rtranslator.R;
@@ -26,10 +28,10 @@ final class TalkStage {
 
     private final View root, head, line, latest, box, reviewActions, heardRow, content;
     private final TalkPast past;
-    private final TextView badge, name, time, source, sourceMore, reviewHead, text, notes, more, heard;
+    private final TextView name, time, source, sourceMore, reviewHead, text, notes, more, heard;
     private final ScrollView scroll;
     private final TalkHost host;
-    private final int errorColor, inset;
+    private final int errorColor, quiet, inset;
     private GuiMessage now;
     private long shownId = Long.MIN_VALUE;
     private boolean sourceOpen = false;
@@ -37,6 +39,9 @@ final class TalkStage {
     private float cap = TEXT_MAX;
     private float scale = 1;
     private boolean fitPlanned = false;
+    private boolean hearing = false;   //the heard row has words of its own
+    private String work;
+    private boolean workHears, workLate;
     /** the sentence that did not fit beside the older ones: they make room for it until the next sentence */
     private long crowdedId = Long.MIN_VALUE;
 
@@ -46,7 +51,6 @@ final class TalkStage {
         head = root.findViewById(R.id.talk_head);
         line = root.findViewById(R.id.talk_past_line);
         latest = root.findViewById(R.id.talk_latest);
-        badge = root.findViewById(R.id.talk_badge);
         name = root.findViewById(R.id.talk_name);
         time = root.findViewById(R.id.talk_time);
         scroll = root.findViewById(R.id.talk_scroll);
@@ -62,6 +66,7 @@ final class TalkStage {
         heardRow = root.findViewById(R.id.talk_heard_row);
         heard = root.findViewById(R.id.talk_heard);
         errorColor = GuiTools.getColor(root.getContext(), R.attr.colorError);
+        quiet = GuiTools.getColor(root.getContext(), R.attr.colorTextLevel4);
         inset = Math.round(12 * root.getResources().getDisplayMetrics().density);
 
         past = new TalkPast(root.findViewById(R.id.talk_past), host, () -> { showParts(); planFit(); });
@@ -110,8 +115,41 @@ final class TalkStage {
             heard.setText(hearing.getMessage().getText());
             TalkLook.size(heard, 16, scale);
         }
+        heard.setTextColor(quiet);
+        this.hearing = hearing != null;
         showNow(at[0] < 0 ? null : rows.get(at[0]));
+        showWork();
         fit();
+    }
+
+    /** what the app is doing, where the reader looks for it: hearing on the heard row, translating in the place of the
+     *  translation. Until magi.656 the label under the centre microphone said the same a second time.
+     *  @param doing null while nothing is done; the seconds are in it once it is late */
+    void work(@Nullable String doing, boolean recognizing, boolean late) {
+        boolean ended = work != null && (doing == null || recognizing != workHears || late != workLate);
+        work = doing;
+        workHears = recognizing;
+        workLate = late;
+        if (ended) refresh();   //the texts it stood in for come back
+        else showWork();
+    }
+
+    private void showWork() {
+        if (work == null || !isShown()) return;
+        boolean back = past.isBack();
+        if (!workHears && !workLate) return;   //the sentence itself says that it is being translated
+        TextView at;
+        if (!workHears && !back && now != null && TalkLook.waiting(now)) at = text;
+        else if (!hearing) at = heard;
+        else if (!workLate) return;   //the words heard so far stand there
+        else at = back ? heard : time;   //both places have a text: beside the name
+        if (at == heard) {
+            heardRow.setVisibility(View.VISIBLE);
+            TalkLook.size(heard, 16, scale);
+        }
+        at.setVisibility(View.VISIBLE);
+        at.setText(work);
+        at.setTextColor(workLate ? errorColor : quiet);
     }
 
     /** either the sentence of now under the ones before it, or only those, pulled back */
@@ -127,7 +165,6 @@ final class TalkStage {
     private void showNow(GuiMessage m) {
         now = m;
         int seen = m == null ? View.INVISIBLE : View.VISIBLE;
-        badge.setVisibility(seen);
         name.setVisibility(seen);
         time.setVisibility(seen);
         content.setVisibility(seen);
@@ -138,11 +175,11 @@ final class TalkStage {
             sourceOpen = false;
             scroll.scrollTo(0, 0);
         }
-        TalkLook.badge(badge, m.getSourceLanguage(), m.isMine(), m.getPerson());
         String language = TalkLook.ownName(m.getSourceLanguage());
         name.setText(m.getPerson() > 0 ? language + " " + m.getPerson() : language);   //the number too, as in the list
         name.setTextColor(TalkLook.nameInk(root.getContext(), m.isMine(), m.getPerson()));
         time.setText(TalkLook.time(m.getTime()));
+        time.setTextColor(quiet);
 
         String said = m.getMessage().getTextToTranslate(), shown = m.getMessage().getText();
         boolean hasSource = said != null && !said.isEmpty(), waiting = TalkLook.waiting(m);
