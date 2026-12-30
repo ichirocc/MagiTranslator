@@ -695,6 +695,15 @@ public class Translator extends NeuralNetworkApi {
                 String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, out);
                 if (!"ok".equals(n)) { Log.i("plamo_vi", n + ": HY-MT used"); return null; }
             }
+            //magi.642: a list sentence (マカオ、マニラ、トマト、ピザ。) lost an item: drawn once more, kept only with every item
+            if ("ja".equals(src) && nie.translator.rtranslator.jane.ListItems.dropped(text, out, "vi")) {
+                String listAgain = plamoEngine.draw(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens, 0.4f, 1,
+                        nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
+                listAgain = listAgain == null ? "" : listAgain.trim();
+                boolean all = !listAgain.isEmpty() && !nie.translator.rtranslator.jane.ListItems.dropped(text, listAgain, "vi");
+                Log.i("plamo_vi", "list item lost: translated once more, " + (all ? "used" : "no better"));
+                if (all) out = listAgain;
+            }
             //setting safetyCheck: the unit of a number changed, or a prohibition lost its "not": drawn once more, and kept only
             //when that one is right. Still wrong: the mark "to be checked" is put at the end of the translation
             if (!ruling() && safetyWrong(text, src, tgt, out) != null) {
