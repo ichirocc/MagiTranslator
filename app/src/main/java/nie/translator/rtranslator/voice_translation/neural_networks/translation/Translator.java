@@ -853,7 +853,7 @@ public class Translator extends NeuralNetworkApi {
                         + " model=" + (plamoModelFile != null ? plamoModelFile.getName() : "?")
                         + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
             }
-            if (!ruling()) warmPlamo(pt);
+            if (!ruling() && !toServer) warmPlamo(pt);   //the server translates: the phone reads nothing ahead (heat)
             nie.translator.rtranslator.jane.ReviewMarks.record(r.text, r.needsReview());   //UI shows "要確認" for it
             if (r.needsReview()) Log.i("plamo", "needs review: " + r.hardKinds());
             if ("ja".equals(in.getCode()) && nie.translator.rtranslator.jane.JaNormalizer.normalize(text).isEmpty()) return "";
