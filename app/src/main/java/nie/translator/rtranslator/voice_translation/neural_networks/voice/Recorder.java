@@ -1546,31 +1546,16 @@ public class Recorder {
             if (openedBf) beamformer.process(stereoBuffer, outputSize, mBuffer, offset);
             else for (int i = 0; i < outputSize; i++) mBuffer[offset + i] = stereoBuffer[2 * i];   //tvSkip alone: the first microphone as it is
             if (tvSkip) tvPath.feed(stereoBuffer, outputSize);
-            for (int i = offset; i < offset + outputSize; i++) {
-                mBuffer[i] = highPass.process(mBuffer[i]);
-                mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768)));
-            }
+            highPass.run(mBuffer, mBufferShort, offset, outputSize, 1f);
         } else if(rustMic != null || ENCODING == AudioFormat.ENCODING_PCM_FLOAT){
             RustMic m = rustMic;
             outputSize = m != null ? m.read(mBuffer, offset, size) : mAudioRecord.read(mBuffer, offset, size, AudioRecord.READ_BLOCKING);
             float gateGain = m != null ? m.gateGain : 1f;
-            // Using the values just read in mBuffer we convert the values to mBufferShort in the ENCODING_PCM_16BIT format (used for VAD)
-            // To do this, we iterate the section just wrote of mBuffer, convert each value from ENCODING_PCM_FLOAT to ENCODING_PCM_16BIT and insert these values in the corresponding section of mBufferShort.
-            for(int i=offset; i<offset+outputSize; i++){
-                mBuffer[i] = highPass.process(mBuffer[i]);   //magi.187
-                //The range with ENCODING_PCM_16BIT is [-32768, 32767], while with ENCODING_PCM_FLOAT it is [-1, 1], so we convert accordingly
-                //clamped: a full-scale sample (1.0) became (short) 32768 = -32768, the opposite sign
-                mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768 * gateGain)));
-            }
+            highPass.run(mBuffer, mBufferShort, offset, outputSize, gateGain);   //magi.187; and the 16-bit copy for the VAD and the gate
         }else{  //ENCODING == AudioFormat.ENCODING_PCM_16BIT
             outputSize = mAudioRecord.read(mBufferShort, offset, size, AudioRecord.READ_BLOCKING);
-            // Using the values just read in mBufferShort we convert the values to mBuffer in the ENCODING_PCM_FLOAT format (used for Speech recognition)
-            // Tod do this we iterate the section just wrote of mBufferShort, convert each value from ENCODING_PCM_16BIT to ENCODING_PCM_FLOAT and insert these value in the corresponding section of mBuffer.
-            for(int i=offset; i<offset+outputSize; i++){
-                //The range with ENCODING_PCM_16BIT is [-32768, 32767], while with ENCODING_PCM_FLOAT it is [-1, 1], so we convert accordingly
-                mBuffer[i] = highPass.process((float) mBufferShort[i] / 32768);   //magi.187: the VAD and the gate read the filtered sound too
-                mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768)));
-            }
+            for (int i = offset; i < offset + outputSize; i++) mBuffer[i] = (float) mBufferShort[i] / 32768;
+            highPass.run(mBuffer, mBufferShort, offset, outputSize, 1f);   //magi.187: the VAD and the gate read the filtered sound too
         }
 
         // SOFTWARE MUTE: If TalkBack or TTS is speaking and the mic is not connected to BLE headset, zero out the buffers

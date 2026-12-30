@@ -2,9 +2,9 @@
 
 use crate::flow::gate::Gate;
 use crate::flow::shadow::{line, with_book, Answer};
-use crate::flow::sound::{goes_on, louder, periodicity};
-use jni::objects::{JClass, JFloatArray, JShortArray, JString};
-use jni::sys::{jboolean, jdouble, jint, jlong, jstring};
+use crate::flow::sound::{goes_on, high_pass, louder, periodicity};
+use jni::objects::{JClass, JDoubleArray, JFloatArray, JShortArray, JString};
+use jni::sys::{jboolean, jdouble, jfloat, jint, jlong, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -84,55 +84,46 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     catch_unwind(|| crate::flow::cut::quietest_cut(&a, sample_rate.max(0) as usize) as jint).unwrap_or(-1)
 }
 
+fn with_gate<R>(gate: jlong, f: impl FnOnce(&mut Gate) -> R) -> Option<R> {
+    let g = crate::handles::get::<Gate>(gate).ok()?;
+    catch_unwind(AssertUnwindSafe(|| f(&mut crate::handles::lock(&g)))).ok()
+}
+
 /// setting rustFlow: the gate of one recorder (flow::gate); 0 after a panic
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeNew(_: JNIEnv, _: JClass, ratio: jdouble) -> jlong {
-    catch_unwind(|| Box::into_raw(Box::new(Gate::new(ratio))) as jlong).unwrap_or(0)
+    catch_unwind(|| crate::handles::insert(Gate::new(ratio))).unwrap_or(0)
 }
 
-/// # Safety
-/// `gate` comes from nativeNew; RustGate.java sets its own to 0 before this, under the lock of every other call
 #[no_mangle]
-pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeFree(_: JNIEnv, _: JClass, gate: jlong) {
-    drop(Box::from_raw(gate as *mut Gate));
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeFree(_: JNIEnv, _: JClass, gate: jlong) {
+    let _ = catch_unwind(|| crate::handles::remove(gate));
 }
 
-/// # Safety
-/// `gate` is a live gate of nativeNew and RustGate.java calls one at a time
+/// 1: near, 0: not, -1: not known
 #[no_mangle]
-pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeNear(
-    _: JNIEnv, _: JClass, gate: jlong, level: jdouble, relief: jboolean,
-) -> jboolean {
-    (*(gate as *const Gate)).near(level, relief != 0) as jboolean
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeNear(_: JNIEnv, _: JClass, gate: jlong, level: jdouble, relief: jboolean) -> jint {
+    with_gate(gate, |g| g.near(level, relief != 0) as jint).unwrap_or(-1)
 }
 
-/// # Safety
-/// as nativeNear
 #[no_mangle]
-pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeObserve(
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeObserve(
     _: JNIEnv, _: JClass, gate: jlong, level: jdouble, voice: jboolean, near: jboolean, relief: jboolean,
 ) {
-    let g = &mut *(gate as *mut Gate);
-    let _ = catch_unwind(AssertUnwindSafe(|| {
+    with_gate(gate, |g| {
         g.observe(level, voice != 0);
         if relief != 0 { g.relieve(level, voice != 0, near != 0); }
-    }));
+    });
 }
 
-/// # Safety
-/// as nativeNear
 #[no_mangle]
-pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeSetCap(
-    _: JNIEnv, _: JClass, gate: jlong, cap: jdouble,
-) {
-    (*(gate as *mut Gate)).set_cap(cap);
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeSetCap(_: JNIEnv, _: JClass, gate: jlong, cap: jdouble) {
+    with_gate(gate, |g| g.set_cap(cap));
 }
 
-/// # Safety
-/// as nativeNear
 #[no_mangle]
-pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeReset(_: JNIEnv, _: JClass, gate: jlong) {
-    (*(gate as *mut Gate)).reset();
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeReset(_: JNIEnv, _: JClass, gate: jlong) {
+    with_gate(gate, Gate::reset);
 }
 
 fn shorts(env: &JNIEnv, a: &JShortArray, from: usize, to: usize) -> Option<Vec<i16>> {
@@ -183,4 +174,18 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let Some(w) = shorts(&env, &window, 0, n as usize) else { return 0 };
     let Ok(l) = catch_unwind(|| louder(&w)) else { return 0 };
     env.set_short_array_region(&window, 0, &l).is_ok() as jboolean
+}
+
+/// setting rustFlow: buffer[offset, offset + n) through the high-pass filter and its 16-bit copy (flow::sound::high_pass);
+/// false: nothing was written
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustSound_nativeHighPass(
+    env: JNIEnv, _: JClass, filter: JDoubleArray, buffer: JFloatArray, copy: JShortArray, offset: jint, n: jint, gain: jfloat,
+) -> jboolean {
+    let mut f = [0f64; 9];
+    let mut x = vec![0f32; n.max(0) as usize];
+    if env.get_double_array_region(&filter, 0, &mut f).is_err() || env.get_float_array_region(&buffer, offset, &mut x).is_err() { return 0; }
+    let Ok(s) = catch_unwind(AssertUnwindSafe(|| high_pass(&mut f, &mut x, gain))) else { return 0 };
+    (env.set_short_array_region(&copy, offset, &s).is_ok() && env.set_float_array_region(&buffer, offset, &x).is_ok()
+        && env.set_double_array_region(&filter, 0, &f).is_ok()) as jboolean
 }

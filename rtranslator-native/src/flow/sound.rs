@@ -68,6 +68,21 @@ pub fn louder(window: &[i16]) -> Vec<i16> {
     window.iter().map(|&s| ((s as f32 * gain) as f64 + 0.5).floor() as i32 as i16).collect()
 }
 
+/// The sound through the microphone's high-pass filter where it is, and its 16-bit copy made `gain` times louder.
+/// `f` = b0 b1 b2 a1 a2 and the last two samples in and out (`HighPass` in Java).
+pub fn high_pass(f: &mut [f64; 9], sound: &mut [f32], gain: f32) -> Vec<i16> {
+    let [b0, b1, b2, a1, a2, mut x1, mut x2, mut y1, mut y2] = *f;
+    let copy = sound.iter_mut().map(|s| {
+        let x = *s as f64;
+        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        (x2, x1, y2, y1) = (x1, x, y1, y);
+        *s = y as f32;
+        ((*s * 32768.0 * gain) as f64 + 0.5).floor().clamp(-32768.0, 32767.0) as i16
+    }).collect();
+    f[5..].copy_from_slice(&[x1, x2, y1, y2]);
+    copy
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

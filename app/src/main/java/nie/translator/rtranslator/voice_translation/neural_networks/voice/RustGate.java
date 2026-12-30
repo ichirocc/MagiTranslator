@@ -27,7 +27,9 @@ final class RustGate {
     /** whether a block of this level is near speech; {@code relief} = listening with a button ({@link GateRelief}) */
     synchronized boolean near(double level, boolean relief, boolean java) {
         if (gate == 0) return java;
-        boolean near = nativeNear(gate, level, relief);
+        int rust = nativeNear(gate, level, relief);
+        if (rust < 0) return java;
+        boolean near = rust > 0;
         synchronized (RustGate.class) { asked++; if (near != java) different++; }
         return near;
     }
@@ -51,7 +53,7 @@ final class RustGate {
 
     static native long nativeNew(double ratio);
     static native void nativeFree(long gate);
-    static native boolean nativeNear(long gate, double level, boolean relief);
+    static native int nativeNear(long gate, double level, boolean relief);
     static native void nativeObserve(long gate, double level, boolean voice, boolean near, boolean relief);
     static native void nativeSetCap(long gate, double cap);
     static native void nativeReset(long gate);

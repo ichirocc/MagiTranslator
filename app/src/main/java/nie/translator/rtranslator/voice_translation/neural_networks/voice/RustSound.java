@@ -1,7 +1,8 @@
 package nie.translator.rtranslator.voice_translation.neural_networks.voice;
 
 /**
- * Setting rustFlow: {@link Voicing}, {@link AutoCut#goesOn} and {@link MissedVoice#louder} answered by Rust
+ * Setting rustFlow: {@link Voicing}, {@link AutoCut#goesOn}, {@link MissedVoice#louder} and
+ * {@link HighPass#run} answered by Rust
  * (flow::sound). Java still answers every short sound and differences are counted; a long one is heard by Rust alone
  * (15 s would take the time twice). After a failure Java answers again.
  */
@@ -36,6 +37,10 @@ final class RustSound {
         try { return nativeLouder(window); } catch (Throwable e) { return off() > 0; }
     }
 
+    static boolean highPass(double[] filter, float[] buffer, short[] copy, int offset, int n, float gain) {
+        try { return nativeHighPass(filter, buffer, copy, offset, n, gain); } catch (Throwable e) { return off() > 0; }
+    }
+
     private static double off() {
         on = false;
         failed = true;
@@ -50,4 +55,5 @@ final class RustSound {
     static native double nativePeriodicityShort(short[] buffer, int begin, int end, int sampleRate);
     static native int nativeGoesOn(float[] part, float[] voices, int sampleRate);
     static native boolean nativeLouder(short[] window);
+    static native boolean nativeHighPass(double[] filter, float[] buffer, short[] copy, int offset, int n, float gain);
 }
