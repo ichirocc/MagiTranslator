@@ -17,6 +17,7 @@ import java.util.Map;
 import nie.translator.rtranslator.bigtr.Ahead;
 import nie.translator.rtranslator.bigtr.BigTr;
 import nie.translator.rtranslator.bigtr.Guide;
+import nie.translator.rtranslator.bigtr.Later;
 import nie.translator.rtranslator.bigtr.Mode;
 import nie.translator.rtranslator.bigtr.Where;
 import nie.translator.rtranslator.jane.PlamoTranslator;
@@ -89,6 +90,7 @@ public final class BigTrMode {
                 lastReason = waitedWhy = null;
                 times.clear();
             }
+            tapped = System.currentTimeMillis();
             prepareOnTap = true;   //the tap is the user's word for the model they chose before
             appContext = app;
             where = where(app);
@@ -329,6 +331,11 @@ public final class BigTrMode {
                     if (now != Mode.State.PREPARING) tell(app, label);
                     if (now == Mode.State.READY || now == Mode.State.ENDED) KeepService.tellState(app, guide(app).title, now == Mode.State.READY ? "会話を始めると、大きなモデルが訳します" : "いまはスマホの中のモデルで訳しています");
                 }
+                if (now == Mode.State.READY && tapped > 0) {
+                    long from = tapped;
+                    tapped = 0;
+                    if (where != Where.PHONE) main.post(() -> Retranslate.later(app, from, System.currentTimeMillis()));
+                }
                 if (!label.equals(shown)) { shown = label; changed(); }
                 SystemClock.sleep(WATCH_EVERY_MS);
             }
@@ -451,6 +458,21 @@ public final class BigTrMode {
     private static volatile Where where = Where.SERVER;
     private static volatile Context appContext;
     private static final Ahead ahead = new Ahead();
+    /** the user's tap on the switch (wall clock), 0: what was said since is taken care of */
+    private static volatile long tapped;
+    /** sentences of the conversation being asked for now, and when the last one was */
+    private static final java.util.concurrent.atomic.AtomicInteger liveNow = new java.util.concurrent.atomic.AtomicInteger();
+    private static volatile long lastLive;
+
+    /** the conversation leaves room for a kept sentence */
+    static boolean gap() { return Later.gap(SystemClock.elapsedRealtime(), liveNow.get(), lastLive); }
+
+    /** a sentence of the conversation: kept ones wait for it */
+    private static String asked(Context app, String src, String tgt, String text) {
+        liveNow.incrementAndGet();
+        try { return complete(app, src, tgt, text); }
+        finally { lastLive = SystemClock.elapsedRealtime(); liveNow.decrementAndGet(); }
+    }
     /** the sentence being translated goes there (set when its turn comes) */
     private static volatile boolean turn;
 
@@ -479,7 +501,7 @@ public final class BigTrMode {
     public static String askEarly(String src, String tgt, String text) {
         final Context app = appContext;
         if (app == null || !usable()) return null;
-        return ahead.get(src, tgt, text, SystemClock.elapsedRealtime(), WAIT_MS, () -> complete(app, src, tgt, text));
+        return ahead.get(src, tgt, text, SystemClock.elapsedRealtime(), WAIT_MS, () -> asked(app, src, tgt, text));
     }
 
     private static final long WAIT_MS = 10_000, WAIT_CLOGGED_MS = 4_000;
@@ -492,7 +514,7 @@ public final class BigTrMode {
         lastHeard = now;   //the model is kept while people talk, also when only the clogged sentences go there
         if (!turn && !ahead.has(src, tgt, text, now)) return null;
         if (!mode.maySend()) { stayed(app); return null; }
-        return ahead.get(src, tgt, text, now, w == Where.BOTH ? WAIT_CLOGGED_MS : WAIT_MS, () -> complete(app, src, tgt, text));
+        return ahead.get(src, tgt, text, now, w == Where.BOTH ? WAIT_CLOGGED_MS : WAIT_MS, () -> asked(app, src, tgt, text));
     }
 
     /** null: nothing came back */

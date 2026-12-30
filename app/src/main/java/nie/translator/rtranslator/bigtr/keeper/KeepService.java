@@ -130,7 +130,10 @@ public class KeepService extends Service {
     }
 
     /** 準備が終わった・終わりになった・できなかったときの知らせ（別のアプリを見ていても分かるように）。会話のじゃまをしないよう、音は出さない。 */
-    static void tellState(Context c, String title, String text) {
+    static void tellState(Context c, String title, String text) { tellState(c, title, text, openApp(c)); }
+
+    /** {@code tap}: what a tap on it opens */
+    static void tellState(Context c, String title, String text, PendingIntent tap) {
         NotificationManager nm = manager(c);
         NotificationChannel ch = new NotificationChannel("bigtr_state", "準備が終わった知らせ", NotificationManager.IMPORTANCE_HIGH);
         ch.setSound(null, null);
@@ -140,7 +143,7 @@ public class KeepService extends Service {
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle("高精度の訳: " + title)
                 .setContentText(text)
-                .setContentIntent(openApp(c))
+                .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build());
     }
