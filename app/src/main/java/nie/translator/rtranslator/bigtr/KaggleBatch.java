@@ -18,8 +18,6 @@ public final class KaggleBatch {
 
     /** the version of ColabMagi that the script fetches over there: the one that passed on the real Kaggle without a GPU (12-30), and one setting for the two T4 */
     public static final String REF = "7f17cd37c2d3583f9250ab9e480725f9b64bf6cb";
-    /** the user's choice, kept ready in their account */
-    public static final String MODEL = "qwen32", MODEL_NAME = "Qwen3 32B";
     /** the longest run while this road is new */
     public static final int MAX_MIN = 15;
     /** an earlier run's state and files can still be served right after a put */

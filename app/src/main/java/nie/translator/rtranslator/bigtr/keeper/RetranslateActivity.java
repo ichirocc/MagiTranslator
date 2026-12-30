@@ -29,7 +29,6 @@ import java.util.Map;
 import java.util.Set;
 
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.bigtr.KaggleBatch;
 import nie.translator.rtranslator.bigtr.Route;
 import nie.translator.rtranslator.bigtr.Ruled;
 import nie.translator.rtranslator.jane.ReviewMarks;
@@ -302,8 +301,8 @@ public class RetranslateActivity extends Activity {
         if (Retranslate.route(this) == Route.KAGGLE) return "「高精度の訳」を使っている間は訳し直せません。終わってから、もう一度開いてください。";
         if (!BigTrMode.usable()) return "大きなモデルの準備が終わると、訳し直せます。";
         return "いま動いている " + BigTrMode.chosenName(this) + " が訳します。" + then
-                + (KaggleBatch.MODEL.equals(BigTrMode.chosen(this)) || Retranslate.route(this) == Route.COLAB ? ""
-                : "\n" + KaggleBatch.MODEL_NAME + " で訳し直すときは、先に「高精度の訳」を終えてください。");
+                + (Retranslate.model(this).id.equals(BigTrMode.chosen(this)) || Retranslate.route(this) == Route.COLAB ? ""
+                : "\n" + Retranslate.model(this).name + " で訳し直すときは、先に「高精度の訳」を終えてください。");
     }
 
     private void go() {
