@@ -16,7 +16,7 @@ fn main() {
     let sound = rtranslator_native::sound_repair::SoundTerms::new(&read("asr_sound_terms.tsv"), &read("asr_sound_guard.txt"), &read("asr_sound_context.tsv"), &p.vocab);
     let care: Vec<String> = read("asr_sound_terms.tsv").lines().filter_map(|l| l.split('\t').next()).filter(|w| !w.is_empty()).map(String::from).collect();
     // the family names of the tables (third column `title`) are not words the app hands the recognizer first
-    let mine: Vec<String> = rows.lines().filter(|l| !l.ends_with("\ttitle")).filter_map(|l| l.split('\t').next()).filter(|w| !w.is_empty() && !w.starts_with('#')).map(String::from).collect();
+    let mine: Vec<String> = rows.lines().filter(|l| !l.ends_with("\ttitle") && !l.ends_with("\tplace")).filter_map(|l| l.split('\t').next()).filter(|w| !w.is_empty() && !w.starts_with('#')).map(String::from).collect();
     let terms: Vec<String> = mine.iter().chain(&care).cloned().collect();
     *p.sound.write().unwrap() = Some(Arc::new(sound));
     if std::env::var("NO_SENTENCE").is_err() {
