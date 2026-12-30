@@ -222,6 +222,8 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFixTest.java \
             app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRule.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRuleTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContextTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TwoLanguageRule.java \
@@ -353,6 +355,7 @@ jobs:
           javac -encoding UTF-8 -d /tmp/jtse -sourcepath app/src/main/java app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java app/src/test/java/nie/translator/rtranslator/jane/SentenceEndTest.java
           java -cp /tmp/jtse:app/src/main/resources nie.translator.rtranslator.jane.SentenceEndTest   # when a recording may be closed after a shorter silence
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRuleTest   # where the recorder cuts (the rule that is in Rust too)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PromptContextTest   # which texts are kept as context
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.TwoLanguageRuleTest   # which of two languages a part is in
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHintsTest   # names (古田さん) given to Whisper
