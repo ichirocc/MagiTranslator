@@ -80,5 +80,14 @@
             android:layout_weight="1"
             android:minHeight="48dp"
             android:text="@string/log_share" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/log_drive"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.6"
+            android:minHeight="48dp"
+            android:text="@string/log_drive" />
     </LinearLayout>
 </LinearLayout>

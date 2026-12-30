@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ScrollView;
@@ -23,7 +24,7 @@ import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.AudioDump;
 import nie.translator.rtranslator.tools.CrashLog;
 
-/** The app's log over the whole screen, at its newest lines: copy, share, delete. */
+/** The app's log over the whole screen, at its newest lines: copy, share, save to Drive, delete. */
 final class LogDialog extends Dialog {
     /** characters shown (the newest): laying out the whole log, about 400,000, held the main thread about 1 s (BUG-36) */
     private static final int SHOWN = 30000;
@@ -34,7 +35,8 @@ final class LogDialog extends Dialog {
         super(activity, R.style.MagiFullScreenDialog);
     }
 
-    static void show(@NonNull Activity activity, @NonNull String log) {
+    /** @param pickPlace opens the system's file picker for a new log file */
+    static void show(@NonNull Activity activity, @NonNull String log, @NonNull Runnable pickPlace) {
         LogDialog d = new LogDialog(activity);
         View content = d.getLayoutInflater().inflate(R.layout.dialog_log, null);
         d.setContentView(content);
@@ -59,6 +61,27 @@ final class LogDialog extends Dialog {
             send.putExtra(Intent.EXTRA_SUBJECT, "MagiTranslator log");
             send.putExtra(Intent.EXTRA_TEXT, log.length() > SHARED ? log.substring(log.length() - SHARED) : log);
             activity.startActivity(Intent.createChooser(send, activity.getString(R.string.log_share)));
+        });
+        content.findViewById(R.id.log_drive).setOnClickListener(v -> {
+            Context app = activity.getApplicationContext();
+            Uri file = LogUpload.chosen(app);
+            if (file == null) {
+                new AlertDialog.Builder(activity)
+                        .setMessage(R.string.log_drive_first)
+                        .setPositiveButton(R.string.log_drive_choose, (q, w) -> pickPlace.run())
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+                return;
+            }
+            new AlertDialog.Builder(activity)
+                    .setTitle(R.string.log_drive)
+                    .setItems(new CharSequence[]{activity.getString(R.string.log_drive_again), activity.getString(R.string.log_drive_delete), activity.getString(R.string.log_drive_other)}, (q, which) -> {
+                        if (which == 0) LogUpload.save(app, file);
+                        else if (which == 1) LogUpload.delete(app, file);
+                        else pickPlace.run();
+                    })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
         });
         content.findViewById(R.id.log_clear).setOnClickListener(v -> new AlertDialog.Builder(activity)
                 .setMessage(R.string.log_clear_confirm)

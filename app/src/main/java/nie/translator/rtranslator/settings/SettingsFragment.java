@@ -1146,6 +1146,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
     }
 
+    /** the file of the log on the user's own Drive, made in the system's file picker (LogUpload) */
+    private final androidx.activity.result.ActivityResultLauncher<String> createLogFile = registerForActivityResult(
+            new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain"),
+            uri -> { if (uri != null) LogUpload.choose(requireContext().getApplicationContext(), uri); });
+
     private void showLogDialog() {
         final android.content.Context ctx = requireContext().getApplicationContext();
         new Thread(() -> {
@@ -1153,7 +1158,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             android.app.Activity act = getActivity();   //magi.212: detached between the check and requireActivity() threw
             if (act == null || !isAdded()) return;
             act.runOnUiThread(() -> {
-                if (isAdded() && !act.isFinishing()) LogDialog.show(act, log);
+                if (isAdded() && !act.isFinishing()) LogDialog.show(act, log, () -> {
+                    try { createLogFile.launch(LogUpload.FILE_NAME); }
+                    catch (android.content.ActivityNotFoundException e) { android.widget.Toast.makeText(act, R.string.log_drive_failed, android.widget.Toast.LENGTH_LONG).show(); }
+                });
             });
         }, "log-reader").start();
     }

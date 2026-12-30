@@ -340,6 +340,17 @@
     <string name="log_share">共有</string>
     <string name="log_tail_note">（新しい部分だけを表示しています。「コピー」は全部を写します。）</string>
     <string name="log_copy">コピー</string>
+    <string name="log_drive">ドライブに保存</string>
+    <string name="log_drive_first">ログの全文を、あなたの Google ドライブに 1 つのファイルで保存します。ログには会話の文も含まれます。\n\n次の画面の左上のメニューで「ドライブ」と自分のアカウントを選び、ログ用のフォルダーを開いて「保存」を押してください。次からは同じファイルに上書きします。</string>
+    <string name="log_drive_choose">保存先を選ぶ</string>
+    <string name="log_drive_again">今のログで上書きする</string>
+    <string name="log_drive_delete">保存したログを消す</string>
+    <string name="log_drive_other">別の場所に保存する</string>
+    <string name="log_drive_saving">ログを保存しています…</string>
+    <string name="log_drive_saved">ログを保存しました。ドライブへの送信は、少し後になることがあります。</string>
+    <string name="log_drive_failed">保存先に書けませんでした。「別の場所に保存する」で選び直してください。</string>
+    <string name="log_drive_deleted">保存したログを消しました。</string>
+    <string name="log_drive_emptied">ファイルは消せなかったので、中身を空にしました。ファイルはドライブで消してください。</string>
     <string name="log_clear">ログと音声を消す</string>
     <string name="log_clear_confirm">ログ（会話の文章の記録を含む）と、保存した音声（ダウンロード/MagiTranslator）をすべて消します。設定と辞書は消えません。</string>
     <string name="description_selected">選択中</string>

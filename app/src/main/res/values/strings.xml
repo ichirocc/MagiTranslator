@@ -386,6 +386,17 @@
     <string name="log_share">Share</string>
     <string name="log_tail_note">(The newest part. Copy takes the whole log.)</string>
     <string name="log_copy">Copy</string>
+    <string name="log_drive">Save to Drive</string>
+    <string name="log_drive_first">The whole log is saved as one file in your own Google Drive. It includes the conversation text.\n\nOn the next screen open the menu at the top left, choose Drive and your account, open your folder for logs, and press Save. Later saves write over the same file.</string>
+    <string name="log_drive_choose">Choose the place</string>
+    <string name="log_drive_again">Write over it with the log of now</string>
+    <string name="log_drive_delete">Delete the saved log</string>
+    <string name="log_drive_other">Save somewhere else</string>
+    <string name="log_drive_saving">Saving the log…</string>
+    <string name="log_drive_saved">The log is saved. Sending it to Drive may take a little longer.</string>
+    <string name="log_drive_failed">Could not write there. Choose the place again with \"Save somewhere else\".</string>
+    <string name="log_drive_deleted">The saved log was deleted.</string>
+    <string name="log_drive_emptied">The file could not be deleted, so it was emptied. Delete the file in Drive.</string>
     <string name="log_clear">Delete log and audio</string>
     <string name="log_clear_confirm">The log (including the saved conversation text) and all the saved audio (Download/MagiTranslator) are deleted. Settings and dictionaries are kept.</string>
     <string name="description_selected">Selected</string>
