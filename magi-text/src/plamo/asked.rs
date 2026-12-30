@@ -1,6 +1,6 @@
 //! The translator by strings, for the app's JNI (`jni_text.rs`, jane/RustPlamo.java): the state goes in and comes back
 //! with the answer, so that the app holds the conversation, and the app is asked through one function.
-use super::{Answer, Books, Call, Fail, Host, State, Way, BETWEEN};
+use super::{vi, Answer, Books, Call, Fail, Host, State, Way, BETWEEN};
 use crate::plamo::prompt::Turn;
 
 /// between two fields of an answer
@@ -78,6 +78,11 @@ impl<A: Ask> Host for App<'_, A> {
         self.got("parts", &[line]);
     }
 
+    fn draw(&mut self, slot: i32, prompt: &str, max_tokens: usize) -> Result<String, Fail> {
+        let args = [&slot.to_string()[..], prompt, &max_tokens.to_string()];
+        Ok(self.tried("draw", &args)?.unwrap_or_default())
+    }
+
     fn read_ahead(&mut self, slot: i32, prefix: &str) -> Result<bool, Fail> {
         let read = self.tried("read_ahead", &[&slot.to_string(), prefix])?;
         Ok(read.is_some())
@@ -102,6 +107,40 @@ fn answer(a: Answer) -> Vec<String> {
     out
 }
 
+fn failed(e: Fail) -> String {
+    format!("{}{}", if e.io { "?" } else { "!" }, e.message)
+}
+
+/// Japanese <-> Vietnamese: "text", "from", "to", "books" (the two stamps of [`vi::Books::given`]) and the flags of
+/// [`vi::Way`]. An empty field, then "=" and the text, "-" for another engine, or the failure.
+fn vietnamese(host: &mut impl Ask, pairs: &[[&str; 2]]) -> Option<String> {
+    let mut way = vi::Way::default();
+    let (mut text, mut books) = (None, None);
+    for [name, value] in pairs {
+        let on = *value == "1";
+        match *name {
+            "text" => text = Some(*value),
+            "from" => way.from_ja = *value == "ja",
+            "to" => {}
+            "books" => {
+                let (terms, mine) = value.split_once(' ')?;
+                books = Some(vi::Books::given(terms, mine)?);
+            }
+            "tight_ja_cap" => way.tight_ja_cap = on,
+            "keep_shorter" => way.keep_shorter = on,
+            "safety_check" => way.safety_check = on,
+            "alone" => way.alone = on,
+            "draft" => way.draft = on,
+            _ => return None,
+        }
+    }
+    Some(match vi::translate(&mut App(host), &books?, text?, way) {
+        Ok(Some(t)) => format!("{FIELD}={FIELD}{t}"),
+        Ok(None) => format!("{FIELD}-"),
+        Err(e) => format!("{FIELD}{}", failed(e)),
+    })
+}
+
 /// `fields`: names and values of `State::set`, a pair each, then those of the request:
 /// "text" with "from" ("ja" or "ne") and the flags of `Way` ("no_history", "last_turn", "no_examples", "apart", "alone",
 /// "draft"), or "warm" to read the conversation ahead; "books": the four stamps of [`Books::given`].
@@ -110,12 +149,15 @@ fn answer(a: Answer) -> Vec<String> {
 /// the input and the output of the candidate and its issues, or "!" and "?" with the message, as `Ask`. None: a field or
 /// a book that is not known.
 pub fn run(host: &mut impl Ask, fields: &[&str]) -> Option<String> {
-    let mut state = State::default();
-    let mut way = Way::default();
-    let (mut text, mut from, mut books) = (None, "", None);
     let (pairs, []) = fields.as_chunks::<2>() else {
         return None;
     };
+    if pairs.iter().any(|[name, _]| *name == "to") {
+        return vietnamese(host, pairs);
+    }
+    let mut state = State::default();
+    let mut way = Way::default();
+    let (mut text, mut from, mut books) = (None, "", None);
     for [name, value] in pairs {
         match *name {
             "text" => text = Some(*value),
@@ -153,7 +195,7 @@ pub fn run(host: &mut impl Ask, fields: &[&str]) -> Option<String> {
             out.push("=".to_string());
             out.extend(answer(a));
         }
-        Err(e) => out.push(format!("{}{}", if e.io { "?" } else { "!" }, e.message)),
+        Err(e) => out.push(failed(e)),
     }
     Some(out.join(&FIELD.to_string()))
 }

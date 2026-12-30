@@ -301,17 +301,22 @@ public final class Glossary {
      * one is left out, as in {@link #termsJaNe}: 端座位 (sitting on the edge of the bed) does not also give 座位.
      */
     public static List<Term> longestHints(String text, List<String[]> table) {
-        MagiTerms.Stamp stamp;
-        synchronized (Glossary.class) {
-            if (hintTable != table) { hintTable = table; hintStamp = new MagiTerms.Stamp(); }
-            stamp = hintStamp;
-        }
-        return MagiTerms.find("given_ja_vi", stamp, () -> {
-            List<Term> rows = new ArrayList<>();
-            for (String[] r : table) rows.add(Term.hint(r[0], r[1]));
-            return rows;
-        }, () -> longestHintsJava(text, table), text, 0);
+        return MagiTerms.find("given_ja_vi", hintStamp(table), () -> hintRows(table), () -> longestHintsJava(text, table), text, 0);
     }
+
+    private static List<Term> hintRows(List<String[]> table) {
+        List<Term> rows = new ArrayList<>();
+        for (String[] r : table) rows.add(Term.hint(r[0], r[1]));
+        return rows;
+    }
+
+    private static synchronized MagiTerms.Stamp hintStamp(List<String[]> table) {
+        if (hintTable != table) { hintTable = table; hintStamp = new MagiTerms.Stamp(); }
+        return hintStamp;
+    }
+
+    /** the table of {@link #longestHints} given to the Rust: its stamp */
+    static String givenHints(List<String[]> table) { return MagiTerms.giveRows("given_ja_vi", hintStamp(table), () -> hintRows(table)); }
 
     private static List<String[]> hintTable;   // the table hintStamp is of (the app reads it once and leaves it as it is)
     private static MagiTerms.Stamp hintStamp;

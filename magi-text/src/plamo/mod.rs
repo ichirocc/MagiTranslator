@@ -18,6 +18,7 @@ pub mod asked;
 mod lines;
 pub mod prompt;
 mod run;
+pub mod vi;
 mod words;
 
 #[cfg(test)]
@@ -85,6 +86,8 @@ pub trait Host {
     fn rescue(&mut self, text: &str, src: &str, tgt: &str) -> Result<Option<String>, Fail>;
     /// A line for the log: sizes, no text.
     fn parts(&mut self, line: &str);
+    /// Another answer to the prompt, drawn with a little chance (ja <-> vi only).
+    fn draw(&mut self, slot: i32, prompt: &str, max_tokens: usize) -> Result<String, Fail>;
     /// Reads `prefix` into `slot` in small pieces; false: this model cannot.
     fn read_ahead(&mut self, slot: i32, prefix: &str) -> Result<bool, Fail>;
     /// A translation waits: reading ahead ends.

@@ -454,8 +454,8 @@
     <string name="preference_description_rust_flow">次の録音から、録音をどこで切るか・終えるかを Rust が決めます。切れる所は今と同じです。今までの決め方も並べて動かし、違いがあればログに数えます。会話の流れのほかの部分は、これから順に移します。</string>
     <string name="preference_title_rust_text_compare">訳の前後の規則を Rust でも計算して比べる（試し）</string>
     <string name="preference_description_rust_text_compare">訳の前後の規則（数字・言い換え・つづりなど）と、聞き違い・名前の直しを Java と Rust の両方で計算し、違ったら記録に規則の名前だけを残します。使う結果は Java のままです。下の「Rust で計算する」もオンなら、使う結果は Rust で、比べた数も記録します。文は記録しません</string>
-    <string name="preference_title_rust_plamo">日本語とネパール語の訳を Rust で組み立てる（試し）</string>
-    <string name="preference_description_rust_plamo">次の文から、翻訳モデルに渡す文の用意、訳の確かめ、訳し直しを Rust で行います。使うモデルと訳は今と同じです。Rust で扱えない文は、今までの方法で訳します</string>
+    <string name="preference_title_rust_plamo">訳を Rust で組み立てる（試し）</string>
+    <string name="preference_description_rust_plamo">日本語とネパール語・ベトナム語の間の訳で、次の文から、翻訳モデルに渡す文の用意、訳の確かめ、訳し直しを Rust で行います。使うモデルと訳は今と同じです。Rust で扱えない文は、今までの方法で訳します</string>
     <string name="preference_title_rust_mic_unprocessed">マイクの音をそのまま（試し）</string>
     <string name="preference_description_rust_mic_unprocessed">「マイクを Rust で読む」のとき、端末の音量の持ち上げや雑音の抑えを通さない音を使います。小さい声が小さすぎることがあります。測るための設定です</string>
     <string name="preference_title_tv_skip">テレビだけの音を訳さない</string>

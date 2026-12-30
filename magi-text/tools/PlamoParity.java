@@ -17,6 +17,7 @@ import java.util.stream.IntStream;
  * prompt, slot, draft and token cap, every log line, every answer and the notes after it must be the same (plamo_parity.sh).
  * The model is made up too: mostly the right translation of the pair, else something wrong in one of the ways the rules
  * are there for (a lost sentence, an earlier turn again, a loop, another number, nothing, a prompt too long, a cancel).
+ * Then sentences of Japanese and Vietnamese the same way through JaViTranslator (RustPlamo, src/plamo/vi.rs).
  */
 public final class PlamoParity {
     private static final List<String[]> PAIRS = new ArrayList<>();
@@ -215,10 +216,116 @@ public final class PlamoParity {
         }
     }
 
+    /** Japanese, Vietnamese: sentences said, and those a translation is made up of */
+    private static final List<List<String>> SAID = List.of(new ArrayList<>(), new ArrayList<>()), PARTS = List.of(new ArrayList<>(), new ArrayList<>());
+
+    /** one sentence of Japanese <-> Vietnamese (JaViTranslator) with a made-up model, and all that was asked and shown */
+    private static List<String> vietnamese(long seed, List<String[]> terms) {
+        Random r = new Random(seed * 1_000_003L);
+        List<String> log = new ArrayList<>();
+        boolean ja = r.nextInt(5) > 0;
+        List<String> said = SAID.get(ja ? 0 : 1), parts = PARTS.get(ja ? 1 : 0);
+        int many = r.nextInt(6) == 0 ? 2 + r.nextInt(2) : 1;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < many; i++) b.append(said.get(r.nextInt(said.size()))).append(many == 1 ? "" : ja ? "。" : ". ");
+        String text = r.nextInt(30) == 0 ? List.of("", "??", "マカオ、マニラ、トマト。", "りす、テスト、ケーキ、パン。", "?? 薬は1日3回、1錠ずつです。").get(r.nextInt(5)) : b.toString();
+        TextCompletion model = new TextCompletion() {
+            String answer() {
+                int k = r.nextInt(14);
+                if (k == 0) return r.nextBoolean() ? "" : null;
+                StringBuilder a = new StringBuilder(" ");
+                for (int i = k == 1 ? 1 : JaViTranslator.sentences(text); i > 0; i--) a.append(parts.get(r.nextInt(parts.size()))).append(ja ? ". " : "。");
+                if (k == 2) return a.toString().replace("không ", "").replace("đừng ", "").replace("ない", "る").replace("ません", "ます");
+                if (k == 3) return "A, B" + a;
+                if (k == 4) return ja ? "một ngày 3 lần, 1.500.000" : "1日1錠" + a;
+                if (k == 5) return ja ? "A, B và C, D" : "150万";
+                return a + (k == 6 ? "" : text.replaceAll("[^0-9.]+", " "));   // the numbers of the source
+            }
+            @Override public String complete(String prompt, int most, String... stops) { throw new IllegalStateException(); }
+            @Override public String complete(int slot, String prompt, int most, java.util.function.Consumer<String> draft, int repeats, String... stops) throws Exception {
+                log.add("complete " + slot + " " + most + " " + repeats + " " + (draft != null) + " " + prompt);
+                if (r.nextInt(40) == 0) throw new java.io.IOException("cancelled");
+                if (r.nextInt(40) == 0) throw new IllegalStateException("closed");
+                String out = answer();
+                if (draft != null && out != null) draft.accept(out.substring(0, out.length() / 2));
+                return out;
+            }
+            @Override public String draw(int slot, String prompt, int most, float temperature, long s, String... stops) throws Exception {
+                log.add("draw " + slot + " " + most + " " + temperature + " " + s + " " + prompt);
+                if (r.nextInt(20) == 0) throw new java.io.IOException("gone");
+                return answer();
+            }
+            /** the larger model */
+            String far(String src, String tgt, String x) {
+                log.add("far " + src + tgt + x);
+                if (r.nextInt(10) == 0) throw new IllegalStateException("x");
+                return answer();
+            }
+            { FAR.set((s, t, x, c) -> far(s, t, x)); }
+        };
+        JaViTranslator jv = new JaViTranslator(model, () -> terms, log::add);
+        jv.tightJaCap = r.nextBoolean();
+        jv.keepShorter = r.nextBoolean();
+        jv.safetyCheck = r.nextInt(4) > 0;
+        int who = r.nextInt(8);
+        if (who > 1) FAR.remove();
+        if (who == 0) PlamoTranslator.only.set(FAR.get());
+        log.add("say " + text);
+        try {
+            log.add("=" + jv.translate(text, ja ? "ja" : "vi", ja ? "vi" : "ja", r.nextBoolean() ? d -> log.add("draft " + d) : null));
+        } catch (Exception e) {
+            log.add(RustPlamo.failed(e));
+        } finally {
+            PlamoTranslator.only.remove();
+            FAR.remove();
+        }
+        return log;
+    }
+    private static final ThreadLocal<PlamoTranslator.Remote> FAR = new ThreadLocal<>();
+
+    /** @return how many sentences differ */
+    private static long vietnamese(int n, long first) throws Exception {
+        List<String[]> terms = new ArrayList<>();
+        try (java.io.BufferedReader in = new java.io.BufferedReader(open(DictOverlay.TERMS_JA_VI))) {
+            for (String l; (l = in.readLine()) != null; ) {
+                String[] f = l.split("\t");
+                if (!l.startsWith("#") && f.length >= 2 && !f[0].trim().isEmpty() && !f[1].trim().isEmpty()) terms.add(new String[]{f[0].trim(), f[1].trim()});
+            }
+        }
+        try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(PlamoParity.class.getResourceAsStream("/jane/phrases_ja_vi.tsv"), StandardCharsets.UTF_8))) {
+            for (String l; (l = in.readLine()) != null; ) {
+                String[] f = l.split("\t");
+                if (l.startsWith("#") || f.length < 2) continue;
+                for (int k = 0; k < 2; k++) { PARTS.get(k).add(f[k]); SAID.get(k).add(f[k]); }
+            }
+        }
+        PlamoTranslator.Remote before = PlamoTranslator.remote;
+        PlamoTranslator.remote = (s, t, x, c) -> FAR.get() == null ? null : FAR.get().complete(s, t, x, c);
+        MagiText.configure(MagiText.OFF);
+        List<List<String>> java = IntStream.range(0, n).parallel().mapToObj(i -> vietnamese(first + i, terms)).collect(Collectors.toList());
+        AtomicLong different = new AtomicLong();
+        Map<String, AtomicLong> ends = new java.util.concurrent.ConcurrentSkipListMap<>();
+        for (List<String> j : java) for (String l : j)
+            ends.computeIfAbsent(l.equals("=null") ? "for another engine" : l.startsWith("=") ? "translated" : l.matches("(?s)(?:the larger|sentence dropped|rejected|list item|safety).*") ? l.replaceAll("number [0-9]+", "number") : l.split(" ")[0], k -> new AtomicLong()).incrementAndGet();
+        for (int mode : new int[]{MagiText.ON, MagiText.COMPARE}) {
+            MagiText.configure(mode);
+            PlamoTranslator.setRust(mode == MagiText.ON);
+            IntStream.range(0, n).parallel().forEach(i -> {
+                List<String> j = java.get(i), r = vietnamese(first + i, terms);
+                if (!j.equals(r) && different.incrementAndGet() <= 20) System.out.println("differs, sentence " + (first + i) + "\n  java: " + j + "\n  rust: " + r);
+            });
+        }
+        PlamoTranslator.setRust(false);
+        PlamoTranslator.remote = before;
+        System.out.println("compared " + n + " sentences of Japanese and Vietnamese: " + different + " different; " + ends);
+        return different.get();
+    }
+
     /** in (the lines of corpus.py), conversations, the first seed */
     public static void main(String[] a) throws Exception {
         for (String l : Files.readAllLines(Paths.get(a[0]), StandardCharsets.UTF_8)) {
             String[] c = l.split("\t", -1);
+            if (c[0].equals("phrvi") || c[0].equals("viin")) SAID.get(c[0].equals("viin") ? 1 : 0).add(c[1]);
             if (!c[0].equals("app:check_ne")) continue;
             PAIRS.add(new String[]{c[1], c[2]});
             RIGHT.putIfAbsent(c[1], c[2]);
@@ -263,6 +370,7 @@ public final class PlamoParity {
         });
         System.out.println("compared " + n + " conversations, " + SENTENCES + " sentences, " + CALLS + " calls: " + different + " different, " + RustPlamo.LEFT + " left to the Java; beside the Java: " + MagiText.line());
         System.out.println(LABELS);
+        different.addAndGet(vietnamese(n * 20, first));
         System.exit(different.get() + beside.get() + RustPlamo.LEFT.get() == 0 ? 0 : 1);
     }
 

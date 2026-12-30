@@ -1053,7 +1053,7 @@ fn parts_line(
 }
 
 /// The most tokens a translation may take; it bounds a loop. Japanese is short: `tight` allows a token a character.
-fn max_tokens(text: &str, into_nepali: bool, tight: bool) -> usize {
+pub(super) fn max_tokens(text: &str, into_nepali: bool, tight: bool) -> usize {
     let each = match (into_nepali, tight) {
         (true, _) => 5,
         (_, false) => 3,

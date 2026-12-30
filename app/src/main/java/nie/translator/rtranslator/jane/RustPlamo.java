@@ -58,6 +58,8 @@ final class RustPlamo {
             at = i + 2;
         }
 
+        String text() { return f[at]; }
+
         JaNeTranslator.Result result() {
             if (f.length <= at + 1) return new JaNeTranslator.Result(f[at], Collections.emptyList());
             List<TranslationValidator.Issue> issues = new ArrayList<>();

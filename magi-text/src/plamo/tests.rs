@@ -50,6 +50,10 @@ impl Host for Model {
         Ok(self.rescue.take())
     }
     fn parts(&mut self, _: &str) {}
+    fn draw(&mut self, slot: i32, prompt: &str, _: usize) -> Result<String, Fail> {
+        self.asked.push(format!("draw {slot} {prompt}"));
+        self.answers.pop_front().unwrap_or(Ok(String::new()))
+    }
     fn read_ahead(&mut self, _: i32, _: &str) -> Result<bool, Fail> {
         Ok(false)
     }
@@ -160,6 +164,57 @@ fn the_conversation_is_read_ahead_a_turn_at_a_time() {
     model.asked.clear();
     state.warm_up(&mut model).unwrap();
     assert!(model.asked.is_empty());
+}
+
+/// Japanese (`from_ja`) or Vietnamese, with the safety check on: the translation and how often the model was asked.
+fn vietnamese(from_ja: bool, text: &str, answers: &[&str]) -> (Option<String>, usize) {
+    let mut model = Model::saying(answers);
+    let books = vi::Books {
+        terms: Arc::default(),
+        mine: None,
+    };
+    let way = vi::Way {
+        from_ja,
+        safety_check: true,
+        ..vi::Way::default()
+    };
+    let out = vi::translate(&mut model, &books, text, way).unwrap();
+    (out, model.asked.len())
+}
+
+#[test]
+fn vietnamese_answers_checked() {
+    let to_vi = |text, answers: &[&str]| vietnamese(true, text, answers);
+    let said = |s: &str| Some(s.to_string());
+    assert_eq!(
+        to_vi("今日は雨です。", &[" Hôm nay trời mưa. "]),
+        (said("Hôm nay trời mưa."), 1)
+    );
+    // a lost "not" is drawn once more, a lost number or sentence is for the other engine
+    assert_eq!(
+        to_vi("立たないでください。", &["Hãy đứng dậy.", "Đừng đứng dậy."]),
+        (said("Đừng đứng dậy."), 2)
+    );
+    assert_eq!(
+        to_vi("立たないでください。", &["Hãy đứng dậy.", "Hãy đứng lên."]),
+        (said("Hãy đứng dậy."), 2)
+    );
+    assert_eq!(
+        to_vi("7時に来てください。", &["Hãy đến lúc 8 giờ."]).0,
+        None
+    );
+    assert_eq!(
+        to_vi("雨です。傘を持ってください。", &["Trời mưa."]).0,
+        None
+    );
+    assert_eq!(to_vi("今日は雨です。", &[""]).0, None);
+    let list = ["Cà chua, pizza.", "Cà chua, pizza và bánh."];
+    assert_eq!(
+        to_vi("トマト、ピザ、ケーキ。", &list),
+        (said("Cà chua, pizza và bánh."), 2)
+    );
+    let to_ja = vietnamese(false, "Hôm nay trời mưa.", &["今日は雨です。"]);
+    assert_eq!(to_ja, (said("今日は雨です。"), 1));
 }
 
 #[test]

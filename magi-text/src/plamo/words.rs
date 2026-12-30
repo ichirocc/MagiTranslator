@@ -23,17 +23,23 @@ fn items(ja: &str) -> usize {
     }
 }
 
-fn output_items(ne: &str) -> usize {
-    static SEP: LazyLock<Regex> = LazyLock::new(|| j::p("\\s*[,、،]\\s*|\\s+र\\s+|\\s+तथा\\s+"));
+fn output_items(ne: &str, sep: &Regex) -> usize {
     static END: LazyLock<Regex> = LazyLock::new(|| j::p("[।.!?？。]+\\s*$"));
     let t = j::replace(&END, j::trim(ne), "", 0);
-    let parts = j::split(&t, &SEP);
+    let parts = j::split(&t, sep);
     parts.into_iter().filter(|p| !j::blank(p)).count()
 }
 
 /// The Nepali has fewer items than the Japanese list (金銀銅 may give more: not a loss).
 pub fn item_dropped(ja: &str, ne: &str) -> bool {
-    output_items(ne) < items(ja)
+    static SEP: LazyLock<Regex> = LazyLock::new(|| j::p("\\s*[,、،]\\s*|\\s+र\\s+|\\s+तथा\\s+"));
+    output_items(ne, &SEP) < items(ja)
+}
+
+/// The same for a Vietnamese translation.
+pub fn vi_item_dropped(ja: &str, vi: &str) -> bool {
+    static SEP: LazyLock<Regex> = LazyLock::new(|| j::p("\\s*[,、]\\s*|\\s+và\\s+"));
+    output_items(vi, &SEP) < items(ja)
 }
 
 /// 氷点下5度 -> -5度, so that the sign is read and checked; a range is left as it is.
