@@ -33,7 +33,7 @@ public final class FlagDefaults {
             //magi.414: on by default (the owner's instruction); the button sets them back to on
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
-            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustTextCompare", "rustPlamo", "rustFlowShadow", "rustFlow",
+            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustTextCompare", "rustPlamo", "rustPhoto", "rustFlowShadow", "rustFlow",
             "speakerTpu", "thermalProfile",
             "plamoTpuRead",   //the prompt of a translation without the conversation read on the TPU, off by default
             //Gemini on the device (AICore)

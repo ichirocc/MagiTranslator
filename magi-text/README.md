@@ -63,3 +63,14 @@ the second tries and the choice between the answers. The app keeps the conversat
   `plamo_vi`.
 - A change to PlamoTranslator.java or JaViTranslator.java needs the same in `src/plamo/run.rs` or `vi.rs`; `sh magi-text/tools/plamo_parity.sh` runs
   made-up conversations through both and prints the first call, prompt or answer that differs.
+
+## A photo in order (src/photo)
+
+`photo` is the phone's PhotoLines, PhotoMarks, PhotoOrder and PhotoGrid: from the rows of the recogniser to the lines to
+translate (tables row by row, vertical writing in its tiers, what was crossed out left out). PhotoPage.java is the one
+door: `photo_page` for a page, `photo_cells` for its table, and jane/RustPhoto.java for the ruled lines of the picture.
+
+- The setting rustPhoto (a trial, off) uses it; what it cannot take goes the Java's way. With rustTextCompare both run and
+  differences are counted under `photo_page` and `photo_grid`.
+- A change to one of the four Java files needs the same here; `sh magi-text/tools/photo_parity.sh` runs made-up photos
+  through both. The Windows version has its own order (its recogniser gives other boxes) and does not use this module.

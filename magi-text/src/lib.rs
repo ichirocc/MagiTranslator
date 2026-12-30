@@ -13,6 +13,7 @@ mod in_use;
 pub mod name_hints;
 pub mod neg_request;
 pub mod parity;
+pub mod photo;
 pub mod phrases;
 pub mod plamo;
 pub mod post;

@@ -240,6 +240,15 @@ public final class MagiText {
         return usesRust(m, r) ? r : j;
     }
 
+    /** {@link #pick} when the Rust has answered: {@code r}, null for none */
+    static String chosen(String kind, String r, Rule jv) {
+        int m = mode;
+        if (m == ON && r != null) return r;
+        String j = jv.run();
+        if (m != OFF && m != ON) compared(kind, j, r, "");
+        return usesRust(m, r) ? r : j;
+    }
+
     /** {@link #pick} for a rule that says yes ("1") or no */
     static boolean test(String kind, java.util.function.BooleanSupplier jv, String... fields) {
         return mode == OFF ? jv.getAsBoolean() : "1".equals(pick(kind, () -> jv.getAsBoolean() ? "1" : "", fields));

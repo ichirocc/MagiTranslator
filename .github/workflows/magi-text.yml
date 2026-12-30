@@ -3,9 +3,9 @@ name: magi-text
 on:
   push:
     branches: [main]
-    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', 'rtranslator-native/src/jni_text.rs', '.github/workflows/magi-text.yml']
+    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', 'app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/Photo*.java', 'rtranslator-native/src/jni_text.rs', '.github/workflows/magi-text.yml']
   pull_request:
-    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', 'rtranslator-native/src/jni_text.rs', '.github/workflows/magi-text.yml']
+    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', 'app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/Photo*.java', 'rtranslator-native/src/jni_text.rs', '.github/workflows/magi-text.yml']
   workflow_dispatch:
 # a newer push to the same pull request stops the older check; main is checked every time
 concurrency:
@@ -39,3 +39,6 @@ jobs:
       # made-up conversations: the whole way of a sentence (PlamoTranslator and src/plamo)
       - name: The same conversations as the Java
         run: sh magi-text/tools/plamo_parity.sh
+      # made-up photos: the ruled lines, the order to read, what was crossed out (PhotoPage and src/photo)
+      - name: The same photos as the Java
+        run: sh magi-text/tools/photo_parity.sh

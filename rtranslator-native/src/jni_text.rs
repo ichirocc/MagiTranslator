@@ -1,7 +1,7 @@
 //! JNI of the shared text rules (magi-text) for MagiText.java: a rule by its Parity kind name and its fields.
 
-use jni::objects::{JClass, JObject, JObjectArray, JString, JValue};
-use jni::sys::{jboolean, jstring, JNI_FALSE, JNI_TRUE};
+use jni::objects::{JByteArray, JClass, JObject, JObjectArray, JString, JValue};
+use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -86,6 +86,17 @@ pub extern "system" fn Java_nie_translator_rtranslator_jane_RustPlamo_nativeRun<
     let mut java = JavaAsk { env: &mut env, asked: &asked };
     match catch_unwind(AssertUnwindSafe(|| magi_text::plamo::asked::run(&mut java, &a))) {
         Ok(Some(out)) => env.new_string(out).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()),
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// The ruled lines of a picture, `grey` a byte for each pixel (`magi_text::photo::grid::find`); null: not by the Rust
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_jane_RustPhoto_nativeGrid(env: JNIEnv, _: JClass, grey: JByteArray, width: jint, height: jint) -> jstring {
+    let Ok(grey) = env.convert_byte_array(&grey) else { return std::ptr::null_mut() };
+    let (Ok(w), Ok(h)) = (usize::try_from(width), usize::try_from(height)) else { return std::ptr::null_mut() };
+    match catch_unwind(AssertUnwindSafe(|| magi_text::photo::page::write_grid(&magi_text::photo::grid::find(&grey, w, h)))) {
+        Ok(out) => env.new_string(out).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()),
         _ => std::ptr::null_mut(),
     }
 }

@@ -509,6 +509,8 @@
     <string name="preference_description_rust_text_compare">The rules before and after translation (numbers, rewordings, spelling) run in Java and in Rust; a difference is logged by the rule\'s name only. The Java\'s result is used; with "Text rules in Rust" on as well, the Rust\'s. No text is logged</string>
     <string name="preference_title_rust_plamo">Translation put together in Rust (trial)</string>
     <string name="preference_description_rust_plamo">Japanese with Nepali or Vietnamese: what is given to the translation model, the checks of its answer and the second tries run in Rust from the next sentence. The model and the translations stay the same; a sentence Rust cannot take is translated the old way</string>
+    <string name="preference_title_rust_photo">Reading order of photos in Rust (trial)</string>
+    <string name="preference_description_rust_photo">From the next photo, the ruled lines of tables, the order to read and what was crossed out are worked out in Rust. The result stays the same; a photo Rust cannot take is read the old way</string>
     <string name="preference_title_rust_mic_unprocessed">Unprocessed microphone (trial)</string>
     <string name="preference_description_rust_mic_unprocessed">With "Microphone read in Rust": the sound as the microphone gives it, without the phone\'s own volume raising or noise suppression. Soft voices may come out too quiet: for measuring</string>
     <string name="preference_title_tv_skip">Leave out the TV alone</string>

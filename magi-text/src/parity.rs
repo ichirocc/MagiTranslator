@@ -292,6 +292,9 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "model_pieces" => sentences::for_model(f(0)?, f(1)? == "ja").join(BETWEEN),
         // SentenceEnd.complete: the text, its language
         "over" => yes(sentences::over(f(0)?, f(1)?)),
+        // PhotoPage: the rows of a photo as `photo::page` writes them
+        "photo_page" => crate::photo::page::read(f(0)?, f(1)? == "1", f(2)?, f(3)?)?,
+        "photo_cells" => crate::photo::page::cells(f(0)?)?,
         _ => return None,
     })
 }
