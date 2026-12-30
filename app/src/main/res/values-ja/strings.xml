@@ -480,8 +480,8 @@
     <string name="preference_description_ctc_one_char_tail">文末の よ・ね・た・す・か・な・の を CTC だけが聞き取ったとき、その1文字を足します</string>
     <string name="preference_title_cap_part_join">長さの上限で切れた文をつなぐ（試）</string>
     <string name="preference_description_cap_part_join">長さの上限で切れた日本語の区切りは、前の文を先に訳し、最後の文は次の区切りとつなげて訳します</string>
-    <string name="preference_title_open_big_tr">高精度で訳す（試）</string>
-    <string name="preference_description_open_big_tr">スマホの外の大きなモデルが訳します。はじめる・様子・終わるは、この画面で行います。聞き取った文はスマホの外へ出ます。</string>
+    <string name="preference_title_open_big_tr">高精度の訳</string>
+    <string name="preference_description_open_big_tr">スマホの外の大きなモデルで訳します。会話中は Colab、会話のあとは Kaggle を、この画面から動かします。文はスマホの外へ出ます。</string>
     <string name="preference_title_speculate_stability_log">先読みの安定度を記録</string>
     <string name="preference_description_speculate_stability_log">数値だけをログに残します。文は記録せず、表示や翻訳は変わりません。「先読み」がオンのとき使えます</string>
     <string name="preference_title_parakeet_first_dual">日本語を先に判定（試）</string>
