@@ -91,6 +91,7 @@ public final class TalkHistory {
 
     private static String lastPhotoSource = "";
     private static long lastPhotoTime = 0;
+    private static String lastPhotoFrom = "", lastPhotoTo = "";
 
     /** main thread: a photo was translated */
     public static void photo(Context context, String from, String to, String source, String translation) {
@@ -99,8 +100,16 @@ public final class TalkHistory {
         long now = lastPhotoSource.equals(source) ? lastPhotoTime : System.currentTimeMillis();
         lastPhotoSource = source;
         lastPhotoTime = now;
+        lastPhotoFrom = from;
+        lastPhotoTo = to;
         ScreenOffStore.Row r = new ScreenOffStore.Row(now, true, true, from, to, source, translation);
         run(context.getApplicationContext(), s -> s.photo(r));
+    }
+
+    /** main thread: the user took another wording for the photo translated last; a text that is not that photo's changes nothing */
+    public static void photoReworded(Context context, String source, String translation) {
+        if (source != null && !lastPhotoSource.isEmpty() && source.trim().equals(lastPhotoSource.trim()))
+            photo(context, lastPhotoFrom, lastPhotoTo, lastPhotoSource, translation);
     }
 
     /** main thread: the newest rows, the conversation of now with them; {@code then} on the main thread */
