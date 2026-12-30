@@ -59,7 +59,8 @@ public class TpuRouteTest {
 
         // the ない that asks back denies nothing; every other one stays
         check("雨が降るんかと心配です。".equals(TpuRoute.withoutAskedBack("雨が降るんじゃないかと心配です。")) && !nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutAskedBack("そういう話じゃないですか。")), "asked back");
-        for (String no : new String[]{"食べないんじゃないですか。", "薬じゃないですか。", "それは水じゃないです。", "水ではないので、だめです。", "行かないですか。", "息が苦しいんじゃないですか。"})
+        for (String no : new String[]{"食べないんじゃないですか。", "薬じゃないですか。", "それは水じゃないです。", "水ではないので、だめです。", "行かないですか。", "息が苦しいんじゃないですか。",
+                "そういう話じゃないから。", "そういう話ではないですから。", "そういう話じゃないかもしれない。", "そういう話じゃないかぎり。"})
             check(nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutAskedBack(no)), "kept: " + no);
 
         // trust: compared first; unlike the CPU's or two failures in a row, off for this run

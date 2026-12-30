@@ -998,10 +998,12 @@ public class Global extends Application {
     public void setFirstLanguage(CustomLocale language, @Nullable Translator.GeneralListener listener) {
         this.firstLanguage = language;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
+        //the same language set again (the conversation screen re-made, settings applied): the conversation's memory is kept
+        boolean changed = !language.getCode().equals(sharedPreferences.getString("firstLanguage", null));
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putString("firstLanguage", language.getCode());
         editor.apply();
-        if (translator != null) {
+        if (changed && translator != null) {
             translator.resetConversationMemory();   //new language pair: drop jane term memory
         }
         loadLanguagesResources(language, getSecondLanguage(true), RTranslatorMode.WALKIE_TALKIE_MODE, listener);
@@ -1010,10 +1012,11 @@ public class Global extends Application {
     public void setSecondLanguage(CustomLocale language, @Nullable Translator.GeneralListener listener) {
         this.secondLanguage = language;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
+        boolean changed = !language.getCode().equals(sharedPreferences.getString("secondLanguage", null));
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putString("secondLanguage", language.getCode());
         editor.apply();
-        if (translator != null) {
+        if (changed && translator != null) {
             translator.resetConversationMemory();   //new language pair: drop jane term memory
         }
         loadLanguagesResources(getFirstLanguage(true), language, RTranslatorMode.WALKIE_TALKIE_MODE, listener);
@@ -1022,10 +1025,11 @@ public class Global extends Application {
     public void setFirstTextLanguage(CustomLocale language, @Nullable Translator.GeneralListener listener) {
         this.firstTextLanguage = language;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
+        boolean changed = !language.getCode().equals(sharedPreferences.getString("firstTextLanguage", null));
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putString("firstTextLanguage", language.getCode());
         editor.apply();
-        if (translator != null) {
+        if (changed && translator != null) {
             translator.resetConversationMemory();   //new language pair: drop jane term memory
         }
         loadLanguagesResources(language, getSecondTextLanguage(true), RTranslatorMode.TEXT_TRANSLATION_MODE, listener);
@@ -1035,10 +1039,11 @@ public class Global extends Application {
         this.secondTextLanguage = language;
         CustomLocale firstLanguage = getFirstTextLanguage(true);
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
+        boolean changed = !language.getCode().equals(sharedPreferences.getString("secondTextLanguage", null));
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putString("secondTextLanguage", language.getCode());
         editor.apply();
-        if (translator != null) {
+        if (changed && translator != null) {
             translator.resetConversationMemory();   //new language pair: drop jane term memory
         }
         loadLanguagesResources(getFirstTextLanguage(true), language, RTranslatorMode.TEXT_TRANSLATION_MODE, listener);

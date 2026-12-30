@@ -129,6 +129,9 @@ public class LanguageResourcesManager {
         // (the conversation-mode resources of the two-phone Bluetooth mode are gone with that mode)
     }
 
+    @Nullable
+    private String lastSkipped;
+
     /**
      * This method will set the language resources for the language combo composed of srcLang and tgtLang
      * and the rtranslatorMode passed (TEXT_TRANSLATION_MODE || WALKIE_TALKIE_MODE || CONVERSATION_MODE (excluded with this method)),
@@ -151,7 +154,7 @@ public class LanguageResourcesManager {
      * @throws Exception
      */
     public void setLanguageResources(@NonNull CustomLocale srcLang, @NonNull CustomLocale tgtLang, Global.RTranslatorMode rtranslatorMode) throws Exception {
-        Log.i("language_resource", "setLanguageResources for "+srcLang.getDisplayLanguage()+", "+tgtLang.getDisplayLanguage()+", "+rtranslatorMode.name());
+        String request = srcLang.getDisplayLanguage()+", "+tgtLang.getDisplayLanguage()+", "+rtranslatorMode.name();
         CustomLocale[] currentModeResources = null;
         switch (rtranslatorMode) {
             case TEXT_TRANSLATION_MODE:
@@ -169,9 +172,13 @@ public class LanguageResourcesManager {
         if (srcLang.equals(currentModeResources[0]) && tgtLang.equals(currentModeResources[1])
                 && (!isMozillaEnabled(rtranslatorMode) || languageResourcesIndicator.isResourceTypeLoaded(rtranslatorMode, LanguageResourcesIndicator.ResourceType.MOZILLA))
                 && (!useTranslationDictionaries || languageResourcesIndicator.isResourceTypeLoaded(rtranslatorMode, LanguageResourcesIndicator.ResourceType.TRANSLATION_DICTIONARY))) {
-            Log.i("language_resource", "already loaded, skipped");
+            //applying settings asks for every pair twice: the same skip is logged once
+            if (!request.equals(lastSkipped)) Log.i("language_resource", "setLanguageResources for "+request+": already loaded, skipped");
+            lastSkipped = request;
             return;
         }
+        lastSkipped = null;
+        Log.i("language_resource", "setLanguageResources for "+request);
         //we unload the resources of these languages of this mode that will no longer be used by this mode or the others
         for (CustomLocale resource : currentModeResources) {
             if (resource != null && !resource.equals(srcLang) && !resource.equals(tgtLang) && !languageResourcesIndicator.isResourceContainedInOtherModes(resource, rtranslatorMode)) {

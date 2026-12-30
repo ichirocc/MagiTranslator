@@ -71,7 +71,7 @@ public final class TpuRoute {
         private static float ratio(long ms, int table) { return Math.max(0.3f, Math.min(4f, ms / (float) table)); }
     }
 
-    private static final java.util.regex.Pattern ASKED_BACK = java.util.regex.Pattern.compile("(?:じゃ|では)(?:ない|ありません)(?=(?:です|でしょう)?か)");
+    private static final java.util.regex.Pattern ASKED_BACK = java.util.regex.Pattern.compile("(?:じゃ|では)(?:ない|ありません)(?=(?:です|でしょう)?か(?![らもぎ]))");
 
     /** the sentence without the ない of 〜じゃないですか and 〜んじゃないかと, which denies nothing: for the check that keeps a "not" on the CPU */
     public static String withoutAskedBack(String source) { return source == null ? null : ASKED_BACK.matcher(source).replaceAll(""); }

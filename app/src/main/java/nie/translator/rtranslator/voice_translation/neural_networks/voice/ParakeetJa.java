@@ -157,7 +157,8 @@ final class ParakeetJa {
     @Nullable
     Result transcribeTail(float[] pcm, boolean pad, boolean valid) {
         if (noiseReduced != null) {
-            pcm = NoiseReducer.heard(noiseReduced, pcm);
+            float[] reduced = NoiseReducer.heard(noiseReduced, pcm);
+            if (reduced != null || !speaksAnyway(pcm)) pcm = reduced;   //otherwise the sound as it came
             if (pcm == null) {   //nobody speaks
                 Result nobody = new Result("", 0, 0, 0, 0, 0, 0);
                 nobody.noVoice = true;
@@ -172,6 +173,22 @@ final class ParakeetJa {
             r.tailAgain = again == null ? "" : again.text;
         }
         return r;
+    }
+
+    /**
+     * Asked only when the noise reducer found no voice: device log magi.638, in a car two parts of 8 and 9 s with 7 and 33
+     * voiced reads (0.76 here) were dropped on its word alone. False when it cannot be checked.
+     */
+    static boolean speaksAnyway(float[] pcm) {
+        try {
+            float p = PartVoice.highest(pcm);
+            android.util.Log.i("part_voice", "the noise reducer found no voice, highest voice " + Math.round(p * 100) / 100.0
+                    + (p >= PartVoice.SPEAKS ? ": heard as it came" : ": noise"));
+            return p >= PartVoice.SPEAKS;
+        } catch (java.io.IOException | ai.onnxruntime.OrtException | RuntimeException | LinkageError e) {
+            android.util.Log.w("part_voice", "not checked: " + e);
+            return false;
+        }
     }
 
     /** pcm followed by millis of silence (16 kHz) */
@@ -401,6 +418,9 @@ final class ParakeetJa {
             String r = nie.translator.rtranslator.jane.JapaneseSurnames.reading(k);
             if (r != null) tableName(sb, k, r);
         }
+        //the places of "聞き取った地名を漢字にする" (built in, with the user's changes): before 市, 町, 村 and the like
+        //only, of the very sound (device magi.638: a town written with other kanji, a character the model lacks)
+        for (String[] p : NameHints.builtInPlaces()) sb.append(p[0]).append('\t').append(p[1]).append("\tplace\n");
         return sb.toString();
     }
 
@@ -454,6 +474,11 @@ final class ParakeetJa {
     /** the encoder on the TPU (Tensor G5, once its file is there); null: every part as before */
     @Nullable
     private volatile ParakeetTpu tpu;
+    /** whether a part of so many samples goes through the TPU's encoder in one window: hearing it costs the CPU little */
+    boolean encodesOnTpu(int samples) {
+        ParakeetTpu t = tpu;
+        return t != null && t.trusted() && samples / 160 + 1 <= TpuWindows.T;
+    }
     private boolean released;
 
     /** the encoder for the TPU is opened when the translation model is in (seen twice in a row), and after this long in any case */

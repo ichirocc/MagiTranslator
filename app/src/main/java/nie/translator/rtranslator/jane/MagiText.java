@@ -16,6 +16,8 @@ public final class MagiText {
     private static volatile boolean loaded;
     /** why the mode asked for is not used, null when it is */
     private static volatile String javaOnly;
+    /** why rustTextCompare is on but nothing is compared now (a warm phone, the noise reduction); null: not resting */
+    private static volatile String resting;
     /** since the app started: rules asked of the Rust, those it had no output for, those compared, and the differences */
     private static final java.util.concurrent.atomic.AtomicLong ASKED = new java.util.concurrent.atomic.AtomicLong(),
             NONE = new java.util.concurrent.atomic.AtomicLong(), COMPARED = new java.util.concurrent.atomic.AtomicLong(),
@@ -115,7 +117,11 @@ public final class MagiText {
     public interface Rule { String run(); }
 
     /** Sets the mode (OFF, COMPARE, ON), after the jane.* properties: any rule switched off keeps everything in Java. */
-    public static void configure(int m) {
+    public static void configure(int m) { configure(m, null); }
+
+    /** as {@link #configure(int)}; {@code rest}: why the comparison the setting asks for is left out of {@code m} now */
+    public static void configure(int m, String rest) {
+        resting = rest;
         String off = null;
         for (String k : System.getProperties().stringPropertyNames())
             if (k.startsWith("jane.") && "false".equals(System.getProperty(k))) off = k;
@@ -141,9 +147,11 @@ public final class MagiText {
         String why = javaOnly;
         if (why != null) return "java only: " + why;
         int m = mode;
-        if (m == OFF) return null;
+        String rest = resting;
+        if (m == OFF) return rest == null ? null : "not compared: " + rest;
         return "used=" + (m == COMPARE ? "java" : "rust") + " asked=" + ASKED + " no_output=" + NONE
-                + (m == ON ? " not compared" : " compared=" + COMPARED + " different=" + DIFFERENT + " sentences=" + SENTENCES);
+                + (m == ON ? " not compared" + (rest == null ? "" : ": " + rest)
+                        : " compared=" + COMPARED + " different=" + DIFFERENT + " sentences=" + SENTENCES);
     }
 
     /** a translation ended: counted when rules were compared since the last one (#338 asks for 1,000 sentences without a

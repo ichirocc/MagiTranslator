@@ -32,6 +32,8 @@ public final class Guide {
         public long middleMs;
         /** why the last sentence stayed on the phone, null: it did not */
         public String lastReason;
+        /** times a sentence stayed on the phone because the large model was not usable when it came */
+        public int waited;
     }
 
     public static final String[] STEPS = {"つなぐ", "モデル", "準備", "会話"};
@@ -107,6 +109,31 @@ public final class Guide {
         if (n.there > 0) s.append(String.format(java.util.Locale.ROOT, "（返事まで %.1f 秒）", n.middleMs / 1000.0));
         if (n.lastReason != null) s.append("\n直前の文はスマホの中で訳しました: ").append(reason(n.lastReason));
         return s.toString();
+    }
+
+    /** for the record: why a sentence stays on the phone now (where the mode stands; no sentence, no count that moves) */
+    public static String stays(Now n) {
+        switch (n.state) {
+            case OFF: return "使っていない";
+            case ENDED: return "終わった（" + (n.ended == null ? "理由は不明" : n.ended) + "）";
+            case UNAVAILABLE: return "返事が続けて来ないので確かめている";
+            case READY: return "使える";
+            default: break;
+        }
+        if (n.waitsForUser) return n.runAgain ? "▶ の押し直しを待っている" : "ログインと ▶ を待っている";
+        if ("install".equals(n.phase) || "download".equals(n.phase) || "load".equals(n.phase) || "selftest".equals(n.phase)) return "準備中（" + n.phase + "）";
+        if (n.asked) return "準備を頼んだところ";
+        if (n.errorKind != null || "error".equals(n.phase)) return "準備に失敗（" + (n.errorKind == null ? "error" : n.errorKind) + "）";
+        if (n.noRoom) return "大きなモデル用の割り当てが無い";
+        if (n.refused != null) return "準備を始められない（" + n.refused + "）";
+        return n.model == null ? "モデルを選んでいない" : "モデルの準備を頼んでいない";
+    }
+
+    /** one line for the head of the app's record: where the mode stands, and where the sentences went since it was switched on */
+    public static String record(Now n) {
+        String line = "高精度で訳す: " + stays(n);
+        if (n.there + n.here + n.waited == 0) return line;
+        return line + "。大きなモデルが訳した " + n.there + " 回、スマホの中で訳した " + (n.here + n.waited) + " 回（うち、使えるようになる前 " + n.waited + " 回）";
     }
 
     /** why a sentence stayed on the phone, in words */

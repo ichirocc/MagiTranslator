@@ -25,6 +25,17 @@ public class CtcCheckTest {
         eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", "山田さん鈴木さん大きな声で"), "the CTC head heard other words there: kept");
         eq("はい、そうです、ね。", CtcCheck.withoutUnheardEnd("はい、そうです、ね。", "はいそうです"), "a short ending is not made-up words: kept");
         eq("今日は寒いですね。", CtcCheck.withoutUnheardEnd("今日は寒いですね。", "今日は"), "one clause only: kept");
+        eq("しかし、明日は仕事がで", CtcCheck.withoutTailAfterCut("しかし、明日は仕事ができません。", "しかし明日は仕事がで"), "cut part: the ending only the transducer wrote is taken off");
+        eq("しかし、明日は仕事ができる。", CtcCheck.withoutTailAfterCut("しかし、明日は仕事ができる。", "しかし明日は仕事がで"), "cut part: two letters are an ending, kept");
+        eq("しかし、明日は仕事ができません。", CtcCheck.withoutTailAfterCut("しかし、明日は仕事ができません。", "しかし明日は仕事ができません"), "cut part: both heads wrote it, kept");
+        eq("しかし、明日は仕事ができません。", CtcCheck.withoutTailAfterCut("しかし、明日は仕事ができません。", "しか"), "cut part: less than half would stay, kept");
+        eq("はい、そうです", CtcCheck.withoutTailAfterCut("はい、そうです、ありがとう。", "はいそうです"), "cut part: no mark is left at the end");
+        eq("はい。", CtcCheck.withoutTailAfterCut("はい。", ""), "cut part: no CTC text, kept");
+        eq(null, CtcCheck.withoutTailAfterCut(null, "はい"), "cut part: no text");
+        eq("熱はありません。", CtcCheck.heardAgain("薬を飲みました。", "熱はありません。", "熱はありませ"), "heard again: the CTC tail's own words are added");
+        eq(null, CtcCheck.heardAgain("薬を飲みました。", "明日は病院へ行きます。", "あすにして"), "heard again: other words than the CTC tail are not added");
+        eq("明日は病院へ行きます。", CtcCheck.heardAgain("薬を飲みました。", "明日は病院へ行きます。", null), "heard again: no CTC tail known, as before");
+        eq(null, CtcCheck.heardAgain("薬を飲みました。", null, "熱は"), "heard again: nothing heard");
         eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", "あ"), "a broken CTC text decides nothing");
         eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", ""), "no CTC text: kept");
         eq("、小川さんですよね。", CtcCheck.withoutUnheardEnd("、小川さんですよね。", "あ"), "nothing before the clause: kept, not 「。」");

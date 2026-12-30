@@ -141,6 +141,16 @@ public final class PlamoTranslator {
         return n;
     }
 
+    /** what the retry slot would read of its turn before the glossary and input (0 when it has none or cannot say):
+     *  device magi.638 11:01, a hot phone: 86 tokens unread in the conversation's slot, 163 read in the retry slot
+     *  with the turn before it (llama.cpp's server picks the slot by the longest common prefix the same way) */
+    private int retryUnread(String src, String tgt, boolean lastOnly) {
+        if (!lastOnly || !recentTurn(System.currentTimeMillis(), lastTurnAt)) return 0;
+        List<PlamoPrompt.Turn> h = history(src);
+        if (h.isEmpty()) return 0;
+        return Math.max(0, model.unread(SLOT_RETRY, PlamoPrompt.prefix(src, tgt, h.subList(h.size() - 1, h.size()))));
+    }
+
     /** magi.363 (pending item B): the setting for a shorter conversation history, off by default. Device logs put
      *  2.6-3.1 s of each plamo+history call in reading the prompt; with it on the history keeps the last turn, is cut
      *  back after 2 turns and holds at most 200 characters (off: 3 / 6 / 500). Measured on the device first:
@@ -354,10 +364,11 @@ public final class PlamoTranslator {
         coldSkip = false;
         if (coldNoHistory && !skipConversation) {   //counted as a use: read ahead again from here
             int unread = unread(src);
-            if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX) {   //-1: not known, by the busy ones before it
+            boolean lastOnly = text.length() < LONG_CHARS;   //with nothing before it "has the medicine been taken?" became "forgotten?" (tools/plamo_cold)
+            if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX && unread > retryUnread(src, tgt, lastOnly)) {   //-1: not known, by the busy ones before it
                 skipConversation = true;
                 coldSkip = true;
-                lastTurnOnly = text.length() < LONG_CHARS;   //with nothing before it "has the medicine been taken?" became "forgotten?" (tools/plamo_cold)
+                lastTurnOnly = lastOnly;
                 historyUnread = Math.max(0, unread);
             }
         }
@@ -485,8 +496,46 @@ public final class PlamoTranslator {
 
     /** the hints a sentence is translated with (between Japanese and Nepali), read as the model is given it */
     public List<Glossary.Term> terms(String src, String read) {
-        return "ja".equals(src) ? FixedTerms.add("ja", "ne", read, withSurnames(read, commonDropped(glossary.termsJaNe(read, null, MAX_TERMS))))
+        return "ja".equals(src) ? FixedTerms.add("ja", "ne", read, withSurnames(read, withUserNames(read, commonDropped(glossary.termsJaNe(read, null, MAX_TERMS)))))
                 : FixedTerms.add("ne", "ja", read, glossary.termsNeJa(read, MAX_TERMS));
+    }
+
+    /** the names the user registered with a reading (名前・よく使う言葉: 漢字=カナ), {written, katakana} */
+    private volatile List<String[]> userNames = Collections.emptyList();
+
+    /** magi.642: the registered names reached only Nano; a one-kanji given name (not in the tables, as it is a word
+     *  too) before さん lost its hint, the model read it as a word and the name was gone from the Nepali */
+    public void setUserNames(String setting) {
+        List<String[]> out = new ArrayList<>();
+        if (setting != null) {
+            for (String e : setting.split("[,，、・\\n\\s]+")) {
+                int eq = Math.max(e.indexOf('='), e.indexOf('＝'));
+                if (eq <= 0) continue;
+                String ja = e.substring(0, eq).trim(), r = e.substring(eq + 1).split("[/／]")[0].trim();
+                StringBuilder k = new StringBuilder();
+                for (char c : r.toCharArray()) k.append(c >= 'ぁ' && c <= 'ゖ' ? (char) (c + 0x60) : c);
+                if (!ja.isEmpty() && k.length() > 0) out.add(new String[]{ja, k.toString()});
+                if (out.size() >= 32) break;
+            }
+        }
+        userNames = out;
+    }
+
+    /** a registered name said before an honorific, with its reading in Devanagari, as a hint (a dictionary entry wins) */
+    List<Glossary.Term> withUserNames(String ja, List<Glossary.Term> terms) {
+        List<String[]> names = userNames;
+        if (names.isEmpty() || ja == null) return terms;
+        List<Glossary.Term> out = null;
+        outer:
+        for (String[] n : names) {
+            if (!ja.matches("(?s).*" + java.util.regex.Pattern.quote(n[0]) + "(?:さん|様|さま|くん|君|ちゃん|氏|先生).*")) continue;
+            for (Glossary.Term t : terms) if (t.source.contains(n[0])) continue outer;
+            String ne = KanaDevanagari.transliterate(n[1]);
+            if (ne == null || ne.isEmpty()) continue;
+            if (out == null) out = new ArrayList<>(terms);
+            out.add(new Glossary.Term(n[0], ne, false));
+        }
+        return out == null ? terms : out;
     }
 
     /**
@@ -756,6 +805,7 @@ public final class PlamoTranslator {
     }
 
     private static Integer copiedTurnJava(String input, String output, List<PlamoPrompt.Turn> conversation) {
+        if (soundOfInput(input, output)) return null;
         for (int i = conversation.size() - 1; i >= 0; i--) {
             PlamoPrompt.Turn t = conversation.get(i);
             if (t.translation == null || t.source == null) continue;
@@ -777,7 +827,23 @@ public final class PlamoTranslator {
     private static boolean repeatsJava(String input, String output, PlamoPrompt.Turn t) {
         if (!output.trim().equals(t.translation.trim())) return false;
         if (letters(input) < 4) return false;
+        if (soundOfInput(input, output)) return false;
         return dice(input, t.source) < COPY_MAX_INPUT_OVERLAP;
+    }
+
+    /** magi.638: a kana input whose output is its own sound in Devanagari (a place name read the same as the turn
+     *  before, written in kanji there) is translated right whatever the earlier turn gave; the retry wrote it wrong */
+    static boolean soundOfInput(String input, String output) {
+        String k = input.replaceAll("[\\p{P}\\p{S}\\s]", "");
+        if (k.length() < 2) return false;
+        StringBuilder kata = new StringBuilder();
+        for (char c : k.toCharArray()) {
+            if (c >= 'ぁ' && c <= 'ゖ') kata.append((char) (c + 0x60));
+            else if (KanaDevanagari.isKatakana(c)) kata.append(c);
+            else return false;
+        }
+        String sound = KanaDevanagari.transliterate(kata.toString());
+        return sound != null && dice(sound, output.replaceAll("[\\p{P}\\p{S}\\s]", "")) >= COPY_MIN_OUTPUT_OVERLAP;
     }
 
     private static int letters(String s) {
@@ -921,6 +987,13 @@ public final class PlamoTranslator {
         }
     }
 
+    /** magi.638 log: the turn just before at the head of {@code ex} is not an example; the name tells it apart */
+    static String retryLabel(int turns, int lastTurns) {
+        int examples = turns - Math.max(0, Math.min(lastTurns, turns));
+        String last = turns > examples ? "+last" : "";
+        return "plamo" + last + (examples > 0 ? "+examples" : "");
+    }
+
     private JaNeTranslator.Candidate retry(String src, String tgt, String text, List<Glossary.Term> terms, List<String> required,
                                            List<PlamoPrompt.Turn> ex, JaNeTranslator.Candidate first) throws Exception {
         JaNeTranslator.Candidate plain;
@@ -933,7 +1006,7 @@ public final class PlamoTranslator {
         }
         try {
             try {
-                plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
+                plain = candidate(retryLabel(ex.size(), retryTurns), src, tgt, text, ex, terms, required);
             } catch (java.io.IOException tooLong) {
                 // examples can take the prompt over the context budget: then without them (a cancel is passed on)
                 String why = tooLong.getMessage();

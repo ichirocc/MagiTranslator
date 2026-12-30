@@ -876,7 +876,8 @@ public class Recognizer extends NeuralNetworkApi {
         ParakeetJa.Result ahead = aheadResult;
         aheadResult = null;
         ParakeetJa.Result r;
-        if (ahead != null && token != 0 && token == aheadToken && aheadGen == data.gen) {
+        //nothing written ahead: the whole part is heard, nobody waits for a text that is not there
+        if (ahead != null && !ahead.text.isEmpty() && token != 0 && token == aheadToken && aheadGen == data.gen) {
             r = ahead;
             android.util.Log.i("speculate", PhraseSplit.isMidToken(token) ? "mid-speech: the text heard is used; " + PhraseSplit.countMid(2, token, 0, 0) : "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
         } else {
@@ -893,7 +894,14 @@ public class Recognizer extends NeuralNetworkApi {
             //magi.428 (setting ctcOneCharTail): a sentence-final kana (よ ね た す か な の) the CTC text ends with is taken too
             boolean oneChar = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.ONE_CHAR_KEY, false);
             String add = r.text.isEmpty() ? null : CtcCheck.tailToAdd(r.text, r.ctcTail, r.ctcText, oneChar);
-            if (add != null && r.tailAgain != null) add = CtcCheck.heardAgain(r.text, r.tailAgain);   //the transducer's own words for the tail
+            boolean endTrim = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.END_TRIM_KEY, false);
+            boolean capCut = PhraseSplit.takeCapCut(data.data);   //magi.642: cut at the length cap, the speaker goes on
+            if (add != null && r.tailAgain != null) {   //the transducer's own words for the tail
+                String again = CtcCheck.heardAgain(r.text, r.tailAgain);
+                //setting ctcEndTrim (device magi.642): not when they are other words than the CTC tail
+                add = endTrim ? CtcCheck.heardAgain(r.text, r.tailAgain, r.ctcTail) : again;
+                if (add == null && again != null) android.util.Log.i("asr_ctc", "heard again: " + again.length() + " chars not added, other words than the CTC tail");
+            }
             boolean numbers = CtcCheck.numbersDiffer(r.text, r.ctcText, r.ctcTail);
             android.util.Log.i("asr_ctc", "tail=" + (add == null ? "none" : add.length() + " chars added")
                     + (r.tailAgain == null ? "" : " heard again: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.tailAgain.isEmpty() ? "(none)" : r.tailAgain))
@@ -904,8 +912,15 @@ public class Recognizer extends NeuralNetworkApi {
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
             //setting ctcEndTrim (device magi.624): a doubtful text whose last clause the CTC head has no letter of loses that
             //clause. Not when a CTC tail was just added: that text ends with the CTC head's own words
-            if (add == null && !r.text.isEmpty() && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)
-                    && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.END_TRIM_KEY, false)) {
+            if (add == null && !r.text.isEmpty() && endTrim && capCut) {
+                //the same setting (device magi.642): a part cut at the cap stops inside a word, and the transducer finishes
+                //the word and the sentence on its own. Whatever its score: the next part hears those sounds again
+                String kept = CtcCheck.withoutTailAfterCut(r.text, r.ctcText);
+                if (!kept.equals(r.text)) {
+                    android.util.Log.i("asr_ctc", "cap cut: " + (r.text.length() - kept.length()) + " chars only the transducer wrote taken off");
+                    r = r.withText(kept);
+                }
+            } else if (add == null && !r.text.isEmpty() && endTrim && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)) {
                 String kept = CtcCheck.withoutUnheardEnd(r.text, r.ctcText);
                 if (!kept.equals(r.text)) {
                     android.util.Log.i("asr_ctc", "end trimmed: " + (r.text.length() - kept.length()) + " chars only the transducer wrote");
@@ -1639,6 +1654,16 @@ public class Recognizer extends NeuralNetworkApi {
     private int aheadGen;
 
     /**
+     * Whether a warm phone may still hear ahead: at the first level of warmth, a part whose encoder runs on the TPU.
+     * Without it every cut waits 1.0 to 1.5 s for quiet, and a phone in a conversation is nearly always at that level
+     * (device magi.638, 642). The hearing is not extra work when it is used: the part is not heard again.
+     */
+    public boolean aheadWhileWarm(int samples) {
+        ParakeetJa p = parakeet;
+        return p != null && nie.translator.rtranslator.tools.ThermalControl.level() == nie.translator.rtranslator.tools.ThermalProfile.Level.BALANCED && p.encodesOnTpu(samples);
+    }
+
+    /**
      * Conversation mode (a Japanese language button; settings speculateAsr and endAtSentence): the part so far heard by
      * Parakeet as soon as it went quiet. Run only with nothing else to recognise and while nobody spoke after it
      * (current: the recorder's speechToken). recognizeWithParakeetNow uses the result when the part handed on carries the
@@ -1692,6 +1717,7 @@ public class Recognizer extends NeuralNetworkApi {
                     if (parakeet == null) return;
                     long t0 = SystemClock.elapsedRealtime();
                     boolean translating = nie.translator.rtranslator.plamo.PlamoEngine.generating;
+                    started++;   //an encoder pass beside the translation as any other: its log said asrOverlap=false
                     ParakeetJa.Result r = transcribeJapanesePart(data);
                     long audio = data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0], ms = SystemClock.elapsedRealtime() - t0;
                     String counts = PhraseSplit.countMid(0, token, audio, ms);

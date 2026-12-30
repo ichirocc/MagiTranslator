@@ -241,6 +241,18 @@ public class PhraseSplitTest {
         float[] led = new float[1];
         PhraseSplit.putLeadSpoken(led);
         yes(!PhraseSplit.takeLeadSpoken(new float[1]) && PhraseSplit.takeLeadSpoken(led) && !PhraseSplit.takeLeadSpoken(led), "lead-in: the mark is the part's own, once");
+        float[] capped = new float[1];
+        short[] waiting = new short[1];
+        PhraseSplit.putCapCut(capped);
+        yes(!PhraseSplit.takeCapCut(new float[1]) && PhraseSplit.takeCapCut(capped) && !PhraseSplit.takeCapCut(capped), "cap cut: the mark is the part's own, once");
+        PhraseSplit.putCapCut(capped);
+        PhraseSplit.rekey(capped, waiting);
+        yes(!PhraseSplit.takeCapCut(capped) && PhraseSplit.takeCapCut(waiting), "cap cut: the mark follows the audio waiting as 16 bit");
+        //magi.642 with capPartJoin: the text CtcCheck.withoutTailAfterCut leaves (no 。, the word cut) is held as its last
+        //sentence, and the next part, which hears the cut word again, is joined to it once
+        String[] cutHeld = PhraseSplit.capHold("熱はありません。明日は仕事がで", false);
+        yes(cutHeld != null && cutHeld[0].equals("熱はありません。") && cutHeld[1].equals("明日は仕事がで"), "cap cut: the cut sentence is held, the earlier one goes now");
+        yes(PhraseSplit.capHold("明日は仕事がで", false, s -> nie.translator.rtranslator.jane.SentenceEnd.complete(s, "ja"), true) != null, "cap cut: a cut word is no whole sentence, held");
         yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
         yes(PhraseSplit.spoken(6, 6) && PhraseSplit.spoken(8, 4), "spoken: speech");
         yes(!PhraseSplit.spoken(3, 3) && !PhraseSplit.spoken(64, 3) && !PhraseSplit.spoken(20, 9) && !PhraseSplit.spoken(-1, -1) && !PhraseSplit.spoken(-1, 9), "spoken: short, noise or unknown");
@@ -275,6 +287,7 @@ public class PhraseSplitTest {
         yes(PhraseSplit.cutAtSentence(10_300, 10_300, 10_000) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_500)
                 && !PhraseSplit.cutAtSentence(0, 0, 0) && !PhraseSplit.cutAtSentence(10_300, 9_000, 10_000), "ahead: cut at a whole sentence only while nobody spoke since");
         yes(!PhraseSplit.hearMidSpeech(4_900, 1_000, 0, false) && PhraseSplit.hearMidSpeech(5_000, 1_000, 0, false), "mid-speech: from 4 s of the part on");
+        yes(!PhraseSplit.midTooLate(13 * 16000, 16000) && PhraseSplit.midTooLate(13 * 16000 + 1, 16000) && !PhraseSplit.midTooLate(1, 0), "mid-speech: not in the last 2 s before the cap");
         yes(!PhraseSplit.hearMidSpeech(7_900, 1_000, 5_000, false) && PhraseSplit.hearMidSpeech(8_000, 1_000, 5_000, false), "mid-speech: every 3 s");
         yes(!PhraseSplit.hearMidSpeech(9_000, 1_000, 5_000, true) && PhraseSplit.hearMidSpeech(10_000, 6_000, 5_000, false) && !PhraseSplit.hearMidSpeech(10_000, 0, 0, false),
                 "mid-speech: never while the last one is not back; a hearing before this part does not count");

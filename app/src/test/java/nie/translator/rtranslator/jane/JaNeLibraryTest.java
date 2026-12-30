@@ -212,7 +212,13 @@ public class JaNeLibraryTest {
             { java.util.List<PlamoPrompt.Turn> conv = java.util.Arrays.asList(new PlamoPrompt.Turn("अब निद्रा लाग्छ।", "もう眠くなります。"), new PlamoPrompt.Turn("खुला छ।", "開いてます。"));
               yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("खैला", "もう眠くなります。", conv)), "magi.309: an earlier translation repeated for a garbled input");
               yes(PlamoTranslator.copiedTurn("अब निद्रा लाग्छ है।", "もう眠くなります。", conv) == null, "magi.309: the same sentence said again is not a copy");
-              yes(PlamoTranslator.copiedTurn("हो।", "はい。", conv) == null, "magi.309: short replies are not checked"); }
+              yes(PlamoTranslator.copiedTurn("हो।", "はい。", conv) == null, "magi.309: short replies are not checked");
+              java.util.List<PlamoPrompt.Turn> place = java.util.Arrays.asList(new PlamoPrompt.Turn("高原市。", "ताकाहारा।"));
+              yes(PlamoTranslator.copiedTurn("たかはら。", "ताकाहारा।", place) == null, "magi.638: the same place read again in kana is not a copy");
+              yes(!PlamoTranslator.repeatsLastShort("たかはら。", "ताकाहारा।", place), "magi.638: nor a short repeat");
+              yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("たかはしさん。", "ताकाहारा।", place)), "magi.638: another kana word given the earlier sound is still a copy");
+              java.util.List<PlamoPrompt.Turn> sleep = java.util.Arrays.asList(new PlamoPrompt.Turn("もう眠くなります。", "अब निद्रा लाग्छ।"));
+              yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("ねむいの。", "अब निद्रा लाग्छ।", sleep)), "magi.638: a kana input with a meaning, not its sound, is still checked"); }
             rt.setRescue((text, src, tgt) -> null);
             rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
             yes(rr.text.contains("33") && rr.needsReview(), "no second translation (Madlad not installed): PLaMo's, marked for review");
@@ -706,6 +712,16 @@ public class JaNeLibraryTest {
         yes(TranslationValidator.validateJaToNe("早くない。", "छिटो छ।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "早くない。 (statement) still needs a negation");
         eq("[征矢=सोया?, 中島=नाकाजिमा?]", PlamoTranslator.withSurnames("はい、征矢さん。中島さんね", java.util.Collections.emptyList()).toString(), "surnames before an honorific: reading hints for PLaMo");
         eq("[大月=ओत्सुकि?]", PlamoTranslator.withSurnames("大月さん", java.util.Collections.emptyList()).toString(), "大月");
+        { // magi.642: a registered name (one kanji, not in the tables) before an honorific: a reading hint for PLaMo too
+            PlamoTranslator un = new PlamoTranslator(null, Glossary.withDefaults());
+            un.setUserNames("楓=かえで、蒼＝アオイ/ソウ, 名前だけ");
+            eq("[楓=काएदे?]", un.withUserNames("じゃあ、楓さんでした。", java.util.Collections.emptyList()).toString(), "registered one-kanji name before さん");
+            eq("[蒼=अओइ?]", un.withUserNames("蒼くんが来た。", java.util.Collections.emptyList()).toString(), "registered name, first reading");
+            eq("[]", un.withUserNames("楓の葉が落ちた。", java.util.Collections.emptyList()).toString(), "registered name without an honorific: a word");
+            eq("[楓=मेपल?]", un.withUserNames("楓さん", java.util.List.of(new Glossary.Term("楓", "मेपल", false))).toString(), "a dictionary entry wins");
+            un.setUserNames("");
+            eq("[]", un.withUserNames("楓さん", java.util.Collections.emptyList()).toString(), "no registered names");
+        }
         yes(!TranslationValidator.validateJaToNe("12月5日土曜日、夕食後のお薬になります。", "यो डिसेम्बर ५ शनिबार बेलुकाको खानापछिको औषधि हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "12月 -> डिसेम्बर: month kept, no NUMBER_LOST");
         yes(TranslationValidator.validateJaToNe("12月5日です。", "नोभेम्बर ५ हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "12月 -> नोभेम्बर: wrong month still NUMBER_LOST");
         yes(!TranslationValidator.validateJaToNe("5月です。", "मे महिना हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "5月 -> मे");
@@ -1226,6 +1242,8 @@ public class JaNeLibraryTest {
                 eq(JaPerson.Person.ME, JaPerson.of("腰が痛い。"), "a sensation stated: the speaker");
                 eq(JaPerson.Person.ME, JaPerson.of("早く帰りたい。"), "a wish stated: the speaker");
                 eq(JaPerson.Person.ME, JaPerson.of("お茶をお持ちします。"), "humble お〜します: the speaker");
+                eq(null, JaPerson.of("よろしくお願いいたします。"), "a greeting: nobody");
+                eq(JaPerson.Person.ME, JaPerson.of("ご案内いたします。"), "humble いたします: the speaker");
                 eq(null, JaPerson.of("おむつ交換をお願いします。"), "お願いします is a request, not humble speech of the speaker");
                 eq(JaPerson.Person.NOT_ME, JaPerson.of("息子さんがいらっしゃいました。".replace("息子さんが", "")), "respect speech: not the speaker");
                 eq(null, JaPerson.of("昨日、資料を送りました。"), "plain ます fixes nobody");
