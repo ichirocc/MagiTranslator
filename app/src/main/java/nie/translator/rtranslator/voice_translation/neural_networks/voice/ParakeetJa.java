@@ -474,6 +474,11 @@ final class ParakeetJa {
     /** the encoder on the TPU (Tensor G5, once its file is there); null: every part as before */
     @Nullable
     private volatile ParakeetTpu tpu;
+    /** whether a part of so many samples goes through the TPU's encoder in one window: hearing it costs the CPU little */
+    boolean encodesOnTpu(int samples) {
+        ParakeetTpu t = tpu;
+        return t != null && t.trusted() && samples / 160 + 1 <= TpuWindows.T;
+    }
     private boolean released;
 
     /** the encoder for the TPU is opened when the translation model is in (seen twice in a row), and after this long in any case */

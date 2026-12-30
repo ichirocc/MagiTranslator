@@ -1654,6 +1654,16 @@ public class Recognizer extends NeuralNetworkApi {
     private int aheadGen;
 
     /**
+     * Whether a warm phone may still hear ahead: at the first level of warmth, a part whose encoder runs on the TPU.
+     * Without it every cut waits 1.0 to 1.5 s for quiet, and a phone in a conversation is nearly always at that level
+     * (device magi.638, 642). The hearing is not extra work when it is used: the part is not heard again.
+     */
+    public boolean aheadWhileWarm(int samples) {
+        ParakeetJa p = parakeet;
+        return p != null && nie.translator.rtranslator.tools.ThermalControl.level() == nie.translator.rtranslator.tools.ThermalProfile.Level.BALANCED && p.encodesOnTpu(samples);
+    }
+
+    /**
      * Conversation mode (a Japanese language button; settings speculateAsr and endAtSentence): the part so far heard by
      * Parakeet as soon as it went quiet. Run only with nothing else to recognise and while nobody spoke after it
      * (current: the recorder's speechToken). recognizeWithParakeetNow uses the result when the part handed on carries the

@@ -865,7 +865,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                             () -> nie.translator.rtranslator.tools.ThermalControl.easing() ? "warm phone"   //thermalProfile
                                     : nie.translator.rtranslator.tools.NoiseGuard.why(nie.translator.rtranslator.tools.HearBrake.why(translationsWaiting(), data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0], screenIsOn())));
                 else if (!isMicAutomatic && speechRecognizer != null && r != null && hearsJapaneseNow() && screenIsOn()
-                        && !nie.translator.rtranslator.tools.ThermalControl.easing() && !nie.translator.rtranslator.tools.NoiseGuard.othersRest())
+                        && (!nie.translator.rtranslator.tools.ThermalControl.easing() || speechRecognizer.aheadWhileWarm(data.length)) && !nie.translator.rtranslator.tools.NoiseGuard.othersRest())
                     speechRecognizer.hearAhead(data, token, r::speechToken);   //conversation mode: a Japanese button
             }
 
