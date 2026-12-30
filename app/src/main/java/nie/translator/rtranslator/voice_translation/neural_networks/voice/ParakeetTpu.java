@@ -88,9 +88,12 @@ public final class ParakeetTpu implements Closeable {
     /** whether the measurement is to mark this file when it matches the release's list */
     public static boolean isHearing(String name) { return name.equals(FILE) || name.equals(FILE_NE); }
 
+    /** whether hearing uses this file of the folder it shares with the measurements (its marks and a download under way too) */
+    public static boolean usedByHearing(String name) { return name.startsWith(FILE) || name.startsWith(FILE_NE) || name.startsWith(FILE_16); }
+
     /** the measurement, after the 8-bit file passed in {@code dir} */
     public static void passed(File dir) {
-        agreed(new File(dir, FILE), TpuTrust.NEEDED);
+        TpuTrust.update(trust(new File(dir, FILE)), was -> TpuTrust.NEEDED);
         deleteBefore(dir);
     }
 
@@ -105,31 +108,17 @@ public final class ParakeetTpu implements Closeable {
     /** beside the file: how far its texts were the CPU's (TpuTrust), kept over restarts */
     private static File trust(File f) { return new File(f.getPath() + ".same"); }
 
-    private static int agreed(File f) {
-        try {
-            return trust(f).isFile() ? Integer.parseInt(new String(Files.readAllBytes(trust(f).toPath()), StandardCharsets.UTF_8).trim()) : 0;
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    private static void agreed(File f, int n) {
-        try {
-            Files.write(trust(f).toPath(), String.valueOf(n).getBytes(StandardCharsets.UTF_8));
-        } catch (Exception e) {
-            Log.w(TAG, "trust not written", e);
-        }
-    }
+    private static int agreed(File f) { return TpuTrust.read(trust(f)); }
 
     /** whether its text is used; until then the part is recognised on the CPU too */
     boolean trusted() { return TpuTrust.trusted(agreed); }
 
     /** the same part's text from both sides; false: this model is not used any more */
     synchronized boolean compared(String cpu, String tpu) {
-        int now = TpuTrust.next(agreed, cpu, tpu);
+        if (!there(file)) return true;   //deleted meanwhile: a count left behind would be taken for the next file's
+        int now = TpuTrust.update(trust(file), was -> TpuTrust.next(was, cpu, tpu));
         if (now != agreed) {
             agreed = now;
-            agreed(file, now);
             Log.i(TAG, file.getName() + ": " + (TpuTrust.refused(now) ? "its texts are not the CPU's: not used"
                     : TpuTrust.trusted(now) ? "its texts are the CPU's: used from now on" : "compared with the CPU's text (" + now + ")"));
             if (TpuTrust.trusted(now) && file.getName().equals(FILE)) deleteBefore(file.getParentFile());
@@ -188,7 +177,7 @@ public final class ParakeetTpu implements Closeable {
         if (ended != null) {
             Log.w(TAG, "the app ended while " + ended + " was being opened");
             File e = new File(f.getParentFile(), ended);
-            agreed(e, TpuTrust.strike(agreed(e)));
+            TpuTrust.update(trust(e), TpuTrust::strike);
             sp.edit().remove(KEY_OPENING).commit();
             if (!nepali) f = file(c);
         }
@@ -226,6 +215,7 @@ public final class ParakeetTpu implements Closeable {
             float[] first = t.run("parakeet_enc_open", new float[T * MELS], ones, T / 100.0);   // the first run is several times slower: kept out of the first part, and out of the coordinator's speed of the others
             if (first == null || first.length != T / t.step * t.d) throw new IllegalStateException("unexpected output" + (first == null ? "" : " of " + first.length + " values"));
             Log.i(TAG, (nepali ? "Nepali" : "Japanese") + " encoder on the TPU: opened in " + (opened - t0) + " ms, first run " + (SystemClock.elapsedRealtime() - opened) + " ms");
+            t.agreed = TpuTrust.update(trust(f), TpuTrust::opened);
             OPEN.add(t);
             if (!sp.getBoolean(KEY, false)) throw new IllegalStateException("switched off while opening");   // closeAll came before the model was in OPEN
             return t;

@@ -104,11 +104,11 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 .setTitle(R.string.preference_title_tpu_small_bench)
                 .setMessage("話者を見分けるモデルと写真を読むモデルを、TPU と CPU の両方で同じ入力で動かし、"
                         + "速さと出力の近さを比べます（1〜2 分）。初回は測るためのファイル（合わせて約 115 MB）をダウンロードします。画面を開いたままにしてください。"
-                        + "ファイルは「消す」まで残ります。")
+                        + "ファイルは「消す」まで残ります（聞き取りに使うファイルは消しません）。")
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, BASE, R.string.preference_title_tpu_small_bench).start())
                 .setNegativeButton(android.R.string.cancel, null);
         if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
-            deleteAll(dir(c));
+            deleteSmall(dir(c));
             android.widget.Toast.makeText(c, R.string.gpu_bench_deleted, android.widget.Toast.LENGTH_SHORT).show();
         });
         b.show();
@@ -150,7 +150,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 .setMessage("日本語の聞き取りの encoder（アプリと同じ重み、10 秒ぶんの音）を TPU で動かし、開く時間・1 回の時間・メモリを測ります。"
                         + "公開の声 8 本で、TPU の出力から書いた文字が CPU のときと同じかも確かめます（1〜2 分）。"
                         + "続けて、ネパール語（アプリと同じ重み、公開の声 8 本で出力の近さを確かめます）と、ベトナム語（形だけ、重みは乱数）の速さとメモリも測ります。"
-                        + "測るためのファイル（日本語 約 610 MB、ネパール語 約 240 MB、ベトナム語 約 140 MB）のうち、まだ無いものをダウンロードします。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。"
+                        + "測るためのファイル（日本語 約 610 MB、ネパール語 約 240 MB、ベトナム語 約 140 MB）のうち、まだ無いものをダウンロードします。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。消すと、聞き取りは CPU に戻ります（もう一度測ると戻せます）。"
                         + "前の日本語のファイル（1.2 GB）は、新しいファイルが合格したら消します。")
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, ENCODER, R.string.preference_title_tpu_encoder_bench).start())
                 .setNegativeButton(android.R.string.cancel, null);
@@ -167,14 +167,20 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 .setTitle(R.string.preference_title_tpu_ocr_bench)
                 .setMessage("作り物のお知らせ 6 枚を、写真を読むモデル（PP-OCRv5）の TPU 版と CPU 版、今の読み取り（ML Kit）の 3 通りで読み、"
                         + "読めた文字と時間を並べます（1〜2 分）。初回は測るためのファイル（合わせて約 40 MB）をダウンロードします。画面を開いたままにしてください。"
-                        + "ファイルは「消す」まで残ります。")
+                        + "ファイルは「消す」まで残ります（聞き取りに使うファイルは消しません）。")
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, OCR, R.string.preference_title_tpu_ocr_bench).start())
                 .setNegativeButton(android.R.string.cancel, null);
         if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
-            deleteAll(dir(c));
+            deleteSmall(dir(c));
             android.widget.Toast.makeText(c, R.string.gpu_bench_deleted, android.widget.Toast.LENGTH_SHORT).show();
         });
         b.show();
+    }
+
+    /** the files of the two smaller measurements; what hearing uses stays */
+    private static void deleteSmall(File dir) {
+        File[] kids = dir.listFiles();
+        if (kids != null) for (File k : kids) if (!ParakeetTpu.usedByHearing(k.getName())) deleteAll(k);
     }
 
     private static void deleteAll(File f) {
@@ -742,7 +748,16 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     private String fetch(String url, File to, JSONObject f) throws Exception {
         if (!ParakeetTpu.isHearing(to.getName())) return fetchNow(url, to, f);
         say(to.getName() + " を確かめています");
-        synchronized (nie.translator.rtranslator.voice_translation.neural_networks.voice.TpuFiles.LOCK) { return fetchNow(url, to, f); }
+        java.util.concurrent.locks.ReentrantLock lock = nie.translator.rtranslator.voice_translation.neural_networks.voice.TpuFiles.LOCK;
+        for (int n = 0; !lock.tryLock(300, java.util.concurrent.TimeUnit.MILLISECONDS); n++) {   // hearing may be fetching 600 MB: "stop" works meanwhile
+            if (stopped) return "止めました";
+            if (n == 0) say("聞き取りに使うファイルをアプリが受け取っています。終わるのを待っています");
+        }
+        try {
+            return fetchNow(url, to, f);
+        } finally {
+            lock.unlock();
+        }
     }
 
     @Nullable
