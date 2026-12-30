@@ -141,6 +141,16 @@ public final class PlamoTranslator {
         return n;
     }
 
+    /** what the retry slot would read of its turn before the glossary and input (0 when it has none or cannot say):
+     *  device magi.638 11:01, a hot phone: 86 tokens unread in the conversation's slot, 163 read in the retry slot
+     *  with the turn before it (llama.cpp's server picks the slot by the longest common prefix the same way) */
+    private int retryUnread(String src, String tgt, boolean lastOnly) {
+        if (!lastOnly || !recentTurn(System.currentTimeMillis(), lastTurnAt)) return 0;
+        List<PlamoPrompt.Turn> h = history(src);
+        if (h.isEmpty()) return 0;
+        return Math.max(0, model.unread(SLOT_RETRY, PlamoPrompt.prefix(src, tgt, h.subList(h.size() - 1, h.size()))));
+    }
+
     /** magi.363 (pending item B): the setting for a shorter conversation history, off by default. Device logs put
      *  2.6-3.1 s of each plamo+history call in reading the prompt; with it on the history keeps the last turn, is cut
      *  back after 2 turns and holds at most 200 characters (off: 3 / 6 / 500). Measured on the device first:
@@ -354,10 +364,11 @@ public final class PlamoTranslator {
         coldSkip = false;
         if (coldNoHistory && !skipConversation) {   //counted as a use: read ahead again from here
             int unread = unread(src);
-            if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX) {   //-1: not known, by the busy ones before it
+            boolean lastOnly = text.length() < LONG_CHARS;   //with nothing before it "has the medicine been taken?" became "forgotten?" (tools/plamo_cold)
+            if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX && unread > retryUnread(src, tgt, lastOnly)) {   //-1: not known, by the busy ones before it
                 skipConversation = true;
                 coldSkip = true;
-                lastTurnOnly = text.length() < LONG_CHARS;   //with nothing before it "has the medicine been taken?" became "forgotten?" (tools/plamo_cold)
+                lastTurnOnly = lastOnly;
                 historyUnread = Math.max(0, unread);
             }
         }
@@ -756,6 +767,7 @@ public final class PlamoTranslator {
     }
 
     private static Integer copiedTurnJava(String input, String output, List<PlamoPrompt.Turn> conversation) {
+        if (soundOfInput(input, output)) return null;
         for (int i = conversation.size() - 1; i >= 0; i--) {
             PlamoPrompt.Turn t = conversation.get(i);
             if (t.translation == null || t.source == null) continue;
@@ -777,7 +789,23 @@ public final class PlamoTranslator {
     private static boolean repeatsJava(String input, String output, PlamoPrompt.Turn t) {
         if (!output.trim().equals(t.translation.trim())) return false;
         if (letters(input) < 4) return false;
+        if (soundOfInput(input, output)) return false;
         return dice(input, t.source) < COPY_MAX_INPUT_OVERLAP;
+    }
+
+    /** magi.638: a kana input whose output is its own sound in Devanagari (a place name read the same as the turn
+     *  before, written in kanji there) is translated right whatever the earlier turn gave; the retry wrote it wrong */
+    static boolean soundOfInput(String input, String output) {
+        String k = input.replaceAll("[\\p{P}\\p{S}\\s]", "");
+        if (k.length() < 2) return false;
+        StringBuilder kata = new StringBuilder();
+        for (char c : k.toCharArray()) {
+            if (c >= 'ぁ' && c <= 'ゖ') kata.append((char) (c + 0x60));
+            else if (KanaDevanagari.isKatakana(c)) kata.append(c);
+            else return false;
+        }
+        String sound = KanaDevanagari.transliterate(kata.toString());
+        return sound != null && dice(sound, output.replaceAll("[\\p{P}\\p{S}\\s]", "")) >= COPY_MIN_OUTPUT_OVERLAP;
     }
 
     private static int letters(String s) {
@@ -921,6 +949,13 @@ public final class PlamoTranslator {
         }
     }
 
+    /** magi.638 log: the turn just before at the head of {@code ex} is not an example; the name tells it apart */
+    static String retryLabel(int turns, int lastTurns) {
+        int examples = turns - Math.max(0, Math.min(lastTurns, turns));
+        String last = turns > examples ? "+last" : "";
+        return "plamo" + last + (examples > 0 ? "+examples" : "");
+    }
+
     private JaNeTranslator.Candidate retry(String src, String tgt, String text, List<Glossary.Term> terms, List<String> required,
                                            List<PlamoPrompt.Turn> ex, JaNeTranslator.Candidate first) throws Exception {
         JaNeTranslator.Candidate plain;
@@ -933,7 +968,7 @@ public final class PlamoTranslator {
         }
         try {
             try {
-                plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
+                plain = candidate(retryLabel(ex.size(), retryTurns), src, tgt, text, ex, terms, required);
             } catch (java.io.IOException tooLong) {
                 // examples can take the prompt over the context budget: then without them (a cancel is passed on)
                 String why = tooLong.getMessage();

@@ -267,12 +267,18 @@ public abstract class VoiceTranslationService extends GeneralService {
         }
     }*/
 
+    @Nullable
+    private volatile String lastNotStarted;
+
     public void startVoiceRecorder() {
         if (destroyed) return;   // a late callback (TTS end, delayed restart) after onDestroy must not reopen the mic
         //magi.425 (device 12-21 18:22:33 / 18:39:30): this was logged before the mute check, so a late recognition
         //callback after the background stop read as the mic reopening; the mic stays off while isMicMute is set
-        Log.i("recorder", isMicMute ? (stoppedInBackground ? "recorder not started: stopped in the background"
-                : "recorder not started: microphone off (automatic listening; a recording by the button is not this)") : "recorder started");
+        //with the microphone off this runs after every utterance: the same "not started" is logged once until it changes
+        String said = isMicMute ? (stoppedInBackground ? "recorder not started: stopped in the background"
+                : "recorder not started: microphone off (automatic listening; a recording by the button is not this)") : "recorder started";
+        if (!isMicMute || !said.equals(lastNotStarted)) Log.i("recorder", said);
+        lastNotStarted = isMicMute ? said : null;
         if (!Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_VOICE)) {
             notifyError(new int[]{MISSING_MIC_PERMISSION}, -1);
         } else if(isMicAutomatic){

@@ -57,6 +57,10 @@ public class MagiTextTest {
 
         MagiText.configure(MagiText.OFF);
         yes(MagiText.line() == null, "off: nothing in the log");
+        MagiText.configure(MagiText.OFF, "warm phone");
+        yes("not compared: warm phone".equals(MagiText.line()), "comparison resting: the reason in the log");
+        MagiText.configure(MagiText.OFF, null);
+        yes(MagiText.line() == null, "not resting any more: nothing in the log");
         System.setProperty("jane.jaTone", "false");
         MagiText.configure(MagiText.ON_COMPARE);
         yes("java only: jane.jaTone is switched off".equals(MagiText.line()), "a rule switched off: said");

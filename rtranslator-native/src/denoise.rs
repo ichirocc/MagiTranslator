@@ -18,6 +18,10 @@ const LATE: usize = 4 * HOP;
 const PIECE: usize = 1600;
 /// The voice less than this above the quietest pieces: a noisy place. Quiet rooms gave 33 dB and more, noise to 20.
 const NOISY_DB: f64 = 25.0;
+/// When the phone is too hot for the reducer ([`Ear::loud_only`]): only a voice less than this above the noise. Public voices
+/// in noise (ColabMagi asr/noise_share.py, 1,800 recordings): 93% of what the reducer saves is below it, on 76% of the
+/// recordings it works on; leaving out 16 to 25 dB costs at most 0.4 points of kana errors on a set.
+const LOUD_DB: f64 = 16.0;
 /// The loudest pieces lose more than this when the noise is taken out: there was no voice.
 const NO_VOICE_DB: f64 = -20.0;
 /// A sample this loud is at the top of the recording: the voice was cut off there. Below 0.99 because the recorder's
@@ -106,9 +110,12 @@ fn mean(v: &[f64]) -> f64 { v.iter().sum::<f64>() / v.len() as f64 }
 fn loudest(pieces: &[f64]) -> f64 { mean(&pieces[pieces.len() - (pieces.len() / 5).max(1)..]) }
 
 /// Whether the voice stands out little from the quietest tenth of the sound.
-pub fn noisy(x: &[f32]) -> bool {
+pub fn noisy(x: &[f32]) -> bool { above_noise_db(x) < NOISY_DB }
+
+/// How far the voice stands out from the quietest tenth of the sound.
+fn above_noise_db(x: &[f32]) -> f64 {
     let p = pieces(x);
-    10.0 * (loudest(&p) / mean(&p[..(p.len() / 10).max(1)])).log10() < NOISY_DB
+    10.0 * (loudest(&p) / mean(&p[..(p.len() / 10).max(1)])).log10()
 }
 
 /// Whether the voice was too loud for the microphone and was cut off.
@@ -228,6 +235,8 @@ pub struct Ear {
     streams: Vec<Stream>,
     /// Time for the time of the sound, of late.
     pace: f64,
+    /// Only loud noise is worked on ([`LOUD_DB`]).
+    pub loud_only: bool,
 }
 
 /// Recordings that have ended and wait for a feed that is running ([`hurry`]).
@@ -250,7 +259,7 @@ fn next_end(s: &Stream, pcm: &[f32]) -> usize {
 impl Ear {
     pub fn load(file: &[u8]) -> Result<Ear, String> {
         let denoiser = Denoiser::load(file)?;
-        let mut ear = Ear { denoiser, streams: Vec::new(), pace: 0.0 };
+        let mut ear = Ear { denoiser, streams: Vec::new(), pace: 0.0, loud_only: false };
         ear.timed(&mut Stream::default(), &[0.0; 20 * HOP], || false)?;
         Ok(ear)
     }
@@ -274,7 +283,7 @@ impl Ear {
 
     /// The recording so far, while the person speaks. False: this phone is too slow for it.
     pub fn feed(&mut self, pcm: &[f32]) -> Result<bool, String> {
-        if pcm.len() < HOP || clipped(pcm) || !noisy(pcm) { return Ok(true); }
+        if pcm.len() < HOP || clipped(pcm) || !self.worked_on(pcm) { return Ok(true); }
         let mut s = self.stream(pcm);
         let upto = next_end(&s, pcm);
         self.timed(&mut s, &pcm[..upto], hurried)?;
@@ -285,7 +294,7 @@ impl Ear {
     /// What the recognizer should hear of the whole recording; the raw sound when the rest would take too long.
     pub fn heard(&mut self, pcm: &[f32]) -> Result<Heard, String> {
         if clipped(pcm) { return Ok(Heard::Raw); }
-        if pcm.len() < HOP || !noisy(pcm) { return Ok(Heard::Raw); }
+        if pcm.len() < HOP || !self.worked_on(pcm) { return Ok(Heard::Raw); }
         let mut s = self.stream(pcm);
         let left = s.find(pcm).map_or(pcm.len(), |at| (at + pcm.len()).saturating_sub(s.frames * HOP)) + LATE + HOP;
         let heard = if left as f64 / 16000.0 * self.pace > LONGEST_WAIT { Ok(Heard::Late) } else { self.denoiser.heard(&mut s, pcm) };
@@ -294,6 +303,8 @@ impl Ear {
     }
 
     pub fn pace(&self) -> f64 { self.pace }
+
+    fn worked_on(&self, pcm: &[f32]) -> bool { above_noise_db(pcm) < if self.loud_only { LOUD_DB } else { NOISY_DB } }
 }
 
 #[cfg(test)]
@@ -362,5 +373,18 @@ mod tests {
         assert!(!noisy(&sound(0.001)));
         assert!(noisy(&sound(0.05)));
         assert!(noisy(&[0.1; 100]));
+    }
+
+    #[test]
+    fn when_too_hot_only_loud_noise_is_worked_on() {
+        let file = std::fs::read("../app/src/main/resources/denoise/dpdfnet4.onnx").expect("the model");
+        let mut ear = Ear::load(&file).unwrap();
+        let (some, loud) = (sound(0.02), sound(0.1));
+        let db = (above_noise_db(&some), above_noise_db(&loud));
+        assert!(db.0 > LOUD_DB && db.0 < NOISY_DB && db.1 < LOUD_DB, "{db:?}");
+        let worked = |h: Heard| !matches!(h, Heard::Raw);
+        assert!(worked(ear.heard(&some).unwrap()));
+        ear.loud_only = true;
+        assert!(!worked(ear.heard(&some).unwrap()) && worked(ear.heard(&loud).unwrap()));
     }
 }

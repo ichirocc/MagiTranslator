@@ -56,6 +56,10 @@ public final class BigTrMode {
     /** how many sentences the large model and the phone translated since the start, and the waits for the former */
     private static int there, here;
     private static String lastReason;
+    /** times a sentence stayed on the phone because the large model was not usable when it came, and the reason noted last */
+    private static int waited;
+    private static String waitedWhy;
+    private static final int STAYED_EVERY = 20;
     private static final java.util.ArrayDeque<Long> times = new java.util.ArrayDeque<>();
 
     /** at the app's start: the switch is not kept (starting the app alone connects nothing) */
@@ -73,8 +77,8 @@ public final class BigTrMode {
             askedAt = phaseAt = 0;
             phaseLogged = "";
             synchronized (times) {
-                there = here = 0;
-                lastReason = null;
+                there = here = waited = 0;
+                lastReason = waitedWhy = null;
                 times.clear();
             }
             prepareOnTap = true;   //the tap is the user's word for the model they chose before
@@ -131,6 +135,15 @@ public final class BigTrMode {
 
     /** what the screen shows now */
     public static Guide guide(Context context) {
+        return Guide.of(now(context));
+    }
+
+    /** one line for the head of the app's record: where the mode stands and where the sentences went, never a sentence */
+    public static String record(Context context) {
+        return Guide.record(now(context));
+    }
+
+    private static Guide.Now now(Context context) {
         Guide.Now n = new Guide.Now();
         n.state = mode.state();
         n.waitsForUser = waitsForUser();
@@ -150,12 +163,13 @@ public final class BigTrMode {
         synchronized (times) {
             n.there = there;
             n.here = here;
+            n.waited = waited;
             n.lastReason = lastReason;
             java.util.List<Long> t = new java.util.ArrayList<>(times);
             java.util.Collections.sort(t);
             n.middleMs = t.isEmpty() ? 0 : t.get(t.size() / 2);
         }
-        return Guide.of(n);
+        return n;
     }
 
     /** the name of the model chosen last as the list gave it; its id when no name was kept */
@@ -362,10 +376,29 @@ public final class BigTrMode {
         }
     }
 
+    /** a sentence came while the large model was not usable: the record says why, once for each reason and at every 20th time */
+    private static void stayed(Context app) {
+        try {
+            String why = Guide.stays(now(app));
+            int n;
+            synchronized (times) {
+                n = ++waited;
+                if (why.equals(waitedWhy) && n % STAYED_EVERY != 0) return;
+                waitedWhy = why;
+            }
+            note(app, "スマホの中で訳す（" + why + "）" + n + " 回目");
+        } catch (RuntimeException e) {   //the record never stops a translation
+            Log.w(TAG, "stayed: " + e);
+        }
+    }
+
     private static String complete(Context app, String src, String tgt, String text) {
         long t0 = SystemClock.elapsedRealtime();
         lastHeard = t0;
-        if (!mode.maySend()) return null;
+        if (!mode.maySend()) {
+            stayed(app);
+            return null;
+        }
         BigTr c = client();
         if (c == null) {
             mode.sent(false, "no_bridge", t0);

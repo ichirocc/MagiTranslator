@@ -16,6 +16,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
 
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.AudioDump;
@@ -67,6 +69,13 @@ final class LogDialog extends Dialog {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show());
+        if (activity instanceof LifecycleOwner) {   //the screen made again behind it: its window goes with it
+            DefaultLifecycleObserver closer = new DefaultLifecycleObserver() {
+                @Override public void onDestroy(@NonNull LifecycleOwner owner) { d.dismiss(); }
+            };
+            ((LifecycleOwner) activity).getLifecycle().addObserver(closer);
+            d.setOnDismissListener(x -> ((LifecycleOwner) activity).getLifecycle().removeObserver(closer));
+        }
         d.show();
     }
 }

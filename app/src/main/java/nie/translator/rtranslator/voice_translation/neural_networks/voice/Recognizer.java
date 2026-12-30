@@ -876,7 +876,8 @@ public class Recognizer extends NeuralNetworkApi {
         ParakeetJa.Result ahead = aheadResult;
         aheadResult = null;
         ParakeetJa.Result r;
-        if (ahead != null && token != 0 && token == aheadToken && aheadGen == data.gen) {
+        //nothing written ahead: the whole part is heard, nobody waits for a text that is not there
+        if (ahead != null && !ahead.text.isEmpty() && token != 0 && token == aheadToken && aheadGen == data.gen) {
             r = ahead;
             android.util.Log.i("speculate", PhraseSplit.isMidToken(token) ? "mid-speech: the text heard is used; " + PhraseSplit.countMid(2, token, 0, 0) : "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
         } else {

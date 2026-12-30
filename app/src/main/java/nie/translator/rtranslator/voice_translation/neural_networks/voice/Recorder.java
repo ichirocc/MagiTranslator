@@ -1199,6 +1199,8 @@ public class Recorder {
     }
     private long silenceLoggedMillis = 0;
     private double windowMaxLevel = 0;   //audio thread only
+    /** reads of the window that were a voice under the gate, and over the gate but no voice (audio thread only) */
+    private int windowFarVoices = 0, windowNearNoises = 0;
 
     /** as above, keeping the last {@code keepSamples} (at most what there is) */
     private void executeSkip(long now, int keepSamples) {
@@ -1212,6 +1214,7 @@ public class Recorder {
             //speech kept out by the gate (max near or over the threshold) - the per-buffer "volume" line is gone (magi.144)
             boolean silenced = clientSilenced();
             Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s), max level " + Math.round(windowMaxLevel)
+                    + (isManualMode ? ", voice under the gate " + windowFarVoices + " reads, over it without a voice " + windowNearNoises : "")
                     + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background())
                     + ", amplitude threshold " + amplitudeThreshold() + "/" + global.getAmplitudeThreshold()
                     + (stereo ? ", beam lag " + beamformer.lag() + " corr " + Math.round(beamformer.lastCorrelation() * 100) / 100.0 : "") + (isManualMode ? ", manual" : "") + (silenced ? ", SILENCED by the system" : ""));
@@ -1241,6 +1244,7 @@ public class Recorder {
                 }
             }
             windowMaxLevel = 0;
+            windowFarVoices = 0; windowNearNoises = 0;
             silenceDroppedMs = 0;
             silenceLoggedMillis = now;
         }
@@ -1501,6 +1505,8 @@ public class Recorder {
             if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
             boolean near = noiseGate.isNear(level);
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
+            if (voiceHeard && !near) windowFarVoices++;
+            if (near && !voiceHeard) windowNearNoises++;
             //magi.292: a read the VAD hears as speech is not the room's quiet level (a speaker under the threshold next
             //to a TV raised it with their own voice: desk sim TV 450 + speaker 600, heard 4% -> 68%)
             if (micAb != null && !isSystemSpeaking) micAb.read(level, voiceHeard, near, noiseGate, true, gateDenoised);
