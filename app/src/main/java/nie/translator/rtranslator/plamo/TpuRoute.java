@@ -76,6 +76,12 @@ public final class TpuRoute {
     /** the sentence without the ない of 〜じゃないですか and 〜んじゃないかと, which denies nothing: for the check that keeps a "not" on the CPU */
     public static String withoutAskedBack(String source) { return source == null ? null : ASKED_BACK.matcher(source).replaceAll(""); }
 
+    /** the start every prompt has (the system's words), which is never moved in the cache */
+    private static final int HEAD = 16;
+
+    /** whether the CPU reads this prompt anew: turns of the conversation moved within its cache are not what reading them again gives, and would look like other weights */
+    static boolean comparable(int total, int fresh) { return total - fresh <= HEAD; }
+
     /** the cosine of the least alike layer, NaN when the two cannot be compared */
     static float likeness(float[][] a, float[][] b) {
         if (a == null || b == null || a.length == 0 || a.length != b.length) return Float.NaN;

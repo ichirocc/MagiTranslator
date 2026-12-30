@@ -214,7 +214,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private volatile boolean trustAgain;
 
     /**
-     * Setting plamoTpuRead: the prompt of a translation without the conversation read elsewhere when that is faster, and
+     * Setting plamoTpuRead: the prompt of a translation, with or without the conversation, read elsewhere when that is faster, and
      * put in the slot's cache; {@link #complete} then reads the last token alone. Whatever goes wrong, the cache is as it
      * was or empty and complete() reads the prompt itself: no exception leaves this. Returns the read when it was made
      * only to be compared with this engine's own (the first one), else null.
@@ -222,7 +222,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private float[][] readElsewhere(int slot, String prompt, int maxTokens, java.util.function.BooleanSupplier stop) {
         handedOver = false;
         PromptReader r = reader;
-        if (r == null && !TpuRoute.wanted() || slot != nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY || maxTokens <= 1) return null;   //the conversations' slots keep their caches
+        if (r == null && !TpuRoute.wanted() || maxTokens <= 1) return null;
         if (trustAgain) { trustAgain = false; trust.again(); if (r != null && r.known()) trust.known(); }
         java.util.function.BooleanSupplier hearing = contention;
         boolean busy = hearing != null && hearing.getAsBoolean();
@@ -239,6 +239,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
                 total = ids == null ? 0 : ids.length;
                 fresh = unread(slot, prompt);
                 if (!TpuRoute.toTpu(total, fresh, busy, pace)) why = "slower";
+                else if (!trust.compared() && !TpuRoute.comparable(total, fresh)) why = "not_compared";
                 else {
                     int[] body = TpuRoute.body(ids);
                     estimate = " cpuEst=" + pace.cpuMs(fresh, busy) + " tpuEst=" + pace.tpuMs(total, busy);
@@ -260,7 +261,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         TpuRoute.note(why);
         java.util.function.Consumer<String> log = callLog;
         //the reasons that say nothing about one sentence are written when they change, not with every sentence
-        if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu:" + (total == 0 ? " not counted" : " total=" + total + " fresh=" + fresh) + " busy=" + busy
+        if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu: slot=" + slot + (total == 0 ? " not counted" : " total=" + total + " fresh=" + fresh) + " busy=" + busy
                 + (total == 0 ? "" : estimate != null ? estimate : " cpuEst=" + pace.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + pace.tpuMs(total, busy) + " gainWanted=" + TpuRoute.GAIN_MS)
                 + " route=" + (handedOver ? "tpu" : "cpu") + " reason=" + why + " " + TpuRoute.line() + " ms=" + (System.nanoTime() - t0) / 1_000_000);
         lastWhy = why;
