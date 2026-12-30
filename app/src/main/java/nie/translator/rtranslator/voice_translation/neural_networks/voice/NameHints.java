@@ -224,6 +224,13 @@ public final class NameHints {
     /** magi.211: the built-in names as {kanji, katakana reading} (NeNames checks them in Nepali answers) */
     static List<String[]> builtInNames() { return new ArrayList<>(rules().surnames); }
 
+    /** the rows of place_kanji.tsv (with the user's changes) as {kanji, katakana reading} */
+    static List<String[]> builtInPlaces() {
+        List<String[]> out = new ArrayList<>();
+        for (String[] c : rows(DictOverlay.PLACE_KANJI)) if (readable(c)) out.add(new String[]{c[1], c[0]});
+        return out;
+    }
+
     private static String toHiragana(String katakana) {
         StringBuilder b = new StringBuilder();
         for (char c : katakana.toCharArray()) b.append(c >= 'ァ' && c <= 'ヶ' ? (char) (c - 0x60) : c);

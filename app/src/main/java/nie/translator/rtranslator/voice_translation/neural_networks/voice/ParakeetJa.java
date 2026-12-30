@@ -401,6 +401,9 @@ final class ParakeetJa {
             String r = nie.translator.rtranslator.jane.JapaneseSurnames.reading(k);
             if (r != null) tableName(sb, k, r);
         }
+        //the places of "聞き取った地名を漢字にする" (built in, with the user's changes): before 市, 町, 村 and the like
+        //only, of the very sound (device magi.638: a town written with other kanji, a character the model lacks)
+        for (String[] p : NameHints.builtInPlaces()) sb.append(p[0]).append('\t').append(p[1]).append("\tplace\n");
         return sb.toString();
     }
 
