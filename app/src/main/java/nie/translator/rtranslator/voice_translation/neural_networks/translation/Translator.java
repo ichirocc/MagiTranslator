@@ -2073,6 +2073,7 @@ public class Translator extends NeuralNetworkApi {
         }
         final long submittedAtMs = android.os.SystemClock.elapsedRealtime();
         final boolean saidUnseen = screenOff();
+        final boolean photo = keepAlive && inputFromPhoto;
         final Runnable t = new Runnable() {
             public void run() {
                 //how long the request waited for the worker, and how many wait behind it
@@ -2157,6 +2158,9 @@ public class Translator extends NeuralNetworkApi {
                     Log.i("plamo", "no history for this sentence (busy: waited " + waitedMs + "ms, " + behind + " behind, " + textToTranslate.length() + " chars)"
                             + (last ? ": the last turn only" : "") + (noEx ? ", no examples" : ""));
                 }
+                if (photo && !stale && pt != null && languageInput != null && languageOutput != null
+                        && ("ja".equals(languageInput.getCode()) && "ne".equals(languageOutput.getCode())
+                        || "ne".equals(languageInput.getCode()) && "ja".equals(languageOutput.getCode()))) pt.apartNext();
                 String unsure = noHistoryText;
                 if (!stale && pt != null && unsure != null && unsure.equals(textToTranslate)) {
                     noHistoryText = null;
