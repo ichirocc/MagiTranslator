@@ -426,6 +426,12 @@ public final class BigTrMode {
         }
     }
 
+    /** the chosen model is being fetched, read or tried now */
+    static boolean preparing() {
+        String p = mode.phase();
+        return mode.state() == Mode.State.PREPARING && ("install".equals(p) || "download".equals(p) || "load".equals(p) || "selftest".equals(p));
+    }
+
     /** the model the user started is ready: kept sentences can go there too, one by one */
     static boolean usable() { return mode.maySend() && client() != null; }
 

@@ -370,6 +370,10 @@ public class BigTrDetailActivity extends Activity {
                         if (picked[0] < 0) return;
                         Map<?, ?> m = models.get(picked[0]);
                         String id = (String) m.get("id");
+                        if (BigTrMode.preparing() && id.equals(BigTrMode.chosen(this))) {   //asked again it is only refused as busy
+                            say("もう準備しています。終わるまでお待ちください");
+                            return;
+                        }
                         BigTrMode.chose(this, id, m.get("name") instanceof String ? (String) m.get("name") : id);
                         BigTrMode.prepare(this, id);
                         show();
