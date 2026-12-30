@@ -217,10 +217,6 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NeNames.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNames.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NeNamesTest.java \
-            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetFeatures.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetFeaturesTest.java \
-            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetHotwords.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetHotwordsTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/RecognitionMarks.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/RecognitionMarksTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrReplacements.java \
@@ -380,8 +376,6 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFixTest   # 移乗 misheard as 異常
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CareFrameFixTest   # 教室 -> 居室 in a care phrase
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNamesTest   # names in Nano's Nepali
-          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetFeaturesTest   # Parakeet ja log-mel (magi.240)
-          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetHotwordsTest   # names favoured by Parakeet
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.RecognitionMarksTest   # names, numbers, dates coloured (magi.242)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrReplacementsTest   # the user's replacements (magi.242)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated

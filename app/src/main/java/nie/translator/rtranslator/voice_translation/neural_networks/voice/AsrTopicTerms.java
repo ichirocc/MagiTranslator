@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * magi.369 (setting asrTopicTerms, off by default, pending measurement): the recognizer's term table (at most
- * ParakeetHotwords.MAX_TERMS) ordered by the topic of the last minutes. The built-in term lists are written in topic
+ * Hotwords::MAX_TERMS) ordered by the topic of the last minutes. The built-in term lists are written in topic
  * sections (「# --- medical ---」, care, cooking, places ...); a section whose terms were said recently is put first,
  * so its terms stay in the table when the dictionary grows past the limit. Nothing is added or taken away: only the
  * order changes, and with no topic heard the order is the dictionary's own.

@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * correction of MAGI-SPEC-001, reworked for this app). Care talk repeats its topic words (a resident's name, 服薬,
  * 移乗, 嚥下) within minutes; a word recognised a moment ago is likely again. Android's Parakeet decodes greedily in
  * native code (no N-best list), so the words are not re-scored afterwards: they join the dictionary terms, which are
- * helped only once the model itself has begun the word ({@link ParakeetHotwords#CONTINUE}, never its first piece).
+ * helped only once the model itself has begun the word (CONTINUE of parakeet.rs Hotwords, never its first piece).
  * Negation and numbers are therefore never written in or out: kana, digits and kanji numerals are not taken.
  * Only Japanese recognised with a sure score is kept, not the translations of the other side's speech (a misheard
  * Vietnamese part reads as fluent Japanese after PLaMo, device 12-14 20:29: 「お売りします、目を見て」).

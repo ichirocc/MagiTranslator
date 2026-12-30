@@ -933,7 +933,7 @@ public class Recognizer extends NeuralNetworkApi {
             return false;   //tried again at the next part
         }
         nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
-        parakeet = ParakeetJa.load(global, onnxEnv);
+        parakeet = ParakeetJa.load(global);
         memory.done("Parakeet ja " + (parakeet == null ? "not loaded" : "loaded"));
         parakeetUsedAt = SystemClock.elapsedRealtime();
         if (parakeet == null) parakeetRetryAt = parakeetUsedAt + 5 * 60_000L;
@@ -1155,7 +1155,7 @@ public class Recognizer extends NeuralNetworkApi {
         }
         parakeetNeTried = true;
         nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
-        parakeetNe = ParakeetNe.load(global, onnxEnv);
+        parakeetNe = ParakeetNe.load(global);
         memory.done("Parakeet ne " + (parakeetNe == null ? "not loaded" : "loaded"));
         parakeetNeUsedAt = SystemClock.elapsedRealtime();
         if (parakeetNe == null) parakeetNeRetryAt = System.currentTimeMillis() + 5 * 60_000L;   //magi.435
