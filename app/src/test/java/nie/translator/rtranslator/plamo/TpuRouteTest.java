@@ -3,7 +3,7 @@ package nie.translator.rtranslator.plamo;
 /** Plain main: which prompts are read on the TPU (setting plamoTpuRead), and when it is no longer trusted. */
 public class TpuRouteTest {
     static int failures = 0;
-    static final TpuRoute.Pace TABLE = new TpuRoute.Pace();
+    static final TpuRoute.Pace TABLE = new TpuRoute.Pace(1, 1);
     static void check(boolean ok, String what) { if (!ok) { failures++; System.out.println("FAIL " + what); } }
 
     public static void main(String[] args) {
@@ -18,14 +18,14 @@ public class TpuRouteTest {
         check(!TpuRoute.toTpu(25, 13, false, TABLE) && !TpuRoute.toTpu(25, 13, true, TABLE) && !TpuRoute.toTpu(40, 28, false, TABLE), "short");
         // a long one without the conversation goes
         check(TpuRoute.toTpu(103, 91, false, TABLE) && TpuRoute.toTpu(60, 48, true, TABLE) && !TpuRoute.toTpu(60, 48, false, TABLE), "long, and sooner while hearing");
-        // from where on: about 57 new tokens with the CPU free, 27 while hearing
-        for (boolean busy : new boolean[]{false, true}) { int n = 2; while (!TpuRoute.toTpu(n + 12, n, busy, TABLE)) n++; check(busy ? n >= 25 && n <= 28 : n >= 54 && n <= 59, "starts at " + n); }
+        // from where on: about 53 new tokens with the CPU free, 25 while hearing
+        for (boolean busy : new boolean[]{false, true}) { int n = 2; while (!TpuRoute.toTpu(n + 12, n, busy, TABLE)) n++; check(busy ? n >= 25 && n <= 28 : n >= 50 && n <= 56, "starts at " + n); }
         // a long prompt mostly in the cache: the TPU would read all of it (issue 411: 360 ms became 600)
         check(!TpuRoute.toTpu(200, 25, true, TABLE) && !TpuRoute.toTpu(239, 25, false, TABLE), "long but read already");
         check(TpuRoute.toTpu(212, 200, true, TABLE) && TpuRoute.toTpu(212, 200, false, TABLE), "long and not read");
         // the gain at a chunk's edge
         for (int n = 2; n <= TpuRoute.MOST + 1; n++) for (boolean busy : new boolean[]{false, true})
-            if (TpuRoute.toTpu(n, n, busy, TABLE)) check(TpuRoute.cpuMs(n, busy) >= TpuRoute.tpuMs(n, busy) + TpuRoute.GAIN_MS, "gain " + n);
+            if (TpuRoute.toTpu(n, n, busy, TABLE)) check(TpuRoute.cpuMs(n, busy) >= TpuRoute.tpuMs(n, busy) + TpuRoute.TAIL_MS + TpuRoute.GAIN_MS, "gain " + n);
         check(TpuRoute.toTpu(1025, 1025, true, TABLE) && !TpuRoute.toTpu(1026, 1026, true, TABLE), "no more than the model holds");
         check(!TpuRoute.toTpu(0, 0, true, TABLE) && !TpuRoute.toTpu(1, 1, true, TABLE) && !TpuRoute.toTpu(200, -1, true, TABLE) && !TpuRoute.toTpu(100, 200, true, TABLE), "sizes that cannot be");
 
@@ -43,7 +43,7 @@ public class TpuRouteTest {
         check(TpuRoute.body(new int[]{7, 8, 9}).length == 2, "all but the last");
 
         // the pace: 47 new tokens (table 341 ms) wait for a gain; with the CPU at twice the table and the TPU at half, they go
-        TpuRoute.Pace p1 = new TpuRoute.Pace();
+        TpuRoute.Pace p1 = new TpuRoute.Pace(1, 1);
         check(!TpuRoute.toTpu(60, 47, false, p1), "by the table");
         for (int i = 0; i < 8; i++) p1.cpuTook(47, false, 700);
         check(p1.cpuMs(47, false) > 600 && p1.cpuMs(47, false) <= 700 && TpuRoute.toTpu(60, 47, false, p1), "a slow CPU: " + p1.cpuMs(47, false));
@@ -56,6 +56,17 @@ public class TpuRouteTest {
         check(p1.tpuMs(100, false) <= 368, "a stall does not shut it out");
         for (int i = 0; i < 20; i++) p1.cpuTook(47, false, 341);
         check(Math.abs(p1.cpuMs(47, false) - 341) < 5 && !TpuRoute.toTpu(60, 47, false, p1), "cool again: back to the table");
+
+        // a conversation on the phone (magi.647, 649): {tokens, new, ms the CPU took}. From the first sentence on, those the
+        // TPU reads sooner by 0.1 s or more (190 ms, then the CPU's last token) go, and none that it would read later
+        int[][] talk = {{45, 45, 451}, {80, 20, 263}, {58, 22, 284}, {99, 27, 413}, {57, 33, 607}, {143, 39, 469}, {88, 40, 433}, {66, 26, 365}};
+        TpuRoute.Pace p2 = new TpuRoute.Pace();
+        for (int[] c : talk) {
+            int tpu = (c[0] + 127) / 128 * 190 + TpuRoute.TAIL_MS;
+            boolean go = TpuRoute.toTpu(c[0], c[1], false, p2);
+            check(go ? c[2] > tpu : c[2] - tpu < 150, "a talk: " + c[1] + " new of " + c[0] + (go ? " to the TPU" : " to the CPU") + ", " + c[2] + " against " + tpu);
+            if (go) p2.tpuTook(c[0], false, 190); else p2.cpuTook(c[1], false, c[2]);
+        }
 
         // the ない that asks back denies nothing; every other one stays
         check("雨が降るんかと心配です。".equals(TpuRoute.withoutAskedBack("雨が降るんじゃないかと心配です。")) && !nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutAskedBack("そういう話じゃないですか。")), "asked back");
