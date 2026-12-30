@@ -928,6 +928,12 @@ public final class FixedTerms {
         return b.toString();
     }
 
+    /** the hints of the rules written here alone, which nothing in Settings changes (SharedHints) */
+    static List<Glossary.Term> own(String src, String tgt, String text) {
+        List<Glossary.Term> out = addFixed(src, tgt, text, null);
+        return out == null ? new ArrayList<>() : out;
+    }
+
     private static List<Glossary.Term> addFixed(String src, String tgt, String text, List<Glossary.Term> terms) {
         if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.fixedTerms", "true"))) return terms;
         if (src.equals("vi")) text = Normalizer.normalize(text, Normalizer.Form.NFC);   // họ in two characters is not "ho"

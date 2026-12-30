@@ -47,7 +47,13 @@ public final class KaggleBatch {
     /** as kaggle_job.py's max_min_for, and never over {@link #MAX_MIN} */
     public static int minutes(int sentences) { return Math.min(MAX_MIN, Math.max(10, Math.min(60, 8 + sentences / 40))); }
 
-    public static List<String> lines(List<Item> items, String model) {
+    /** as many as the other side takes with one sentence (its max_glossary) */
+    private static final int MOST_HINTS = 50;
+
+    public static List<String> lines(List<Item> items, String model) { return lines(items, model, i -> null); }
+
+    /** {@code hints}: the {source, target} words that go with a sentence, null or empty: none. A model that takes none leaves them out */
+    public static List<String> lines(List<Item> items, String model, java.util.function.Function<Item, List<String[]>> hints) {
         List<String> out = new ArrayList<>();
         Map<String, Object> args = new LinkedHashMap<>(), cmd = new LinkedHashMap<>();
         args.put("model", model);
@@ -62,6 +68,12 @@ public final class KaggleBatch {
             b.put("src", i.src);
             b.put("tgt", i.tgt);
             b.put("text", i.text);
+            List<String[]> h = hints.apply(i);
+            if (h != null && !h.isEmpty()) {
+                List<Object> g = new ArrayList<>();
+                for (String[] row : h.subList(0, Math.min(h.size(), MOST_HINTS))) g.add(new Object[]{row[0], row[1]});
+                b.put("glossary", g);
+            }
             out.add(line("/translate", b));
         }
         return out;

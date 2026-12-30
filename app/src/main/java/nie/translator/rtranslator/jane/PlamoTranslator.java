@@ -1287,7 +1287,8 @@ public final class PlamoTranslator {
     }
 
     /** High-accuracy mode: a larger model outside the phone is asked first. It gets the sentence as prepared here and
-     *  the turns of the conversation (no examples, no glossary: the user's own words stay on the phone); null from it,
+     *  the turns of the conversation (no examples; of the hints only those of SharedHints, which it looks up itself: the
+     *  user's own words stay on the phone); null from it,
      *  or no remote at all (the default), and the phone's own model translates as before. The rules after a
      *  translation run on its answer as on the phone's own. */
     public interface Remote {
