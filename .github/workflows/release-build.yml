@@ -510,7 +510,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: |
-          cargo test --release --features jni   # the JNI glue (jni_ort, WhisperDecoder, PLaMo) compiled and tested too
+          cargo test --release --features jni   # the JNI glue (jni_ort, PLaMo) compiled and tested too
           cargo build --release --features jni --lib   # puts the library the tests were built with in target/release
           java -Djava.library.path=target/release -cp /tmp/jtpv nie.translator.rtranslator.voice_translation.neural_networks.voice.PartVoiceTest model   # Silero v5 as the app runs it
           rustup component add clippy

@@ -151,13 +151,6 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeLoad(mut env: JNIEnv
     guard(&mut env, 0, |env| {
         let p: String = env.get_string(&path).map_err(|e| e.to_string())?.into();
         let s = std::sync::Arc::new(Session::load_with_level(&p, opt_level)?);
-        // the base Whisper's native encoder / cache initializer / decoder are built (weights repacked) on a background
-        // thread now instead of during the first recognition (device log magi.50: the first one took 2.1 s, the next
-        // ones 0.9 s; the first decoder step 258 ms instead of 15 ms). A run meanwhile waits for the build.
-        if crate::whisper_native::is_candidate(&s) {
-            let s2 = s.clone();
-            let _ = std::thread::Builder::new().name("whisper-prepare".into()).spawn(move || crate::whisper_native::prepare(&s2));
-        }
         Ok(crate::handles::insert_arc(s))
     })
 }
@@ -315,99 +308,6 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_00024RunOptions_nativeFree
 #[no_mangle]
 pub extern "system" fn Java_ai_onnxruntime_OrtEnvironment_nativeSetThreads(_: JNIEnv, _: JClass, n: jni::sys::jint) {
     crate::onnx::par::set_threads(n.max(0) as usize);
-}
-
-/// The vocabulary's bytes for the Nepali rows' whole-UTF-8 rule (WhisperDecoder.setTokenBytes); None until given.
-static TOKEN_BYTES: std::sync::RwLock<Option<std::sync::Arc<crate::whisper_decode::TokenBytes>>> = std::sync::RwLock::new(None);
-
-/// WhisperDecoder.nativeSetTokenBytes: token t is `bytes[ends[t - 1]..ends[t]]` (ends[-1] = 0). Ends that go back
-/// or past the bytes are refused (an OrtException), and the bytes given before stay.
-#[no_mangle]
-pub extern "system" fn Java_ai_onnxruntime_WhisperDecoder_nativeSetTokenBytes<'l>(
-    mut env: JNIEnv<'l>,
-    _c: JClass,
-    bytes: JByteArray<'l>,
-    ends: jni::objects::JIntArray<'l>,
-) {
-    guard(&mut env, (), |env| {
-        let b = env.convert_byte_array(&bytes).map_err(|e| e.to_string())?;
-        let n = env.get_array_length(&ends).map_err(|e| e.to_string())? as usize;
-        let mut e = vec![0i32; n];
-        env.get_int_array_region(&ends, 0, &mut e).map_err(|e| e.to_string())?;
-        let mut prev = 0i64;
-        for &x in &e {
-            if (x as i64) < prev || x as usize > b.len() { return Err(format!("token bytes: end {x} after {prev} of {} bytes", b.len())); }
-            prev = x as i64;
-        }
-        let tb = crate::whisper_decode::TokenBytes { bytes: b, ends: e.iter().map(|&x| x as u32).collect() };
-        *TOKEN_BYTES.write().map_err(|e| e.to_string())? = Some(std::sync::Arc::new(tb));
-        Ok(())
-    })
-}
-
-/// WhisperDecoder.nativeDecode: Whisper's whole greedy decode loop in one call (src/whisper_decode.rs).
-/// `enc` = encoder key/value handles per layer (2 * layers), `prefixes` = the rows' prefixes back to back,
-/// `modes` per row: 0 no timestamps, 1 Nepali (with `ne_mask`, one byte per token), 2 none.
-/// Returns [int[] tokens of row 0, int[] of row 1 (or null), double[] stats]: per row (logprob sum, scored,
-/// no-speech probability, hit max, looped), then steps, total ms, max ms.
-#[no_mangle]
-pub extern "system" fn Java_ai_onnxruntime_WhisperDecoder_nativeDecode<'l>(
-    mut env: JNIEnv<'l>,
-    _c: JClass,
-    h: jlong,
-    enc: JLongArray<'l>,
-    prefixes: jni::objects::JIntArray<'l>,
-    batch: jni::sys::jint,
-    modes: jni::objects::JIntArray<'l>,
-    ne_mask: JByteArray<'l>,
-    max_tokens: jni::sys::jint,
-    prefix_at_once: jni::sys::jboolean,
-) -> jobjectArray {
-    use crate::whisper_decode::*;
-    guard(&mut env, std::ptr::null_mut(), |env| {
-        let s = crate::handles::get_shared::<Session>(h)?;
-        let n = env.get_array_length(&enc).map_err(|e| e.to_string())? as usize;
-        let mut eh = vec![0i64; n];
-        env.get_long_array_region(&enc, 0, &mut eh).map_err(|e| e.to_string())?;
-        let enc_kv: Vec<(std::sync::Arc<Tensor>, std::sync::Arc<Tensor>)> = (0..n / 2)
-            .map(|i| Ok((crate::handles::get_shared::<Tensor>(eh[2 * i])?, crate::handles::get_shared::<Tensor>(eh[2 * i + 1])?)))
-            .collect::<Result<_, String>>()?;
-        let batch = batch.max(1) as usize;
-        let pl = env.get_array_length(&prefixes).map_err(|e| e.to_string())? as usize;
-        let mut p = vec![0i32; pl];
-        env.get_int_array_region(&prefixes, 0, &mut p).map_err(|e| e.to_string())?;
-        let mut m = vec![0i32; batch];
-        env.get_int_array_region(&modes, 0, &mut m).map_err(|e| e.to_string())?;
-        let mask = if ne_mask.is_null() { Vec::new() } else { env.convert_byte_array(&ne_mask).map_err(|e| e.to_string())? };
-        let pieces = TOKEN_BYTES.read().map_err(|e| e.to_string())?.clone();
-        let mask = std::sync::Arc::new(NeMask { allowed: mask.iter().map(|&b| b != 0).collect(), pieces });
-        if pl % batch != 0 || enc_kv.iter().any(|(k, _)| k.shape.first() != Some(&batch)) {
-            return Err(format!("whisper decode: {pl} prefix ids or encoder batch do not fit batch {batch}"));
-        }
-        let per = pl / batch;
-        let rows: Vec<RowSpec> = (0..batch)
-            .map(|r| RowSpec {
-                prefix: p[r * per..(r + 1) * per].iter().map(|&x| x as i64).collect(),
-                constraint: match m[r] { 1 => Constraint::Nepali(mask.clone()), 2 => Constraint::Raw, _ => Constraint::NoTimestamps },
-            })
-            .collect();
-        let opt = Options { max_tokens: max_tokens.max(1) as usize, prefix_at_once: prefix_at_once != 0, keep_finished: false, parallel_rows: true };
-        let out = decode(&s, enc_kv, &rows, &opt, None)?;
-        let res = env.new_object_array(3, "java/lang/Object", JObject::null()).map_err(|e| e.to_string())?;
-        let mut stats = Vec::new();
-        for (r, o) in out.rows.iter().enumerate() {
-            let a = env.new_int_array(o.tokens.len() as jsize).map_err(|e| e.to_string())?;
-            env.set_int_array_region(&a, 0, &o.tokens).map_err(|e| e.to_string())?;
-            env.set_object_array_element(&res, r as jsize, a).map_err(|e| e.to_string())?;
-            stats.extend([o.logprob_sum, o.scored as f64, o.no_speech, o.hit_max as i32 as f64, o.looped as i32 as f64]);
-        }
-        while stats.len() < 10 { stats.push(0.0); }
-        stats.extend([out.steps as f64, out.ms_total, out.ms_max]);
-        let d = env.new_double_array(stats.len() as jsize).map_err(|e| e.to_string())?;
-        env.set_double_array_region(&d, 0, &stats).map_err(|e| e.to_string())?;
-        env.set_object_array_element(&res, 2, d).map_err(|e| e.to_string())?;
-        Ok(res.into_raw())
-    })
 }
 
 /// Settings: the trial of two worker lanes with the performance cores shared between them (onnx::pool).
