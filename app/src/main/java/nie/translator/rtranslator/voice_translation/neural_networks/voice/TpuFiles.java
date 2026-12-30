@@ -8,6 +8,7 @@ import android.util.Log;
 
 import java.io.File;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 
 import nie.translator.rtranslator.downloader.ModelSources;
 import nie.translator.rtranslator.downloader.ParallelDownload;
@@ -23,7 +24,7 @@ public final class TpuFiles {
     private static final String TAG = "tpu_files";
     private static final long ROOM = 1L << 30;   //left free beside the file
     /** held while one of these files is written: the measurement fetches the same ones */
-    public static final Object LOCK = new Object();
+    public static final ReentrantLock LOCK = new ReentrantLock();
     private static final AtomicBoolean RUNNING = new AtomicBoolean();
     private static volatile boolean failed;   //tried again at the next start of the app
 
@@ -50,14 +51,16 @@ public final class TpuFiles {
 
     private static void one(final Context c, String name) throws Exception {
         SharedPreferences got = c.getSharedPreferences("auto_models", Context.MODE_PRIVATE);
-        if (failed || got.getBoolean(name, false)) return;
+        if (failed || got.getBoolean(name, false) || metered(c)) return;
         File to = new File(ParakeetTpu.file(c).getParentFile(), name), dir = to.getParentFile();
-        synchronized (LOCK) {
+        LOCK.lock();
+        try {
             if (!ParakeetTpu.there(to)) {
                 if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("no folder");
                 long size = ModelSources.tpuSize(name);
                 if (dir.getUsableSpace() < size + ROOM) { Log.i(TAG, name + ": not enough room"); failed = true; return; }
                 if (to.length() != size) {
+                    ParakeetTpu.unchecked(to);   //what was learnt about the file before does not hold for the next
                     if (to.exists() && !to.delete()) throw new java.io.IOException("not deleted");
                     final ParallelDownload[] d = new ParallelDownload[1];
                     final long[] looked = {SystemClock.elapsedRealtime()};
@@ -81,6 +84,8 @@ public final class TpuFiles {
                 ParakeetTpu.checked(to, ModelSources.expectedSha256(name));
                 Log.i(TAG, name + ": downloaded, used from the next loading of the model");
             }
+        } finally {
+            LOCK.unlock();
         }
         got.edit().putBoolean(name, true).apply();
     }
