@@ -80,6 +80,10 @@ public class TpuRouteTest {
         t.compared(0.99f);
         t.again();
         check(!t.compared() && !t.off(), "another adapter: compared again");
+        t.known();
+        check(t.compared() && !t.off(), "alike in an earlier run");
+        t.worked(false); t.worked(false);
+        check(t.off(), "but failures count as ever");
 
         // the report's line: nothing with the setting off, else where the model is and every reason given
         check(TpuRoute.line() == null && !TpuRoute.wanted(), "setting off");

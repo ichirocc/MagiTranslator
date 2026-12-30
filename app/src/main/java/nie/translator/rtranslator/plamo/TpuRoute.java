@@ -134,5 +134,8 @@ public final class TpuRoute {
 
         /** the weights changed (another adapter): compared again before use; a refusal stays */
         void again() { compared = false; }
+
+        /** compared in an earlier run of the app, with the same files, adapter and system */
+        void known() { compared = true; }
     }
 }

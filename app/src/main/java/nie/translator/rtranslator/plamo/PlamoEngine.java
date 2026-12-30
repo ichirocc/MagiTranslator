@@ -188,6 +188,10 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         boolean takes(String source);
         /** {@link #importPrefix}'s kv for these tokens; null: it could not, or {@code stop} said so between two chunks */
         float[][] read(int[] tokens, java.util.function.BooleanSupplier stop);
+        /** its reading was found alike in an earlier run of the app, with the same weights on the same system */
+        default boolean known() { return false; }
+        /** kept over restarts for {@link #known} */
+        default void known(boolean alike) { }
     }
 
     private volatile PromptReader reader;
@@ -213,7 +217,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         handedOver = false;
         PromptReader r = reader;
         if (r == null && !TpuRoute.wanted() || slot != nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY || maxTokens <= 1) return null;   //the conversations' slots keep their caches
-        if (trustAgain) { trustAgain = false; trust.again(); }
+        if (trustAgain) { trustAgain = false; trust.again(); if (r != null && r.known()) trust.known(); }
         java.util.function.BooleanSupplier hearing = contention;
         boolean busy = hearing != null && hearing.getAsBoolean();
         int total = 0, fresh = 0;
@@ -246,6 +250,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             trust.worked(false);
             why = "failed:" + e.getClass().getSimpleName();
         }
+        if (trust.off() && !"refused".equals(why) && r != null) r.known(false);
         TpuRoute.note(why);
         java.util.function.Consumer<String> log = callLog;
         //the reasons that say nothing about one sentence are written when they change, not with every sentence
@@ -264,6 +269,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             if (ids != null) near = TpuRoute.likeness(exportPrefix(slot, ids.length - 1), other);
         } catch (Exception | LinkageError | OutOfMemoryError ignored) { }
         trust.compared(near);
+        PromptReader r = reader;
+        if (r != null && (trust.compared() || trust.off())) r.known(trust.compared() && !trust.off());
         java.util.function.Consumer<String> log = callLog;
         if (log != null) log.accept("plamo_tpu: likeness to the CPU's read " + near + (trust.off() ? ": not used" : trust.compared() ? ": used from now on" : ": compared again with the next one"));
     }
