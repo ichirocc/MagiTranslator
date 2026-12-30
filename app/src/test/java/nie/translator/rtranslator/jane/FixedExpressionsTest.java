@@ -1934,9 +1934,6 @@ public class FixedExpressionsTest {
                 // may mà: luckily, not the month; may áo is to sew
                 {"May mà bà không sao.", "Thật may là bà không sao."}, {"Bà ngã nhưng may mà không sao.", "Bà ngã nhưng thật may là không sao."}, {"May quá!", "Thật may quá!"},
                 {"Bà ấy may áo cho cháu.", "Bà ấy may áo cho cháu."}, {"Cũng may là ông không sao.", "Cũng may là ông không sao."},
-                // mẹ con: my mother, said by a child of hers; not mother and child
-                {"Mẹ con bị sốt.", "Mẹ tôi bị sốt."}, {"Ba con bị té.", "Bố tôi bị ngã."}, {"Hai mẹ con đang chờ.", "Hai mẹ con đang chờ."},
-                {"Mẹ con đang nói chuyện với nhau.", "Mẹ con đang nói chuyện với nhau."}, {"Mẹ con chị Lan đang nằm viện.", "Mẹ con chị Lan đang nằm viện."},
                 // luôn after what is done: right away; before the verb it is "always", after không, hết, quên it adds weight
                 {"Bác uống thuốc luôn nhé.", "Bác uống thuốc ngay nhé."}, {"Con đo huyết áp luôn ạ.", "Con sẽ đo huyết áp ngay ạ."}, {"Bác sĩ nói phải đi bệnh viện luôn.", "Bác sĩ nói phải đi bệnh viện ngay."},
                 {"Ông không ăn mà uống thuốc luôn.", "Ông chưa ăn mà đã uống thuốc ngay."}, {"Ăn cơm xong uống thuốc luôn nhé.", "Ăn cơm xong uống thuốc ngay nhé."}, {"Ông luôn quên uống thuốc.", "Ông luôn quên uống thuốc."}, {"Bà không ăn gì luôn.", "Bà không ăn gì luôn."},
@@ -1945,7 +1942,13 @@ public class FixedExpressionsTest {
                 {"Bác sĩ khám xong mới được về.", "Phải bác sĩ khám xong rồi mới được về."}, {"Có người đi cùng mới được ra ngoài.", "Phải có người đi cùng thì mới được ra ngoài."},
                 {"Bà tắm xong mới được đi ngủ.", "Bà phải tắm xong rồi mới được đi ngủ."}, {"Hết sốt mới được tắm.", "Phải hết sốt thì mới được tắm."}, {"Người nhà đến mới được về.", "Phải đợi người nhà đến rồi mới được về."},
                 {"Hai tiếng sau mới được ăn.", "Phải đợi hai tiếng mới được ăn."}, {"Sau ba ngày mới được tắm.", "Phải đợi ba ngày mới được tắm."}, {"Phải đợi hai tiếng mới được ăn.", "Phải đợi hai tiếng mới được ăn."},
-                {"Hôm qua bác sĩ khám xong mới được về.", "Hôm qua bác sĩ khám xong mới được về."}, {"Bác sĩ khám xong mới được về rồi.", "Bác sĩ khám xong mới được về rồi."}, {"Có người đi cùng mới được ra ngoài không?", "Có người đi cùng mới được ra ngoài không?"}, {"Bà mới được thay băng.", "Bà mới được thay băng."}, {"Em bé mới được ba tháng.", "Em bé mới được ba tháng."},
+                {"Hôm qua bác sĩ khám xong mới được về.", "Hôm qua bác sĩ khám xong mới được về."}, {"Bác sĩ khám xong mới được về rồi.", "Bác sĩ khám xong mới được về rồi."}, {"Hồi trước, hai tuần sau mới được xuất viện.", "Hồi trước, hai tuần sau mới được xuất viện."}, {"Tuần trước mổ xong mới được ăn.", "Tuần trước mổ xong mới được ăn."},
+                {"Bác sĩ cho phép mới được xuống giường.", "Phải đợi bác sĩ cho phép rồi mới được xuống giường."}, {"Gia đình bà đồng ý mới được mổ.", "Phải đợi gia đình bà đồng ý rồi mới được mổ."}, {"Có kết quả mới được về.", "Phải có kết quả thì mới được về."},
+                {"Hôm nay làm xong mới được về.", "Hôm nay phải làm xong rồi mới được về."}, {"Bác Lan khám xong mới được về.", "Bác Lan phải khám xong rồi mới được về."}, {"Bác Lan nằm xuống nào.", "Bác Lan hãy nằm xuống nhé."}, {"Chị Hoa ngồi dậy giúp em ạ.", "Chị Hoa hãy ngồi dậy nhé."},
+                // only two days since, just told, a new patient: no "not before"
+                {"Bà mổ xong mới được hai ngày.", "Bà mổ xong mới được hai ngày."}, {"Bà khỏi bệnh mới được mấy hôm.", "Bà khỏi bệnh mới được mấy hôm."}, {"Gia đình bà mới được báo tin.", "Gia đình bà mới được báo tin."},
+                {"Có người mới được nhập viện.", "Có người mới được nhập viện."}, {"Nhân viên mới được vào phòng này.", "Nhân viên mới được vào phòng này."},
+                {"Có người đi cùng mới được ra ngoài không?", "Có người đi cùng mới được ra ngoài không?"}, {"Bà mới được thay băng.", "Bà mới được thay băng."}, {"Em bé mới được ba tháng.", "Em bé mới được ba tháng."},
                 // on an empty stomach; turning over
                 {"Đừng uống thuốc khi chưa ăn.", "Đừng uống thuốc khi chưa ăn cơm."}, {"Bà uống thuốc khi chưa ăn sáng.", "Bà uống thuốc khi chưa ăn sáng."}, {"Bà nghiêng người qua bên này nhé.", "Bà xoay người sang bên này nhé."},
                 {"Bà nằm nghiêng sang bên này nhé.", "Bà nằm nghiêng sang bên này nhé."}, {"Bà nghiêng người về phía trước nhé.", "Bà nghiêng người về phía trước nhé."}, {"Cái bàn bị nghiêng về phía này.", "Cái bàn bị nghiêng về phía này."},
@@ -1957,12 +1960,12 @@ public class FixedExpressionsTest {
         }) eq(ViNormalizer.forViJa(p[0]), p[1], "need not, soft requests " + p[0]);
         for (String[] p : new String[][]{
                 {"अहिले नजानुहोस्।", "अहिले नजानुहोस्।"}, {"अहिले बाहिर नजानुहोस्।", "अहिलेलाई बाहिर नजानुहोस्।"}, {"अहिले नउठ्नुहोस्।", "अहिलेलाई नउठ्नुहोस्।"},
+                {"केही नभनी नजानुहोस्।", "केही नभनी नजानुहोस्।"}, {"कसैलाई नभनी बाहिर नजानुहोस्।", "कसैलाई नभनीकन बाहिर नजानुहोस्।"}, 
                 {"हात नधोई नछुनुहोस्।", "हात नधोईकन नछुनुहोस्।"}, {"हात नधोइ नखुवाउनुहोला है।", "हात नधोईकन नखुवाउनुहोला है।"},
                 {"हात नधोई घाउ नछुनुहोस्।", "हात नधोई घाउ नछुनुहोस्।"}, {"हात नधोई छुनुभयो।", "हात नधोई छुनुभयो।"},
                 // not before, not without: नफुकाली is a larger model's 靴の中を覗かないで
                 {"जुत्ता नफुकाली भित्र नपस्नुहोस्।", "जुत्ता नफुकालीकन भित्र नपस्नुहोस्।"}, {"ज्वरो ननापी नुहाउन नदिनुहोस्।", "ज्वरो ननापीकन नुहाउन नदिनुहोस्।"},
                 {"राम्ररी नचपाई निल्नु हुँदैन।", "राम्ररी नचपाईकन निल्नु हुँदैन।"}, {"बेल्ट नबाँधी नचलाउनुहोस्।", "बेल्ट बाँध्नुअघि नचलाउनुहोस्।"}, {"डाक्टर नआई खाना नदिनुहोस्।", "डाक्टर आउनुअघि खाना नदिनुहोस्।"},
-                {"सहारा नदिई उहाँलाई नउठाउनुहोस्।", "सहारा दिएर मात्र उहाँलाई उठाउनुहोस्।"}, {"सहारा नदिई उठाउनुभयो।", "सहारा नदिई उठाउनुभयो।"},
                 {"जुत्ता नफुकाली भित्र पस्नुभयो।", "जुत्ता नफुकाली भित्र पस्नुभयो।"}, {"नाम नसोधी औषधि दिनुभयो।", "नाम नसोधी औषधि दिनुभयो।"}, {"नदी किनारमा नजानुहोस्।", "नदी किनारमा नजानुहोस्।"}
         }) eq(SourceWords.ne(p[0]), p[1], "not now, without " + p[0]);
         for (String[] p : new String[][]{
@@ -1971,8 +1974,15 @@ public class FixedExpressionsTest {
                 {"मन दुख्यो भने माफ गर्नुहोस्।", "मन दुख्यो=気持ちが傷つく"}, {"उहाँलाई पानी नदिनुहोस्।", "पानी नदिनुहोस्=水をあげないでください"}, {"मलाई पानी नदिनुहोस्।", ""},
                 {"उहाँलाई अहिले औषधि नदिनुहोला।", "औषधि नदिनुहोला=薬を飲ませないでください"}, {"औषधि दिनुहोस्।", ""},
                 {"उहाँलाई खाना नदिनुहोस्।", "खाना नदिनुहोस्=ご飯をあげないでください"}, {"मलाई खाना नदिनुहोस्।", ""},
-                {"ढोका नढकढक्याई नखोल्नुहोस्।", "नढकढक्याई=ノックせずに"}, {"उहाँलाई नजनाई कोठामा नपस्नुहोस्।", "नजनाई=知らせずに"}
+                {"ढोका नढकढक्याई नखोल्नुहोस्।", "नढकढक्याई=ノックせずに"}, {"उहाँलाई नजनाई कोठामा नपस्नुहोस्।", "नजनाई=知らせずに"},
+                {"सहारा नदिई हिँड्नु हुँदैन।", "सहारा नदिई=支えずに"}, {"सहारा नदिई उहाँलाई नउठाउनुहोस्।", "सहारा नदिई=支えずに"}, {"उहाँ सहारा नलिई हिँड्नुभयो।", "सहारा नलिई=支えなしで"}, {"सहारा दिनुहोस्।", ""}
         }) eq(hints("ne", "ja", p[0]), p[1], "swallowing, enduring " + p[0]);
+        // mẹ con: my mother, or yours when the staff call her child con; not mother and child
+        for (String[] p : new String[][]{
+                {"Mẹ con bị sốt.", "Mẹ con=お母さん"}, {"Chị ơi, mẹ con đang ngủ.", "Chị ơi=すみません mẹ con=お母さん"}, {"Bố con đang nằm viện.", "Bố con=お父さん"}, {"Hai mẹ con đang chờ.", ""},
+                {"Mẹ con đang nói chuyện với nhau.", ""}, {"Mẹ con chị Lan đang nằm viện.", "chị Lan=ランさん"},
+                {"Đừng cho ông về một mình nhé.", "Đừng cho ông về=帰さないでください"}, {"Đừng cho bà về phòng vội nhé.", ""}, {"Đừng cho bà uống.", ""}
+        }) eq(hints("vi", "ja", p[0]), p[1], "whose mother, do not send home " + p[0]);
         // the call bell, not the clock; the bell of a door or a bus is a bell
         for (String[] p : new String[][]{
                 {"उहाँले घण्टी थिच्नुभयो।", "घण्टी=ナースコール"}, {"घण्टी कहाँ छ?", "घण्टी=ベル"}, {"ढोकाको घण्टी थिच्नुहोस्।", ""}, {"उहाँ घण्टी नथिची उठ्नुहुन्छ।", "घण्टी=ベル"}
@@ -1992,7 +2002,7 @@ public class FixedExpressionsTest {
                 {"ご飯を食べないで薬を飲まないでください。", "ご飯を食べる前に薬を飲まないでください。"}, {"靴を脱がずに入らないでください。", "靴を脱ぐ前に入らないでください。"}, {"連絡せずに来ないでね。", "連絡する前に来ないでね。"},
                 {"マスクをしないで部屋に入らないで。", "マスクをする前に部屋に入らないで。"}, {"エプロンをつけずに入らないでね。", "エプロンをつける前に入らないでね。"}, {"歯をみがかないで寝ないでください。", "歯をみがく前に寝ないでください。"},
                 {"職員を呼ばずに一人で立たないでください。", "職員を呼ぶ前に一人で立たないでください。"}, {"私に言わないで外に出ないでください。", "私に言う前に外に出ないでください。"}, {"ノックしないで開けないでください。", "ノックする前に開けないでください。"},
-                {"マスクをしないで、入らないでください。", "マスクをしないで、入らないでください。"}, {"動かないで話さないでください。", "動かないで話さないでください。"}, {"走らないで押さないでください。", "走らないで押さないでください。"},
+                {"マスクをしないで、入らないでください。", "マスクをしないで、入らないでください。"}, {"動かないで話さないでください。", "動かないで話さないでください。"}, {"火を消さないで触らないでください。", "火を消さないで触らないでください。"}, {"火を消さないで離れないでください。", "火を消す前に離れないでください。"}, {"走らないで押さないでください。", "走らないで押さないでください。"},
                 // read as two bans, or as "swallow it unchewed" (a larger model, Nepali)
                 {"噛まないで飲み込まないでください。", "噛む前に飲み込まないでください。"}, {"よくかまないで飲み込まないでね。", "よく噛む前に飲み込まないでね。"}, {"テレビを消さないで寝ないでください。", "テレビを消す前に寝ないでください。"},
                 {"ベルトを締めないで動かさないでください。", "ベルトを締める前に動かさないでください。"}, {"柵を上げないで離れないでください。", "柵を上げる前に離れないでください。"}, {"カギをかけないで出かけないでください。", "カギをかける前に出かけないでください。"},
