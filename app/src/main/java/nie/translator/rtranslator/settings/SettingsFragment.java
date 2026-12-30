@@ -70,7 +70,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     private SettingsActivity activity;
     private SupportLanguagesQuality supportLanguagesQualityPreference;
 
-    private ShowOriginalTranscriptionMsgPreference showOriginalTranscriptionMsgPreference;
     private SupportTtsQualityPreference supportTtsQualityPreference;
     private LanguagePreference languagePreference;
 
@@ -217,8 +216,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (supportLanguagesQualityPreference != null) supportLanguagesQualityPreference.setFragment(this);
 
         // show transcription option initialization
-        showOriginalTranscriptionMsgPreference = (ShowOriginalTranscriptionMsgPreference) findPreference("ShowOriginalTranscriptionMsgPreference");
-        if (showOriginalTranscriptionMsgPreference != null) showOriginalTranscriptionMsgPreference.setFragment(this);
 
         // language support option with low quality tts initialization
         //magi.416: the rows "languagesQualityLow" and "tts" are no longer in the settings files (retired, AdoptedFlags.HIDDEN):

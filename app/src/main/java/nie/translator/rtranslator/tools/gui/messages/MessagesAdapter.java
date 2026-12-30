@@ -65,7 +65,6 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private ArrayList<GuiMessage> messages = new ArrayList<>();
     private Callback callback;
     private long playingMessageID = -1;
-    private static boolean showOriginalTranscriptionMsg;
     /** the text size factor of the rows; magi.417: not final (the conversation's "Aa" sheet changes it in place) */
     private float historyFontScale;
 
@@ -79,7 +78,6 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             this.messages.addAll(messages);
             notifyItemRangeInserted(0, messages.size());   //magi.212: a count, not the last index
         }
-        showOriginalTranscriptionMsg = application.getSharedPreferences("default", Context.MODE_PRIVATE).getBoolean("ShowOriginalTranscriptionMsgPreference", false);
         this.historyFontScale = AppFontScale.of(application);
     }
 
@@ -352,9 +350,6 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             super(itemView);
             container = itemView.findViewById(R.id.cardContainer);
             originalTextToBeTranslated = itemView.findViewById(R.id.original_text_to_be_translated);
-            if (!showOriginalTranscriptionMsg) {
-                originalTextToBeTranslated.setVisibility(View.GONE);
-            }
             text = itemView.findViewById(R.id.text);
             baseTextPx = text.getTextSize();
             baseSourcePx = originalTextToBeTranslated.getTextSize();

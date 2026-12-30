@@ -281,7 +281,7 @@
 
         <!-- the microphone dock: the first language's microphone, the automatic one, the second language's.
              magi.418: no invisible placeholder any more. Each microphone sits in a 76dp box (minWidth/minHeight, the
-             size ButtonMic.SIZE_LISTENING_DP it grows to while it records), so the dock's height comes from the
+             size ButtonMic.SIZE_LISTENING_DP the centre one grows to while it records), so the dock's height comes from the
              microphones themselves and does not jump when one grows. -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/micDock"
@@ -368,16 +368,6 @@
                         app:layout_constraintStart_toEndOf="@+id/centerLineL"
                         app:layout_constraintTop_toTopOf="@+id/buttonMicFirst" />
 
-                    <!-- shown while this microphone records -->
-                    <View
-                        android:id="@+id/liveDotFirst"
-                        android:layout_width="10dp"
-                        android:layout_height="10dp"
-                        android:background="@drawable/dot_live"
-                        android:visibility="invisible"
-                        android:importantForAccessibility="no"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
                 </androidx.constraintlayout.widget.ConstraintLayout>
 
                 <!-- whose microphone it is, in that language's own name and colour; a tap opens the language list -->
@@ -563,16 +553,6 @@
                         app:layout_constraintStart_toEndOf="@+id/centerLineR"
                         app:layout_constraintTop_toTopOf="@+id/buttonMicSecond" />
 
-                    <!-- shown while this microphone records -->
-                    <View
-                        android:id="@+id/liveDotSecond"
-                        android:layout_width="10dp"
-                        android:layout_height="10dp"
-                        android:background="@drawable/dot_live"
-                        android:visibility="invisible"
-                        android:importantForAccessibility="no"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
                 </androidx.constraintlayout.widget.ConstraintLayout>
 
                 <!-- whose microphone it is, in that language's own name and colour; a tap opens the language list -->

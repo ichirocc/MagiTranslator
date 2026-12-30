@@ -172,7 +172,7 @@ public class SettingsScreensTest {
 
         // findPreference results are used behind a null check
         List<String> bare = new ArrayList<>();
-        for (String name : new String[]{"SettingsFragment", "AdoptedFlags", "SupportLanguagesQuality", "SupportTtsQualityPreference", "ShowOriginalTranscriptionMsgPreference", "LanguagePreference", "SeekBarPreference", "ThemePreference"}) {
+        for (String name : new String[]{"SettingsFragment", "AdoptedFlags", "SupportLanguagesQuality", "SupportTtsQualityPreference", "LanguagePreference", "SeekBarPreference", "ThemePreference"}) {
             for (String u : unguarded(read(SETTINGS + name + ".java"))) bare.add(name + ": " + u);
         }
         check(bare.isEmpty(), "findPreference results are used behind a null check" + (bare.isEmpty() ? "" : ": " + bare));
@@ -194,7 +194,7 @@ public class SettingsScreensTest {
         Matcher h = Pattern.compile("\\{\\s*\"([^\"]+)\"\\s*,\\s*(null|true|false)\\s*\\}").matcher(hb);
         while (h.find()) held.add(h.group(1));
         //12-25 settings review (owner's card): +14 always on, +8 held off, +4 rows taken off with their stored values
-        check(alwaysOn.size() == 67 && held.size() == 99, "AdoptedFlags holds 67 always-on and 32 retired keys: " + held.size());
+        check(alwaysOn.size() == 67 && held.size() == 101, "AdoptedFlags holds 67 always-on and 34 retired keys: " + held.size());
         List<String> shown = new ArrayList<>(), gone = new ArrayList<>();
         for (String k : held) if (where.containsKey(k)) shown.add(k);
         for (String k : MAGI_415) if (!where.containsKey(k) && !held.contains(k)) gone.add(k);
@@ -213,7 +213,7 @@ public class SettingsScreensTest {
         // where the rows are
         Map<String, String> first = files.get("preferences"), adv = files.get("preferences_advanced"), words = files.get("preferences_words");
         check(first.size() <= 16, "the first screen has " + first.size() + " rows (16 at most)");
-        for (String k : new String[]{"conversationMode", "micSensibilitySetting", "SpeechTimeoutSetting", "screenOffStop", "language", "theme", "fontScale", "modelsManager", "exitApp", "nanoJaVi", "openWords", "openDisplay", "openAdvanced", "openLicenses"})
+        for (String k : new String[]{"conversationMode", "micSensibilitySetting", "SpeechTimeoutSetting", "screenOffStop", "language", "theme", "modelsManager", "exitApp", "nanoJaVi", "openWords", "openDisplay", "openAdvanced", "openLicenses"})
             check(first.containsKey(k), k + " is on the first screen");
         for (String k : new String[]{"deleteAllData", "userDictionaryDelete", "resetFlags"}) check(!first.containsKey(k), k + " is not on the first screen");
         //12-25 settings review: the advanced screen keeps what is used day to day; the switches not measured yet are on

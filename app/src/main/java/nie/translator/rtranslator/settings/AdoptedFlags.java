@@ -107,6 +107,8 @@ public final class AdoptedFlags {
             {"cpuThreads", null},
             {"cpuDecoderThreads", null},
             {"BeamSizeSetting", null},
+            {"fontScale", null},   //set with the "Aa" button of the conversation screen
+            {"ShowOriginalTranscriptionMsgPreference", null},   //the source text is always shown
             // 12-30 settings review: never turned on by the owner, or their question is answered; held off
             {"latencyGuards", false},
             {"plamoLongHistory", false},
