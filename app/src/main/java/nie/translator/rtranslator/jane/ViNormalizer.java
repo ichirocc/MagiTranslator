@@ -371,7 +371,7 @@ public final class ViNormalizer {
                 BigDecimal v = number(k);
                 if (v == null) continue;
                 int e = next;   // the word after the number
-                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e)) || every(k, v, e) || tablets(k, v, e)) { k = runEnd[k]; continue; }
+                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e)) || every(k, v, e) || tabletHalf(k, v, e) || tablets(k, v, e)) { k = runEnd[k]; continue; }
                 if (since(k, v, e)) { k = e + 1; continue; }
                 // năm is also "year": trong năm ngày (five days) is read as 56 hours a day, trong 5 ngày is read right
                 if (tok[k].equals("năm") && e == k + 1 && FIVE_OF.contains(at(e)) && !YEAR.contains(before(k)) && !counts(before(k))) { put(k, k, "5"); continue; }
@@ -598,6 +598,15 @@ public final class ViNormalizer {
             while (m <= e + 4 && !(at(m).equals("một") || at(m).equals("1"))) if (at(m).isEmpty() || NOT_BETWEEN.contains(at(m++))) return false;
             if (m > e + 4 || !at(m + 1).equals("lần") || at(m + 2).equals("nữa")) return false;
             put(k, e - 1, "cứ " + (v.compareTo(BigDecimal.TEN) > 0 || e > k + 1 ? v.toPlainString() : tok[k]));
+            return true;
+        }
+
+        /** ba viên rưỡi -> 3,5 viên thuốc: read as 35 tablets, một viên rưỡi as a pinch or as half a tablet (the small models, 2026-12-31) */
+        boolean tabletHalf(int k, BigDecimal v, int e) {
+            if (!at(e).equals("viên") || v.scale() > 0 || v.signum() == 0) return false;
+            int end = at(e + 1).equals("thuốc") ? e + 2 : e + 1;
+            if (!at(end).equals("rưỡi") || Arrays.asList("kẹo", "đá", "bi", "gạch", "ngói", "than").contains(at(end + 1))) return false;
+            put(k, at(end + 1).equals("thuốc") ? end + 1 : end, v.toPlainString() + ",5 viên thuốc");
             return true;
         }
 

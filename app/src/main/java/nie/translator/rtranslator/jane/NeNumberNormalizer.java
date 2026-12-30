@@ -14,9 +14,10 @@ import java.util.regex.Pattern;
  * - 4 分の 1 の半端（सवा・पौने・पौन）は、長さ・重さ・量・金額でも数字へ。モデルはほぼ全部まちがえる（सवा दुई किलो -> 82キロ、
  *   पौन घण्टा -> 56時間。54 文で 2 文しか合わず、数字にすると 54 文とも合う。2026-12-23 測定）:
  *   सवा दुई घण्टा -> 2 घण्टा 15 मिनेट、पौन घण्टा -> 45 मिनेट、सवा दुई किलो -> 2.25 किलो、सवा सय -> 125。日・週・月・年は語のまま
- * - 時刻でないほかの半端（साढे तीन घण्टा, डेढ घण्टा, अढाई किलो）は語のまま残す（モデルは正しく訳す。1.5 にすると「1時間半」と
- *   照合できず、検査が NUMBER_LOST にした）。体温（साढे सैंतीस डिग्री を 35.5度 と訳した）と 11 以上の重さなど（साढे बाह्र किलो を
- *   18キロ と訳した）は数字にする -> 37.5 डिग्री、12.5 किलो
+ * - 時刻でない半端は、時間・日・週・月・年・わん・カップ（साढे तीन घण्टा, डेढ घण्टा）は語のまま残す（モデルは正しく訳す。1.5 にすると
+ *   「1時間半」と照合できず、検査が NUMBER_LOST にした）。अढाई घण्टा は साढे दुई घण्टा にする（PLaMo 8B が「2時間」、अढाई किलो を
+ *   「体重が減りました」と訳した。2026-12-31 測定）。体温（साढे सैंतीस डिग्री を 35.5度）、重さ・量（साढे बाह्र किलो を 18キロ）、
+ *   薬・コップ・びんなど（साढे तीन चक्की を 35錠、अढाई बोतल を 25本）は数字にする -> 37.5 डिग्री、3.5 चक्की
  * - モデルが読みちがえる数の言い方（2026-12-23 測定）: आठ बज्न दस मिनेट बाँकी -> 7:50 बजे、तीन चौथाइ -> 3/4、अठतीस दशमलव दुई -> 38.2、
  *   एक सय चालीस नब्बे（血圧の話のとき）-> 140/90、पाँच गते -> 5 गते、आधा लिटर -> 500 मिलिलिटर
  * - 話した数の書かれ方（音声認識の文に多い。直したあとに書いた 60 文で 14 -> 58 文。2026-12-24 測定）:
@@ -198,6 +199,7 @@ public final class NeNumberNormalizer {
     // a quarter more or less of these is written out in digits (an ending may be written on: घण्टासम्म)
     private static final String[] HOURS = {"घण्टा", "घन्टा", "घंटा"};
     private static final String[] MEASURES = {"किलो", "लिटर", "मिटर", "ग्राम", "केजी", "डिग्री"};
+    private static final String[] HALVES_OF = {"चक्की", "ट्याब्लेट", "ट्याबलेट", "गोली", "क्याप्सुल", "पोका", "प्याकेट", "बोतल", "गिलास", "चम्चा", "चम्मच", "थोपा", "टुक्रा", "वटा", "युनिट", "एकाइ", "मिलि", "एमएल", "सिसी", "सीसी"};
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100), LIMIT = new BigDecimal("1e15");
     private static final BigDecimal QUARTER = new BigDecimal("0.25");
     private static final String[] PRESSURE = {"रक्तचाप", "प्रेसर", "बिपी", "बीपी"};
@@ -301,14 +303,17 @@ public final class NeNumberNormalizer {
 
     /**
      * {@code n} and {@code q} quarters (1, 2 or -1) of {@code unit}: सवा दुई घण्टा -> 2 घण्टा 15 मिनेट, पौने एक घण्टाको -> 45 मिनेटको,
-     * सवा दुई किलो -> 2.25 किलो. A half only of a temperature (साढे सैंतीस डिग्री was read as 35.5 -> 37.5 डिग्री): the model reads
-     * साढे तीन घण्टा, अढाई किलो as they are. Null for any other unit or number.
+     * सवा दुई किलो -> 2.25 किलो. A half only of a measure (साढे सैंतीस डिग्री was read as 35.5 -> 37.5 डिग्री) and of {@link #HALVES_OF}
+     * (साढे तीन चक्की, read as 35 and as 5.5 tablets, -> 3.5 चक्की; not डेढ चक्की): the model reads साढे तीन घण्टा as it is.
+     * Null for any other unit or number.
      */
     private static String quarter(BigDecimal n, int q, String unit) {
         String hs = whole(n);
-        if (unit == null || hs == null || hs.length() > 3 || n.signum() <= 0 || (q == 2 && !unit.startsWith("डिग्री"))) return null;
+        if (unit == null || hs == null || hs.length() > 3 || n.signum() <= 0) return null;
+        if (q == 2 && !hs.equals("1")) for (String u : HALVES_OF) if (unit.startsWith(u)) return hs + ".5 " + unit;
         for (String h : HOURS)
             if (unit.startsWith(h)) {
+                if (q == 2) return null;
                 int m = Integer.parseInt(hs) * 60 + q * 15;
                 return (m >= 60 ? m / 60 + " " + h + " " : "") + m % 60 + " मिनेट" + unit.substring(h.length());
             }
@@ -605,6 +610,7 @@ public final class NeNumberNormalizer {
                 BigDecimal first = q != 0 ? v.add(BigDecimal.valueOf(q).divide(BigDecimal.valueOf(4))) : v;
                 String r = big(tok, joined, numAt, first, last);
                 if (r != null) { repl[k] = r; runEnd[k] = last[0]; }
+                else if (q == 0 && half.intValue() == 2 && scale(after == null ? "" : after) == 0) { repl[k] = "साढे दुई"; runEnd[k] = k; }
                 k = Math.max(numAt, last[0]);   // not a clock, not a whole number: the words stay (no 2.25, no "1.5 सय")
                 continue;
             }
