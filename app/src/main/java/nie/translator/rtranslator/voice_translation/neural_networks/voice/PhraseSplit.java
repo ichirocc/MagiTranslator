@@ -571,6 +571,10 @@ public final class PhraseSplit {
     public static final String MID_SENTENCE_CUT_KEY = "midSentenceCut";
     /** a part is heard mid-speech from this length on, and again every MID_STEP_MILLIS (native flow::cut has the same) */
     static final int MID_MIN_PART_MILLIS = 4000, MID_STEP_MILLIS = 3000;
+    /** nor this soon after the part so far was handed on to be heard ahead ({@code lastAhead}): it is nearly the same
+     *  audio. Device magi.652 and 653, 12-30: of 33 hearings mid-speech 9 had less than 0.8 s of new audio, none of
+     *  them found a cut; the 9 cuts found had 0.9 s or more of it */
+    static final int MID_AFTER_AHEAD_MILLIS = 800;
 
     /**
      * Whether the part so far is heard now, while the speaker goes on: long enough, a step since the last time, and
@@ -588,8 +592,8 @@ public final class PhraseSplit {
         return sampleRate > 0 && (long) partSamples * 1000 > (long) (PART_CAP_MILLIS - MID_BEFORE_CAP_MILLIS) * sampleRate;
     }
 
-    public static boolean hearMidSpeech(long now, long partStart, long lastMid, boolean busy) {
-        return !busy && partStart != 0 && now - partStart >= MID_MIN_PART_MILLIS && (lastMid < partStart || now - lastMid >= MID_STEP_MILLIS);
+    public static boolean hearMidSpeech(long now, long partStart, long lastMid, boolean busy, long lastAhead) {
+        return !busy && now - lastAhead >= MID_AFTER_AHEAD_MILLIS && partStart != 0 && now - partStart >= MID_MIN_PART_MILLIS && (lastMid < partStart || now - lastMid >= MID_STEP_MILLIS);
     }
 
     private static final long[] midTokens = new long[8];

@@ -129,5 +129,11 @@
             android:title="@string/preference_title_rust_flow_shadow"
             android:summary="@string/preference_description_rust_flow_shadow"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="rustFlow"
+            android:defaultValue="false"
+            android:title="@string/preference_title_rust_flow"
+            android:summary="@string/preference_description_rust_flow"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 </androidx.preference.PreferenceScreen>

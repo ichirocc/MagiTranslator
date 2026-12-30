@@ -40,3 +40,17 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_FlowShadow_nativeLi
     let s = catch_unwind(line).unwrap_or_default();
     env.new_string(s).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
+
+/// setting rustFlow: what the recorder does with the recording at this read (flow::cut::choose); -1 after a panic
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_CutRule_nativeChoose(
+    _: JNIEnv, _: JClass, flags: jint, samples: jint, sample_rate: jint, now: jlong, voice_start: jlong, pre_roll: jlong, speech_timeout: jlong,
+    last_speech: jlong, last_cut: jlong, last_recognised: jlong, session_start: jlong, ahead_at: jlong, sentence_for: jlong, part_speech_start: jlong,
+) -> jint {
+    use crate::flow::cut::{choose, Mode, State};
+    catch_unwind(|| choose(&State {
+        mode: Mode::from_bits(flags), samples: samples as i64, sample_rate: sample_rate as i64, now, voice_start, pre_roll, speech_timeout,
+        last_speech, last_cut, last_recognised, session_start, ahead_at, sentence_for, part_speech_start,
+    }) as jint).unwrap_or(-1)
+}
