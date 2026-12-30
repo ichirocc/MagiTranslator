@@ -230,12 +230,15 @@ final class JaSubject {
     /** the one a turn speaks of: 森さんは, 森さんの様子, 森さんについて; not 森さんの娘さんが (the daughter) */
     private static final Pattern TALKED_OF = Patterns.of("(?<!\\p{IsHan})(" + NOT_A_NAME + "\\p{IsHan}{1,3}さん)(?=は|が|も|の(?:\\p{IsHan}{1,3}の)?(?:様子|状態|こと)|について)"),
             KIN = Patterns.of("さんの(?:娘|息子|ご?家族|奥|ご主人|お?孫|お?嫁)");
-    /** honorific verbs that are never the passive: 召し上がる, おっしゃる, お休みになる, いらっしゃる, なさる; not お世話になる, said of oneself */
-    private static final Pattern HONOURS = Patterns.of("召し上が|おっしゃ(?!る(?:通り|とおり))|いらっしゃ(?:いま(?!せ)|っ|る|ら)|なさ(?:いま|っ|る|ら)|(?:お|ご)(?!世話|大事|気|待ち|邪魔|迷惑)[\\p{IsHan}ぁ-ゖ]{1,5}にな(?:り|っ|ら|る)");
+    /**
+     * eating and sleeping in honorific words (召し上がる, お休みになる), what the staff tell of the one in care; おっしゃる, いらっしゃる, なさる
+     * and お〜になる are as often said of a doctor or a visitor, and the passive (呼ばれました) of the staff themselves
+     */
+    private static final Pattern HONOURS = Patterns.of("召し上が(?:り|っ|ら|る|れ)|お休みにな(?:り|っ|ら|る)");
     /** what the staff say of themselves (work, private life, a wish, their own body), or to the listener */
     private static final Pattern STAFF_OWN = Patterns.of("夜勤|日勤|早番|遅番|明け|休憩|休み(?!にな)|上が(?:ります|る)|出勤|通勤|残業|記録|申し送り|片付け|準備|介助|誘導|担当|連絡|報告|薬局|家に|家で|財布|忘れてきました"
             + "|交換|対応|洗浄|見守り|受付|吸引|練習|確認|配[りっ]|手伝|替え|押して|に追われ|いただ|頂戴|伺|参りま|お持ちし|お運びし|お聞きし|いたし|おります"
-            + "|たい(?:です)?[。！!]?$|ましょう|てきます|てもいいですか|させてもら|ください|下さい|よね|でしょう|ませんか"
+            + "|たい(?:です)?[。！!]?$|ましょう|てきます|てもいいですか|させてもら|ください|下さい|よね|でしょう|ませんか|どうぞ|か[ね。！!]?$|か[。！!]?(?=\\s)|ますよ|ましたよ|ませ$|ませ[。！!]"
             + "|(?:(?:腰|足|頭|手|肩|お腹|首)(?:を痛め|が痛い|痛がひどい)|(?:痛|眠|寒|暑|だる|つら)いです|疲れ|走り回|頭痛)(?![^。！!？?]{0,3}と(?:おっしゃ|言))");
 
     /**
