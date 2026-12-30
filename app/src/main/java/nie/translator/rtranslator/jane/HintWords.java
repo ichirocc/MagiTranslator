@@ -177,27 +177,58 @@ public final class HintWords {
         if (old != null && old.generation == g) return old.words;
         Table t = new Table();
         t.generation = g;
-        Map<String, Map<String, Word>> w = new HashMap<>();   // way -> spelling -> word
         try (Reader in = DictOverlay.open(DictOverlay.HINT_WORDS.id, HintWords.class.getResourceAsStream(RESOURCE))) {
-            if (in != null) {
-                BufferedReader r = new BufferedReader(in);
-                for (String line; (line = r.readLine()) != null; ) {
-                    if (line.isEmpty() || line.startsWith("#")) continue;
-                    String[] c = Normalizer.normalize(line, Normalizer.Form.NFC).split("\t", -1);
-                    if (c.length < 6) continue;
-                    put(w, "ja>ne", c[0], c[1]);
-                    put(w, "ja>vi", c[0], c[2]);
-                    put(w, "ne>ja", c[4], c[3]);
-                    put(w, "vi>ja", c[5], c[3]);
-                }
-            }
-        } catch (IOException e) {
-            w.clear();   // the translation goes on without hints
+            t.words.putAll(read(in));
+        } catch (IOException e) {   // the translation goes on without hints
         }
-        for (Map.Entry<String, Map<String, Word>> e : w.entrySet()) t.words.put(e.getKey(), new ArrayList<>(e.getValue().values()));
-        for (List<Word> l : t.words.values()) l.sort(Collections.reverseOrder(Comparator.comparingInt(x -> x.key.length())));
         table = t;
         return t.words;
+    }
+
+    private static volatile Map<String, List<Word>> shipped;
+
+    /** {@code hint}, given for {@code text}, is one of the list as it is installed: not of a row the user added or changed in Settings */
+    static boolean isShipped(String src, String tgt, String text, Glossary.Term hint) {
+        Map<String, List<Word>> all = shipped;
+        if (all == null) {
+            try (java.io.InputStream in = HintWords.class.getResourceAsStream(RESOURCE)) {
+                if (in == null) return false;
+                shipped = all = read(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                return false;
+            }
+        }
+        List<Word> list = all.get(src + ">" + tgt);
+        if (list == null) return false;
+        String key = key(src, hint.source), t = Normalizer.normalize(text, Normalizer.Form.NFC);
+        for (Word w : list) {
+            if (!hint.target.equals(w.target) && !(tgt.equals("ne") && hint.target.equals(NeVerbHint.fit(t, hint.source, w.target)))) continue;
+            if (w.key.equals(key)) return true;
+            Matcher m = src.equals("ne") ? w.in(hint.source) : null;   // a stem of the list (ढाँट~) stands for every form of the word
+            if (m != null && m.find() && m.start() == 0 && m.end() == hint.source.length()) return true;
+        }
+        return false;
+    }
+
+    /** "ja>ne" and the other ways, longest first */
+    private static Map<String, List<Word>> read(Reader in) throws IOException {
+        Map<String, Map<String, Word>> w = new HashMap<>();   // way -> spelling -> word
+        if (in != null) {
+            BufferedReader r = new BufferedReader(in);
+            for (String line; (line = r.readLine()) != null; ) {
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String[] c = Normalizer.normalize(line, Normalizer.Form.NFC).split("\t", -1);
+                if (c.length < 6) continue;
+                put(w, "ja>ne", c[0], c[1]);
+                put(w, "ja>vi", c[0], c[2]);
+                put(w, "ne>ja", c[4], c[3]);
+                put(w, "vi>ja", c[5], c[3]);
+            }
+        }
+        Map<String, List<Word>> out = new HashMap<>();
+        for (Map.Entry<String, Map<String, Word>> e : w.entrySet()) out.put(e.getKey(), new ArrayList<>(e.getValue().values()));
+        for (List<Word> l : out.values()) l.sort(Collections.reverseOrder(Comparator.comparingInt(x -> x.key.length())));
+        return out;
     }
 
     /** a spelling stands once in the list; when a row the user added has it too, that row (read last) is used */

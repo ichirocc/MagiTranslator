@@ -14,6 +14,7 @@ import androidx.preference.PreferenceManager;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.bigtr.Ahead;
 import nie.translator.rtranslator.bigtr.BigTr;
 import nie.translator.rtranslator.bigtr.Guide;
@@ -22,6 +23,7 @@ import nie.translator.rtranslator.bigtr.Mode;
 import nie.translator.rtranslator.bigtr.Said;
 import nie.translator.rtranslator.bigtr.Where;
 import nie.translator.rtranslator.jane.PlamoTranslator;
+import nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator;
 
 /**
  * High-accuracy mode (setting bigTr, off by default and off again at every start of the app): sentences go to the
@@ -538,6 +540,13 @@ public final class BigTrMode {
         return ahead.get(src, tgt, text, now, w == Where.BOTH ? WAIT_CLOGGED_MS : WAIT_MS, () -> asked(app, src, tgt, text));
     }
 
+    /** the words of the app's own lists that go with a sentence; null while the phone's models are not open */
+    static java.util.List<String[]> hints(Context c, String src, String tgt, String text) {
+        final Context app = c.getApplicationContext();
+        Translator t = app instanceof Global ? ((Global) app).getTranslator() : null;
+        return t == null ? null : t.sharedHints(src, tgt, text);
+    }
+
     /** a kept sentence, by itself; null: nothing came back */
     static String complete(Context app, String src, String tgt, String text) { return complete(app, src, tgt, text, null); }
 
@@ -555,11 +564,12 @@ public final class BigTrMode {
             return null;
         }
         if (c.health() == null) c.refresh();
-        BigTr.Outcome o = c.translate(BigTr.newId("u"), src, tgt, text, null, before, null);
+        java.util.List<String[]> words = c.health() != null && c.health().caps.contains("glossary") ? hints(app, src, tgt, text) : null;
+        BigTr.Outcome o = c.translate(BigTr.newId("u"), src, tgt, text, words, before, null);
         long t1 = SystemClock.elapsedRealtime();
         mode.sent(o.remote(), o.reason, t1);
         count(o.remote() ? null : o.reason, t1 - t0);
-        note(app, src + "→" + tgt + " " + BigTr.chars(text) + " 字 " + (o.remote() ? "" : "スマホの中で（" + o.reason + "）") + (t1 - t0) + " ms" + (o.used.contains("history") ? "、前の文つき" : ""));
+        note(app, src + "→" + tgt + " " + BigTr.chars(text) + " 字 " + (o.remote() ? "" : "スマホの中で（" + o.reason + "）") + (t1 - t0) + " ms" + (o.used.contains("history") ? "、前の文つき" : "") + (o.used.contains("glossary") ? "、手がかり " + words.size() + " 語" : ""));
         if (o.remote()) lastPing = t1;   //a translation counts as use on the other side
         Log.i(TAG, src + "->" + tgt + " " + BigTr.chars(text) + " chars: " + (o.remote() ? "remote model=" + o.model : "own (" + o.reason + ")")
                 + " in " + (t1 - t0) + " ms; " + c.counts());

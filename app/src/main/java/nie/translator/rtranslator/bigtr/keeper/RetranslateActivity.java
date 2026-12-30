@@ -39,8 +39,8 @@ import nie.translator.rtranslator.tools.gui.ReviewBox;
 
 /**
  * Kept sentences translated again by the large model ({@link Retranslate}): the user ticks sentences, says yes to
- * their leaving the phone, compares both translations and takes the better ones into the history. Which computer does
- * it is not the user's concern and is not named, except where its key is typed in, once.
+ * their leaving the phone, compares both translations and takes the better ones into the history. The button and the state
+ * name Kaggle when it is Kaggle that will do it: without the name nobody found where it is started.
  */
 public class RetranslateActivity extends Activity {
     private static final int ROWS = 40;
@@ -252,7 +252,7 @@ public class RetranslateActivity extends Activity {
             if (route == Route.COLAB) start = true;
             else wantsKey = !BigTrMode.there();
         }
-        put(go, start ? "大きなモデルを始める" : wantsKey ? "最初の設定をする" : done() ? ticked.size() + " 文をこの訳に替える" : ticked.size() + " 文を訳し直す");
+        put(go, start ? "大きなモデルを始める" : wantsKey ? "Kaggle の鍵を入れる" : done() ? ticked.size() + " 文をこの訳に替える" : (Retranslate.next(this) == Route.KAGGLE ? "Kaggle で " : "") + ticked.size() + " 文を訳し直す");
         boolean can = start || wantsKey || !ticked.isEmpty() && (done() || Retranslate.next(this) != null && !Retranslate.mayRun(this));
         go.setEnabled(can);
         go.setAlpha(can ? 1 : 0.5f);
@@ -297,7 +297,8 @@ public class RetranslateActivity extends Activity {
     private String use() {
         String then = "届いた訳は、比べてから替えられます。";
         if (BigTrMode.there() && !BigTrMode.on()) return "「高精度の訳」を片付けています。1 分ほどで訳し直せます。";
-        if (!BigTrMode.on()) return "スマホの中のモデルより大きなモデルが訳します。" + then;
+        if (!BigTrMode.on()) return Retranslate.route(this) == Route.COLAB ? "スマホの中のモデルより大きなモデルが訳します。" + then
+                : "Kaggle で、" + Retranslate.model(this).name + " が訳します。" + then + (wantsKey ? "\n先に、Kaggle の利用者名と鍵を入れてください。" : "");
         if (Retranslate.route(this) == Route.KAGGLE) return "「高精度の訳」を使っている間は訳し直せません。終わってから、もう一度開いてください。";
         if (!BigTrMode.usable()) return "大きなモデルの準備が終わると、訳し直せます。";
         return "いま動いている " + BigTrMode.chosenName(this) + " が訳します。" + then
@@ -309,7 +310,7 @@ public class RetranslateActivity extends Activity {
         if (Retranslate.busy()) return;
         if (done()) { take(); return; }
         if (wantsKey) {
-            askKey();
+            askKey(this, this::count);
             return;
         }
         if (Retranslate.next(this) == null) { BigTrDetailActivity.open(this, false); return; }
@@ -342,26 +343,27 @@ public class RetranslateActivity extends Activity {
         load();
     }
 
-    /** typed in once by whoever sets the phone up; the only place where the other side has a name */
-    private void askKey() {
-        LinearLayout box = new LinearLayout(this);
+    /** typed in once by whoever sets the phone up */
+    static void askKey(Activity c, Runnable stored) {
+        LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(8), dp(20), 0);
-        EditText user = new EditText(this), key = new EditText(this);
+        int side = (int) (20 * c.getResources().getDisplayMetrics().density);
+        box.setPadding(side, side / 3, side, 0);
+        EditText user = new EditText(c), key = new EditText(c);
         user.setHint("Kaggle の利用者名");
         user.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         key.setHint("Kaggle の鍵");
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         for (EditText e : new EditText[]{user, key}) { e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO); box.addView(e); }
-        new AlertDialog.Builder(this).setTitle("最初の設定（1 回だけ）")
+        new AlertDialog.Builder(c).setTitle("Kaggle の鍵（1 回だけ）")
                 .setMessage("鍵はこの端末の中だけに、暗号化して保管します。記録には書きません。")
                 .setView(box)
                 .setPositiveButton("保管する", (d, w) -> {
                     String u = user.getText().toString().trim(), k = key.getText().toString().trim(), say = "保管しました";
                     if (k.isEmpty() || !u.matches("[A-Za-z0-9_-]+")) say = "利用者名と鍵を入れてください";
-                    else try { KaggleKey.store(this, u, k); } catch (Exception e) { say = "保管できませんでした"; }
-                    Toast.makeText(this, say, Toast.LENGTH_LONG).show();
-                    count();
+                    else try { KaggleKey.store(c, u, k); } catch (Exception e) { say = "保管できませんでした"; }
+                    Toast.makeText(c, say, Toast.LENGTH_LONG).show();
+                    stored.run();
                 })
                 .setNegativeButton("やめる", null).show();
     }
