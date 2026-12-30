@@ -154,7 +154,13 @@ pub fn ja_input_vi(ja: &str) -> String {
         crate::check::numbers::to_digits(&j::nfkc(j::group(c, 0)))
     });
     let t = subject::takes_medicine(&requests::ja_for_vi(&subject::on_a_round(&t)));
-    let t = subject::add(&t, None, &[]);
+    // the Java writes 利用者さんが (JaSubject.who) before it adds 私は, so a sentence that names the
+    // resident takes no 私は
+    let t = if subject::who(&t) == t {
+        subject::add(&t, None, &[])
+    } else {
+        t
+    };
     j::replace_java(&NOT_YET, &t, "$1今は$2", 0)
 }
 
