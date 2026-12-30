@@ -265,6 +265,10 @@ static JA: LazyLock<Ja> = LazyLock::new(|| {
             ),
             // 目薬と塗り薬を間違えないで: "do not forget the eye drops and the ointment"
             (j::p(r"(?<=と[^。、！!？?うくすつぬむるたいだ]{1,20}を、?)間違えない(?=で|よう)"), "取り違えない"),
+            // reading round 9 (2026-12-30): 佐藤さんを担当してください was read as "give Sato the responsibility"
+            (j::p(r"(?<=さん|様|さま)を担当して(?=ください|下さい|ね|。|$)"), "の担当をして"),
+            // 粉薬は…水で飲んでもらってください: "drink it" (said to the carer)
+            (j::p(r"(?<=薬[^。！!？?]{0,20})(?<!自分で)飲んでもらってください"), "飲ませてください"),
             // 夜は…トイレが近かった: "the toilet was near"; said of the night or sleep only, not of
             // a room or seat (部屋はトイレが近い)
             (
