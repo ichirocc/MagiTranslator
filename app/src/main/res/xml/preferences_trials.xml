@@ -144,11 +144,6 @@
             android:title="@string/preference_title_clause_draft"
             android:summary="@string/preference_description_clause_draft"
             app:iconSpaceReserved="false" />
-        <androidx.preference.Preference
-            android:key="kaggleTrial"
-            android:title="@string/preference_title_kaggle_trial"
-            android:summary="@string/preference_description_kaggle_trial"
-            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="speakerSplit"
             android:defaultValue="false"

@@ -75,6 +75,13 @@ public class TalkHistoryStoreTest {
         check(again.replace(first, "तातो चिया") && "तातो चिया".equals(open(dir, 0).read(1000).entries.get(0).row.text), "another wording of an old row is kept");
         check(!again.replace(first, " "), "an empty one is not");
 
+        TalkHistoryStore.Entry live = again.read(1000).entries.stream().filter(e -> e.row.time == 3001).findFirst().get();
+        check(again.replace(live, "better"), "a row the conversation still shows");
+        again.write(List.of(row(2089, true, "newer"), row(3001, true, "a"), row(3002, true, "b")));
+        check(again.read(1000).entries.stream().anyMatch(e -> e.row.time == 3001 && "better".equals(e.row.text)), "its new wording stays when the conversation goes on");
+        again.write(List.of(row(2089, true, "newer"), row(3001, true, "own"), row(3002, true, "b")));
+        check(again.read(1000).entries.stream().anyMatch(e -> e.row.time == 3001 && "own".equals(e.row.text)), "one changed in the conversation is taken");
+
         for (File f : dir.listFiles())
             check(!new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).contains("お茶"), "not readable in the file " + f.getName());
 
@@ -83,7 +90,7 @@ public class TalkHistoryStoreTest {
         b[b.length - 1] ^= 1;
         Files.write(one.toPath(), b);
         r = again.read(1000);
-        check(r.lost == 1 && r.entries.size() == 92, "a damaged file loses only its own rows");
+        check(r.lost == 1 && r.entries.size() == 93, "a damaged file loses only its own rows");
 
         check(again.clear(3500) && !dir.exists() && again.read(10).entries.isEmpty(), "cleared: no file is left");
         check(!again.replace(first, "x"), "a cleared row is not brought back by another wording");

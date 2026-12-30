@@ -373,14 +373,12 @@
     <string name="preference_title_speed_bench">速さの測定</string>
     <string name="preference_title_gpu_encoder_bench">GPU で聞き取りを測る</string>
     <string name="preference_description_gpu_encoder_bench">聞き取りの encoder を GPU で動かしたときの速さ・メモリ・熱を、今の CPU と比べます（測る用のファイル 1.2 GB をダウンロード）</string>
-    <string name="preference_title_kaggle_trial">Kaggle の道を試す</string>
-    <string name="preference_description_kaggle_trial">作り物の例文 4 つを、あなたの Kaggle に置いて動かし、答えを受け取れるかを確かめます。GPU は使いません。話した文は送りません</string>
     <string name="preference_title_tpu_bench">TPU の測定</string>
     <string name="preference_description_tpu_bench">聞き取り・翻訳・声の見分け・写真の読み取りを TPU で動かし、CPU と比べます。押すと、どれを測るかを選べます。ダウンロードの量は、始める前に出ます</string>
     <string name="preference_title_tpu_encoder_bench">TPU で聞き取りを測る</string>
     <string name="tpu_encoder_bench_in_use">聞き取りが同じモデルを開いているので、いったん閉じて測ります。測ったあとの聞き取りは CPU で動き、アプリを開き直すと TPU に戻ります</string>
     <string name="preference_title_plamo_tpu_read">翻訳の読み込みを TPU で行う（試）</string>
-    <string name="preference_description_plamo_tpu_read">前の会話を付けずに訳す文のうち、TPU のほうが速い見込みの文だけ、読む計算を TPU に回します（Pixel 10 だけ）。短い文と、訳を書く計算は今までどおり CPU です。「TPU の測定」の翻訳で入れたファイルを使い、メモリを約 1.5 GB 多く使います。オンはアプリを開き直すと効き、オフはすぐ効きます</string>
+    <string name="preference_description_plamo_tpu_read">TPU のほうが速い見込みの文は、前の会話を付けて訳す文も、読む計算を TPU に回します（Pixel 10 だけ）。訳の言い回しが変わることがあります。短い文、数字・薬・打ち消し・急変の文と、訳を書く計算は CPU のままです。「TPU の測定」の翻訳で入れたファイルを使い、メモリを約 1.5 GB 多く使います。オンは次の翻訳から効き、オフはすぐ効きます</string>
     <string name="plamo_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU の測定」から「TPU で翻訳を測る」を 1 回動かしてください。それまでは今までどおりです</string>
     <string name="preference_title_tpu_ocr_bench">TPU で写真を読んで比べる</string>
     <string name="preference_title_tpu_small_bench">TPU で音声と写真を測る</string>
@@ -810,6 +808,9 @@
     <string name="talk_history_empty">まだありません</string>
     <string name="talk_history_back">会話へ戻る</string>
     <string name="talk_history_photo">写真</string>
+    <string name="talk_history_better">訳し直す</string>
+    <string name="talk_history_better_busy">訳し直し中</string>
+    <string name="talk_history_better_there">訳が届きました</string>
     <string name="talk_history_older">もっと前を見る</string>
     <string name="talk_history_clear_title">履歴をすべて消しますか？</string>
     <string name="talk_history_clear_note">残してある会話と写真の訳を、すべて消します。元には戻せません。</string>

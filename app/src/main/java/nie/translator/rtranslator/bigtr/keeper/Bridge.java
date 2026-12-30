@@ -5,6 +5,7 @@ import android.os.Looper;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.WebExtension;
@@ -30,6 +31,7 @@ public final class Bridge implements BigTr.Carrier {
     private static final String EXTENSION = "resource://android/assets/bigtr_ext/", ID = "magi-bridge@magitranslator", APP = "magi";
 
     private final KeepLog log;
+    private final Runnable played;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<GeckoSession> sessions = new ArrayList<>();
     private final ConcurrentHashMap<Integer, CompletableFuture<String>> waiting = new ConcurrentHashMap<>();
@@ -69,10 +71,18 @@ public final class Bridge implements BigTr.Carrier {
         public void onConnect(WebExtension.Port p) {
             p.setDelegate(portDelegate);
         }
+
+        @Override
+        public GeckoResult<Object> onMessage(String app, Object message, WebExtension.MessageSender sender) {
+            if (message instanceof JSONObject && "play".equals(((JSONObject) message).optString("type"))) ui.post(played);
+            return null;
+        }
     };
 
-    Bridge(GeckoRuntime runtime, KeepLog log) {
+    /** @param played the user pressed the notebook's ▶ */
+    Bridge(GeckoRuntime runtime, KeepLog log, Runnable played) {
         this.log = log;
+        this.played = played;
         runtime.getWebExtensionController().ensureBuiltIn(EXTENSION, ID).accept(ext -> {
             extension = ext;
             for (GeckoSession s : sessions) s.getWebExtensionController().setMessageDelegate(ext, messages, APP);

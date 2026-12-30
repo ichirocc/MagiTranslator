@@ -358,8 +358,9 @@ public final class PlamoTranslator {
         apartNext = false;
         lastTurnOnly = skipConversation && lastTurnNext;
         lastTurnNext = false;
-        noteHistoryUse("ja".equals(src), skipConversation);
-        if ("ja".equals(src)) { sinceJaNe = 0; sinceNeJa++; } else { sinceNeJa = 0; sinceJaNe++; }
+        boolean aside = only.get() != null;   //a kept sentence: the conversation's own counts stay as they are
+        if (!aside) noteHistoryUse("ja".equals(src), skipConversation);
+        if (aside) { } else if ("ja".equals(src)) { sinceJaNe = 0; sinceNeJa++; } else { sinceNeJa = 0; sinceJaNe++; }
         historyUnread = -1;
         coldSkip = false;
         if (coldNoHistory && !skipConversation) {   //counted as a use: read ahead again from here
@@ -900,7 +901,7 @@ public final class PlamoTranslator {
      * with {@link NegRequest#repair} as well.
      */
     private JaNeTranslator.Candidate run(String src, String tgt, String text, List<Glossary.Term> terms) throws Exception {
-        JaNeTranslator.Candidate c = runOnce(src, tgt, text, terms);
+        JaNeTranslator.Candidate c = listItemsKept(src, tgt, text, terms, runOnce(src, tgt, text, terms));
         if (!"ja".equals(src)) return c;
         boolean lostEx = NegRequest.lost(text, c.output);
         if ((c.hard() == 0 && !lostEx) || examples(src, text).isEmpty()) return c;
@@ -922,6 +923,32 @@ public final class PlamoTranslator {
         if (!take) return c;
         return new JaNeTranslator.Candidate(no.label + "+examples-dropped", no.input, no.output, no.backTranslation,
                 no.score, no.issues);
+    }
+
+    /** magi.642: a list sentence that lost an item: once more, taken only when it has every item and no hard problem. One
+     *  call at most: without the conversation (examples and hints kept); made without it already, without the examples
+     *  and hints (the same prompt would give the same answer); none when there was nothing to leave out */
+    private JaNeTranslator.Candidate listItemsKept(String src, String tgt, String text, List<Glossary.Term> terms,
+                                                   JaNeTranslator.Candidate c) throws Exception {
+        if (!"ja".equals(src) || c.hard() > 0 || !ListItems.dropped(text, c.output, "ne")) return c;
+        boolean hadConversation = c.label.startsWith("plamo+history");
+        List<PlamoPrompt.Turn> ex = hadConversation ? examples(src, text) : Collections.emptyList();
+        List<Glossary.Term> hints = hadConversation ? terms : Collections.emptyList();
+        if (!hadConversation && terms.isEmpty() && examples(src, text).isEmpty()) return c;
+        List<String> required = new ArrayList<>();
+        for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
+        retrying = true;
+        slotWhy = "listItem";
+        try {
+            JaNeTranslator.Candidate again = candidate("plamo+list", src, tgt, text, ex, hints, required);
+            return again.hard() == 0 && !ListItems.dropped(text, again.output, "ne") ? again : c;
+        } catch (java.io.IOException e) {
+            if (String.valueOf(e.getMessage()).contains("cancel")) throw e;
+            return c;
+        } finally {
+            retrying = false;
+            activeDraft = null;
+        }
     }
 
     // the model with history, and once more without it when the first translation has a hard problem
@@ -1269,8 +1296,18 @@ public final class PlamoTranslator {
 
     public static volatile Remote remote;
 
+    /** set for one sentence on its own thread (Translator.throughRules): it stands in the place of the model, and what it
+     *  has no answer for is not written by the phone's own */
+    public static final ThreadLocal<Remote> only = new ThreadLocal<>();
+
     private String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
         if ("ja".equals(src)) usedJaNe = true; else usedNeJa = true;
+        Remote alone = only.get();
+        if (alone != null) {
+            String got = alone.complete(src, tgt, text, null);
+            if (got == null || got.trim().isEmpty()) throw new IllegalStateException("no answer");
+            return PlamoPrompt.clean(Normalizer.normalize(got, Normalizer.Form.NFC));
+        }
         Remote far = remote;
         if (far != null) {
             String got = null;

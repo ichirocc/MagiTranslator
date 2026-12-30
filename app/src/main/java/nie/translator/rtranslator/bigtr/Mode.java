@@ -18,7 +18,17 @@ public final class Mode {
     private State state = State.OFF;
     private String boot;
     private int fails, probesLeft, progress = -1, etaS = -1;
-    private boolean noRoom;
+    private boolean noRoom, again;
+    private double room = -1;
+    private int anew;
+    static final int ANEW_MAX = 2;
+
+    /** true once after the other side began anew during a preparation: the user's model has to be asked for again */
+    public synchronized boolean takeAgain() {
+        boolean a = again;
+        again = false;
+        return a;
+    }
     private long nextProbeAt, stopAt, idleStopAt;
     private String errorKind, phase = "", ended;
 
@@ -33,6 +43,9 @@ public final class Mode {
     /** the other side has told that no memory for a large model was given */
     public synchronized boolean noRoom() { return noRoom; }
 
+    /** the memory for a large model, in GB; -1: not told */
+    public synchronized double room() { return room; }
+
     /** why the mode is over: idle, max (the limit), user, stopped (not told why), other (another machine), silent */
     public synchronized String ended() { return ended; }
 
@@ -42,7 +55,9 @@ public final class Mode {
     public synchronized void switchedOn() {
         state = State.PREPARING;
         boot = null;
-        fails = 0;
+        fails = anew = 0;
+        again = false;
+        room = -1;
         progress = -1;
         errorKind = null;
         phase = "";
@@ -63,9 +78,13 @@ public final class Mode {
     /** an answer to /health while the mode is on and not broken (null: none, nothing changes) */
     public synchronized void health(BigTr.Health h) {
         if (h == null || state == State.OFF || state == State.ENDED || state == State.UNAVAILABLE) return;
-        if (boot != null && h.boot != null && !boot.equals(h.boot)) {   //another machine: what was known is gone
-            end("other");
-            return;
+        if (boot != null && h.boot != null && !boot.equals(h.boot)) {   //begun anew over there: what was known is gone
+            if (state != State.PREPARING || anew >= ANEW_MAX || "stopped".equals(h.phase)) {
+                end("other");
+                return;
+            }
+            anew++;   //only the preparation is lost: it goes on with the new one
+            again = true;
         }
         if (h.boot != null) boot = h.boot;
         take(h);
@@ -79,6 +98,7 @@ public final class Mode {
         phase = h.step != null && ("download".equals(h.phase) || "load".equals(h.phase)) ? h.step : h.phase;
         etaS = h.etaS;
         noRoom = h.gpuGb == 0;
+        if (h.gpuGb >= 0) room = h.gpuGb;
         stopAt = h.stopAt;
         idleStopAt = h.idleStopAt;
     }

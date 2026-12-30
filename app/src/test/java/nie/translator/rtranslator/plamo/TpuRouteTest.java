@@ -32,6 +32,8 @@ public class TpuRouteTest {
         String p = nie.translator.rtranslator.jane.PlamoPrompt.build("ja", "ne", "体温は三十七度です。", java.util.List.of(new nie.translator.rtranslator.jane.PlamoPrompt.Turn("薬は飲みました。", "औषधि खाएँ।")), null, false);
         check("体温は三十七度です。".equals(nie.translator.rtranslator.jane.PlamoPrompt.source(p)) && "x".equals(nie.translator.rtranslator.jane.PlamoPrompt.source("x")), "the sentence asked for, not the conversation");
 
+        check(TpuRoute.comparable(72, 60) && TpuRoute.comparable(55, 55) && !TpuRoute.comparable(130, 66), "compared only where the CPU reads anew");
+
         // likeness: the worst layer decides
         float[][] a = {{1, 2, 3}, {4, 5, 6}}, half = {{1, 2, 3}, {-4, 5, 6}};
         check(TpuRoute.likeness(a, a) > 0.9999f && TpuRoute.likeness(a, half) < 0.7f, "worst layer");

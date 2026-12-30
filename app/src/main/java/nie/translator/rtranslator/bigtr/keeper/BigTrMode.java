@@ -14,9 +14,11 @@ import androidx.preference.PreferenceManager;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import nie.translator.rtranslator.bigtr.Ahead;
 import nie.translator.rtranslator.bigtr.BigTr;
 import nie.translator.rtranslator.bigtr.Guide;
 import nie.translator.rtranslator.bigtr.Mode;
+import nie.translator.rtranslator.bigtr.Where;
 import nie.translator.rtranslator.jane.PlamoTranslator;
 
 /**
@@ -46,6 +48,9 @@ public final class BigTrMode {
     /** the other side was stopped (by the switch, or it ended): its page still answers "stopped" until the user runs the
      *  cell again, so nothing counts as connected before an answer that is not "stopped" */
     private static volatile boolean needsRun;
+    /** no answer since, while the page is there; 0: it answers */
+    private static long silentSince;
+    private static final long SILENT_MS = 60_000;
     private static String phaseLogged = "";
     private static volatile long phaseAt;
     /** why the model chosen last was not taken, null: it was; askedAt: sent, and not told back by the state yet */
@@ -53,6 +58,8 @@ public final class BigTrMode {
     private static volatile long askedAt;
     /** after the end by the user: what became of the machine; null: nothing to say */
     private static volatile String afterStop;
+    /** told to stop, and its machine may still be there */
+    private static volatile boolean leaving;
     /** how many sentences the large model and the phone translated since the start, and the waits for the former */
     private static int there, here;
     private static String lastReason;
@@ -72,9 +79,10 @@ public final class BigTrMode {
     public static void switched(Context context, boolean on) {
         final Context app = context.getApplicationContext();
         if (on) {
+            Keeper.begin(app);
             mode.switchedOn();
             refused = afterStop = null;
-            askedAt = phaseAt = 0;
+            askedAt = phaseAt = silentSince = 0;
             phaseLogged = "";
             synchronized (times) {
                 there = here = waited = 0;
@@ -82,16 +90,20 @@ public final class BigTrMode {
                 times.clear();
             }
             prepareOnTap = true;   //the tap is the user's word for the model they chose before
-            PlamoTranslator.remote = (src, tgt, text, conversation) -> complete(app, src, tgt, text);
+            appContext = app;
+            where = where(app);
+            ahead.clear();
+            PlamoTranslator.remote = (src, tgt, text, conversation) -> live(app, src, tgt, text);
             watch(app);
         } else {
             PlamoTranslator.remote = null;
             final boolean tell = mode.switchedOff();
             final BigTr c = client();
             if (tell && c != null) {
-                needsRun = true;
+                needsRun = leaving = true;
                 afterStop = "使っていた割り当てを返しています";
                 new Thread(() -> {
+                    try {
                     c.command("stop", null, true);
                     //the machine is given back a few seconds after the stop: the log says when it stopped answering
                     long t0 = SystemClock.elapsedRealtime();
@@ -107,9 +119,10 @@ public final class BigTrMode {
                         }
                         if (i == 11) {
                             note(app, "終わる: " + s + " 秒たっても返事があります");
-                            after("まだ動いているようです。「ページを見る」から、ランタイムを終わらせてください");
+                            after("まだ動いているようです。「くわしい設定」の「ページを見る」から、ランタイムを終わらせてください");
                         }
                     }
+                    } finally { leaving = false; }
                 }, "bigtr-stop").start();
             }
         }
@@ -145,14 +158,18 @@ public final class BigTrMode {
 
     private static Guide.Now now(Context context) {
         Guide.Now n = new Guide.Now();
+        n.where = where(context);
         n.state = mode.state();
         n.waitsForUser = waitsForUser();
         n.runAgain = needsRun;
+        Keeper keeper = Keeper.peek();
+        n.smaller = keeper != null && keeper.page() == Keeper.Page.BIGTR;
         n.model = chosenName(context);
         n.phase = mode.phase();
         n.progress = mode.progress();
         n.etaS = mode.etaS();
         n.noRoom = mode.noRoom();
+        n.room = mode.room();
         n.errorKind = mode.errorKind();
         n.refused = refused;
         long now = SystemClock.elapsedRealtime();
@@ -184,6 +201,14 @@ public final class BigTrMode {
         refused = null;
         askedAt = SystemClock.elapsedRealtime();
         note(app, "モデル " + id + " の準備を頼む");
+        if (preparing()) {   //another one is on its way: given up first (what it is doing now is finished there, then this one starts)
+            note(app, "進んでいる準備をやめる");
+            command("cancel", null, true, r -> ask(app, id));
+        } else ask(app, id);
+        changed();
+    }
+
+    private static void ask(final Context app, String id) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("model", id);
         command("prepare", args, true, r -> {
@@ -222,6 +247,9 @@ public final class BigTrMode {
         Mode.State s = mode.state();
         return s != Mode.State.OFF && s != Mode.State.ENDED;
     }
+
+    /** on, or just told to stop: its machine is, or may be, there */
+    static boolean there() { return on() || leaving; }
 
     /** the end is near: more time is offered */
     public static boolean endsSoon() {
@@ -299,6 +327,7 @@ public final class BigTrMode {
                     note(app, "状態 " + before + " → " + now + (now == Mode.State.ENDED ? "（" + mode.ended() + "）" : ""));
                     before = now;
                     if (now != Mode.State.PREPARING) tell(app, label);
+                    if (now == Mode.State.READY || now == Mode.State.ENDED) KeepService.tellState(app, guide(app).title, now == Mode.State.READY ? "会話を始めると、大きなモデルが訳します" : "いまはスマホの中のモデルで訳しています");
                 }
                 if (!label.equals(shown)) { shown = label; changed(); }
                 SystemClock.sleep(WATCH_EVERY_MS);
@@ -336,13 +365,29 @@ public final class BigTrMode {
             if (h == null || "stopped".equals(h.phase)) return;   //the old run's answer: the user runs the cell again first
             needsRun = false;
         }
+        if (h != null) silentSince = 0;
+        else if (s == Mode.State.PREPARING) {
+            if (silentSince == 0) silentSince = now;
+            else if (now - silentSince >= SILENT_MS) {   //the page is there and nothing answers behind it: only running the cell again helps
+                needsRun = true;
+                silentSince = 0;
+                note(app, "準備中に返事が " + SILENT_MS / 1000 + " 秒ありません。▶ の押し直しを待ちます");
+                tell(app, "準備が止まりました。ページで ▶ をもう 1 度押してください");
+            }
+        }
         mode.health(h);
         if (h == null) return;
+        if (mode.takeAgain()) {
+            note(app, "つないだ先が始めからになりました。同じモデルをもう一度頼みます");
+            askedAt = 0;
+            prepareOnTap = true;
+        }
         String phase = mode.phase() + (h.errorKind != null ? " " + h.errorKind : "");
         if (!phase.equals(phaseLogged)) { 
             long at = SystemClock.elapsedRealtime();
             note(app, "段 " + (phaseLogged.isEmpty() || phaseAt == 0 ? "" : phaseLogged + "（" + (at - phaseAt) / 1000 + " 秒）→ ") + phase);
             phaseLogged = phase;
+            if (h.errorKind != null) KeepService.tellState(app, "準備できませんでした", "開くと、次にすることが出ます");
             phaseAt = at;
         }
         if ("idle".equals(h.phase) && prepareOnTap) {
@@ -392,7 +437,66 @@ public final class BigTrMode {
         }
     }
 
-    private static String complete(Context app, String src, String tgt, String text) {
+    /** the chosen model is being fetched, read or tried now */
+    static boolean preparing() {
+        String p = mode.phase();
+        return mode.state() == Mode.State.PREPARING && ("install".equals(p) || "download".equals(p) || "load".equals(p) || "selftest".equals(p));
+    }
+
+    /** the model the user started is ready: kept sentences can go there too, one by one */
+    static boolean usable() { return mode.maySend() && client() != null; }
+
+    /** the option: where a conversation's sentences go */
+    private static final String WHERE = "where";
+    private static volatile Where where = Where.SERVER;
+    private static volatile Context appContext;
+    private static final Ahead ahead = new Ahead();
+    /** the sentence being translated goes there (set when its turn comes) */
+    private static volatile boolean turn;
+
+    static Where where(Context c) { return Where.of(c.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).getString(WHERE, null)); }
+
+    /** takes effect from the next sentence, also in the middle of a conversation */
+    static void where(Context c, Where w) {
+        c.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString(WHERE, w.name()).apply();
+        where = w;
+        note(c.getApplicationContext(), "会話中の訳: " + w.name());
+    }
+
+    /** a sentence's turn has come; true: the large model is asked for it, the phone's own only when it gives nothing */
+    public static boolean turn(long waitedMs, int behind) {
+        if (PlamoTranslator.remote == null) return turn = false;
+        turn = where.now(waitedMs, behind);
+        return turn && usable();
+    }
+
+    /** a sentence was just said while {@code before} others are not finished: is it asked there at once? */
+    public static boolean early(int before) {
+        return PlamoTranslator.remote != null && where.early(before) && usable();
+    }
+
+    /** the large model's answer for a sentence still waiting, kept for its turn; null: none */
+    public static String askEarly(String src, String tgt, String text) {
+        final Context app = appContext;
+        if (app == null || !usable()) return null;
+        return ahead.get(src, tgt, text, SystemClock.elapsedRealtime(), WAIT_MS, () -> complete(app, src, tgt, text));
+    }
+
+    private static final long WAIT_MS = 10_000, WAIT_CLOGGED_MS = 4_000;
+
+    /** one sentence of the conversation; null: the phone's own model translates it */
+    private static String live(Context app, String src, String tgt, String text) {
+        long now = SystemClock.elapsedRealtime();
+        Where w = where;
+        if (w == Where.PHONE) return null;
+        lastHeard = now;   //the model is kept while people talk, also when only the clogged sentences go there
+        if (!turn && !ahead.has(src, tgt, text, now)) return null;
+        if (!mode.maySend()) { stayed(app); return null; }
+        return ahead.get(src, tgt, text, now, w == Where.BOTH ? WAIT_CLOGGED_MS : WAIT_MS, () -> complete(app, src, tgt, text));
+    }
+
+    /** null: nothing came back */
+    static String complete(Context app, String src, String tgt, String text) {
         long t0 = SystemClock.elapsedRealtime();
         lastHeard = t0;
         if (!mode.maySend()) {

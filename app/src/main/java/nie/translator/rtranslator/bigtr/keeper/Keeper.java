@@ -51,7 +51,9 @@ import org.mozilla.geckoview.WebRequestError;
 final class Keeper {
     /** ボタンで開くページ。 */
     enum Page {
-        // magi: the one notebook of the high-accuracy mode (its cell registers the bridge the app talks through)
+        // magi: the notebook of the high-accuracy mode (its cell registers the bridge the app talks through), the same
+        // cells twice: the first asks for the larger machine, the second for the smaller one, opened when none is free
+        BIGTR_L4("高精度", "https://colab.research.google.com/github/ichirocc/ColabMagi/blob/claude/project-thread-uc34lk/notebooks/bigtr_l4.ipynb"),
         BIGTR("高精度", "https://colab.research.google.com/github/ichirocc/ColabMagi/blob/claude/project-thread-uc34lk/notebooks/bigtr.ipynb");
 
         final String label;
@@ -75,6 +77,8 @@ final class Keeper {
     private static final String COLAB = "https://colab.research.google.com/";
     private static final long START_WAIT_MS = 4000;             // 読み込みがこの時間で始まらなければ、窓を作り直す
     private static final long RECOVER_WINDOW_MS = 30 * 60_000;  // この間に何度も落ちるときは、間をあけて開き直す
+    /** magi: from the user's ▶ to the bridge; asked by hand, a refusal of the larger machine came after 30 to 150 s (12-30) */
+    private static final long LARGER_WAIT_MS = 150_000;
     private static Keeper instance;
 
     /** magi: the keeper if its screen was opened in this process, else null (nothing is started by asking) */
@@ -114,10 +118,10 @@ final class Keeper {
         this.app = app;
         prefs = app.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE);
         log = KeepLog.get(app);
-        url = prefs.getString("url", Page.BIGTR.url);
+        url = prefs.getString("url", Page.BIGTR_L4.url);
         log.add("起動 v" + BuildConfig.VERSION_NAME + "（Android " + Build.VERSION.RELEASE + "）" + lastExit());
         runtime = GeckoRuntime.create(app);
-        bridge = new Bridge(runtime, log);   // magi: the app talks to the notebook through the page
+        bridge = new Bridge(runtime, log, this::played);   // magi: the app talks to the notebook through the page
         app.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
             @Override
             public void onAvailable(Network network) {
@@ -211,6 +215,41 @@ final class Keeper {
         }
         changed();
         navigate(p.url);
+    }
+
+    /** magi: the mode was switched on by the user: the larger machine is asked for first */
+    static void begin(Context c) {
+        Keeper k = instance;
+        if (k == null) {        // the page opens there with its screen
+            c.getApplicationContext().getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString("url", Page.BIGTR_L4.url).apply();
+        } else if (!BigTrMode.connected()) {
+            k.playSeq++;
+            k.open(Page.BIGTR_L4);
+        }
+    }
+
+    private int playSeq;
+    private boolean swapping;       // the app itself leaves the page: it does not ask the user whether to
+
+    /** magi: the user pressed ▶. No answer in time: the other notebook, in the same window so that only one page asks for a machine */
+    private void played() {
+        final int seq = ++playSeq;
+        log.add("▶ が押されました");
+        ui.postDelayed(() -> {
+            if (seq == playSeq && page() == Page.BIGTR_L4 && BigTrMode.on() && !bridge.connected()) {
+                smaller("▶ から " + LARGER_WAIT_MS / 1000 + " 秒つながらない");
+            }
+        }, LARGER_WAIT_MS);
+    }
+
+    /** magi: the notebook that asks for the smaller machine */
+    void smaller(String why) {
+        playSeq++;
+        log.add(why + ": 小さい方で開き直します");
+        swapping = true;
+        ui.postDelayed(() -> swapping = false, 2 * START_WAIT_MS);
+        open(Page.BIGTR);
+        tell = true;
     }
 
     void reload() {
@@ -548,7 +587,7 @@ final class Keeper {
             // 0.1.0 はこれを受け取らず、GeckoView が黙って「離れない」と答えていた（翻訳・音声・再読込が効かなかった原因）
             Ask<PromptResponse> ask = new Ask<>();
             AlertDialog.Builder b = builder();
-            if (b == null) {        // 裏で離れるのは、Colab が自分で読み込み直すときなど。止めると古いページのまま固まる
+            if (b == null || swapping) {        // 裏で離れるのは、Colab が自分で読み込み直すときなど。止めると古いページのまま固まる
                 return GeckoResult.fromValue(p.confirm(AllowOrDeny.ALLOW));
             }
             log.add("問い: ページを離れますか");

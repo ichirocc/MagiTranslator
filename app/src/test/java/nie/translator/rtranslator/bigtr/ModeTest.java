@@ -25,6 +25,17 @@ public final class ModeTest {
         check(!m.maySend() && m.label(0).isEmpty(), "off: nothing sent, nothing shown");
         m.health(health("ready", true, "b1"));
         check(!m.maySend(), "off: an answer does not turn it on");
+        {   //begun anew over there while a model was prepared (device 12-30 12:37): the preparation starts again, twice at most
+            Mode p = new Mode();
+            p.switchedOn();
+            p.health(health("install", false, "a"));
+            check(!p.takeAgain(), "the same one: nothing to ask again");
+            p.health(health("idle", false, "b"));
+            check(p.state() == Mode.State.PREPARING && p.takeAgain() && !p.takeAgain(), "anew: the model is asked for once more");
+            p.health(health("idle", false, "c"));
+            p.health(health("idle", false, "d"));
+            check(p.state() == Mode.State.ENDED && "other".equals(p.ended()), "the third time: over");
+        }
         m.switchedOn();
         check(m.state() == Mode.State.PREPARING && !m.maySend(), "on: being prepared, nothing sent yet");
         m.health(health("download", false, "b1", "progress", 40.0));

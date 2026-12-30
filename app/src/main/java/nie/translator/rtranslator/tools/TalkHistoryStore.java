@@ -48,6 +48,8 @@ public final class TalkHistoryStore {
     private long session = 0, clearedAt;
     /** what the files of this conversation hold */
     private final List<List<ScreenOffStore.Row>> written = new ArrayList<>();
+    /** rows given another wording here while the conversation still shows the old one: written with the new one */
+    private final Map<String, String> reworded = new java.util.HashMap<>();
 
     /**
      * @param key       reads the key of the folder, or makes it when there is none
@@ -64,12 +66,16 @@ public final class TalkHistoryStore {
     public void begin(long now) {
         session = now;
         written.clear();
+        reworded.clear();
     }
 
     /** All rows of the conversation as they are now; only files that change are written. @return how many */
     public int write(List<ScreenOffStore.Row> rows) throws IOException, GeneralSecurityException {
         List<ScreenOffStore.Row> kept = new ArrayList<>();
-        for (ScreenOffStore.Row r : rows) if (keeps(r)) kept.add(r);
+        for (ScreenOffStore.Row r : rows) if (keeps(r)) {
+            for (String text; (text = reworded.get(id(r))) != null; ) r = new ScreenOffStore.Row(r.time, r.mine, true, r.from, r.to, r.source, text);
+            kept.add(r);
+        }
         int n = 0, parts = (kept.size() + PER_FILE - 1) / PER_FILE;
         for (int i = 0; i < parts; i++) {
             List<ScreenOffStore.Row> part = new ArrayList<>(kept.subList(i * PER_FILE, Math.min(kept.size(), (i + 1) * PER_FILE)));
@@ -126,6 +132,10 @@ public final class TalkHistoryStore {
         if (r.time != e.row.time || !java.util.Objects.equals(r.source, e.row.source)) return false;
         rows.set(e.index, new ScreenOffStore.Row(r.time, r.mine, true, r.from, r.to, r.source, text));
         files.seal(e.file, ScreenOffStore.bytes(rows));
+        if (!e.photo && !text.equals(r.text)) {
+            reworded.put(id(r), text);
+            reworded.remove(id(rows.get(e.index)));   //back to an earlier wording: that one is the last
+        }
         return true;
     }
 
@@ -133,6 +143,7 @@ public final class TalkHistoryStore {
     public boolean clear(long now) {
         clearedAt = now;
         written.clear();
+        reworded.clear();
         boolean all = ScreenOffStore.clear(dir);
         files = new ScreenOffStore(dir, key);
         return all;
@@ -141,6 +152,9 @@ public final class TalkHistoryStore {
     private boolean keeps(ScreenOffStore.Row r) {
         return r.done && r.time > clearedAt && filled(r.source) && filled(r.text);
     }
+
+    /** with its wording: one changed again in the conversation itself is taken as it is there */
+    private static String id(ScreenOffStore.Row r) { return r.time + " " + r.mine + " " + r.source + "\n" + r.text; }
 
     private static boolean filled(String s) { return s != null && !s.trim().isEmpty(); }
 

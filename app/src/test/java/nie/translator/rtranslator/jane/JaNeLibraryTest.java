@@ -711,6 +711,17 @@ public class JaNeLibraryTest {
         yes(!TranslationValidator.validateJaToNe("こんな早くない?", "यति चाँडै होइन र?", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "こんな早くない? (agreement) -> होइन र?: no NEGATION_LOST");
         yes(TranslationValidator.validateJaToNe("早くない。", "छिटो छ।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "早くない。 (statement) still needs a negation");
         eq("[征矢=सोया?, 中島=नाकाजिमा?]", PlamoTranslator.withSurnames("はい、征矢さん。中島さんね", java.util.Collections.emptyList()).toString(), "surnames before an honorific: reading hints for PLaMo");
+        // magi.642: a list sentence and its items in the translation (an item lost -> drawn once more)
+        eq(6, ListItems.items("リスボン、パリ、金銀銅、トマト、ピザ、チョコレート。"), "list: 6 items");
+        eq(0, ListItems.items("ラーメン、餃子。"), "list: 2 items are not counted");
+        eq(0, ListItems.items("大人になると、驚いて、困ります。"), "list: clauses are not items");
+        eq(0, ListItems.items("トマト、ピザ、チョコ？"), "list: a question is not counted");
+        yes(ListItems.dropped("リスボン、パリ、金銀銅、トマト、ピザ、チョコレート。", "लिस्बन, पेरिस, सुन, चाँदी, तामा, पिज्जा, चकलेट।", "ne") == false, "list: 金銀銅 gave 3, none lost by count");
+        yes(ListItems.dropped("リスボン、パリ、トマト、ピザ、チョコレート。", "लिस्बन, पेरिस, पिज्जा र चकलेट।", "ne"), "list ne: one item lost");
+        yes(!ListItems.dropped("リスボン、パリ、トマト、ピザ。", "लिस्बन, पेरिस, गोलभेँडा र पिज्जा।", "ne"), "list ne: र joins the last item");
+        yes(ListItems.dropped("リスボン、パリ、トマト、ピザ。", "Lisbon, Paris, pizza.", "vi"), "list vi: one item lost");
+        yes(!ListItems.dropped("リスボン、パリ、トマト、ピザ。", "Lisbon, Paris, cà chua và pizza.", "vi"), "list vi: và joins the last item");
+        yes(!ListItems.dropped("お茶を飲みました。", "चिया पिएँ।", "ne"), "list: not a list");
         eq("[大月=ओत्सुकि?]", PlamoTranslator.withSurnames("大月さん", java.util.Collections.emptyList()).toString(), "大月");
         { // magi.642: a registered name (one kanji, not in the tables) before an honorific: a reading hint for PLaMo too
             PlamoTranslator un = new PlamoTranslator(null, Glossary.withDefaults());
