@@ -137,7 +137,7 @@ public final class GuideTest {
         has(n, "大きなモデル 5、スマホの中 1（返事まで 2.3 秒）", "counts");
         has(n, "間に合いませんでした", "why the last one stayed on the phone");
         n.minutesLeft = 4;
-        has(n, "30 分延ばす", "near the end");
+        has(n, "30 分延ばせます", "near the end");
         n.state = Mode.State.UNAVAILABLE;
         is(n, 3, Guide.Act.TALK, true, "返事を待って", "no answers for now");
         n.state = Mode.State.ENDED;

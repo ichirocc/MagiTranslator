@@ -49,6 +49,8 @@ public final class Guide {
     public final Act act;
     /** how far the whole preparation is, 0 to 100; -1: nothing is being prepared */
     public int percent = -1;
+    /** minutes until the time limit ends it, while a model is usable; -1: not told */
+    public int minutesLeft = -1;
     /** something went wrong (shown in the colour of a warning) */
     public final boolean warn;
 
@@ -74,7 +76,11 @@ public final class Guide {
                             + "いまはスマホの中のモデルで訳しています。", Act.START, "もう一度はじめる");
             case UNAVAILABLE: return new Guide(3, true, "返事を待っています",
                     "返事が続けて来なかったので、いまはスマホの中のモデルで訳しています。10 秒ごとに確かめ、戻れば自動で続けます。", Act.TALK, "会話に戻る");
-            case READY: return new Guide(3, false, "使えます", ready(n), Act.TALK, "会話に戻る");
+            case READY: {
+                Guide g = new Guide(3, false, "使えます", ready(n), Act.TALK, "会話に戻る");
+                g.minutesLeft = n.minutesLeft;
+                return g;
+            }
             default: return preparing(n);
         }
     }
@@ -95,7 +101,7 @@ public final class Guide {
                 case "download": return new Guide(2, true, "モデルを受け取れませんでした", "通信が切れたか、置き場所が足りません。もう一度押すと、最初からやり直します。", Act.AGAIN, "もう一度準備する");
                 case "oom": return new Guide(1, true, "このモデルは大きすぎて動きません", "もっと小さいモデルを選んでください。", Act.CHOOSE, "別のモデルを選ぶ");
                 case "selftest": return new Guide(1, true, "試しの訳が正しく出ませんでした", "このモデルは会話に使わず、止めてあります。別のモデルを選んでください。", Act.CHOOSE, "別のモデルを選ぶ");
-                default: return new Guide(2, true, "モデルを動かせませんでした", "もう一度準備するか、下の「モデルを選び直す」で別のモデルにしてください。", Act.AGAIN, "もう一度準備する");
+                default: return new Guide(2, true, "モデルを動かせませんでした", "もう一度準備するか、下の「モデル」で別のモデルにしてください。", Act.AGAIN, "もう一度準備する");
             }
         }
         if (n.noRoom) return new Guide(1, true, "いまは動かせません", NONE_FITS, Act.PAGE, "ページを開く");
@@ -130,8 +136,7 @@ public final class Guide {
 
     private static String ready(Now n) {
         StringBuilder s = new StringBuilder();
-        if (n.model != null) s.append(n.model).append('\n');
-        if (n.minutesLeft >= 0) s.append(n.minutesLeft <= Mode.SOON_MIN ? "あと " + n.minutesLeft + " 分で終わります。続けるときは「30 分延ばす」を押してください。" : "あと " + n.minutesLeft + " 分").append('\n');
+        if (n.minutesLeft >= 0 && n.minutesLeft <= Mode.SOON_MIN) s.append("あと ").append(n.minutesLeft).append(" 分で終わります。続けるときは、下の「残り時間」を押すと 30 分延ばせます。\n");
         if (n.where == Where.PHONE) return s.append("いまの設定は「端末だけ」なので、会話の文は送っていません。").toString();
         if (n.where == Where.BOTH) s.append("ふだんは端末で訳し、順番待ちがたまったときだけサーバーへ送ります。\n");
         if (n.there + n.here == 0) return s.append("会話を始めると、ここに訳した数が出ます。").toString();

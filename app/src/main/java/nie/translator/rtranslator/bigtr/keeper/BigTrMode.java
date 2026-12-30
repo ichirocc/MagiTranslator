@@ -60,7 +60,7 @@ public final class BigTrMode {
     private static volatile long askedAt;
     /** after the end by the user: what became of the machine; null: nothing to say */
     private static volatile String afterStop;
-    private static final String LOOK = "下のボタンでページを開き、つながったままなら、メニューの「ランタイム」から「接続を解除してランタイムを削除」を選んでください";
+    private static final String LOOK = "下の「ページで、終わったか確かめる」を開き、つながったままなら、メニューの「ランタイム」から「接続を解除してランタイムを削除」を選んでください";
     /** told to stop, and its machine may still be there */
     private static volatile boolean leaving;
     /** how many sentences the large model and the phone translated since the start, and the waits for the former */
