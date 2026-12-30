@@ -1693,7 +1693,10 @@ public class Recorder {
                 long t = nowMillis;
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)
                 if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) {
-                    partSpeechStartMillis = t; clearPartCounts();
+                    //after a cut while somebody spoke, the part begins with the rest of that speech: counted from this read,
+                    //trimLead took the rest for silence and cut it off (up to 2 s of the 3.5 s carried over)
+                    partSpeechStartMillis = partCarried && manualLastSpeechMillis > phraseCutMillis ? phraseCutMillis + 1 : t;
+                    clearPartCounts();
                     //magi.219: the first speech of a part, apart from the button press (which starts listening only)
                     mCallback.onPartSpeech(true);   //magi.239
                     Log.i(TAG, "speech start: level " + Math.round(level) + (gateDenoised ? " (denoised; raw " + Math.round(lastRawLevel) + ")" : "") + ", gate threshold " + Math.round(noiseGate.threshold())
