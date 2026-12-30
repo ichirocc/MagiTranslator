@@ -39,7 +39,8 @@ public final class JaNumberPhrases {
             {"(?<=[0-9０-９](?:[、,，]|[ 　])?)水(?=[0-9０-９]{3,4}(?![0-9０-９時:：]))", "水分"},
             {"サチュレーション|サチュ(?=[、がはもを]|[0-9０-９〇一二三四五六七八九])", "酸素飽和度"},
             {"血圧(?:は|、|が)?上が([0-9０-９〇一二三四五六七八九十百]+)を?切って", "上の血圧が$1を下回って"},
-            {"([0-9０-９一二三四五六七八九十]+)錠ずつ", "1回$1錠"},
+            // not a step of a dose change: 1錠ずつ減らしていきます is "reduce by one tablet", not "one tablet a time"
+            {"([0-9０-９一二三四五六七八九十]+)錠ずつ(?![^。！!？?、]{0,6}(?:増や|増え|減ら|減っ|ふや|へら|追加))", "1回$1錠"},
             // a care record in the honorific present (長女が面会される, 全量召し上がる, 良眠される): "will visit", "must eat", "sleep!" in
             // both languages; the past (面会されました) is read right. Only at the sentence end, and not with a time ahead or a habit
             {RECORD + "([^。！!？?\\n]*?)(?<!癒)される(?=[。．]|$)", "$1されました"},
