@@ -1,8 +1,8 @@
 # rtranslator-native in MagiTranslator — status
 
 **Rust only (user decision 2026-12-01).** The app's native code is this library alone (`librtranslator_native.so`):
-no C++ NDK libraries, no `onnxruntime-android`. `app/src/main/cpp` stays only as the reference the port is checked
-against (it is not built). Improvements are made here, with the bit-exact checks below. Target: Pixel 10 Pro XL
+no C++ NDK libraries, no `onnxruntime-android`. The C++ sources the port was checked against left the repository after
+magi.657 (`docs/VENDORED.md` has the upstream commits). Improvements are made here, with the bit-exact checks below. Target: Pixel 10 Pro XL
 (Tensor G5: Cortex-X4 / A725 / A520, Armv9.2, SVE2, i8mm, dotprod, fp16).
 
 ## The loop every change goes through
@@ -32,7 +32,7 @@ against (it is not built). Improvements are made here, with the bit-exact checks
 | ONNX: NLLB (4 models), Whisper (initializer, encoder, decoder, cache initializers) | done, bit-exact vs arm64 ORT 1.31.1 (cortex-a710 reference), EXTENDED_OPT / NO_OPT, any thread count |
 | ONNX ops for MADLAD / HY-MT (MatMulNBits 4/8 bit, RMSNorm, ReduceMean, Tanh, Sigmoid, Sin, Cos, ...) | done per operator, bit-exact |
 | MADLAD (encoder, decoder, cache initializer, embed) and HY-MT end to end | done: ORT's EXTENDED rewrites reproduced at load (`src/onnx/fuse.rs`), bit-exact vs arm64 ORT 1.31.1 |
-| PLaMo (llama.cpp, `libplamo_engine.so`) | done: tokenizer, Q4_K/Q6_K i8mm GEMM / dotprod GEMV, YaRN RoPE, flash attention (one_chunk / tiled, fused kv_rows), SwiGLU, LoRA adapters, the two-slot engine with prefix reuse and the JNI layer; logits bit-identical to arm64 llama.cpp, engine output identical to `plamo_cli` (`src/plamo/`, references in `tools/plamo/`). Multithreaded, NEON integer dots |
+| PLaMo (after llama.cpp) | done: tokenizer, Q4_K/Q6_K i8mm GEMM / dotprod GEMV, YaRN RoPE, flash attention (one_chunk / tiled, fused kv_rows), SwiGLU, LoRA adapters, the two-slot engine with prefix reuse and the JNI layer; logits bit-identical to arm64 llama.cpp, engine output identical to `plamo_cli` (`src/plamo/`, references in `tools/plamo/`). Multithreaded, NEON integer dots |
 | `ai.onnxruntime` Java drop-in (`java/`) | done, covers the API MagiTranslator uses: RunOptions.setTerminate (checked before every node), ThreadingOptions, OrtErrorCode |
 | Silero VAD (android-vad) | done: Conv (1-D, groups), LSTM, Squeeze, Identity, inner-axis ReduceMean; bit-exact vs ORT 1.31.1 (16 kHz and 8 kHz) |
 | JNI handles | ids in a registry (`src/handles.rs`), not raw pointers: no use after free on a concurrent release, one handle's calls serialised, different handles parallel |

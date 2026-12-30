@@ -107,7 +107,7 @@ public final class VietAsr {
         File from = dir(c);
         boolean v2 = VietAsrFiles.isTrained(c.getFilesDir(), from);
         try {
-            if (nie.translator.rtranslator.tools.NativeLibs.isRust()) h = nativeLoad(from.getPath(), VietAsrFiles.PREFIX, v2 ? V2_BLANK_LESS : 0);
+            if (nie.translator.rtranslator.tools.NativeLibs.available()) h = nativeLoad(from.getPath(), VietAsrFiles.PREFIX, v2 ? V2_BLANK_LESS : 0);
         } catch (UnsatisfiedLinkError e) {
             Log.w(TAG, "not in the native library");
         }

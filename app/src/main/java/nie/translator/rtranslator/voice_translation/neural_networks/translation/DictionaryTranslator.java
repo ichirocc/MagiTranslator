@@ -13,7 +13,7 @@ import nie.translator.rtranslator.tools.TextTools;
 public class DictionaryTranslator {
     //Used to load BergamotTranslator.cpp with bergamot library on application startup
     static {
-        nie.translator.rtranslator.tools.NativeLibs.load("dictionary_translator_interface");
+        nie.translator.rtranslator.tools.NativeLibs.load();
     }
 
     public static void initializeService(String dbPath){

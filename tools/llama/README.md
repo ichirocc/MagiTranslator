@@ -1,7 +1,7 @@
 # PLaMo 3 Translate on the phone (llama.cpp)
 
 Built with PLaMo. Japanese ⇄ Nepali with [PLaMo 3 Translate](https://huggingface.co/pfnet/plamo-3-translate-0.8b)
-(Preferred Networks, PLaMo Community License) running on the phone's CPU through llama.cpp. Madlad stays the
+(Preferred Networks, PLaMo Community License) running on the phone's CPU in the app's own Rust engine, written after llama.cpp (the measurements below are of the C++ engine it replaced on 2026-12-01). Madlad stays the
 fallback: when PLaMo is not installed, its license is not accepted, the CPU cannot run the engine or a call
 fails, the translation goes through the existing Madlad pipeline.
 
@@ -9,13 +9,12 @@ fails, the translation goes through the existing Madlad pipeline.
 
 | Part | File |
 |---|---|
-| llama.cpp (library + CPU backend, 11 MB of source) | `app/src/main/cpp/src/libs/llama.cpp`, made by `vendor_llama_cpp.sh` |
-| engine (C++): load, greedy decoding, prefix cache per direction | `app/src/main/cpp/src/plamo/plamo_core.{h,cpp}` |
-| JNI layer | `app/src/main/cpp/src/plamo/plamo_engine.cpp` → `libplamo_engine.so` |
+| engine: load, greedy decoding, prefix cache per direction | `rtranslator-native/src/plamo/` |
+| JNI layer | `rtranslator-native/src/jni_plamo.rs` |
 | Java wrapper, CPU check, model files + license | `app/src/main/java/.../plamo/` |
 | PFML3 prompts, glossary terms, history, review | `jane/PlamoPrompt.java`, `jane/PlamoTranslator.java`, `jane/Glossary.termsJaNe/termsNeJa` |
 | test without the model | `app/src/test/java/.../plamo/PlamoTest.java` (run by the release workflow) |
-| command-line check (Termux, QEMU) | `plamo_cli.cpp` |
+| command-line check and speed | `rtranslator-native/examples/plamo_cli.rs`, `plamo_speed.rs` |
 
 ## Phone-specific choices
 
@@ -54,29 +53,3 @@ Conversation history fixed the bathing sentence that every model got wrong alone
   run under `qemu-aarch64 -cpu max`: same translations as on x86. The app CMake block builds `libplamo_engine.so`
   with the cross compiler.
 - Not run here: the Android (NDK) build and the phone itself. The release workflow builds the APK.
-
-## Measure on the phone (Termux)
-
-```sh
-pkg install git cmake clang
-git clone <this repository> && cd MagiTranslator
-cmake -S app/src/main/cpp/src/libs/llama.cpp -B /tmp/b -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF \
-  -DGGML_CPU_ARM_ARCH=armv8.6-a+dotprod+i8mm+fp16 -DGGML_OPENMP=OFF -DLLAMA_BUILD_COMMON=OFF \
-  -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF \
-  -DLLAMA_BUILD_APP=OFF -DBUILD_SHARED_LIBS=OFF
-cmake --build /tmp/b -j 8
-c++ -O3 -std=c++17 -march=armv8.6-a+dotprod+i8mm+fp16 -Iapp/src/main/cpp/src/libs/llama.cpp/include \
-  -Iapp/src/main/cpp/src/libs/llama.cpp/ggml/include tools/llama/plamo_cli.cpp app/src/main/cpp/src/plamo/plamo_core.cpp \
-  -o plamo_cli /tmp/b/src/libllama.a /tmp/b/ggml/src/libggml.a /tmp/b/ggml/src/libggml-cpu.a /tmp/b/ggml/src/libggml-base.a
-curl -L -o plamo08.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/7de4409f84a9d70e3a5e87b81e84883d49f77b58/plamo-3-translate-0.8b-Q4_K_M.gguf
-printf 'ja\t田中さんをベッドから車椅子に移動します\nne\tव्यायाम गर्न समस्या छैन कि?\n' | ./plamo_cli plamo08.gguf
-```
-
-The last line printed is the speed (generated tokens per second, prompt time per sentence). Try `./plamo_cli plamo08.gguf 4`
-and `... 6` to compare thread counts. Downloading the model yourself means accepting the PLaMo Community License.
-
-## Updating llama.cpp
-
-Change the URL and hash in `vendor_llama_cpp.sh` (another llama-cpp-python sdist from PyPI, whose CHANGELOG names the
-llama.cpp commit), run it, and update the row in `docs/VENDORED.md`. The llama.cpp API changes often (this version
-deprecated `llama_decode` for `llama_process` + `llama_batch_ext`), so rebuild and rerun the checks above.

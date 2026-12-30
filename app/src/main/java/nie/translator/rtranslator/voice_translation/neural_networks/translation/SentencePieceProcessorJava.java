@@ -23,7 +23,7 @@ public class SentencePieceProcessorJava implements AutoCloseable {
 
     //Used to load SentencePieceProcessorInterface.cpp with sentencepiece library on application startup
     static {
-        nie.translator.rtranslator.tools.NativeLibs.load("sentencepiece-interface");
+        nie.translator.rtranslator.tools.NativeLibs.load();
     }
 
     private long spProcessorPointer;   //0 once closed

@@ -29,7 +29,7 @@ public final class DeviceTurn implements AutoCloseable {
     @Nullable
     public static DeviceTurn take(String job, int work, double units, int devices) {
         if ((devices & (CPU | GPU | TPU)) == 0) throw new IllegalArgumentException("no device");
-        if (NativeLibs.isRust()) {
+        if (NativeLibs.available()) {
             try {
                 long t = nativeEnter(job, work, units, devices);
                 return t < 0 ? null : new DeviceTurn(1 << (int) (t & 3), t);

@@ -81,7 +81,7 @@ public final class CpuSplit {
     }
 
     private static void apply(boolean on) {
-        if (!NativeLibs.isRust()) return;   // the C++ build has no such pool
+        if (!NativeLibs.available()) return;
         try {
             nativeSet(on);
             CpuSplit.on = on;
@@ -93,7 +93,7 @@ public final class CpuSplit {
 
     /** the coordinator on or off; while on it is told how hot the phone is (work that can wait is put off then) */
     private static synchronized void coordinate(Context app, boolean on) {
-        if (!NativeLibs.isRust()) return;
+        if (!NativeLibs.available()) return;
         try {
             nativeHearingFirst(on);
             coordinating = on;
@@ -117,7 +117,7 @@ public final class CpuSplit {
 
     /** while the screen is off hearing goes before translating: a translation waits for it, none is dropped */
     private static void screenOff(boolean off) {
-        if (!NativeLibs.isRust()) return;
+        if (!NativeLibs.available()) return;
         try {
             nativeScreenOff(off);
             screenIsOff = off;
@@ -128,7 +128,7 @@ public final class CpuSplit {
 
     /** memory the native library keeps between the steps of a model, given back (keep_alloc: 96 MB at most) */
     public static void trimMemory() {
-        if (!NativeLibs.isRust()) return;
+        if (!NativeLibs.available()) return;
         try { nativeTrimMemory(); } catch (UnsatisfiedLinkError ignored) { }
     }
 
@@ -138,7 +138,7 @@ public final class CpuSplit {
 
     /** thread count, cores, decoder-step thread cap and adaptive share: applied now, the result logged */
     private static void configure(SharedPreferences p) {
-        if (!NativeLibs.isRust()) return;
+        if (!NativeLibs.available()) return;
         try {
             cfgThreads = intPref(p, KEY_THREADS); cfgCores = intPref(p, KEY_CORES); cfgSmallM = intPref(p, KEY_SMALL_M);
             cfgAdaptive = p.getBoolean(KEY_ADAPTIVE, false);
@@ -152,7 +152,7 @@ public final class CpuSplit {
 
     /** magi.488 (SpeedBench): recognition on {@code threads} threads until {@link #measured()}; false without the pool */
     public static synchronized boolean measure(int threads) {
-        if (!NativeLibs.isRust()) return false;
+        if (!NativeLibs.available()) return false;
         try {
             nativeConfigure(threads, cfgCores, cfgSmallM, cfgAdaptive);
             measuring = true;
@@ -171,7 +171,7 @@ public final class CpuSplit {
 
     /** setting thermalProfile on or off: off, the threads are the settings' again */
     private static void heat(Context app, SharedPreferences p) {
-        boolean on = p.getBoolean(ThermalControl.KEY, false) && NativeLibs.isRust();
+        boolean on = p.getBoolean(ThermalControl.KEY, false) && NativeLibs.available();
         boolean was = ThermalControl.level() != null;
         ThermalControl.set(app, on);
         if (ThermalControl.level() == null && !was) return;   //never on: nothing of the above is touched
@@ -206,7 +206,7 @@ public final class CpuSplit {
         //the pool pins recognition to its half of the cores while an encoder runs and the rest of the work to the other
         //half; where the system refuses that (not in front), or the screen is off, it shares the cores as without this
         boolean own = false;
-        if (NativeLibs.isRust()) try { nativeSetOwnCores(on ? limitedThreads() : 0); own = on; } catch (UnsatisfiedLinkError ignored) { }
+        if (NativeLibs.available()) try { nativeSetOwnCores(on ? limitedThreads() : 0); own = on; } catch (UnsatisfiedLinkError ignored) { }
         ownCores = own;
         if (!on || own) { nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(0); limitRecognition(false); }
         nie.translator.rtranslator.plamo.PlamoEngine.threadBudget = budget();
@@ -226,7 +226,7 @@ public final class CpuSplit {
      * Called by the recognition thread only (one recognition at a time).
      */
     public static synchronized void limitRecognition(boolean limit) {
-        if (!NativeLibs.isRust() || limit == limited) return;
+        if (!NativeLibs.available() || limit == limited) return;
         if (limit && !budget) return;
         try {
             limited = limit;
@@ -259,7 +259,7 @@ public final class CpuSplit {
 
     /** the configuration in effect (threads, cores, caps), for the log lines that compare settings */
     public static String describe() {
-        if (!NativeLibs.isRust()) return "n/a";
+        if (!NativeLibs.available()) return "n/a";
         try { return nativeDescribe() + " split=" + (on ? "on" : "off"); } catch (UnsatisfiedLinkError e) { return "n/a"; }
     }
 
