@@ -20,7 +20,7 @@ const PIECE: usize = 1600;
 const NOISY_DB: f64 = 25.0;
 /// When the phone is too hot for the reducer ([`Ear::loud_only`]): only a voice less than this above the noise. Public voices
 /// in noise (ColabMagi asr/noise_share.py, 1,800 recordings): 93% of what the reducer saves is below it, on 76% of the
-/// recordings it works on; from 16 to 25 dB raw and reduced differ by 0.2 points or less (kana errors).
+/// recordings it works on; leaving out 16 to 25 dB costs at most 0.4 points of kana errors on a set.
 const LOUD_DB: f64 = 16.0;
 /// The loudest pieces lose more than this when the noise is taken out: there was no voice.
 const NO_VOICE_DB: f64 = -20.0;
