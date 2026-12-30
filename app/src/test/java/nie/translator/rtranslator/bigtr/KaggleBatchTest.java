@@ -58,6 +58,14 @@ public class KaggleBatchTest {
         Map<?, ?> cmd = (Map<?, ?>) Json.read(lines.get(0)), one = (Map<?, ?>) Json.read(lines.get(1));
         check(lines.size() == 2 && "/cmd".equals(cmd.get("path")) && "user".equals(((Map<?, ?>) cmd.get("body")).get("by")) && "qwen32".equals(((Map<?, ?>) ((Map<?, ?>) cmd.get("body")).get("args")).get("model")), "prepare first");
         check(!lines.get(1).contains("\n") && "/translate".equals(one.get("path")) && "「はい」\nです".equals(((Map<?, ?>) one.get("body")).get("text")), "one line each");
+        // the words that go with a sentence: only where there are some, and no more than the other side takes
+        List<String[]> many = new ArrayList<>();
+        for (int i = 0; i < 60; i++) many.add(new String[]{"w" + i, "x" + i});
+        List<String> worded = KaggleBatch.lines(Arrays.asList(new KaggleBatch.Item("s0", "ja", "ne", "a"), new KaggleBatch.Item("s1", "ja", "ne", "b"), new KaggleBatch.Item("s2", "ja", "ne", "c")), "plamo8",
+                i -> "s0".equals(i.id) ? many : "s1".equals(i.id) ? new ArrayList<>() : null);
+        List<?> words = (List<?>) ((Map<?, ?>) ((Map<?, ?>) Json.read(worded.get(1))).get("body")).get("glossary");
+        check(words != null && words.size() == 50 && "[w0, x0]".equals(String.valueOf(words.get(0))), "the first 50 words: " + words);
+        check(!worded.get(2).contains("glossary") && !worded.get(3).contains("glossary") && !lines.get(1).contains("glossary"), "none where there are none");
         check(KaggleBatch.minutes(4) == 10 && KaggleBatch.minutes(4000) == KaggleBatch.MAX_MIN, "minutes");
 
         Time t;
