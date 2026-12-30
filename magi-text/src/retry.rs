@@ -248,10 +248,39 @@ fn letters(s: &str) -> usize {
     j::replace(&NOT_LETTER, s, "", 0).chars().count()
 }
 
+/// How much of the output a kana input's own Devanagari spelling must share to
+/// be its translation.
+pub const SOUND_MIN_OVERLAP: f64 = 0.6;
+static PUNCT_SPACE: LazyLock<Regex> = LazyLock::new(|| p(r"[\p{P}\s]"));
+
+/// A kana-only input whose Nepali is its own sound in Devanagari (a name or a
+/// word the model only spelled) is an honest translation, also when the last
+/// turn said the same sound in kanji (magi.638). Kanji: unknown reading, false.
+pub fn sounds_as_said(input: &str, output: &str) -> bool {
+    let kana = j::replace(&PUNCT_SPACE, input, "", 0);
+    if kana.is_empty()
+        || !kana
+            .chars()
+            .all(|c| matches!(c, 'ぁ'..='ゖ' | 'ァ'..='ヺ' | 'ー'))
+    {
+        return false;
+    }
+    let k: String = kana
+        .chars()
+        .map(|c| match c {
+            'ぁ'..='ゖ' => char::from_u32(c as u32 + 0x60).unwrap_or(c),
+            _ => c,
+        })
+        .collect();
+    crate::rewrite::kana_devanagari::transliterate(&k).is_some_and(|said| {
+        dice(&said, &j::replace(&PUNCT_SPACE, output, "", 0)) >= SOUND_MIN_OVERLAP
+    })
+}
+
 /// The index of the turn (source, translation) whose translation the output
 /// repeats for a different input; short replies (はい。) repeat honestly.
 pub fn copied_turn(input: &str, output: &str, turns: &[(&str, &str)]) -> Option<usize> {
-    if len16(j::trim(output)) < 5 {
+    if len16(j::trim(output)) < 5 || sounds_as_said(input, output) {
         return None;
     }
     turns.iter().rposition(|(src, tr)| {
@@ -267,6 +296,7 @@ pub fn repeats_last_short(input: &str, output: &str, turns: &[(&str, &str)]) -> 
         return false;
     };
     j::trim(output) == j::trim(tr)
+        && !sounds_as_said(input, output)
         && letters(input) >= 4
         && dice(input, src) < COPY_MAX_INPUT_OVERLAP
 }

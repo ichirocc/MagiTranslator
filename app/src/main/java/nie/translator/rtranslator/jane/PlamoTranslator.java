@@ -743,6 +743,7 @@ public final class PlamoTranslator {
     }
 
     private static Integer copiedTurnJava(String input, String output, List<PlamoPrompt.Turn> conversation) {
+        if (soundsAsSaid(input, output)) return null;
         for (int i = conversation.size() - 1; i >= 0; i--) {
             PlamoPrompt.Turn t = conversation.get(i);
             if (t.translation == null || t.source == null) continue;
@@ -763,9 +764,25 @@ public final class PlamoTranslator {
 
     private static boolean repeatsJava(String input, String output, PlamoPrompt.Turn t) {
         if (!output.trim().equals(t.translation.trim())) return false;
+        if (soundsAsSaid(input, output)) return false;
         if (letters(input) < 4) return false;
         return dice(input, t.source) < COPY_MAX_INPUT_OVERLAP;
     }
+
+    /** magi.638: a kana-only input whose Nepali is its own sound written in Devanagari (a name or a word the model
+     *  only spelled) is an honest translation, also when the last turn said the same sound in kanji and got the same
+     *  Devanagari; retried as a copy it came back worse and 0.8 s later. An input with kanji: unknown reading, not used */
+    static boolean soundsAsSaid(String input, String output) {
+        String kana = input.replaceAll("[\\p{P}\\s]", "");
+        if (kana.isEmpty() || !kana.matches("[ぁ-ゖァ-ヺー]+")) return false;
+        StringBuilder k = new StringBuilder();
+        for (char c : kana.toCharArray()) k.append(c >= 'ぁ' && c <= 'ゖ' ? (char) (c + 0x60) : c);
+        String said = KanaDevanagari.transliterate(k.toString());
+        return said != null && dice(said, output.replaceAll("[\\p{P}\\s]", "")) >= SOUND_MIN_OVERLAP;
+    }
+
+    /** how much of the output a kana input's own Devanagari spelling must share to be its translation */
+    static final double SOUND_MIN_OVERLAP = 0.6;
 
     private static int letters(String s) {
         String t = s.replaceAll("[\\p{P}\\p{S}\\s]", "");

@@ -88,6 +88,13 @@ fn earlier_turn_given_back() {
     assert_eq!(copied_turn("खाना खायौ?", "ご飯を食べましたか？", &t), None);
     let t = [("はい。", "हजुर।")];
     assert_eq!(copied_turn("はい。", "हजुर।", &t), None);
+    // magi.638: the same sound in kanji, then in kana, spelled alike: not a copy
+    let t = [("早川さん。", "हायाकावा।")];
+    assert_eq!(copied_turn("はやかわ。", "हायाकावा।", &t), None);
+    assert_eq!(copied_turn("ハヤカワ", "हायाकावा।", &t), None);
+    assert_eq!(copied_turn("さくらぎ。", "हायाकावा।", &t), Some(0));
+    assert_eq!(copied_turn("桜木。", "हायाकावा।", &t), Some(0));
+    assert!(!repeats_last_short("はやかわ。", "हायाकावा।", &t));
     assert!(!repeats_last_short("はい。", "हजुर।", &t));
     assert!(repeats_last_short(
         "ユーロビジョン。",

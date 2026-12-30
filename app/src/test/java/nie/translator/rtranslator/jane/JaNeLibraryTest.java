@@ -213,6 +213,13 @@ public class JaNeLibraryTest {
               yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("खैला", "もう眠くなります。", conv)), "magi.309: an earlier translation repeated for a garbled input");
               yes(PlamoTranslator.copiedTurn("अब निद्रा लाग्छ है।", "もう眠くなります。", conv) == null, "magi.309: the same sentence said again is not a copy");
               yes(PlamoTranslator.copiedTurn("हो।", "はい。", conv) == null, "magi.309: short replies are not checked"); }
+            // magi.638: the same sound said in kanji, then in kana, spelled alike in Devanagari, is not a copy; with kanji it still is
+            { java.util.List<PlamoPrompt.Turn> conv = java.util.Arrays.asList(new PlamoPrompt.Turn("早川さん。", "हायाकावा।"));
+              yes(PlamoTranslator.copiedTurn("はやかわ。", "हायाकावा।", conv) == null, "magi.638: kana said as spelled is not a copy");
+              yes(PlamoTranslator.copiedTurn("ハヤカワ", "हायाकावा।", conv) == null, "magi.638: katakana said as spelled is not a copy");
+              yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("さくらぎ。", "हायाकावा।", conv)), "magi.638: another sound is still a copy");
+              yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("桜木。", "हायाकावा।", conv)), "magi.638: kanji input keeps the old check");
+              yes(!PlamoTranslator.repeatsLastShort("はやかわ。", "हायाकावा।", conv), "magi.638: not a short repeat either"); }
             rt.setRescue((text, src, tgt) -> null);
             rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
             yes(rr.text.contains("33") && rr.needsReview(), "no second translation (Madlad not installed): PLaMo's, marked for review");
