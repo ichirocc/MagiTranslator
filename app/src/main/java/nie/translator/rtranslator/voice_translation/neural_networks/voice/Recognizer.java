@@ -1692,6 +1692,7 @@ public class Recognizer extends NeuralNetworkApi {
                     if (parakeet == null) return;
                     long t0 = SystemClock.elapsedRealtime();
                     boolean translating = nie.translator.rtranslator.plamo.PlamoEngine.generating;
+                    started++;   //an encoder pass beside the translation as any other: its log said asrOverlap=false
                     ParakeetJa.Result r = transcribeJapanesePart(data);
                     long audio = data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0], ms = SystemClock.elapsedRealtime() - t0;
                     String counts = PhraseSplit.countMid(0, token, audio, ms);

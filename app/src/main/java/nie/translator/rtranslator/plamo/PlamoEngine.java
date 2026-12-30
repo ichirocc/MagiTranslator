@@ -99,6 +99,10 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public int threadsNow() { return threadsNow; }
     /** the threads of the last call that wrote a translation: threadsNow is also set by reading ahead and one-token calls after it */
     private volatile int genThreads;
+    /** the cap the native engine has now (setThreadCap, 0: none), and the lowest one while the last translation was
+     *  written: the engine computes on fewer threads than threadsNow under a cap, and the log said the larger count */
+    private static volatile int capNow, lowCap;
+    private static int under(int threads, int cap) { return cap > 0 ? Math.min(threads, cap) : threads; }
     public int genThreads() { return genThreads > 0 ? genThreads : threadsNow; }
     private volatile boolean contended = false;
     public boolean contended() { return contended; }
@@ -140,7 +144,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         long t0 = System.nanoTime();
         byte[] out;
         try {
-            if (maxTokens > 1) setGenerating(true);
+            if (maxTokens > 1) { lowCap = capNow; setGenerating(true); }
             out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
         } finally {
             setGenerating(false);
@@ -151,13 +155,15 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             java.util.function.Consumer<String> log = callLog;
             if (st != null && st.length >= 5 && maxTokens > 1 && out != null && !handedOver) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
             if (st != null && st.length >= 5 && maxTokens > 1) {
-                genThreads = threadsNow;
+                genThreads = under(threadsNow, lowCap);
                 since[0]++; since[1] += st[0]; since[2] += st[1]; since[3] += st[2]; since[4] += st[3]; since[5] += st[4];
-                if (compareThreads && !measuring && !contended && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
+                //a cap below the full count makes the two counts the same one (thermalProfile: 4 and 3 threads both ran on 3)
+                if (compareThreads && !measuring && !contended && under(threads, lowCap) == threads && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
             }
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
+                    + (maxTokens > 1 && under(threadsNow, lowCap) < threadsNow ? " cap=" + lowCap : "")
                     + (maxTokens > 1 ? " slotReused=" + percent(slotReuse[slot]) + "%" : "")
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                     + (out != null ? "" : cancel != null && cancel.getAsBoolean() ? " stopped" : " failed"));
@@ -531,6 +537,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
      * Read by the engine before every forward pass, so a call already generating gives cores up to recognition at once.
      */
     public static void setThreadCap(int cap) {
+        capNow = Math.max(0, cap);
+        if (generating && cap > 0 && (lowCap == 0 || cap < lowCap)) lowCap = cap;
         if (!loadLibrary()) return;   // the C++ engine has no cap (UnsatisfiedLinkError below): call-start threads only
         try { nativeSetThreadCap(cap); } catch (UnsatisfiedLinkError ignored) { }
     }
