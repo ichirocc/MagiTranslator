@@ -81,7 +81,7 @@ public final class TpuRoute {
 
     /** words that hold a "not", a number or an emergency by their letters alone: "must" (〜なければならない), 受け止める, 一緒に */
     private static final java.util.regex.Pattern BY_LETTERS = java.util.regex.Pattern.compile("(?:なければ|なくては|ないと|なきゃ|なくちゃ)(?:いけ|なら|なり)(?:なかった|ない|ません)"
-            + "|受け止め|受けとめ|混血|一緒|一応|一般|一生懸命");
+            + "|受け止め|受けとめ|混血|熱心|熱意|情熱|一人一人|一緒|一応|一般|一生懸命");
 
     /** the sentence without the ない of 〜じゃないですか and 〜んじゃないかと, which denies nothing, and without {@link #BY_LETTERS}: for the check that keeps a "not" on the CPU */
     public static String withoutHarmless(String source) { return source == null ? null : BY_LETTERS.matcher(ASKED_BACK.matcher(source).replaceAll("")).replaceAll(""); }

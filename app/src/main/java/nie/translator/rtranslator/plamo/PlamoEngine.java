@@ -190,8 +190,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public interface PromptReader {
         /** open, and with the weights this engine has now (the same adapter, or none) */
         boolean ready();
-        /** whether a sentence may be read there at all */
-        boolean takes(String source);
+        /** null: the sentence may be read there; else what in it keeps it here, whatever the times (StaleQueueDrop.kept) */
+        String keptFor(String source);
         /** {@link #importPrefix}'s kv for these tokens; null: it could not, or {@code stop} said so between two chunks */
         float[][] read(int[] tokens, java.util.function.BooleanSupplier stop);
         /** its reading was found alike in an earlier run of the app, with the same weights on the same system */
@@ -226,13 +226,13 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         java.util.function.BooleanSupplier hearing = contention;
         boolean busy = hearing != null && hearing.getAsBoolean();
         int total = 0, fresh = 0;
-        String why, estimate = null;   //before this read has changed the pace
+        String why, estimate = null, rule;   //before this read has changed the pace
         long t0 = System.nanoTime();
         float[][] compare = null;
         try {
             if (trust.off()) why = "refused";
             else if (r == null || !r.ready()) why = "not_ready";
-            else if (!r.takes(nie.translator.rtranslator.jane.PlamoPrompt.source(prompt))) why = "kept";
+            else if ((rule = r.keptFor(nie.translator.rtranslator.jane.PlamoPrompt.source(prompt))) != null) why = "cpu_by_rule_" + rule;
             else {
                 int[] ids = tokenize(prompt);
                 total = ids == null ? 0 : ids.length;

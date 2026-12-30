@@ -160,7 +160,7 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
     /** A number, a medicine, a "not" or an emergency is read by the CPU: read here with the same weights, 6 of 16 translations
      *  came out otherwise, one with a word that is none beside a temperature (device magi.625, 12-30) */
     @Override
-    public boolean takes(String source) { return !nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless(source)); }
+    public String keptFor(String source) { return nie.translator.rtranslator.tools.StaleQueueDrop.kept(TpuRoute.withoutHarmless(source)); }
 
     @Override
     public boolean known() { return prefs != null && weights.equals(prefs.getString(KEY_ALIKE, null)); }
@@ -292,7 +292,7 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
                 for (int t = 0; t < n; t++) for (int i = 0; i < W; i++) kv[LAYERS + l][t * W + i] = v[l][i * CACHE + t];
             }
             held = tokens.clone();
-            lastInfo = String.format(Locale.ROOT, "tokens %d, kept %d, chunks %d, tpu %d ms, all %d ms", n, from, chunks, npu / 1_000_000, (System.nanoTime() - t0) / 1_000_000);
+            lastInfo = String.format(Locale.ROOT, "tokens %d, already read %d, chunks %d, tpu %d ms, all %d ms", n, from, chunks, npu / 1_000_000, (System.nanoTime() - t0) / 1_000_000);
             Log.i(TAG, "read: " + lastInfo);
             return kv;
         } catch (Throwable e) {
@@ -304,7 +304,7 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
         }
     }
 
-    /** the last read in words: tokens, kept, chunks, times; or why it failed */
+    /** the last read in words: tokens, already read, chunks, times; or why it failed */
     public String lastInfo() { return lastInfo; }
 
     /** the leading chunks of T tokens that need no new read: the same in both and inside the caller's reusedCount */
