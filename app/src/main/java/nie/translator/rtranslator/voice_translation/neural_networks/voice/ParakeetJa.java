@@ -533,8 +533,10 @@ final class ParakeetJa {
             }
             ParakeetTpu t = ParakeetTpu.open(app, nepali);
             if (t == null) return;
+            Boolean alike = nepali && !t.trusted() ? writesSamples(t) : null;
+            if (alike != null) t.judged(alike);
             synchronized (this) {
-                if (!released) {
+                if (!released && (alike == null || alike)) {
                     tpu = t;
                     cpuEncoderAt = 1;   //let go at the first part the TPU has done, not before it proved itself
                     return;
@@ -542,6 +544,24 @@ final class ParakeetJa {
             }
             t.close();
         }, "parakeetTpu").start();
+    }
+
+    /** whether this model writes the sample sentences from the TPU's encoder; null: could not be tried, the first parts tell it then */
+    @Nullable
+    private Boolean writesSamples(ParakeetTpu t) {
+        try {
+            for (TpuSample s : TpuSample.nepali()) {
+                float[] enc = t.run(s.features, s.mask, s.frames / 100.0);
+                long h = nativeHandle;
+                String text = enc == null || h == 0 ? null : nativeTranscribeEncoded(h, enc, t.d, TpuWindows.outFrames(s.frames, t.step), null);
+                if (text == null) return null;
+                if (!s.alike(text)) return false;
+            }
+            return true;
+        } catch (IOException | RuntimeException | UnsatisfiedLinkError e) {
+            Log.w(tag, "sample sentences not tried", e);
+            return null;
+        }
     }
 
     boolean isNative() { return nativeHandle != 0; }
