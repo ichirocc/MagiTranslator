@@ -14,9 +14,11 @@ import androidx.preference.PreferenceManager;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import nie.translator.rtranslator.bigtr.Ahead;
 import nie.translator.rtranslator.bigtr.BigTr;
 import nie.translator.rtranslator.bigtr.Guide;
 import nie.translator.rtranslator.bigtr.Mode;
+import nie.translator.rtranslator.bigtr.Where;
 import nie.translator.rtranslator.jane.PlamoTranslator;
 
 /**
@@ -85,7 +87,10 @@ public final class BigTrMode {
                 times.clear();
             }
             prepareOnTap = true;   //the tap is the user's word for the model they chose before
-            PlamoTranslator.remote = (src, tgt, text, conversation) -> complete(app, src, tgt, text);
+            appContext = app;
+            where = where(app);
+            ahead.clear();
+            PlamoTranslator.remote = (src, tgt, text, conversation) -> live(app, src, tgt, text);
             watch(app);
         } else {
             PlamoTranslator.remote = null;
@@ -150,6 +155,7 @@ public final class BigTrMode {
 
     private static Guide.Now now(Context context) {
         Guide.Now n = new Guide.Now();
+        n.where = where(context);
         n.state = mode.state();
         n.waitsForUser = waitsForUser();
         n.runAgain = needsRun;
@@ -404,6 +410,55 @@ public final class BigTrMode {
 
     /** the model the user started is ready: kept sentences can go there too, one by one */
     static boolean usable() { return mode.maySend() && client() != null; }
+
+    /** the option: where a conversation's sentences go */
+    private static final String WHERE = "where";
+    private static volatile Where where = Where.SERVER;
+    private static volatile Context appContext;
+    private static final Ahead ahead = new Ahead();
+    /** the sentence being translated goes there (set when its turn comes) */
+    private static volatile boolean turn;
+
+    static Where where(Context c) { return Where.of(c.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).getString(WHERE, null)); }
+
+    /** takes effect from the next sentence, also in the middle of a conversation */
+    static void where(Context c, Where w) {
+        c.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString(WHERE, w.name()).apply();
+        where = w;
+        note(c.getApplicationContext(), "会話中の訳: " + w.name());
+    }
+
+    /** a sentence's turn has come; true: the large model is asked for it, the phone's own only when it gives nothing */
+    public static boolean turn(long waitedMs, int behind) {
+        if (PlamoTranslator.remote == null) return turn = false;
+        turn = where.now(waitedMs, behind);
+        return turn && usable();
+    }
+
+    /** a sentence was just said while {@code before} others are not finished: is it asked there at once? */
+    public static boolean early(int before) {
+        return PlamoTranslator.remote != null && where.early(before) && usable();
+    }
+
+    /** the large model's answer for a sentence still waiting, kept for its turn; null: none */
+    public static String askEarly(String src, String tgt, String text) {
+        final Context app = appContext;
+        if (app == null || !usable()) return null;
+        return ahead.get(src, tgt, text, SystemClock.elapsedRealtime(), WAIT_MS, () -> complete(app, src, tgt, text));
+    }
+
+    private static final long WAIT_MS = 10_000, WAIT_CLOGGED_MS = 4_000;
+
+    /** one sentence of the conversation; null: the phone's own model translates it */
+    private static String live(Context app, String src, String tgt, String text) {
+        long now = SystemClock.elapsedRealtime();
+        Where w = where;
+        if (w == Where.PHONE) return null;
+        lastHeard = now;   //the model is kept while people talk, also when only the clogged sentences go there
+        if (!turn && !ahead.has(src, tgt, text, now)) return null;
+        if (!mode.maySend()) { stayed(app); return null; }
+        return ahead.get(src, tgt, text, now, w == Where.BOTH ? WAIT_CLOGGED_MS : WAIT_MS, () -> complete(app, src, tgt, text));
+    }
 
     /** null: nothing came back */
     static String complete(Context app, String src, String tgt, String text) {

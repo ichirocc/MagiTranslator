@@ -1824,7 +1824,11 @@ public class Translator extends NeuralNetworkApi {
     /** the engine whose answer the last finished translation used (nano, plamo, dictionary, other): for NanoCompare */
     public static volatile String lastEngine = null;
 
+    /** high-accuracy mode: this sentence goes to the server, so Gemini Nano does not answer it first */
+    private static volatile boolean toServer = false;
+
     private static boolean nanoOn(boolean setting) {
+        if (toServer) return false;
         Boolean b = benchNano;
         return b == null ? setting : b;
     }
@@ -2119,12 +2123,14 @@ public class Translator extends NeuralNetworkApi {
         final long submittedAtMs = android.os.SystemClock.elapsedRealtime();
         final boolean saidUnseen = screenOff();
         final boolean photo = keepAlive && inputFromPhoto;
+        if (!photo) askEarly(textToTranslate, languageInput, languageOutput, translating.get() - 1, ticket);
         final Runnable t = new Runnable() {
             public void run() {
                 //how long the request waited for the worker, and how many wait behind it
                 long waitedMs = android.os.SystemClock.elapsedRealtime() - submittedAtMs;
                 int behind = Math.max(0, translating.get() - 1);
                 Log.i("queue", "translation waited " + waitedMs + "ms, " + behind + " behind");
+                toServer = nie.translator.rtranslator.bigtr.keeper.BigTrMode.turn(waitedMs, behind);
                 //magi.422 (setting voiceQueueDropStale): decided first, so a dropped sentence sets no PLaMo flags
                 //(no history / no examples) that the next sentence would inherit
                 final boolean stale = nie.translator.rtranslator.tools.StaleQueueDrop.drop(
@@ -2254,6 +2260,7 @@ public class Translator extends NeuralNetworkApi {
                     }
                 } finally {
                     activePlan = null;
+                    toServer = false;
                     if (!skip) {
                         nie.translator.rtranslator.jane.MagiText.sentenceDone();
                         nie.translator.rtranslator.tools.TrialEnds.translationDone(global);
@@ -2615,6 +2622,48 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.jane.PlamoTranslator.only.remove();
             translationLock.unlock();
         }
+    }
+
+    private final java.util.concurrent.ExecutorService earlyExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, r -> {
+        Thread w = new Thread(r, "bigtr-early");
+        w.setDaemon(true);
+        return w;
+    });
+
+    /** high-accuracy mode, a sentence that has to wait: the server is asked for it now, beside the ones before it. The rules
+     *  run on a copy apart from the conversation, only to find what they would ask; the sentence's own turn takes the
+     *  answers (and asks by itself where its text came out differently) */
+    private void askEarly(String shownText, CustomLocale in, CustomLocale out, int before, TranslationCancellation.Ticket ticket) {
+        if (shownText == null || in == null || out == null || !nie.translator.rtranslator.bigtr.keeper.BigTrMode.early(before)) return;
+        final String src = in.getCode(), tgt = out.getCode();
+        final boolean vi = jaVi(src, tgt);
+        final nie.translator.rtranslator.jane.Glossary words = janeGlossary;
+        final nie.translator.rtranslator.jane.PhraseBook phrases = janePhraseBook;
+        if (!vi && (!isJaNePair(in, out) || words == null)) return;
+        earlyExecutor.execute(() -> {
+            if (ticket.isCancelled()) return;
+            final nie.translator.rtranslator.jane.PlamoTranslator.Remote far = (s, t, text, conversation) -> ticket.isCancelled() ? null
+                    : nie.translator.rtranslator.bigtr.keeper.BigTrMode.askEarly(s, t, text);
+            try {
+                if (nie.translator.rtranslator.jane.UserGlossary.whole(src, tgt, shownText) != null) return;
+                String text = "ja".equals(src) ? nie.translator.rtranslator.jane.Glossary.nameTablets(nie.translator.rtranslator.jane.ShinshuDialect.toStandard(shownText), tgt) : shownText;
+                if (vi) {
+                    nie.translator.rtranslator.jane.ViPhrases known = "ja".equals(src) ? builtinViPhrases() : null;
+                    if (known == null || known.lookupJaVi(text) == null) far.complete(src, tgt, jaViRead(text, src), null);
+                    return;
+                }
+                nie.translator.rtranslator.jane.PlamoTranslator copy = new nie.translator.rtranslator.jane.PlamoTranslator(
+                        (prompt, maxTokens, stops) -> { throw new IllegalStateException("no model"); }, words);
+                copy.setPhraseBook(phrases);
+                copy.setExamples(false);
+                nie.translator.rtranslator.jane.PlamoTranslator.only.set(far);
+                copy.translate(text, src, tgt);
+            } catch (Exception e) {   //the sentence's own turn asks again
+                Log.i("bigtr", "early: not asked (" + e.getClass().getSimpleName() + ")");
+            } finally {
+                nie.translator.rtranslator.jane.PlamoTranslator.only.remove();
+            }
+        });
     }
 
     /** Posts a failure unless the request was cancelled (a cancelled request delivers nothing, SPEC v2 part 3 §16.5). */

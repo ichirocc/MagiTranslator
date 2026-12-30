@@ -11,6 +11,7 @@ public final class Guide {
     /** what is known now; filled in by BigTrMode */
     public static final class Now {
         public Mode.State state = Mode.State.OFF;
+        public Where where = Where.SERVER;
         /** the page does not answer: the user signs in and presses play there; runAgain: it was stopped before */
         public boolean waitsForUser, runAgain;
         /** no larger machine was free: the page asks for a smaller one now, and its ▶ has to be pressed too */
@@ -108,6 +109,8 @@ public final class Guide {
         StringBuilder s = new StringBuilder();
         if (n.model != null) s.append(n.model).append('\n');
         if (n.minutesLeft >= 0) s.append(n.minutesLeft <= Mode.SOON_MIN ? "あと " + n.minutesLeft + " 分で終わります。続けるときは「30 分延ばす」を押してください。" : "あと " + n.minutesLeft + " 分").append('\n');
+        if (n.where == Where.PHONE) return s.append("いまの設定は「端末だけ」なので、会話の文は送っていません。").toString();
+        if (n.where == Where.BOTH) s.append("ふだんは端末で訳し、順番待ちがたまったときだけサーバーへ送ります。\n");
         if (n.there + n.here == 0) return s.append("会話を始めると、ここに訳した数が出ます。").toString();
         s.append("訳した文: 大きなモデル ").append(n.there).append("、スマホの中 ").append(n.here);
         if (n.there > 0) s.append(String.format(java.util.Locale.ROOT, "（返事まで %.1f 秒）", n.middleMs / 1000.0));

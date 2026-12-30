@@ -29,6 +29,7 @@ import java.util.Map;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.bigtr.Guide;
 import nie.translator.rtranslator.bigtr.Route;
+import nie.translator.rtranslator.bigtr.Where;
 
 /**
  * The screen of the high-accuracy mode: the four steps, what is going on now, and one large button that goes on
@@ -41,7 +42,7 @@ public class BigTrDetailActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final TextView[] steps = new TextView[Guide.STEPS.length];
     private TextView title, text, after, idleTitle;
-    private Button go, choose, longer, end, page, route;
+    private Button go, choose, longer, end, page, route, where;
     private LinearLayout card, idleRow;
     private Guide.Act act = Guide.Act.NONE;
     private boolean asking;
@@ -100,6 +101,8 @@ public class BigTrDetailActivity extends Activity {
         card.addView(go, gap(8));
         root.addView(card, gap(12));
 
+        where = button("", this::chooseWhere);
+        root.addView(where, gap(12));
         after = line("", 15, R.color.tz_ink2);
         root.addView(after);
         choose = button("モデルを選び直す", this::chooseModel);
@@ -205,6 +208,7 @@ public class BigTrDetailActivity extends Activity {
         longer.setVisibility(more);
         idleTitle.setVisibility(more);
         idleRow.setVisibility(more);
+        put(where, "会話中の訳: " + BigTrMode.where(this).label);
         put(route, "使う先: " + Retranslate.route(this).label);
         page.setVisibility(there || stopped != null ? View.VISIBLE : View.GONE);
         end.setVisibility(on ? View.VISIBLE : View.GONE);
@@ -220,6 +224,11 @@ public class BigTrDetailActivity extends Activity {
             case START:
                 if (Retranslate.mayRun(this)) {
                     say("会話の訳し直しが動いています。終わってから始めてください");
+                    break;
+                }
+                if (BigTrMode.where(this) == Where.PHONE) {
+                    new AlertDialog.Builder(this).setMessage("会話中の訳が「端末だけ」なので、始めても会話の文は送りません。会話中もサーバーで訳すには、設定を変えてください。")
+                            .setPositiveButton("設定を変える", (d, w) -> chooseWhere()).setNegativeButton("戻る", null).show();
                     break;
                 }
                 if (Retranslate.route(this) == Route.KAGGLE) {
@@ -247,6 +256,20 @@ public class BigTrDetailActivity extends Activity {
             default:
         }
         show();
+    }
+
+    /** the option: the server, the phone, or both; also while a conversation is going on */
+    private void chooseWhere() {
+        final Where[] all = Where.values();
+        CharSequence[] names = new CharSequence[all.length];
+        for (int i = 0; i < all.length; i++) names[i] = all[i].label;
+        new AlertDialog.Builder(this).setTitle("会話中の訳")
+                .setSingleChoiceItems(names, BigTrMode.where(this).ordinal(), (d, i) -> {
+                    BigTrMode.where(this, all[i]);
+                    d.dismiss();
+                    show();
+                })
+                .setNegativeButton("戻る", null).show();
     }
 
     /** the option: one place with the other as its fail-safe, or one only */
