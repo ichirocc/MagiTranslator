@@ -197,6 +197,8 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGateTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GateRelief.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/MissedVoice.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/MissedVoiceTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GateReliefTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AutoCut.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AutoCutTest.java \
@@ -311,6 +313,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeculateStability.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeculateStabilityTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.MissedVoiceTest   # a voice the recorder's VAD missed
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.GateReliefTest   # a voice under the gate over music: the line comes down
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AutoCutTest   # automatic recordings: begin, end, no voice (micSteadyCut)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
