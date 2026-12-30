@@ -434,7 +434,10 @@ impl Engine {
             while s < end {
                 if stop() { return false; }
                 let e = (s + chunk).min(end);
-                if self.decode_cells(slot, &toks[s..e], s, false).is_none() { self.drop_slot(slot); return false; }
+                // inside a chunk too, between two layers: the chunk begun is then not in the cache
+                let Some(cells) = self.find_slot(e - s) else { self.drop_slot(slot); return false };
+                let ub: Vec<Tok> = (s..e).map(|i| Tok { id: toks[i], pos: i as i32, seq: slot as i32, cell: cells[i - s] }).collect();
+                if self.model.forward_until(&ub, &mut self.kv, Self::nth_now(self.nth), 0, false, self.call_head.as_deref(), Some(stop)).is_err() { return false; }
                 self.cached[slot] = toks[..e].to_vec();
                 if self.exact_reads && self.exact[slot] == s { self.exact[slot] = e; }
                 s = e;
