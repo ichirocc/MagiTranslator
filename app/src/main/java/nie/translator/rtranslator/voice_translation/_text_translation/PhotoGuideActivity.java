@@ -433,6 +433,14 @@ public class PhotoGuideActivity extends Activity implements SurfaceHolder.Callba
             Log.w("photo", "guide: not taken: " + why);
             taking = waitsForFocus = false;
             autoShot = new PhotoGuide.AutoShot();
+            if (canFocus && session != null) try {   //the trigger of shootNow holds the focus where it was until it is cancelled
+                request.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_CANCEL);
+                session.capture(request.build(), focus, handler);
+            } catch (CameraAccessException | RuntimeException e) {
+                Log.w("photo", "guide: focus not released: " + e.getClass().getSimpleName());
+            } finally {
+                request.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_IDLE);
+            }
             runOnUiThread(() -> { if (shooting == this) Toast.makeText(PhotoGuideActivity.this, R.string.photo_guide_failed, Toast.LENGTH_LONG).show(); });
         }
 

@@ -1004,7 +1004,7 @@ public class TranslationFragment extends Fragment {
         if (photo == null || getView() == null || !photo.text.contentEquals(inputText.getText())) return;
         photoFixButton.setVisibility(View.GONE);   //shown when there is something to choose, not while looking
         photoSearched = photo;
-        fixSearch = PhotoFixSearch.start(photo, (offers, complete, asked) -> {
+        fixSearch = PhotoFixSearch.start(activity, photo, (offers, complete, asked) -> {
             fixSearch = null;
             photoSearched = null;
             if (!isAdded() || getView() == null) return;
@@ -1141,6 +1141,7 @@ public class TranslationFragment extends Fragment {
                 if (all == null) return false;
                 outputText.setText(withReviewMark(all));
                 rememberTranslation(lines.text, all);
+                nie.translator.rtranslator.tools.TalkHistory.photoReworded(activity, lines.text, all);
                 placeLines(photo, tr.lastLines());
                 return true;
             }
@@ -1697,6 +1698,7 @@ public class TranslationFragment extends Fragment {
             altShown = chosen;   //the button stays, for the wording now shown
             outputText.setText(withReviewMark(chosen));
             rememberTranslation(source, chosen);
+            if (isPhotoText()) nie.translator.rtranslator.tools.TalkHistory.photoReworded(activity, source, chosen);
             GuiMessage last = global.getTranslator() == null ? null : global.getTranslator().getLastOutputText();
             if (last != null && shown.equals(last.getMessage().getText())) last.getMessage().setText(chosen);   //shown again when the screen comes back
         });

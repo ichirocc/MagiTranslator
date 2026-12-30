@@ -56,13 +56,13 @@ final class PhotoFixSearch {
         cancelled = true;
     }
 
-    static PhotoFixSearch start(@NonNull PhotoReader.Photo photo, @NonNull Listener listener) {
+    static PhotoFixSearch start(@NonNull android.content.Context context, @NonNull PhotoReader.Photo photo, @NonNull Listener listener) {
         PhotoFixSearch search = new PhotoFixSearch();
         Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
             List<Offer> offers = null;
             try {
-                offers = search.run(photo);
+                offers = search.run(context.getApplicationContext(), photo);
             } catch (Exception | OutOfMemoryError e) {
                 Log.e("photo_fix", "search failed", e);
             }
@@ -75,7 +75,7 @@ final class PhotoFixSearch {
     }
 
     @Nullable
-    private List<Offer> run(PhotoReader.Photo photo) throws InterruptedException {
+    private List<Offer> run(android.content.Context context, PhotoReader.Photo photo) throws InterruptedException {
         long t0 = System.currentTimeMillis();
         List<PhotoFix.Chunk> chunks = PhotoFix.chunks(photo.text);
         List<PhotoFix.Candidate> all = new ArrayList<>();
@@ -104,6 +104,10 @@ final class PhotoFixSearch {
         List<Offer> offers = new ArrayList<>();
         int[] places = PhotoFix.places(photo.text, photo.chars);
         List<PhotoFix.Candidate> shown = new ArrayList<>(all.subList(0, Math.min(found, PhotoFix.MAX_CANDIDATES)));
+        String[] reads = PhotoSecondTpu.read(context, photo, () -> cancelled);   //trial photoSecond: null when it is off or cannot be used
+        if (cancelled) return null;
+        List<PhotoFix.Candidate> second = reads == null ? new ArrayList<>() : PhotoSecond.find(photo.text, photo.chars, places, reads, shown);
+        shown.addAll(second);
         List<PhotoFix.Candidate> shapes = PhotoShapes.find(photo.text, shown, cells(photo));   //times, measurements, half-width kana: also without Gemini Nano
         shown.addAll(shapes);
         List<PhotoFix.Candidate> doubtful = PhotoFix.doubtful(photo.text, photo.chars, places, shown);   //also without Gemini Nano
@@ -130,7 +134,7 @@ final class PhotoFixSearch {
         if (decoder != null) decoder.recycle();
         StringBuilder sure = new StringBuilder();   //whether ML Kit's own doubt points at the misread ones: to be judged from device logs
         for (Offer o : offers) sure.append(sure.length() > 0 ? "," : "").append(o.sure);
-        Log.i("photo_fix", "found=" + found + " offered=" + offers.size() + " shapes=" + shapes.size() + " doubtful=" + doubtful.size() + " sure=[" + sure + "] page_sure=" + PhotoFix.averageSure(photo.chars)
+        Log.i("photo_fix", "found=" + found + " offered=" + offers.size() + " second=" + (reads == null ? "-" : second.size()) + " shapes=" + shapes.size() + " doubtful=" + doubtful.size() + " sure=[" + sure + "] page_sure=" + PhotoFix.averageSure(photo.chars)
                 + " asked=" + asked + "/" + chunks.size() + " answered=" + answered + " in " + (System.currentTimeMillis() - t0) + " ms");
         return answered == 0 && !chunks.isEmpty() && offers.isEmpty() ? null : offers;
     }
