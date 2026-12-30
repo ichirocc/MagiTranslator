@@ -18,6 +18,7 @@
 //!   Every text heard is shown in exactly one row. None is dropped.
 
 pub mod cut;
+pub mod gate;
 pub mod run;
 pub mod shadow;
 

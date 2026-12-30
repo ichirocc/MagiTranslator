@@ -150,6 +150,7 @@ public class Recorder {
         sceneVersion = v;
         highPass = new HighPass(16000, c.highPassHz());
         noiseGate.setMaxThreshold(c.gateCap());
+        if (rustGate != null) rustGate.setCap(c.gateCap());
         Log.i(TAG, "scene " + c.active() + ": high-pass " + Math.round(c.highPassHz()) + " Hz, gate cap "
                 + (Double.isInfinite(c.gateCap()) ? "none" : String.valueOf(Math.round(c.gateCap()))));
     }
@@ -224,6 +225,7 @@ public class Recorder {
     private final boolean useBluetoothHeadset;
     /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
     private final NoiseGate noiseGate;
+    private final RustGate rustGate;   //setting rustFlow, from the start of this recorder; null: off
     private final GateRelief gateRelief = new GateRelief();   //listening with a button: a voice under the gate over a sound that is not a voice
     /** magi.322: setting abCompareMic, null when off */
     private final MicAbGate micAb;
@@ -276,6 +278,8 @@ public class Recorder {
         this.global = global;
         // n to n: the speakers are 1-3 m away, their voice is less above the room's sound than at the phone
         this.noiseGate = new NoiseGate(global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
+        this.rustGate = RustGate.create(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CutRule.KEY, false)
+                && nie.translator.rtranslator.tools.NativeLibs.isRust(), noiseGate.ratio());
         this.rawRoom = new NoiseGate(global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);   //magi.378
         this.micAb = MicAbGate.create(global, global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
         headIndex = 0;
@@ -624,6 +628,7 @@ public class Recorder {
             }
             if (mThread == null && mAudioRecord != null) { releaseNoiseSuppressor(); mAudioRecord.release(); }
             commands.clear();
+            if (rustGate != null) rustGate.release();
         }
     }
 
@@ -1625,9 +1630,11 @@ public class Recorder {
             double level = gateLevel(buffer, begin, end);   //magi.375
             if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
             boolean near = noiseGate.isNear(level);
+            if (rustGate != null) near = rustGate.near(level, false, near);
             if (micAb != null && !isSystemSpeaking) micAb.read(level, isVoice, near, noiseGate, false, gateDenoised);
             if (!isSystemSpeaking) {   // the app's own voice is not the room's sound
                 noiseGate.observe(level);
+                if (rustGate != null) rustGate.observe(level, false, near, false);
                 if (gateDenoised) rawRoom.observe(lastRawLevel);   //magi.378: as the live gate
             }
             boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
@@ -1659,8 +1666,9 @@ public class Recorder {
             // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
             double level = gateLevel(buffer, begin, end);   //magi.375
             if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
-            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); gateRelief.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
+            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); gateRelief.reset(); if (rustGate != null) rustGate.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
             boolean near = gateRelief.near(level, noiseGate);
+            if (rustGate != null) near = rustGate.near(level, true, near);
             int asked = windowVadAsked;
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
             boolean loudWithoutVoice = near && !voiceHeard && windowVadAsked > asked;
@@ -1671,6 +1679,7 @@ public class Recorder {
             if (micAb != null && !isSystemSpeaking) micAb.read(level, voiceHeard, near, noiseGate, true, gateDenoised);
             if (!isSystemSpeaking) {
                 noiseGate.observe(level, voiceHeard);
+                if (rustGate != null) rustGate.observe(level, voiceHeard, near, true);
                 if (gateDenoised) rawRoom.observe(lastRawLevel, voiceHeard);   //magi.378: as the live gate (magi.292)
                 if (gateRelief.read(level, voiceHeard, near, noiseGate)) {
                     Log.i(TAG, "gate relief " + (gateRelief.active() ? "on" : "off") + ": line " + Math.round(gateRelief.line(noiseGate))

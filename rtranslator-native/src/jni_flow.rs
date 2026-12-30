@@ -1,8 +1,9 @@
 //! JNI of the shadow of the conversation flow (src/flow/shadow.rs) for FlowShadow.java: numbers and outcome codes only.
 
+use crate::flow::gate::Gate;
 use crate::flow::shadow::{line, with_book, Answer};
 use jni::objects::{JClass, JString};
-use jni::sys::{jint, jlong, jstring};
+use jni::sys::{jboolean, jdouble, jint, jlong, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -60,7 +61,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 #[allow(clippy::too_many_arguments)]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_CutRule_nativeHear(
     _: JNIEnv, _: JClass, flags: jint, samples: jint, sample_rate: jint, now: jlong, last_speech: jlong, last_cut: jlong, part_speech_start: jlong,
-    last_mid: jlong, mid_busy: jni::sys::jboolean, last_ahead: jlong, heard_for: jlong,
+    last_mid: jlong, mid_busy: jboolean, last_ahead: jlong, heard_for: jlong,
 ) -> jint {
     use crate::flow::cut::{hear, HearState};
     if flags & 7 != 7 { return 0; } // conversation mode only
@@ -82,4 +83,55 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let mut a = vec![0f32; n as usize];
     if env.get_float_array_region(&part, 0, &mut a).is_err() { return -1; }
     catch_unwind(|| crate::flow::cut::quietest_cut(&a, sample_rate.max(0) as usize) as jint).unwrap_or(-1)
+}
+
+/// setting rustFlow: the gate of one recorder (flow::gate); 0 after a panic
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeNew(_: JNIEnv, _: JClass, ratio: jdouble) -> jlong {
+    catch_unwind(|| Box::into_raw(Box::new(Gate::new(ratio))) as jlong).unwrap_or(0)
+}
+
+/// # Safety
+/// `gate` comes from nativeNew; RustGate.java sets its own to 0 before this, under the lock of every other call
+#[no_mangle]
+pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeFree(_: JNIEnv, _: JClass, gate: jlong) {
+    drop(Box::from_raw(gate as *mut Gate));
+}
+
+/// # Safety
+/// `gate` is a live gate of nativeNew and RustGate.java calls one at a time
+#[no_mangle]
+pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeNear(
+    _: JNIEnv, _: JClass, gate: jlong, level: jdouble, relief: jboolean,
+) -> jboolean {
+    (*(gate as *const Gate)).near(level, relief != 0) as jboolean
+}
+
+/// # Safety
+/// as nativeNear
+#[no_mangle]
+pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeObserve(
+    _: JNIEnv, _: JClass, gate: jlong, level: jdouble, voice: jboolean, near: jboolean, relief: jboolean,
+) {
+    let g = &mut *(gate as *mut Gate);
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        g.observe(level, voice != 0);
+        if relief != 0 { g.relieve(level, voice != 0, near != 0); }
+    }));
+}
+
+/// # Safety
+/// as nativeNear
+#[no_mangle]
+pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeSetCap(
+    _: JNIEnv, _: JClass, gate: jlong, cap: jdouble,
+) {
+    (*(gate as *mut Gate)).set_cap(cap);
+}
+
+/// # Safety
+/// as nativeNear
+#[no_mangle]
+pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeReset(_: JNIEnv, _: JClass, gate: jlong) {
+    (*(gate as *mut Gate)).reset();
 }
