@@ -29,6 +29,9 @@ public final class AsrContextTerms {
     private static final Pattern NUMERAL = Pattern.compile("[〇一二三四五六七八九十百千万億]");
 
     private final ArrayDeque<Object[]> texts = new ArrayDeque<>();   // {Long at, List<String> words}
+    /** counts every change of texts; the last answer of terms(now, dictionary) holds while it stays */
+    private long changes = 0, memoChanges = -1;
+    private List<String> memo = null, memoDictionary = null;
 
     private static final AsrContextTerms INSTANCE = new AsrContextTerms();
     static volatile boolean enabled = false;
@@ -53,6 +56,7 @@ public final class AsrContextTerms {
         if (text == null || score < PromptContext.MIN_SCORE || PromptContext.fragmentsOnly(text)) return;
         texts.addLast(new Object[]{nowMillis, words(text), text});
         while (texts.size() > MAX_TEXTS) texts.pollFirst();
+        changes++;
     }
 
     /** {@link #terms(long, List)} without a dictionary */
@@ -66,15 +70,23 @@ public final class AsrContextTerms {
      */
     public synchronized List<String> terms(long nowMillis, List<String> dictionary) {
         for (Iterator<Object[]> it = texts.iterator(); it.hasNext(); ) {
-            if (nowMillis - (Long) it.next()[0] > TTL_MILLIS) it.remove();
+            if (nowMillis - (Long) it.next()[0] > TTL_MILLIS) { it.remove(); changes++; }
         }
+        //magi.644: asked once per recognition and three times per Japanese result, mostly with the same texts and
+        //dictionary (3 ms each on a PC with 2,669 terms, on the recognizer thread): the last answer while neither changed
+        if (memo != null && memoChanges == changes && java.util.Objects.equals(memoDictionary, dictionary)) return new ArrayList<>(memo);
         LinkedHashSet<String> out = new LinkedHashSet<>();
         if (dictionary != null) {
+            boolean[] usable = new boolean[dictionary.size()];
+            for (int i = 0; i < usable.length; i++) {
+                String d = dictionary.get(i);
+                usable[i] = d != null && d.length() >= 2 && !NUMERAL.matcher(d).find();
+            }
             for (Iterator<Object[]> it = texts.descendingIterator(); it.hasNext() && out.size() < MAX_TERMS; ) {
                 String t = (String) it.next()[2];
-                for (String d : dictionary) {
+                for (int i = 0; i < usable.length; i++) {
                     if (out.size() >= MAX_TERMS) break;
-                    if (d != null && d.length() >= 2 && !NUMERAL.matcher(d).find() && t.contains(d)) out.add(d);
+                    if (usable[i] && t.contains(dictionary.get(i))) out.add(dictionary.get(i));
                 }
             }
         }
@@ -87,6 +99,9 @@ public final class AsrContextTerms {
             @SuppressWarnings("unchecked") List<String> w = (List<String>) it.next()[1];
             for (String s : w) { if (out.size() >= MAX_TERMS) break; if (seen.get(s) >= 2) out.add(s); }
         }
+        memo = new ArrayList<>(out);
+        memoDictionary = dictionary == null ? null : new ArrayList<>(dictionary);
+        memoChanges = changes;
         return new ArrayList<>(out);
     }
 
@@ -98,5 +113,5 @@ public final class AsrContextTerms {
         return n;
     }
 
-    public synchronized void clear() { texts.clear(); }
+    public synchronized void clear() { texts.clear(); changes++; }
 }
