@@ -130,6 +130,54 @@ pub fn choose(s: &State) -> Choice {
     if splitting && pause { Choice::Pause } else { Choice::GoOn }
 }
 
+/// no hearing mid-speech starts this close to the length cap
+pub const MID_BEFORE_CAP_MS: i64 = 2000;
+
+/// What a conversation hears of the part so far at one read: while somebody speaks, or once it went quiet.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Hear { pub mid: bool, pub ahead: bool }
+
+/// The recording for [`hear`]: times in ms on one clock, 0 = never.
+#[derive(Clone, Copy, Debug)]
+pub struct HearState {
+    pub mid_sentence: bool,
+    pub end_at_sentence: bool,
+    pub samples: i64,
+    pub sample_rate: i64,
+    pub now: i64,
+    pub last_speech: i64,
+    pub last_cut: i64,
+    pub part_speech_start: i64,
+    pub last_mid: i64,
+    pub mid_busy: bool,
+    pub last_ahead: i64,
+    pub heard_for: i64,
+}
+
+/// The same answers as `CutRule.hear` (Java), in conversation mode.
+pub fn hear(s: &HearState) -> Hear {
+    let too_late = s.sample_rate > 0 && s.samples * 1000 > (PART_CAP_MS - MID_BEFORE_CAP_MS) * s.sample_rate;
+    Hear {
+        mid: s.mid_sentence && s.part_speech_start > s.last_cut && s.now - s.last_speech < HEAR_AHEAD_QUIET_MS
+            && hear_mid_speech(s.now, s.part_speech_start, s.last_mid, s.mid_busy, s.last_ahead) && !too_late,
+        ahead: s.end_at_sentence && hear_ahead(s.now, s.last_speech, s.last_cut, s.heard_for),
+    }
+}
+
+/// Where a part at the length cap is cut: the middle of the quietest 100 ms of its last 3 s, tried every 20 ms, not
+/// before its minimum length (`PhraseSplit.quietestCut`). The part's length when there is no such place.
+pub fn quietest_cut(part: &[f32], sample_rate: usize) -> usize {
+    let (win, step) = (sample_rate / 10, (sample_rate / 50).max(1));
+    let from = part.len().saturating_sub(3 * sample_rate).max(4 * sample_rate);
+    if win == 0 || part.len() < from + win { return part.len(); }
+    let mut best = (f64::MAX, None);
+    for s in (from..=part.len() - win).step_by(step) {
+        let e: f64 = part[s..s + win].iter().map(|&x| x as f64 * x as f64).sum();
+        if e < best.0 { best = (e, Some(s)); }
+    }
+    best.1.map_or(part.len(), |s| s + win / 2)
+}
+
 /// A cut between two sentences of a part heard mid-speech.
 #[derive(Debug, PartialEq)]
 pub struct SentenceCut {
@@ -227,6 +275,17 @@ mod tests {
         assert_eq!(choose(&State { mode: Mode::from_bits(1), last_speech: 98_400, ..s }), Choice::QuietEnd);
         assert_eq!(choose(&State { mode: Mode::from_bits(8), samples: 11 * 16_000, ..s }), Choice::AutoCap);
         assert_eq!(choose(&State { mode: Mode::from_bits(0), samples: 11 * 16_000, ..s }), Choice::GoOn);
+    }
+
+    #[test]
+    fn the_quietest_place() {
+        let mut p = vec![0.1f32; 10 * 16_000];
+        for x in &mut p[130_000..133_200] { *x = 0.001; }
+        let at = quietest_cut(&p, 16_000);
+        assert!((130_000..133_200).contains(&at), "{at}");
+        assert_eq!(quietest_cut(&p[..3 * 16_000], 16_000), 3 * 16_000, "shorter than the minimum: not cut");
+        assert_eq!(quietest_cut(&[f32::NAN; 80_000], 16_000), 80_000);
+        assert_eq!(quietest_cut(&[], 0), 0);
     }
 
     #[test]
