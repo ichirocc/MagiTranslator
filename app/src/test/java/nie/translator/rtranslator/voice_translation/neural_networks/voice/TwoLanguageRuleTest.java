@@ -30,6 +30,8 @@ public class TwoLanguageRuleTest {
         is(0, TwoLanguageRule.shortUnsure("お茶です。", -0.5) ? 1 : 0, "four letters at -0.5: taken");
         is(0, TwoLanguageRule.shortUnsure("お茶をください。", -0.71) ? 1 : 0, "seven letters at -0.71: the other rules decide");
         is(0, TwoLanguageRule.shortUnsure("。", -0.9) ? 1 : 0, "no letter: nothing to judge");
+        is(0, TwoLanguageRule.shortUnsure("はい", Double.NaN) ? 1 : 0, "a score that is not a number: taken");
+        is(0, TwoLanguageRule.shortUnsure("はい", -0.6) ? 1 : 0, "at the line: taken");
         float[] sound = new float[32000];
         for (int i = 8000; i < 16000; i++) sound[i] = 0.1f;
         is(50, (int) Math.round(TwoLanguageRule.loudSeconds(sound) * 100), "half a second of 2 s is loud");
