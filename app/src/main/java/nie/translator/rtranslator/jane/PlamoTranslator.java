@@ -756,6 +756,7 @@ public final class PlamoTranslator {
     }
 
     private static Integer copiedTurnJava(String input, String output, List<PlamoPrompt.Turn> conversation) {
+        if (soundOfInput(input, output)) return null;
         for (int i = conversation.size() - 1; i >= 0; i--) {
             PlamoPrompt.Turn t = conversation.get(i);
             if (t.translation == null || t.source == null) continue;
@@ -777,7 +778,23 @@ public final class PlamoTranslator {
     private static boolean repeatsJava(String input, String output, PlamoPrompt.Turn t) {
         if (!output.trim().equals(t.translation.trim())) return false;
         if (letters(input) < 4) return false;
+        if (soundOfInput(input, output)) return false;
         return dice(input, t.source) < COPY_MAX_INPUT_OVERLAP;
+    }
+
+    /** magi.638: a kana input whose output is its own sound in Devanagari (a place name read the same as the turn
+     *  before, written in kanji there) is translated right whatever the earlier turn gave; the retry wrote it wrong */
+    static boolean soundOfInput(String input, String output) {
+        String k = input.replaceAll("[\\p{P}\\p{S}\\s]", "");
+        if (k.length() < 2) return false;
+        StringBuilder kata = new StringBuilder();
+        for (char c : k.toCharArray()) {
+            if (c >= 'ぁ' && c <= 'ゖ') kata.append((char) (c + 0x60));
+            else if (KanaDevanagari.isKatakana(c)) kata.append(c);
+            else return false;
+        }
+        String sound = KanaDevanagari.transliterate(kata.toString());
+        return sound != null && dice(sound, output.replaceAll("[\\p{P}\\p{S}\\s]", "")) >= COPY_MIN_OUTPUT_OVERLAP;
     }
 
     private static int letters(String s) {

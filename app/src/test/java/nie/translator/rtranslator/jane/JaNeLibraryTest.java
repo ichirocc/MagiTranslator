@@ -212,7 +212,13 @@ public class JaNeLibraryTest {
             { java.util.List<PlamoPrompt.Turn> conv = java.util.Arrays.asList(new PlamoPrompt.Turn("अब निद्रा लाग्छ।", "もう眠くなります。"), new PlamoPrompt.Turn("खुला छ।", "開いてます。"));
               yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("खैला", "もう眠くなります。", conv)), "magi.309: an earlier translation repeated for a garbled input");
               yes(PlamoTranslator.copiedTurn("अब निद्रा लाग्छ है।", "もう眠くなります。", conv) == null, "magi.309: the same sentence said again is not a copy");
-              yes(PlamoTranslator.copiedTurn("हो।", "はい。", conv) == null, "magi.309: short replies are not checked"); }
+              yes(PlamoTranslator.copiedTurn("हो।", "はい。", conv) == null, "magi.309: short replies are not checked");
+              java.util.List<PlamoPrompt.Turn> place = java.util.Arrays.asList(new PlamoPrompt.Turn("高原市。", "ताकाहारा।"));
+              yes(PlamoTranslator.copiedTurn("たかはら。", "ताकाहारा।", place) == null, "magi.638: the same place read again in kana is not a copy");
+              yes(!PlamoTranslator.repeatsLastShort("たかはら。", "ताकाहारा।", place), "magi.638: nor a short repeat");
+              yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("たかはしさん。", "ताकाहारा।", place)), "magi.638: another kana word given the earlier sound is still a copy");
+              java.util.List<PlamoPrompt.Turn> sleep = java.util.Arrays.asList(new PlamoPrompt.Turn("もう眠くなります。", "अब निद्रा लाग्छ।"));
+              yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("ねむいの。", "अब निद्रा लाग्छ।", sleep)), "magi.638: a kana input with a meaning, not its sound, is still checked"); }
             rt.setRescue((text, src, tgt) -> null);
             rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
             yes(rr.text.contains("33") && rr.needsReview(), "no second translation (Madlad not installed): PLaMo's, marked for review");
