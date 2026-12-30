@@ -694,6 +694,12 @@ public class Translator extends NeuralNetworkApi {
             String out = far == null ? null : far.complete(src, tgt, read, null);
             if (ruling() && (out == null || out.trim().isEmpty())) return null;
             if (out != null && out.trim().isEmpty()) out = null;
+            //a number changed or a "not" lost: the larger model would say the same again, so the phone's own translates the sentence
+            if (!ruling() && out != null && (nie.translator.rtranslator.jane.SafetyCheck.find(src, tgt, text, out) != null || "ja".equals(src)
+                    && !"ok".equals(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, out)))) {
+                Log.i("plamo_vi", "the larger model's answer failed a check: the phone's own used");
+                out = null;
+            }
             if (out == null) out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
                     draft == null ? null : part -> draft.accept(nie.translator.rtranslator.jane.PlamoPrompt.clean(
                             java.text.Normalizer.normalize(part, java.text.Normalizer.Form.NFC))),   //as PlamoTranslator.complete
