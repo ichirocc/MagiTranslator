@@ -439,7 +439,10 @@ public class Recorder {
      * Asynchronous: takes effect on the next audio thread iteration.
      */
     public void dismiss() {
-        post(this::executeDismiss);
+        post(() -> {
+            executeDismiss();
+            if (rustRecorder != null) rustRecorder.dismiss();
+        });
     }
 
     /**
@@ -447,7 +450,10 @@ public class Recorder {
      * Asynchronous: takes effect on the next audio thread iteration.
      */
     public void end() {
-        post(this::executeEnd);
+        post(() -> {
+            executeEnd();
+            if (rustRecorder != null) rustRecorder.end(isManualMode);
+        });
     }
 
     public boolean isManualMode() {
@@ -517,12 +523,18 @@ public class Recorder {
     }
 
     private final CutRule.State cutState = new CutRule.State();
+    /** setting rustFlow: the recording in Rust beside this one; null: off (audio thread only) */
+    private RustRecorder rustRecorder;
+
+    private int cutFlags() {
+        return (isManualMode ? CutRule.MANUAL : 0) | (phraseSplitting ? CutRule.SPLITTING : 0) | (keepListening ? CutRule.KEEP_LISTENING : 0)
+                | (latencyGuards ? CutRule.LATENCY_GUARDS : 0) | (endAtSentence ? CutRule.END_AT_SENTENCE : 0) | (midSentenceCut ? CutRule.MID_SENTENCE : 0);
+    }
 
     /** the recording as it is at this read (audio thread) */
     private CutRule.State cutState(long now) {
         CutRule.State s = cutState;
-        s.flags = (isManualMode ? CutRule.MANUAL : 0) | (phraseSplitting ? CutRule.SPLITTING : 0) | (keepListening ? CutRule.KEEP_LISTENING : 0)
-                | (latencyGuards ? CutRule.LATENCY_GUARDS : 0) | (endAtSentence ? CutRule.END_AT_SENTENCE : 0) | (midSentenceCut ? CutRule.MID_SENTENCE : 0);
+        s.flags = cutFlags();
         s.samples = getMBufferRangeSize(startVoiceIndex, tailIndex);
         s.sampleRate = sampleRate;
         s.now = now;
@@ -545,7 +557,9 @@ public class Recorder {
 
     private boolean phraseGateOpen() {
         java.util.function.BooleanSupplier g = phraseGate;
-        return g == null || g.getAsBoolean();
+        boolean open = g == null || g.getAsBoolean();
+        if (rustRecorder != null) rustRecorder.gateOpen = open;
+        return open;
     }
 
     /**
@@ -837,6 +851,7 @@ public class Recorder {
         @Override
         public void run() {
             resetAudioState();
+            rustRecorder = RustRecorder.create(CutRule.on() && !tvSkip, sampleRate, mBuffer.length, manualSessionStartMillis);
             try {
                 while (running) {
                     drainCommands();
@@ -871,12 +886,14 @@ public class Recorder {
                         headIndex = ring.head;
                         tailIndex = ring.tail;
                         if (sinceAutoEnd != Long.MAX_VALUE) sinceAutoEnd += size;
+                        if (rustRecorder != null) rustRecorder.push(mBuffer, oldTailIndex, tailIndex);
                         //we notify volume level
                         notifyVolumeLevel(mBuffer, oldTailIndex, tailIndex);
                         //we do the rest of voice processing
                         final long now = System.currentTimeMillis();
                         boolean voice = isHearingVoice(mBufferShort, oldTailIndex, tailIndex);
-                        if (holdForVoice(voice, now)) {
+                        final boolean heardVoice = voice, held = holdForVoice(voice, now);
+                        if (held) {
                             if (isManualMode) manualLastSpeechMillis = now;
                             voice = true;
                         }
@@ -1008,6 +1025,7 @@ public class Recorder {
                             soFarMillis = now;
                             mCallback.onSoFar(soFarVoice(now));
                         }
+                        if (rustRecorder != null) compareRust(size, now, heardVoice, held, found);
                     }
                 }
             } catch (Throwable t) {
@@ -1018,10 +1036,25 @@ public class Recorder {
                     isRecording = false;
                     mCallback.onVoiceEnd();
                 }
+                if (rustRecorder != null) rustRecorder.release();
+                rustRecorder = null;
                 resetAudioState();
                 running = false;
             }
         }
+    }
+
+    /** setting rustFlow: the same read by the recording in Rust, and whether it is where this one is */
+    private void compareRust(int size, long now, boolean heardVoice, boolean held, long[] midFound) {
+        boolean rec = isRecording;
+        int bits = (heardVoice ? RustRecorder.VOICE : 0) | (held ? RustRecorder.HOLD : 0) | (cutInVoice ? RustRecorder.IN_VOICE : 0)
+                | (cutState.midBusy ? RustRecorder.MID_BUSY : 0) | (shouldVirtualMuteMic() ? RustRecorder.MUTED : 0);
+        rustRecorder.compare(size, cutFlags() | (speculate ? RustRecorder.SPECULATE : 0) | (steadyCut ? RustRecorder.STEADY : 0), global.getPrevVoiceDuration(),
+                global.getSpeechTimeout(), now, bits, isManualMode ? cutState.sentenceFor : sentenceSaid, midFound,
+                rec ? 1 : 0, rec ? getMBufferRangeSize(startVoiceIndex, tailIndex) : 0, rec ? mVoiceStartedMillis : 0, mLastVoiceHeardMillis,
+                manualLastSpeechMillis, partSpeechStartMillis, phraseCutMillis, lastRecognisedSpeechMillis,
+                !rec ? 0 : isManualMode ? partSpeechReads : autoSpeechReads, !rec ? 0 : isManualMode ? partVoicedReads : autoVoicedReads,
+                partCarried ? 1 : 0, partLeadSpoken ? 1 : 0, midToken, aheadToken, sinceAutoEnd);
     }
 
     /** Audio thread only. */
@@ -1039,6 +1072,14 @@ public class Recorder {
         highPass.reset();   //magi.187: a new recording
         spectralLevel.reset();   //magi.375
         nearRunSamples = 0;
+        //of a recording that was stopped without its end: the first part of this one is not its next part
+        partCarried = false;
+        partLeadSpoken = false;
+        clearPartCounts();
+        aheadToken = 0;
+        aheadHandedAt = 0;
+        speculatedVoice = 0;
+        autoCounting = false;
         sinceAutoEnd = Long.MAX_VALUE;
         endedEarly = false;
     }
@@ -1132,6 +1173,7 @@ public class Recorder {
         if (onlyTv) Log.i(TAG, "tvSkip: only the TV in " + Math.round(tvPath.partShare() * 100) + "% of " + tvPath.partFrames() + " frames, nothing sent");
         final float[] data = silentTail || noSpeech || onlyTv ? new float[0] : copyVoice(startVoiceIndex, tailIndex);
         final int voiceLength = data.length;
+        if (rustRecorder != null) rustRecorder.handed(data);
         long endNow = System.currentTimeMillis();
         //magi.217: automatic mode, almost no voiced speech: still handed on (the recognizer answers it, so listening
         //resumes as after any result) but marked not to be recognised
@@ -1179,6 +1221,7 @@ public class Recorder {
         manualLastSpeechMillis = 0;
         partSpeechStartMillis = 0;
         phraseCutMillis = 0;
+        autoCounting = false;   //its reads are not those of the next recording
         clearPartCounts();
         partCarried = false;
         partLeadSpoken = false;
@@ -1442,6 +1485,7 @@ public class Recorder {
         long afterCut = (all.length - cut) * 1000L / Math.max(1, sampleRate);
         cutData = PhraseSplit.trimLead(cutData, sampleRate, partSpeechStartMillis > 0 ? now - partSpeechStartMillis - afterCut : -1);
         final float[] data = cutData;
+        if (rustRecorder != null) rustRecorder.handed(data);
         if (atCap) Log.d(TAG, "phrase cut at the cap: at " + (cut * 1000L / Math.max(1, sampleRate)) + " ms, "
                 + ((all.length - cut) * 1000L / Math.max(1, sampleRate)) + " ms go to the next part");
         //a cut between two sentences keeps no lead-in: the end of the first sentence would be heard again in the next part
@@ -1633,6 +1677,7 @@ public class Recorder {
                 autoSpeechReads++;
                 autoSpeechSamples += readSamples;
                 double v = Voicing.periodicity(buffer, begin, end, sampleRate);
+                if (rustRecorder != null) { rustRecorder.speech = true; rustRecorder.voicing = v; }
                 if (v >= Voicing.VOICED) autoVoicedReads++;
                 if (v > autoMaxVoicing) autoMaxVoicing = v;   //magi.308
             } else if (mLastVoiceHeardMillis == Long.MAX_VALUE && !confirmed) {
@@ -1672,6 +1717,7 @@ public class Recorder {
                 }
             }
             long nowMillis = System.currentTimeMillis();
+            if (rustRecorder != null) rustRecorder.speechAt = nowMillis;
             long[] found = missedFound;
             if (found != null) missedFound = null;
             if (isSystemSpeaking || near && voiceHeard || speechLately(nowMillis)) {
@@ -1682,6 +1728,10 @@ public class Recorder {
                 partSpeechReads = (int) found[3];
                 partVoicedReads = (int) found[4];
                 manualLastSpeechMillis = nowMillis;
+                if (rustRecorder != null) {
+                    rustRecorder.missed = true;
+                    rustRecorder.missedStart = found[2]; rustRecorder.missedReads = found[3]; rustRecorder.missedVoiced = found[4];
+                }
                 missedVoice.reset();
                 mCallback.onPartSpeech(true);
                 Log.i(TAG, "speech start: a voice the VAD missed, " + (nowMillis - partSpeechStartMillis) + " ms ago, level " + Math.round(level)
@@ -1693,7 +1743,10 @@ public class Recorder {
                 long t = nowMillis;
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)
                 if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) {
-                    partSpeechStartMillis = t; clearPartCounts();
+                    //after a cut while somebody spoke, the part begins with the rest of that speech: counted from this read,
+                    //trimLead took the rest for silence and cut it off (up to 2 s of the 3.5 s carried over)
+                    partSpeechStartMillis = partCarried && manualLastSpeechMillis > phraseCutMillis ? phraseCutMillis + 1 : t;
+                    clearPartCounts();
                     //magi.219: the first speech of a part, apart from the button press (which starts listening only)
                     mCallback.onPartSpeech(true);   //magi.239
                     Log.i(TAG, "speech start: level " + Math.round(level) + (gateDenoised ? " (denoised; raw " + Math.round(lastRawLevel) + ")" : "") + ", gate threshold " + Math.round(noiseGate.threshold())
@@ -1704,6 +1757,7 @@ public class Recorder {
                 //magi.215: also how voiced (periodic) the read is: rustling passes the VAD and the gate as often as a
                 //short word does, but has no pitch period
                 double v = Voicing.periodicity(buffer, begin, end, sampleRate);
+                if (rustRecorder != null) { rustRecorder.speech = true; rustRecorder.voicing = v; }
                 if (v >= Voicing.VOICED) partVoicedReads++;
                 if (v > partMaxVoicing) partMaxVoicing = v;
             }

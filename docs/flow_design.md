@@ -147,7 +147,13 @@ Java は、文の途中で切れた部分の文字を持っておき、同じ録
 （でたらめな部屋 1,500 通り・180 万回で違い 0）。
 声らしさ（`Voicing`）、終わりがまだ声か（`AutoCut.goesOn`）、小さい音を大きくする計算（`MissedVoice.louder`）、低い音の除去と 16 bit の写し（`HighPass.run`）は
 `flow::sound`、`RustSound`（15,000 回で違い 0。2 秒より長い音は二重に計算せず Rust だけが答える）。
-まだ Java にある物：音の輪、録音の進行。
+
+録音の進行（音の輪、始まり、切る、終わり、先に聞く）は `flow::recorder`。まだ動かすのは Java の `Recorder` で、
+`rustFlow` を入れると Rust が同じ音と検出の答えで並んで進み、読むたびに `RustRecorder` が状態と渡した音を比べて数える
+（ログの `reads asked=… different=…`）。机上では `tools/recorder_parity` が `Recorder.java` の手順をそのまま取り出し、
+作り物の音・検出・時計で並べる：339 万回の読み、8 万区間で違い 0。使い方：
+`python3 tools/recorder_parity/gen.py . OUT/…/voice/Harness.java`、`javac -sourcepath app/src/main/java`、
+`java …voice.Harness librtranslator_native.so 1500`。次は、実機の違いが 0 なら進行を Rust に任せる。
 
 ### 3.4 画面が消えている間
 

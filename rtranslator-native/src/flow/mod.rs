@@ -19,6 +19,7 @@
 
 pub mod cut;
 pub mod gate;
+pub mod recorder;
 pub mod run;
 pub mod shadow;
 pub mod sound;

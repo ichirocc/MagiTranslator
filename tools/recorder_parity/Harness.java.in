@@ -1,0 +1,180 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import java.util.Random;
+
+/** Recorder.java's own steps with made-up sound, detectors and clock, beside the recording in Rust (tools/recorder_parity) */
+public class Harness {
+/*FIELDS*/
+
+    long clock = 1_000_000;
+    final Random r;
+    final Object lifecycleLock = new Object(), mAudioRecord = new Object(), noiseSuppressor = null;
+    static final boolean tvSkip = false, stereo = false, gateDenoised = false, micAb = false;
+    final double level = 0, lastRawLevel = 0;
+    boolean running, isSystemSpeaking;
+    final NoiseGate noiseGate = new NoiseGate();
+    final MissedVoice missedVoice = new MissedVoice();
+    final Global global = new Global();
+    final Callback mCallback = new Callback();
+    static final Tv tvPath = new Tv();
+    static final HighPassStub highPass = new HighPassStub(), spectralLevel = highPass;
+    static final String TAG = "";
+    java.util.function.BooleanSupplier phraseGate;
+    int reads, handed, spoken, speakLeft;
+    float loud;
+
+    class Global {
+        int timeout = 1300, preRoll = 1300;
+        int getSpeechTimeout() { return timeout; }
+        int getPrevVoiceDuration() { return preRoll; }
+        int getAmplitudeThreshold() { return 0; }
+    }
+
+    static class Tv {
+        boolean dropPart() { return false; }
+        double partShare() { return 0; }
+        int partFrames() { return 0; }
+        void resetPart() {}
+    }
+
+    static class HighPassStub { void reset() {} }
+
+    static class NoiseReducer {
+        static final long FEED_EVERY_MS = 500;
+        static boolean enabled(Object o) { return true; }
+    }
+
+    static class Beam { int lag() { return 0; } double lastCorrelation() { return 0; } }
+    final Beam beamformer = new Beam();
+
+    static final java.util.Map<String, Integer> CUTS = new java.util.TreeMap<>();
+    static class Log {
+        static int d(String t, String m) {
+            if (m.startsWith("phrase cut (")) CUTS.merge(m.substring(12, m.indexOf(')')), 1, Integer::sum);
+            else if (m.startsWith("recording end")) CUTS.merge("end", 1, Integer::sum);
+            return 0;
+        }
+        static int i(String t, String m) { return 0; }
+        static int w(String t, String m) { return 0; }
+    }
+
+    /** what the service does: whole sentences and cuts between two sentences come back some time later */
+    class Callback {
+        long sentenceAt, sentenceToken, midAt, midTokenGiven, midMs;
+        void onVoiceStart() {}
+        void onVoiceEnd() {}
+        void onVoice(float[] d, int n) { handed++; }
+        void onPhrase(float[] d, int n, boolean cap) { handed++; }
+        void onSpeculate(float[] d, long token) { if (r.nextInt(3) != 0) { sentenceAt = clock + r.nextInt(1200); sentenceToken = token; } }
+        void onMidSpeech(float[] d, long token) { midAt = clock + r.nextInt(1500); midTokenGiven = token; midMs = r.nextInt(3) == 0 ? -1 : r.nextInt(d.length / 16 + 1); }
+        void onSoFar(float[] d) {}
+        void onPartSpeech(boolean on) {}
+        void later() {
+            if (sentenceAt != 0 && clock >= sentenceAt) { sentenceAt = 0; sentenceSaid = sentenceToken; }
+            if (midAt != 0 && clock >= midAt) { midAt = 0; midHeard(midTokenGiven, midMs); }
+        }
+    }
+
+    Harness(long seed) {
+        r = new Random(seed);
+        sampleRate = 16000;
+        readSize = 512 * (1 + r.nextInt(6));
+        mBuffer = new float[30 * 16000];
+        mBufferShort = new short[0];
+        isManualMode = r.nextInt(4) != 0;
+        phraseSplitting = r.nextInt(6) != 0;
+        keepListening = r.nextInt(6) != 0;
+        endAtSentence = r.nextBoolean();
+        speculate = endAtSentence || r.nextBoolean();
+        midSentenceCut = r.nextBoolean();
+        latencyGuards = r.nextBoolean();
+        steadyCut = r.nextBoolean();
+        global.timeout = 500 + 100 * r.nextInt(25);
+        global.preRoll = 100 * r.nextInt(20);
+        if (r.nextInt(3) == 0) phraseGate = () -> r.nextInt(3) != 0;
+        talk = r.nextInt(3); }
+
+    final int talk;
+    boolean speaking;
+
+    int readAudio(int offset, int size) {
+        if (r.nextInt(400) == 0) size = Math.max(1, size - r.nextInt(size));
+        for (int i = 0; i < size; i++) mBuffer[offset + i] = loud * (r.nextInt(2001) - 1000);
+        return size;
+    }
+
+    void notifyVolumeLevel(float[] b, int from, int to) {}
+    boolean shouldVirtualMuteMic() { return isSystemSpeaking; }
+    boolean clientSilenced() { return false; }
+    int amplitudeThreshold() { return 0; }
+    void secondLook() {}
+
+    boolean holdForVoice(boolean heard, long now) {
+        cutInVoice = !isManualMode && heard;
+        if (mLastVoiceHeardMillis == Long.MAX_VALUE || shouldVirtualMuteMic() || heard && !isManualMode) return false;
+        if (now - (isManualMode ? manualLastSpeechMillis : mLastVoiceHeardMillis) <= 1000 || r.nextInt(8) != 0) return false;
+        cutInVoice = true;
+        return r.nextInt(3) != 0;
+    }
+
+    void lookForMissedVoice(short[] b, int end, long now) {
+        if (r.nextBoolean()) missedFound = new long[]{phraseCutMillis, r.nextInt(5) == 0 ? 0 : manualSessionStartMillis, now - r.nextInt(2000), 6 + r.nextInt(20), r.nextInt(6)};
+    }
+
+    /** speech in stretches; the detector's answer for this read */
+    boolean isHearingVoice(short[] buffer, int begin, int end) {
+        if (speakLeft-- <= 0) {
+            speaking = !speaking;
+            int ms = speaking ? (talk == 0 ? 25_000 : 5000) : talk == 2 && r.nextInt(8) == 0 ? 40_000 : 3500;
+            speakLeft = r.nextInt(ms * 16 / readSize + 1);
+        }
+        boolean voiceHeard = speaking && r.nextInt(6) != 0, near = r.nextInt(12) != 0, loudWithoutVoice = near && !voiceHeard;
+        loud = (speaking ? r.nextFloat() : 0.02f) / 1000;
+        if (!isManualMode) {
+            boolean nearSpeech = voiceHeard && near;
+/*AUTOMATIC*/
+        }
+        clock += r.nextInt(3);
+/*BUTTON*/
+    }
+
+/*METHODS*/
+
+    /** one run of the audio thread */
+    void run(int most) {
+        running = true;
+        midBusy = false; midCutFound = null; midToken = 0;
+        resetAudioState();
+        rustRecorder = RustRecorder.create(true, sampleRate, mBuffer.length, manualSessionStartMillis);
+        for (int n = 0; n < most && running; n++) {
+            if (r.nextInt(700) == 0) { executeEnd(); if (rustRecorder != null) rustRecorder.end(isManualMode); if (r.nextBoolean()) break; }
+            if (r.nextInt(900) == 0) { executeDismiss(); if (rustRecorder != null) rustRecorder.dismiss(); }
+            if (r.nextInt(300) == 0) isSystemSpeaking = !isSystemSpeaking;
+            clock += readSize / 16 + r.nextInt(20);
+            mCallback.later();
+            reads++;
+            if (speaking) spoken++;
+/*LOOP*/
+        }
+        if (rustRecorder != null) rustRecorder.release();
+        if (rustRecorder != null) rustRecorder.release();
+        rustRecorder = null;
+        isRecording = false;   //the finally of ProcessVoice
+        clock += 5000;
+    }
+
+    public static void main(String[] a) {
+        System.load(a[0]);
+        int runs = Integer.parseInt(a[1]);
+        long reads = 0, handed = 0;
+        for (int i = 0; i < runs; i++) {
+            Harness h = new Harness(i);
+            for (int k = 0; k < 3; k++) h.run(1500);
+            reads += h.reads; handed += h.handed;
+            if (RustRecorder.line().contains("(")) { System.out.println("run " + i + ", manual " + h.isManualMode + ", read " + h.reads); break; }
+        }
+        System.out.println("reads " + reads + ", handed on " + handed + " " + CUTS + RustRecorder.line());
+        if (!RustRecorder.line().endsWith("different=0") || handed == 0) System.exit(1);
+        System.out.println("ALL PASSED");
+    }
+}
