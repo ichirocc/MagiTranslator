@@ -141,6 +141,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
         //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
         DraftBridge bridge = new DraftBridge(draft, cancel, sourceRepeats);
+        java.util.function.BooleanSupplier hearing = contention;
+        boolean busy = hearing != null && hearing.getAsBoolean();
         long t0 = System.nanoTime();
         byte[] out;
         try {
@@ -156,6 +158,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             if (st != null && st.length >= 5 && maxTokens > 1 && out != null && !handedOver) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
             if (st != null && st.length >= 5 && maxTokens > 1) {
                 genThreads = under(threadsNow, lowCap);
+                if (out != null && !measuring) pace.cpuTook((int) (st[0] - st[1]), busy, st[3] / 1000);
                 since[0]++; since[1] += st[0]; since[2] += st[1]; since[3] += st[2]; since[4] += st[3]; since[5] += st[4];
                 //a cap below the full count makes the two counts the same one (thermalProfile: 4 and 3 threads both ran on 3)
                 if (compareThreads && !measuring && !contended && under(threads, lowCap) == threads && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
@@ -195,6 +198,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
 
     private volatile PromptReader reader;
     private final TpuRoute.Trust trust = new TpuRoute.Trust();
+    private final TpuRoute.Pace pace = new TpuRoute.Pace();
     private boolean handedOver;
     private String lastWhy;
 
@@ -219,7 +223,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         java.util.function.BooleanSupplier hearing = contention;
         boolean busy = hearing != null && hearing.getAsBoolean();
         int total = 0, fresh = 0;
-        String why;
+        String why, estimate = null;   //before this read has changed the pace
         long t0 = System.nanoTime();
         float[][] compare = null;
         try {
@@ -230,15 +234,18 @@ public final class PlamoEngine implements TextCompletion, Closeable {
                 int[] ids = tokenize(prompt);
                 total = ids == null ? 0 : ids.length;
                 fresh = unread(slot, prompt);
-                if (!TpuRoute.toTpu(total, fresh, busy)) why = "slower";
+                if (!TpuRoute.toTpu(total, fresh, busy, pace)) why = "slower";
                 else {
                     int[] body = TpuRoute.body(ids);
+                    estimate = " cpuEst=" + pace.cpuMs(fresh, busy) + " tpuEst=" + pace.tpuMs(total, busy);
+                    long read = System.nanoTime();
                     float[][] kv = r.read(body, stop);
                     if (stop != null && stop.getAsBoolean()) why = "stopped";
                     else if (kv == null || !TpuRoute.finite(kv)) { trust.worked(false); why = "failed"; }
                     else if (!trust.compared()) { compare = kv; why = "compare"; }
                     else if (importPrefix(slot, body, kv)) { trust.worked(true); handedOver = true; why = "ok"; }
                     else { trust.worked(false); why = "import"; }
+                    if (compare != null || handedOver) pace.tpuTook(total, busy, (System.nanoTime() - read) / 1_000_000);
                 }
             }
         } catch (Exception | LinkageError | OutOfMemoryError e) {   //the phone's library fails in ways of its own
@@ -248,8 +255,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         TpuRoute.note(why);
         java.util.function.Consumer<String> log = callLog;
         //the reasons that say nothing about one sentence are written when they change, not with every sentence
-        if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu: total=" + total + " fresh=" + fresh + " busy=" + busy
-                + " cpuEst=" + TpuRoute.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + TpuRoute.tpuMs(total, busy)
+        if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu:" + (total == 0 ? " not counted" : " total=" + total + " fresh=" + fresh) + " busy=" + busy
+                + (total == 0 ? "" : estimate != null ? estimate : " cpuEst=" + pace.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + pace.tpuMs(total, busy) + " gainWanted=" + TpuRoute.GAIN_MS)
                 + " route=" + (handedOver ? "tpu" : "cpu") + " reason=" + why + " " + TpuRoute.line() + " ms=" + (System.nanoTime() - t0) / 1_000_000);
         lastWhy = why;
         return compare;

@@ -118,6 +118,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/downloader/ModelStoreTest.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ParallelDownloadTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/NativeLibs.java \
+            app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java \
             app/src/main/java/nie/translator/rtranslator/plamo/*.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PlamoTest.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PersonalModelCryptoTest.java \

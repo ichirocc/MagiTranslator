@@ -33,7 +33,8 @@ public class MemoryPlanTest {
         check(MemoryPlan.line("x", 1, new int[]{-1, -1, -1}, new int[]{5, 5, 0}).contains(": ? MB"), "the line without the size before");
 
         java.util.Set<String> held = new java.util.TreeSet<>();
-        check(MemoryPlan.moved(held, "PLaMo opened") && !MemoryPlan.speech(held), "the translation model is no speech model");
+        check(!MemoryPlan.translates(held), "nothing loaded: hearing's TPU model waits");
+        check(MemoryPlan.moved(held, "PLaMo opened") && MemoryPlan.translates(held) && !MemoryPlan.speech(held), "the translation model is no speech model");
         check(MemoryPlan.moved(held, "Parakeet ja loaded") && MemoryPlan.moved(held, "VietASR loaded"), "two models came");
         check(!MemoryPlan.moved(held, "Parakeet ja loaded"), "loaded again: nothing new");
         check(!MemoryPlan.moved(held, "Parakeet ne not loaded") && held.toString().equals("[PLaMo, Parakeet ja, VietASR]"), "one that failed is not held: " + held);
