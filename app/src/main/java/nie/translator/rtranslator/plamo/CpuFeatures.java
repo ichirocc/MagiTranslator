@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.util.Locale;
 
 /**
- * libplamo_engine.so is compiled for Armv8.6-A with dotprod and i8mm (the int8 matrix instructions that
+ * The native library is compiled for Armv8.6-A with dotprod and i8mm (the int8 matrix instructions that
  * llama.cpp's repacked Q4 kernels use; Tensor G3/G4/G5 and other Armv9 phones have them). On a CPU without
  * them the library would crash with SIGILL, so the features are checked before it is loaded.
  */

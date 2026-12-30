@@ -8,24 +8,18 @@ import java.nio.charset.StandardCharsets;
 import nie.translator.rtranslator.jane.TextCompletion;
 
 /**
- * PLaMo 3 Translate (GGUF) running on the CPU through llama.cpp ({@code libplamo_engine.so}).
+ * PLaMo 3 Translate (GGUF) running on the CPU in the Rust engine (rtranslator-native/src/plamo).
  * One instance holds the model (memory-mapped) and one context; calls are serialised.
  */
 public final class PlamoEngine implements TextCompletion, Closeable {
     private static volatile boolean libraryLoaded;
 
-    /** Loads libplamo_engine.so; false when the library is missing or the CPU cannot run it. */
+    /** Loads the native library; false when the library is missing or the CPU cannot run it. */
     public static synchronized boolean loadLibrary() {
         if (libraryLoaded) return true;
         if (!CpuFeatures.canRunEngine()) return false;
         try {
-            // the Rust build (librtranslator_native.so) has the engine too; else the C++ libplamo_engine.so
-            // (same rule as tools.NativeLibs, written out: this package is also compiled alone by the pure-Java tests)
-            try {
-                System.loadLibrary("rtranslator_native");
-            } catch (UnsatisfiedLinkError notRust) {
-                System.loadLibrary("plamo_engine");
-            }
+            System.loadLibrary("rtranslator_native");
             libraryLoaded = true;
         } catch (UnsatisfiedLinkError e) {
             libraryLoaded = false;
@@ -285,10 +279,10 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         java.util.function.BooleanSupplier busy = contention;
         //magi.401 (setting cpuThreadBudget): half of the threads instead (recognition takes the other half)
         boolean beside = busy != null && busy.getAsBoolean();
-        //with the budget the Rust engine reads the cap before every forward pass (setThreadCap, set while recognition
+        //with the budget the engine reads the cap before every forward pass (setThreadCap, set while recognition
         //runs and cleared when it ends), so the call keeps its threads: fixed at the start, a call begun 1.1 s before
         //recognition ended wrote 1.5 s more on 3 threads (device log magi.581, 51 ms a token instead of 32)
-        boolean capped = threadBudget && nie.translator.rtranslator.tools.NativeLibs.isRust();
+        boolean capped = threadBudget;
         int want = beside && !capped ? threadsBeside(threads, performanceCores(), threadBudget) : threads;
         //setting plamoThreadsCompare: every other call one thread fewer, so that one conversation's log compares the
         //two counts under the same load (threads= and genMs in plamo_call; the translation does not depend on it)
@@ -551,12 +545,12 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public static void setThreadCap(int cap) {
         capNow = Math.max(0, cap);
         if (generating && cap > 0 && (lowCap == 0 || cap < lowCap)) lowCap = cap;
-        if (!loadLibrary()) return;   // the C++ engine has no cap (UnsatisfiedLinkError below): call-start threads only
-        try { nativeSetThreadCap(cap); } catch (UnsatisfiedLinkError ignored) { }
+        if (!loadLibrary()) return;
+        nativeSetThreadCap(cap);
     }
     private static native byte[] nativeComplete(long handle, int slot, byte[] prompt, int maxTokens, byte[][] stops, Object draftListener);
 
-    /** Called from the native generation loop (plamo_engine.cpp looks up onPartial([B)V). */
+    /** Called from the native generation loop (jni_plamo.rs looks up onPartial([B)V). */
     private static final class DraftBridge {
         private final java.util.function.Consumer<String> draft;
         private final java.util.function.BooleanSupplier cancel;

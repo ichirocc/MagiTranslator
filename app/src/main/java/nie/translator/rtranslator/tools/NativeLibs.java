@@ -1,34 +1,35 @@
 package nie.translator.rtranslator.tools;
 
 /**
- * Loads the app's native code. The C++ build has one library per part (bergamot_translator_interface,
- * fasttext-lib, ...); the Rust build (./gradlew -Pnative=rust, rtranslator-native) has all of them, ONNX
- * Runtime's replacement included, in librtranslator_native.so. Whichever the APK contains is used.
- * (No BuildConfig here: this class is also compiled by the pure-Java tests.)
+ * Loads the app's native code: librtranslator_native.so (rtranslator-native, Rust), which has every part, ONNX Runtime's
+ * replacement included. (No BuildConfig here: this class is also compiled by the pure-Java tests, which have no library.)
  */
 public final class NativeLibs {
     private NativeLibs() {}
 
-    public static final String RUST = "rtranslator_native";
-    private static volatile Boolean rust;
+    private static final String NAME = "rtranslator_native";
+    private static volatile Boolean available;
 
-    /** True when the APK carries the Rust library (checked once). */
-    public static synchronized boolean isRust() {
-        if (rust == null) {
-            boolean r;
+    /** Loads the library; false where it is not there (checked once). */
+    public static synchronized boolean available() {
+        if (available == null) {
+            boolean there;
             try {
-                System.loadLibrary(RUST);
-                r = true;
+                System.loadLibrary(NAME);
+                there = true;
             } catch (UnsatisfiedLinkError e) {
-                r = false;
+                there = false;
             }
-            rust = r;
+            available = there;
         }
-        return rust;
+        return available;
     }
 
-    /** System.loadLibrary of the C++ library {@code cppName}, or nothing more in the Rust build. */
-    public static void load(String cppName) {
-        if (!isRust()) System.loadLibrary(cppName);
+    /** The older name of {@link #available}, for Recorder.java until its cut rules are in Rust. */
+    public static boolean isRust() { return available(); }
+
+    /** Loads the library for a class that cannot do without it; UnsatisfiedLinkError where it is not there. */
+    public static void load() {
+        System.loadLibrary(NAME);
     }
 }

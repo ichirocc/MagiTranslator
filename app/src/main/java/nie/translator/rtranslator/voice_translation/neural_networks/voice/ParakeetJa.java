@@ -469,7 +469,7 @@ final class ParakeetJa {
     @Nullable
     static String[] textsFromEncoded(Context c, float[][] enc, int d, int[] frames) {
         File dir = dir(c);
-        if (!split(dir) || !nie.translator.rtranslator.tools.NativeLibs.isRust()) return null;
+        if (!split(dir) || !nie.translator.rtranslator.tools.NativeLibs.available()) return null;
         long handle;
         try {
             handle = nativeLoad(dir.getPath());
@@ -647,7 +647,7 @@ final class ParakeetJa {
         ParakeetJa p = new ParakeetJa(env);
         p.tag = tag;
         try {
-            if (split(d) && nie.translator.rtranslator.tools.NativeLibs.isRust()) p.nativeHandle = nativeLoad(d.getPath());
+            if (split(d) && nie.translator.rtranslator.tools.NativeLibs.available()) p.nativeHandle = nativeLoad(d.getPath());
         } catch (UnsatisfiedLinkError e) {
             p.nativeHandle = 0;
         }
@@ -664,7 +664,7 @@ final class ParakeetJa {
         File d = dir(c);
         if (nativeMode(c) && split(d)) {
             try {
-                if (nie.translator.rtranslator.tools.NativeLibs.isRust()) p.nativeHandle = nativeLoad(d.getPath());
+                if (nie.translator.rtranslator.tools.NativeLibs.available()) p.nativeHandle = nativeLoad(d.getPath());
             } catch (UnsatisfiedLinkError e) {
                 p.nativeHandle = 0;
             }

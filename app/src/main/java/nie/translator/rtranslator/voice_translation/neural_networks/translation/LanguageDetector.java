@@ -18,7 +18,7 @@ import nie.translator.rtranslator.tools.TextTools;
 public class LanguageDetector {
     // Load the C++ library
     static {
-        nie.translator.rtranslator.tools.NativeLibs.load("fasttext-lib");
+        nie.translator.rtranslator.tools.NativeLibs.load();
     }
 
 

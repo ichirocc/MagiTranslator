@@ -168,7 +168,7 @@ public final class SpeakerSplit {
 
     private static boolean ensureLoaded(Context c) {
         if (handle != 0) return true;
-        if (SystemClock.elapsedRealtime() < retryAt || !nie.translator.rtranslator.tools.NativeLibs.isRust()) return false;
+        if (SystemClock.elapsedRealtime() < retryAt || !nie.translator.rtranslator.tools.NativeLibs.available()) return false;
         if (!MemoryGuard.hasRoomFor(c, file(c).length())) {
             Log.w(TAG, "not enough free memory: recordings are not cut");
             return false;   //tried again at the next recording

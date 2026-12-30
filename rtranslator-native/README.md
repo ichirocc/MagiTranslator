@@ -69,16 +69,6 @@ Output: `dist/jniLibs/<abi>/librtranslator_native.so` (16 KB page aligned,
 needs only libc/libm/libdl). Prebuilt arm64-v8a, armeabi-v7a and x86_64
 libraries are included in `dist/`.
 
-## Using it in RTranslator
-
-`integration/rtranslator-use-rust-native.patch` (applies to RTranslator
-`ae96b00`) removes the CMake build, loads `rtranslator_native` instead of
-the five C++ libraries, and adds the arm64 library under `jniLibs`:
-
-```sh
-cd RTranslator && git apply /path/to/rtranslator-use-rust-native.patch
-```
-
 ## Verification tools
 
 * `examples/spm_cli.rs`, `ft_cli.rs`, `dict_dump.rs`, `bergamot_cli.rs` —
@@ -123,13 +113,6 @@ count).
 Host test (`jni-test/ort/OrtShimTest.java`): all four NLLB models run through
 the Java API give outputs byte-identical to arm64 onnxruntime 1.30.0
 (cortex-a710 / SVE2 reference, EXTENDED_OPT).
-
-`integration/make-patch.sh /path/to/RTranslator` regenerates
-`integration/rtranslator-use-rust-native.patch`, which removes the CMake build
-and the onnxruntime-android / onnxruntime-extensions-android dependencies,
-loads `librtranslator_native.so` everywhere, and adds the Java package and the
-arm64 library. The patched app was not built here (no Android SDK); the
-classes that use the ORT API were compile-checked against the drop-in.
 
 ### Interpreter performance
 Weights are no longer copied per run (initializers are looked up in place).

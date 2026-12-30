@@ -468,7 +468,7 @@ Android のビルドはこの作業では行っていない（CI の Release Bui
 
 
 ## 方針（2026-12-01 ユーザー決定）
-- **C++ は中止し Rust のみにする。** アプリのネイティブコードは rtranslator-native（Rust）だけ。C++ NDK ライブラリと onnxruntime-android のビルドは廃止（`app/src/main/cpp` は Rust 移植を照合する参照として残すが、ビルドしない）。
+- **C++ は中止し Rust のみにする。** アプリのネイティブコードは rtranslator-native（Rust）だけ。C++ NDK ライブラリと onnxruntime-android のビルドは廃止（照合用に残していた `app/src/main/cpp` も 12-30 に消した。元の入手先は `docs/VENDORED.md`）。
 - **Pixel 10 Pro XL（Tensor G5）専用にする（2026-12-01 決定）。** 並列・マルチスレッドを低レベルから作り直す（i8mm SMMLA 整数 GEMM、大コアに固定した常駐スレッドプール）。他の CPU 向けの最適化は開発中止（汎用コードは参照・テスト用に残すだけ）。
 - **C++ 側の機能改善は Rust に移す。** C++ で入れた改善（llama.cpp / ORT の更新、エンジンの変更など）は、同じ照合手順（arm64 参照との bit-exact 比較）で Rust に移植する。
 - 自律ループの状況（2026-12-01）：利用者・実機なしでできる残件は一巡した。Rust の高速化（PR #28〜#41：i8mm、常駐プール、ロード時パック、8x12 SGEMM、1 行 GEMM、mmap、PLaMo の常駐プール、注意の行分割、ソフトマックス NEON）は main に入り、出力は qemu で bit-exact。試して速くならず取り消したもの：Reshape の移動、Bergamot の常駐プール、Gelu の NEON。残りは実機ログ・利用者の判断・母語話者の確認が必要（`docs/SPEED_SPEC.md`）。

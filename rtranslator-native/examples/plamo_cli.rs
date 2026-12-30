@@ -1,4 +1,4 @@
-// Rust counterpart of tools/llama/plamo_cli.cpp (same input and output columns, without timings):
+// The PLaMo engine on the command line:
 //   plamo_cli model.gguf threads [lora.gguf] < lang<TAB>text[<TAB>full prompt] lines
 use rtranslator_native::plamo::engine::Engine;
 use std::io::BufRead;

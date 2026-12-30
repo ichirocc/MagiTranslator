@@ -155,7 +155,7 @@ public final class NoiseReducer {
 
     private static synchronized boolean ensureLoaded(Context c) {
         if (handle != 0) return true;
-        if (!nie.translator.rtranslator.tools.NativeLibs.isRust()) return false;
+        if (!nie.translator.rtranslator.tools.NativeLibs.available()) return false;
         long t0 = SystemClock.elapsedRealtime();
         if (MemoryGuard.hasRoomFor(c, BYTES)) {
             try (InputStream in = NoiseReducer.class.getResourceAsStream(FILE)) {
