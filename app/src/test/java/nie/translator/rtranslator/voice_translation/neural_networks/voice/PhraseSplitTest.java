@@ -259,6 +259,9 @@ public class PhraseSplitTest {
         cs = PhraseSplit.capHold(talk + "。" + talk, true);
         yes(cs != null && cs[1].equals(talk), "cap: joined, but an earlier sentence can go: the last is held");
         java.util.function.Predicate<String> said = h -> h.endsWith("でした") || h.endsWith("いいです");
+        yes(PhraseSplit.joinHeld("風邪なんで", "風邪なんで。", x -> false).equals("風邪なんで。"), "held: the same words said again are not written twice");
+        yes(PhraseSplit.joinHeld("お茶を", "お茶を飲みたいです。", x -> false).equals("お茶を飲みたいです。"), "held: a next part that begins with the held words is taken alone");
+        yes(PhraseSplit.joinHeld("古田さんを", "お風呂に連れて行ってください。", x -> false).equals("古田さんをお風呂に連れて行ってください。"), "held: other words are joined as before");
         yes(PhraseSplit.joinHeld("昨年は赤字でした", "来年は黒字の見込みです。", said).equals("昨年は赤字でした。来年は黒字の見込みです。"),
                 "held: a sentence said to its end gets its 。 back");
         yes(PhraseSplit.joinHeld("それはいいです", "よね。", said).equals("それはいいですよね。") && PhraseSplit.joinHeld("それはいいです", "、私も。", said).equals("それはいいです、私も。"),

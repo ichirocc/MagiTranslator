@@ -342,8 +342,14 @@ public final class PhraseSplit {
      * their 。; of 184,222 cuts inside a sentence that it takes for an end, 29,185 get one, nearly all before another
      * sentence written without its own mark (「そうです」「そうですね」)
      */
+    /** a held text of fewer characters is joined even when the next part begins with it (「ね」+「ねえ」) */
+    static final int SAID_AGAIN_MIN_CHARS = 3;
+
     public static String joinHeld(String held, String next, java.util.function.Predicate<String> whole) {
         String n = next.trim();
+        //the speaker said the held words again (nobody answered them for 2 s), or the lead-in heard them again: once
+        String h = held.trim().replaceAll("[。．.！？!?、,，]+$", "");
+        if (h.length() >= SAID_AGAIN_MIN_CHARS && n.startsWith(h)) return next;
         boolean stop = whole.test(held) && !n.isEmpty() && !JA_GOES_ON.matcher(n).lookingAt();
         return stop ? held + "。" + next : held + next;
     }
