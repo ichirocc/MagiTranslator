@@ -230,6 +230,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRule.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustSound.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPass.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustGate.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRuleTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustGateTest.java \
