@@ -60,6 +60,7 @@ public class BigTrTest {
         Fake f = new Fake();
         BigTr b = new BigTr(f);
         // before /health was asked nothing leaves the phone
+        check(BigTr.waitFor(5, 8000) == 8000 && BigTr.waitFor(45, 8000) == 15250 && BigTr.waitFor(400, 8000) == 30000, "a long sentence is waited for longer, not for ever");
         check(!b.translate("u-1", "ja", "ne", "はい", null, null, null).remote() && f.bodies.isEmpty(), "no health: the phone's own model, nothing sent");
         BigTr.Health h = b.refresh();
         check(h != null && h.ready && "m1".equals(h.modelId) && h.caps.contains("glossary") && h.maxChars == 20 && "b1".equals(h.boot), "health is read, unknown fields ignored");
@@ -133,6 +134,13 @@ public class BigTrTest {
         String serve = System.getProperty("bigtr.serve");
         if (serve != null) reference(serve);
 
+        Fake over = new Fake();
+        BigTr ended = new BigTr(over);
+        check(ended.refresh().release == null, "nothing told about the machine");
+        over.health = "{\"v\":1,\"boot\":\"b1\",\"phase\":\"stopped\",\"release\":{\"n\":1,\"last\":200,\"ago_s\":2}}";
+        check("200".equals(ended.refresh().release), "the answer to giving the machine back: " + ended.health().release);
+        over.health = "{\"v\":1,\"boot\":\"b1\",\"phase\":\"stopped\",\"release\":{\"n\":2,\"last\":\"timeout\"}}";
+        check("timeout".equals(ended.refresh().release), "or why it gave none");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
         System.out.println("BigTrTest OK" + (serve != null ? " (with the reference)" : ""));
     }

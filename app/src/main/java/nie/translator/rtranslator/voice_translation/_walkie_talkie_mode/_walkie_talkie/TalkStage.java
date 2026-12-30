@@ -6,12 +6,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.List;
-import java.util.Locale;
 
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.jane.Alternatives;
 import nie.translator.rtranslator.jane.ReviewReason;
-import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.gui.AppFontScale;
 import nie.translator.rtranslator.tools.gui.GuiTools;
 import nie.translator.rtranslator.tools.gui.NumberEcho;
@@ -26,9 +24,9 @@ import nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDou
 final class TalkStage {
     private static final float TEXT_MAX = 38, TEXT_MIN = 17, SOURCE = 17;
 
-    private final View root, prev, prevLine, box, reviewActions, heardRow, content;
-    private final android.widget.LinearLayout older;
-    private final TextView prevPerson, prevBadge, prevSource, prevText, badge, name, time, source, sourceMore, reviewHead, text, notes, more, heard;
+    private final View root, head, line, latest, box, reviewActions, heardRow, content;
+    private final TalkPast past;
+    private final TextView badge, name, time, source, sourceMore, reviewHead, text, notes, more, heard;
     private final ScrollView scroll;
     private final TalkHost host;
     private final int errorColor, inset;
@@ -45,13 +43,9 @@ final class TalkStage {
     TalkStage(View root, TalkHost host) {
         this.root = root;
         this.host = host;
-        prev = root.findViewById(R.id.talk_prev);
-        prevLine = root.findViewById(R.id.talk_prev_line);
-        prevBadge = root.findViewById(R.id.talk_prev_badge);
-        older = root.findViewById(R.id.talk_older);
-        prevPerson = root.findViewById(R.id.talk_prev_person);
-        prevSource = root.findViewById(R.id.talk_prev_source);
-        prevText = root.findViewById(R.id.talk_prev_text);
+        head = root.findViewById(R.id.talk_head);
+        line = root.findViewById(R.id.talk_past_line);
+        latest = root.findViewById(R.id.talk_latest);
         badge = root.findViewById(R.id.talk_badge);
         name = root.findViewById(R.id.talk_name);
         time = root.findViewById(R.id.talk_time);
@@ -70,12 +64,10 @@ final class TalkStage {
         errorColor = GuiTools.getColor(root.getContext(), R.attr.colorError);
         inset = Math.round(12 * root.getResources().getDisplayMetrics().density);
 
-        TalkLook.tapOrDrag(prev, true, host::openHistory);
-        TalkLook.tapOrDrag(older, true, host::openHistory);
+        past = new TalkPast(root.findViewById(R.id.talk_past), host, () -> { showParts(); planFit(); });
+        root.findViewById(R.id.talk_latest_button).setOnClickListener(v -> past.toNewest());
+        root.findViewById(R.id.talk_history_button).setOnClickListener(v -> host.openHistory());
         TalkLook.pages(scroll, more);
-        if (host.group()) root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b - t != ob - ot) root.post(this::refresh);   //another number of sentences has room
-        });
         scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> labelMore());
         sourceMore.setOnClickListener(v -> { sourceOpen = true; fit(); });
         content.setOnClickListener(v -> {
@@ -93,6 +85,9 @@ final class TalkStage {
 
     boolean isShown() { return root.getVisibility() == View.VISIBLE; }
 
+    /** the history was cleared or changed on its own screen */
+    void historyChanged() { past.reread(); }
+
     /** the rows changed, or the text size */
     void refresh() {
         List<GuiMessage> rows = host.rows();
@@ -100,28 +95,14 @@ final class TalkStage {
         for (int i = 0; i < instant.length; i++) instant[i] = rows.get(i).getState() != GuiMessage.STATE_NORMAL;
         int[] at = TalkWords.pick(instant);
         root.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);   //the empty conversation shows its description
-        if (rows.isEmpty()) { shownId = Long.MIN_VALUE; now = null; return; }
+        if (rows.isEmpty()) { shownId = Long.MIN_VALUE; now = null; past.refresh(); showParts(); return; }
         float s = AppFontScale.of(root.getContext());
         if (s != scale) { scale = s; cap = TEXT_MAX * s; crowdedId = Long.MIN_VALUE; }
 
-        GuiMessage before = at[1] < 0 ? null : rows.get(at[1]);
-        prev.setVisibility(before == null ? View.GONE : View.VISIBLE);
-        prevLine.setVisibility(prev.getVisibility());
-        if (before != null) {
-            TalkLook.badge(prevBadge, before.getSourceLanguage(), before.isMine(), before.getPerson());
-            TalkLook.person(prevPerson, before);
-            String said = before.getMessage().getTextToTranslate();
-            prevSource.setVisibility(said == null || said.isEmpty() ? View.GONE : View.VISIBLE);
-            prevSource.setText(said);
-            prevText.setText(TalkLook.waiting(before) ? root.getContext().getString(R.string.row_translating) : before.getMessage().getText());
-            TalkLook.size(prevSource, 13, scale);
-            TalkLook.size(prevText, 16, scale);
-            TalkLook.language(prevSource, before.getSourceLanguage());
-            TalkLook.language(prevText, before.getContentLanguage());
-            prev.setContentDescription(root.getContext().getString(R.string.talk_prev_description, prevText.getText()));
-        }
-
-        showOlder(rows, instant, at[1], at[0] >= 0 && rows.get(at[0]).getMessageID() == crowdedId);
+        boolean crowd = at[0] >= 0 && rows.get(at[0]).getMessageID() == crowdedId;
+        past.crowd(crowd);
+        past.refresh();
+        showParts();
 
         GuiMessage hearing = at[2] < 0 ? null : rows.get(at[2]);
         heardRow.setVisibility(hearing == null ? View.INVISIBLE : View.VISIBLE);   //its place stays: the translation above does not jump
@@ -133,24 +114,14 @@ final class TalkStage {
         fit();
     }
 
-    /** group mode: several people talk one after another, so more of what was just said stays in sight */
-    private void showOlder(List<GuiMessage> rows, boolean[] instant, int before, boolean crowded) {
-        android.content.res.Resources res = root.getResources();
-        int most = host.group() && !crowded ? TalkWords.olderRoom(root.getHeight() / res.getDisplayMetrics().density, scale * res.getConfiguration().fontScale) : 0;
-        int[] at = TalkWords.older(instant, before, most);
-        older.setVisibility(at.length == 0 ? View.GONE : View.VISIBLE);
-        while (older.getChildCount() > at.length) older.removeViewAt(older.getChildCount() - 1);
-        while (older.getChildCount() < at.length) android.view.LayoutInflater.from(root.getContext()).inflate(R.layout.component_talk_older_row, older, true);
-        for (int i = 0; i < at.length; i++) {
-            GuiMessage m = rows.get(at[i]);
-            View row = older.getChildAt(i);
-            TalkLook.badge(row.findViewById(R.id.talk_older_badge), m.getSourceLanguage(), m.isMine(), m.getPerson());
-            TalkLook.person(row.findViewById(R.id.talk_older_person), m);
-            TextView t = row.findViewById(R.id.talk_older_text);
-            t.setText(TalkLook.waiting(m) ? root.getContext().getString(R.string.row_translating) : m.getMessage().getText());
-            TalkLook.size(t, 16, scale);
-            TalkLook.language(t, m.getContentLanguage());
-        }
+    /** either the sentence of now under the ones before it, or only those, pulled back */
+    private void showParts() {
+        boolean back = past.isBack();
+        head.setVisibility(back ? View.GONE : View.VISIBLE);
+        scroll.setVisibility(back ? View.GONE : View.VISIBLE);
+        if (back) more.setVisibility(View.GONE);
+        latest.setVisibility(back ? View.VISIBLE : View.GONE);
+        line.setVisibility(past.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void showNow(GuiMessage m) {
@@ -168,7 +139,7 @@ final class TalkStage {
             scroll.scrollTo(0, 0);
         }
         TalkLook.badge(badge, m.getSourceLanguage(), m.isMine(), m.getPerson());
-        String language = ownName(m.getSourceLanguage());
+        String language = TalkLook.ownName(m.getSourceLanguage());
         name.setText(m.getPerson() > 0 ? language + " " + m.getPerson() : language);   //the number too, as in the list
         name.setTextColor(TalkLook.nameInk(root.getContext(), m.isMine(), m.getPerson()));
         time.setText(TalkLook.time(m.getTime()));
@@ -219,17 +190,18 @@ final class TalkStage {
 
     /** the largest size that fits; then only two lines of the source; then the button for the rest */
     private void fit() {
-        if (now == null || scroll.getHeight() == 0) return;   //laid out later: the listener comes back
+        if (now == null || past.isBack() || scroll.getHeight() == 0) return;   //laid out later: the listener comes back
         int width = scroll.getWidth(), height = scroll.getHeight() + (more.getVisibility() == View.VISIBLE ? more.getHeight() : 0);
         source.setMaxLines(Integer.MAX_VALUE);
         sourceMore.setVisibility(View.GONE);
         float size = TalkLook.fit(content, text, width, height, Math.min(cap, TEXT_MAX * scale), TEXT_MIN * scale);
         boolean over = TalkLook.over(content, width, height);
-        if (over && older.getVisibility() == View.VISIBLE) {
+        if (over && crowdedId != shownId) {
             crowdedId = shownId;
-            cap = TEXT_MAX * scale;
-            older.setVisibility(View.GONE);   //the text gets their place: measured again when it is laid out
-            return;
+            if (past.crowd(true)) {
+                cap = TEXT_MAX * scale;   //the text gets their place: measured again when it is laid out
+                return;
+            }
         }
         if (over && !sourceOpen && source.getVisibility() == View.VISIBLE && source.getLineCount() > 3) {
             source.setMaxLines(2);
@@ -245,11 +217,5 @@ final class TalkStage {
 
     private void labelMore() {
         more.setText(scroll.canScrollVertically(1) || scroll.getScrollY() == 0 ? R.string.talk_more : R.string.talk_more_start);
-    }
-
-    private static String ownName(CustomLocale language) {
-        Locale l = language == null ? null : language.getLocale();
-        String n = l == null ? "" : l.getDisplayLanguage(l);
-        return n.isEmpty() ? "" : n.substring(0, 1).toUpperCase(l) + n.substring(1);
     }
 }

@@ -866,7 +866,8 @@
     <string name="talk_source_more">Show the whole original</string>
     <string name="talk_more">Show the rest</string>
     <string name="talk_more_start">Back to the start</string>
-    <string name="talk_prev_description">Before: %1$s. Opens the history</string>
+    <string name="talk_latest">Back to the newest</string>
+    <string name="talk_history_open">History: photos, translate again, clear</string>
     <string name="talk_status_ready">Speak any time</string>
     <string name="talk_status_paused">Not listening</string>
     <string name="talk_status_buttons">Press your language’s button and speak</string>

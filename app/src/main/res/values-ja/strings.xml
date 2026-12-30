@@ -800,7 +800,8 @@
     <string name="talk_source_more">原文をぜんぶ見る</string>
     <string name="talk_more">続きを見る</string>
     <string name="talk_more_start">はじめに戻る</string>
-    <string name="talk_prev_description">前の文：%1$s。履歴を開く</string>
+    <string name="talk_latest">最新の文へ戻る</string>
+    <string name="talk_history_open">履歴の画面（写真の訳、訳し直し、消去）</string>
     <string name="talk_status_ready">そのまま話してください</string>
     <string name="talk_status_paused">聞き取りは止まっています</string>
     <string name="talk_status_buttons">自分の言葉のマイクを押して話してください</string>

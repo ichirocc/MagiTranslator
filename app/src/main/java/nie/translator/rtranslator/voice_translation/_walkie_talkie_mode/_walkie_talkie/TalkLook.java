@@ -23,9 +23,11 @@ import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.jane.ReviewMarks;
 import nie.translator.rtranslator.jane.ReviewReason;
 import nie.translator.rtranslator.tools.CustomLocale;
+import nie.translator.rtranslator.tools.TalkHistoryStore;
 import nie.translator.rtranslator.tools.gui.AccentPalette;
 import nie.translator.rtranslator.tools.gui.GuiTools;
 import nie.translator.rtranslator.tools.gui.LangBadge;
+import nie.translator.rtranslator.tools.gui.ReviewBox;
 import nie.translator.rtranslator.tools.gui.RowLook;
 import nie.translator.rtranslator.tools.gui.messages.GuiMessage;
 
@@ -66,6 +68,29 @@ final class TalkLook {
         view.setVisibility(m.getPerson() > 0 ? View.VISIBLE : View.GONE);
         view.setText(String.valueOf(m.getPerson()));
         view.setTextColor(nameInk(view.getContext(), m.isMine(), m.getPerson()));
+    }
+
+    /** the time, with the day when it was not today */
+    static String when(long time) {
+        Calendar a = Calendar.getInstance(), today = Calendar.getInstance();
+        a.setTimeInMillis(time);
+        boolean same = a.get(Calendar.YEAR) == today.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR);
+        return same ? time(time) : (a.get(Calendar.MONTH) + 1) + "/" + a.get(Calendar.DAY_OF_MONTH) + " " + time(time);
+    }
+
+    static String ownName(CustomLocale language) {
+        Locale l = language == null ? null : language.getLocale();
+        String n = l == null ? "" : l.getDisplayLanguage(l);
+        return n.isEmpty() ? "" : n.substring(0, 1).toUpperCase(l) + n.substring(1);
+    }
+
+    /** the title to check a kept row by, 0 for none */
+    static int check(TalkHistoryStore.Entry e) {
+        if (!e.photo) {
+            ReviewReason r = ReviewReason.of(code(CustomLocale.getInstance(e.row.from)), code(CustomLocale.getInstance(e.row.to)), e.row.source, e.row.text);
+            if (r != null) return ReviewBox.title(r);
+        }
+        return ReviewMarks.isMarked(e.row.text) ? R.string.review_other : 0;
     }
 
     static String time(long time) {

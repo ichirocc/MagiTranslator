@@ -62,14 +62,19 @@ fn main() {
         };
         if std::env::var("MW_DEBUG").is_ok() { eprintln!("clip\t{id}"); }
         let mut texts = vec![];
-        let mut fixed = String::new();
+        let (mut fixed, mut ms) = (String::new(), 0.0);
         for on in [false, true] {
             *p.mine.write().unwrap() = on.then(|| words.clone());
             let mut hw = Hotwords::new(&[], if boost { &terms } else { &care }, &p.vocab);
             let o = p.transcribe_encoded(&enc, d, len, Some(&mut hw)).unwrap();
-            if on { fixed = o.fixes.iter().map(|f| format!("{}>{} {:.1}/{:.2}", f.from, f.to, f.gap, f.distance)).collect::<Vec<_>>().join(" "); }
+            if on { ms = o.fix_ms; fixed = o.fixes.iter().map(|f| format!("{}>{} {:.1}/{:.2}", f.from, f.to, f.gap, f.distance)).collect::<Vec<_>>().join(" "); }
             texts.push(o.text);
         }
-        println!("{id}\t{}\t{}\t{fixed}", texts[0], texts[1]);
+        let ctc = if std::env::var("CTC_TEXT").is_ok() {
+            rtranslator_native::parakeet::CTC_CHECK.store(true, std::sync::atomic::Ordering::Relaxed);
+            let mut hw = Hotwords::new(&[], if boost { &terms } else { &care }, &p.vocab);
+            p.transcribe_encoded(&enc, d, len, Some(&mut hw)).unwrap().ctc_text.unwrap_or_default()
+        } else { String::new() };
+        println!("{id}\t{}\t{}\t{fixed}\t{ctc}\t{ms:.1}", texts[0], texts[1]);
     }
 }

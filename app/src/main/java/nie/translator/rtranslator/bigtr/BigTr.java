@@ -15,7 +15,7 @@ import java.util.Map;
 public final class BigTr {
     public static final int V = 1;
     /** the wait for one translation before the phone's own model takes the sentence (the user may change it) */
-    public static final long DEFAULT_WAIT_MS = 8000;
+    public static final long DEFAULT_WAIT_MS = 8000, MOST_WAIT_MS = 30_000;
     /** a ping tells the other side that the mode is in use: only while speech was heard in the last two minutes */
     public static final long HEARD_WITHIN_MS = 120_000, PING_EVERY_MS = 60_000;
 
@@ -65,6 +65,8 @@ public final class BigTr {
         public final int etaS;
         /** the finer step of a preparation (install, download, load, selftest), null: not told */
         public final String step;
+        /** after a stop: the answer to its asking for the machine to be taken back (200: it was accepted), null: not told */
+        public final String release;
 
         Health(Map<String, Object> m) {
             ready = Boolean.TRUE.equals(m.get("ready"));
@@ -86,6 +88,8 @@ public final class BigTr {
             why = m.get("why") instanceof String ? (String) m.get("why") : null;
             gpuGb = m.get("gpu_gb") instanceof Number ? ((Number) m.get("gpu_gb")).doubleValue() : -1;
             step = m.get("step") instanceof String ? (String) m.get("step") : null;
+            Object back = m.get("release") instanceof Map ? ((Map<?, ?>) m.get("release")).get("last") : null;
+            release = back == null ? null : back instanceof Number ? String.valueOf(((Number) back).intValue()) : String.valueOf(back);
             etaS = m.get("eta_s") instanceof Number ? ((Number) m.get("eta_s")).intValue() : -1;
         }
 
@@ -115,6 +119,12 @@ public final class BigTr {
     }
 
     public void setWaitMs(long ms) { waitMs = Math.max(1000, ms); }
+
+    /** letters of the sentences the other side has not answered yet: it takes them one round after the other */
+    private final java.util.concurrent.atomic.AtomicInteger pending = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** the wait for this many letters. A 32B model took up to 182 ms for each letter on the device (45 letters: 8.2 s, 12-30) */
+    static long waitFor(int letters, long least) { return Math.max(least, Math.min(MOST_WAIT_MS, 4000 + 250L * letters)); }
 
     public Health health() { return health; }
 
@@ -159,12 +169,16 @@ public final class BigTr {
         }
         if (options != null && !options.isEmpty()) b.put("options", options);
         String body = Json.write(b);
-        Map<String, Object> m = ask("/translate", body, waitMs);
-        if (m == null) {   //one resend with the same id: the other side translates an id once
-            resent++;
-            m = ask("/translate", body, Math.min(waitMs, 2000));
-            if (m == null) return own("timeout");
-        }
+        int letters = chars(text);
+        Map<String, Object> m;
+        try {
+            m = ask("/translate", body, waitFor(pending.addAndGet(letters), waitMs));
+            if (m == null) {   //one resend with the same id: the other side translates an id once
+                resent++;
+                m = ask("/translate", body, Math.min(waitMs, 2000));
+                if (m == null) return own("timeout");
+            }
+        } finally { pending.addAndGet(-letters); }
         if (m.get("error") instanceof String) {
             if ("not_ready".equals(m.get("error"))) health = null;   //asked again before the next sentence goes out
             return own((String) m.get("error"));

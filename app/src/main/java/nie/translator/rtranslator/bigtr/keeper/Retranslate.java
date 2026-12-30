@@ -1,20 +1,27 @@
 package nie.translator.rtranslator.bigtr.keeper;
 
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.bigtr.KaggleBatch;
 import nie.translator.rtranslator.bigtr.KaggleJob;
+import nie.translator.rtranslator.bigtr.Later;
 import nie.translator.rtranslator.bigtr.Route;
 import nie.translator.rtranslator.bigtr.Ruled;
+import nie.translator.rtranslator.tools.TalkHistory;
+import nie.translator.rtranslator.tools.TalkHistoryStore;
 import nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator;
 
 /**
@@ -69,7 +76,54 @@ public final class Retranslate {
         return prefs(c).contains(JOB) && System.currentTimeMillis() - prefs(c).getLong(AT, 0) < KEPT_MS;
     }
 
-    static void start(Context context, List<Ruled.Row> rows) {
+    static String id(TalkHistoryStore.Entry e) { return "t" + e.row.time + (e.row.mine ? "m" : "p") + "-" + e.row.to; }
+
+    /** the kept rows a large model can translate again */
+    static List<TalkHistoryStore.Entry> fit(List<TalkHistoryStore.Entry> all) {
+        List<String> langs = Arrays.asList("ja", "ne", "vi");
+        List<TalkHistoryStore.Entry> out = new ArrayList<>();
+        for (TalkHistoryStore.Entry e : all)
+            if (!e.photo && e.row.source != null && !e.row.source.trim().isEmpty() && e.row.source.length() <= 500
+                    && langs.contains(e.row.from) && langs.contains(e.row.to) && !e.row.from.equals(e.row.to)) out.add(e);
+        return out;
+    }
+
+    /** the kept sentences for the way out and back; {@code only}: these, null: all */
+    static List<Ruled.Row> ruled(List<TalkHistoryStore.Entry> from, Set<String> only) {
+        List<Ruled.Row> out = new ArrayList<>();
+        for (TalkHistoryStore.Entry e : from)
+            if (e.row.text != null && (only == null || only.contains(id(e)))) out.add(new Ruled.Row(id(e), e.row.from, e.row.to, e.row.source.trim(), e.row.text));
+        return out;
+    }
+
+    /** main thread: the model is ready; what was said while it was prepared is translated again by it, in the gaps of the
+     *  conversation. The new translations are shown beside the old ones and taken by the user only. */
+    static void later(Context app, long tapped, long ready) {
+        if (!TalkHistory.on(app)) return;
+        TalkHistory.read(app, 200, read -> {
+            List<TalkHistoryStore.Entry> meant = new ArrayList<>();
+            for (TalkHistoryStore.Entry e : fit(read.entries)) if (Later.meant(e.row.time, tapped, ready)) meant.add(e);
+            List<Ruled.Row> rows = ruled(meant.subList(Math.max(0, meant.size() - Later.MAX), meant.size()), null);
+            if (rows.isEmpty() || route(app) == Route.KAGGLE) return;
+            //a run that is going on, or translations not looked at yet, are not thrown away for this
+            if (stage == Stage.DONE || kept(app) || mayRun(app)) { note(app, "準備中の " + rows.size() + " 文: 前の回が残っているので始めない"); return; }
+            if (!allowed(app)) {
+                tell(app, "準備中の " + rows.size() + " 文を訳し直せます", "押すと、文を選んで始められます");
+                return;
+            }
+            note(app, "準備中の " + rows.size() + " 文を、会話の合間に訳し直す");
+            start(app, rows, true);
+        });
+    }
+
+    private static void tell(Context app, String title, String text) {
+        KeepService.tellState(app, title, text, PendingIntent.getActivity(app, 71, new Intent(app, RetranslateActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    static void start(Context context, List<Ruled.Row> rows) { start(context, rows, false); }
+
+    /** {@code gaps}: begun by the app, not by a tap: only on the model that is there, behind the conversation, and silent when nothing better came */
+    private static void start(Context context, List<Ruled.Row> rows, boolean gaps) {
         if (busy()) return;
         final Context app = context.getApplicationContext();
         begin(Stage.SENDING);
@@ -86,10 +140,11 @@ public final class Retranslate {
                 items = Ruled.ask(rows, rules, ready);
                 //one place after the other, never both: the second one only after the first is over
                 for (Route r, before = null; (r = next(app)) != null && r != before && !gaveUp; before = r) {
+                    if (gaps && r != Route.COLAB) break;
                     List<KaggleBatch.Item> left = new ArrayList<>();
                     for (KaggleBatch.Item i : items) if (!got.containsKey(i.id)) left.add(i);
                     if (left.isEmpty()) break;
-                    if (r == Route.COLAB) reason = started(app, left, got);
+                    if (r == Route.COLAB) reason = started(app, left, got, gaps);
                     else {
                         KaggleBatch.Result k = batch(app, left);
                         got.putAll(k.texts);
@@ -103,6 +158,12 @@ public final class Retranslate {
             }
             if (items.isEmpty()) reason = ready.isEmpty() ? NOT_READY : "";
             taken(app, rows, rules, got, ready, got.size() == items.size() && !items.isEmpty() ? "" : reason, later);
+            if (!gaps) return;
+            int n = 0;
+            for (Ruled.Row r : rows) if (texts.containsKey(r.id) && !texts.get(r.id).equals(r.shown.trim())) n++;
+            note(app, "準備中の文: 違う訳 " + n + " 文");
+            if (n == 0) begin(Stage.IDLE);
+            else tell(app, "準備中の " + n + " 文の新しい訳が届きました", "押すと、いまの訳と比べて替えられます");
         }, "retranslate").start();
     }
 
@@ -128,10 +189,11 @@ public final class Retranslate {
     }
 
     /** one by one to the model that is already there; @return why it stopped before the end, "" when it did not */
-    private static String started(Context app, List<KaggleBatch.Item> items, Map<String, String> got) {
+    private static String started(Context app, List<KaggleBatch.Item> items, Map<String, String> got, boolean gaps) {
         stage = Stage.RUNNING;
         int missed = 0;
         for (KaggleBatch.Item i : items) {
+            while (gaps && !gaveUp && BigTrMode.usable() && !BigTrMode.gap()) android.os.SystemClock.sleep(300);
             if (gaveUp) return "途中でやめました";
             String t = BigTrMode.complete(app, i.src, i.tgt, i.text);
             if (t != null && !t.trim().isEmpty()) got.put(i.id, t.trim());
@@ -207,6 +269,7 @@ public final class Retranslate {
             note(app, "状態 " + st);
         });
         note(app, "段 " + r.stage + "、訳 " + r.texts.size() + " 文、" + r.ms / 1000 + " 秒");
+        if (r.refused) KaggleKey.forget(app);
         if (!r.later) prefs(app).edit().putBoolean(OVER, true).commit();
         return r;
     }

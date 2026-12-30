@@ -12,98 +12,23 @@
     android:focusable="false"
     android:orientation="vertical">
 
-    <!-- group mode only: up to two sentences before that one (TalkStage fills it); a tap opens the history, too -->
-    <LinearLayout
-        android:id="@+id/talk_older"
+    <!-- the sentences before, whole (TalkPast): it stands at the newest one; pulled back it takes the place of the
+         sentence of now and goes back through the history -->
+    <nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.TalkPastList
+        android:id="@+id/talk_past"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:minHeight="48dp"
-        android:gravity="center_vertical"
-        android:orientation="vertical"
-        android:paddingTop="4dp"
-        android:visibility="gone" />
-
-    <!-- the sentence before; a tap or a pull down opens the history -->
-    <LinearLayout
-        android:id="@+id/talk_prev"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:gravity="center_vertical"
-        android:minHeight="56dp"
-        android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="6dp">
-
-        <TextView
-            android:id="@+id/talk_prev_badge"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:background="@drawable/badge_speaker"
-            android:gravity="center"
-            android:importantForAccessibility="no"
-            android:maxLines="1"
-            android:textSize="13dp"
-            android:textStyle="bold"
-            tools:ignore="SpUsage" />
-
-        <TextView
-            android:id="@+id/talk_prev_person"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:maxLines="1"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/talk_prev_source"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textAlignment="viewStart"
-                android:textColor="?attr/colorTextLevel3" />
-
-            <TextView
-                android:id="@+id/talk_prev_text"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textAlignment="viewStart"
-                android:textColor="?attr/colorTextLevel0" />
-        </LinearLayout>
-
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/history_icon"
-            app:tint="?attr/colorTextLevel3" />
-    </LinearLayout>
+        android:scrollbars="vertical" />
 
     <View
-        android:id="@+id/talk_prev_line"
+        android:id="@+id/talk_past_line"
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="?attr/magiLine"
         android:importantForAccessibility="no" />
 
     <LinearLayout
+        android:id="@+id/talk_head"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -238,6 +163,40 @@
         android:text="@string/talk_more"
         android:visibility="gone"
         app:icon="@null" />
+
+    <!-- only while the sentences before are pulled back -->
+    <LinearLayout
+        android:id="@+id/talk_latest"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/talk_latest_button"
+            style="@style/Widget.RTranslator.LangChip.Neutral"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="@string/talk_latest"
+            app:icon="@null" />
+
+        <!-- photos, clearing, translating again -->
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/talk_history_button"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/talk_history_open"
+            android:scaleType="center"
+            android:tint="?attr/colorTextLevel3"
+            app:srcCompat="@drawable/history_icon" />
+    </LinearLayout>
 
     <!-- what is being heard now -->
     <LinearLayout

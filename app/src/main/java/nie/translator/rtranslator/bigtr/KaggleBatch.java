@@ -24,6 +24,8 @@ public final class KaggleBatch {
     public static final int MAX_MIN = 15;
     /** an earlier run's state and files can still be served right after a put */
     private static final long OLD_MS = 90_000;
+    /** a line that is gone for this long ends the wait; the run goes on and is fetched later */
+    private static final long GONE_MS = 180_000;
 
     public static final class Item {
         public final String id, src, tgt, text;
@@ -38,6 +40,8 @@ public final class KaggleBatch {
         public long ms;
         /** the run may still give its translations: fetch again */
         public boolean later;
+        /** the key is not taken any more: another one is needed to fetch them */
+        public boolean refused;
         /** null: it came to its end */
         public String failure;
     }
@@ -96,14 +100,19 @@ public final class KaggleBatch {
         return Json.write(b);
     }
 
-    /** puts the script there; null: it is there, else why not */
+    /** puts the script there; null: it is there, or may be ({@link #fetch} finds out): a second put would use the time of the graphics cards twice; else why not */
     public static String put(KaggleJob.Http http, String user, String key, String body) {
         try {
             KaggleJob.Reply p = http.call("POST", KaggleJob.HOST + "/api/v1/kernels/push", KaggleJob.auth(user, key), body);
             Map<?, ?> m = map(p.body);
+            if (p.code / 100 == 5) return null;
             Object error = m == null ? null : m.get("error");
             if (p.code / 100 != 2 || error != null && !String.valueOf(error).isEmpty())
                 return "置けませんでした（" + p.code + (error == null || String.valueOf(error).isEmpty() ? "" : " " + clip(String.valueOf(error))) + "）";
+            return null;
+        } catch (java.net.UnknownHostException | java.net.ConnectException | java.net.NoRouteToHostException | javax.net.ssl.SSLHandshakeException e) {   //nothing left the phone
+            return "つながりませんでした（" + e.getClass().getSimpleName() + "）";
+        } catch (java.io.IOException e) {   //the line broke while it was put, or before the answer
             return null;
         } catch (Exception e) {
             return "つながりませんでした（" + e.getClass().getSimpleName() + "）";
@@ -115,7 +124,7 @@ public final class KaggleBatch {
         Result r = new Result();
         String auth = KaggleJob.auth(user, key), last = "";
         long t0 = clock.now();
-        int lost = 0;
+        long gone = -1;
         try {
             while (true) {
                 long waited = r.ms = clock.now() - t0;
@@ -124,15 +133,25 @@ public final class KaggleBatch {
                 KaggleJob.Reply own;
                 String st;
                 try {
-                    m = map(ok(http.call("GET", KaggleJob.HOST + "/api/v1/kernels/status?userName=" + user + "&kernelSlug=" + KaggleJob.SLUG, auth, null)));
-                    st = m == null || m.get("status") == null ? "" : String.valueOf(m.get("status")).toUpperCase(Locale.ROOT);
+                    KaggleJob.Reply s = http.call("GET", KaggleJob.HOST + "/api/v1/kernels/status?userName=" + user + "&kernelSlug=" + KaggleJob.SLUG, auth, null);
+                    if (s.code == 401) { r.later = r.refused = true; r.failure = "鍵が使えなくなっています。設定し直すと、あとで受け取れます"; return r; }
+                    if (missing(s)) {
+                        if (waited > OLD_MS) { r.failure = "Kaggle に届いていませんでした。もう一度押してください"; return r; }
+                        gone = -1;
+                        if (!clock.sleep(KaggleJob.pollMs(waited))) return stopped(r);
+                        continue;
+                    }
+                    m = map(ok(s));
+                    if (m == null || m.get("status") == null) throw new java.io.IOException("no state");
+                    st = String.valueOf(m.get("status")).toUpperCase(Locale.ROOT);
                     if (!st.equals(last)) { last = st; say.step(st); }
                     boolean broke = st.contains("ERROR") || st.contains("CANCEL");
                     if (broke || st.contains("COMPLETE")) {
-                        Map<?, ?> state = map(ok(file(http, auth, user, "job.json")));
+                        Map<?, ?> state = map(there(file(http, auth, user, "job.json")));
                         if (state != null && job.equals(state.get("job"))) {
                             r.stage = String.valueOf(state.get("stage"));
                             own = file(http, auth, user, KaggleJob.ANSWERS);
+                            if (own.code / 100 != 2 && !(broke && missing(own))) throw new java.io.IOException("answers " + own.code);   //they are there: once more
                             if (own.code / 100 == 2) texts(own.body, r.texts);
                             if (broke) r.failure = "途中で止まりました（" + st + "、段 " + r.stage + "）";
                             else if (!"done".equals(r.stage)) r.failure = "訳し終わりませんでした（段 " + r.stage + (state.get("why") == null ? "" : "、" + state.get("why")) + "）";
@@ -145,11 +164,12 @@ public final class KaggleBatch {
                             return r;
                         }
                     }
-                    lost = 0;
+                    gone = -1;
                 } catch (Exception e) {   // a break in the line is not the end: the run goes on over there
-                    if (++lost >= 5) throw e;
+                    if (gone < 0) gone = waited;
+                    if (waited - gone >= GONE_MS) throw e;
                 }
-                if (!clock.sleep(KaggleJob.pollMs(waited))) { r.later = true; r.failure = "待つのをやめました。あとで受け取れます"; return r; }
+                if (!clock.sleep(KaggleJob.pollMs(waited))) return stopped(r);
             }
         } catch (Exception e) {
             r.later = true;
@@ -159,7 +179,22 @@ public final class KaggleBatch {
         return r;
     }
 
-    private static String ok(KaggleJob.Reply r) { return r.code / 100 == 2 ? r.body : ""; }
+    private static Result stopped(Result r) {
+        r.later = true;
+        r.failure = "待つのをやめました。あとで受け取れます";
+        return r;
+    }
+
+    /** a server that is busy for a moment is a break in the line, not an answer */
+    private static String ok(KaggleJob.Reply r) throws java.io.IOException {
+        if (r.code / 100 != 2) throw new java.io.IOException("code " + r.code);
+        return r.body;
+    }
+
+    private static boolean missing(KaggleJob.Reply r) { return r.code == 404 || r.code == 403; }
+
+    /** "" for a file that is not there */
+    private static String there(KaggleJob.Reply r) throws java.io.IOException { return missing(r) ? "" : ok(r); }
 
     private static KaggleJob.Reply file(KaggleJob.Http http, String auth, String user, String name) throws Exception {
         return http.call("GET", KaggleJob.HOST + "/api/v1/kernels/output/download/" + user + "/" + KaggleJob.SLUG + "/" + name, auth, null);

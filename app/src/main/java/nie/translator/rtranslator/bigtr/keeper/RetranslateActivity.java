@@ -23,7 +23,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -60,7 +59,10 @@ public class RetranslateActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            if (loaded && Retranslate.stage() != shown) stageChanged();
+            if (loaded && Retranslate.stage() != shown) {
+                if (done()) load();   //sentences said since this screen was opened may have come back
+                else stageChanged();
+            }
             showHead();
             if (loaded) count();
             main.postDelayed(this, 1000);
@@ -142,26 +144,12 @@ public class RetranslateActivity extends Activity {
     private void load() {
         TalkHistory.read(this, 1000, read -> {
             if (isFinishing() || isDestroyed()) return;
-            List<String> langs = Arrays.asList("ja", "ne", "vi");
-            entries = new ArrayList<>();
-            for (TalkHistoryStore.Entry e : read.entries)
-                if (!e.photo && e.row.source != null && !e.row.source.trim().isEmpty() && e.row.source.length() <= 500
-                        && langs.contains(e.row.from) && langs.contains(e.row.to) && !e.row.from.equals(e.row.to)) entries.add(e);
+            entries = Retranslate.fit(read.entries);
             loaded = true;
-            Retranslate.resume(this, ruled(entries, null));
+            Retranslate.resume(this, Retranslate.ruled(entries, null));
             stageChanged();
             showHead();
         });
-    }
-
-    private static String id(TalkHistoryStore.Entry e) { return "t" + e.row.time + (e.row.mine ? "m" : "p") + "-" + e.row.to; }
-
-    /** the kept sentences for the way out and back; {@code only}: these, null: all */
-    private static List<Ruled.Row> ruled(List<TalkHistoryStore.Entry> from, Set<String> only) {
-        List<Ruled.Row> out = new ArrayList<>();
-        for (TalkHistoryStore.Entry e : from)
-            if (e.row.text != null && (only == null || only.contains(id(e)))) out.add(new Ruled.Row(id(e), e.row.from, e.row.to, e.row.source.trim(), e.row.text));
-        return out;
     }
 
     private static boolean done() { return Retranslate.stage() == Retranslate.Stage.DONE; }
@@ -170,7 +158,7 @@ public class RetranslateActivity extends Activity {
     private List<TalkHistoryStore.Entry> rows() {
         List<TalkHistoryStore.Entry> out = new ArrayList<>();
         Map<String, String> texts = Retranslate.texts();
-        if (done()) { for (TalkHistoryStore.Entry e : entries) if (texts.containsKey(id(e))) out.add(e); }
+        if (done()) { for (TalkHistoryStore.Entry e : entries) if (texts.containsKey(Retranslate.id(e))) out.add(e); }
         else out.addAll(entries.subList(Math.max(0, entries.size() - ROWS), entries.size()));
         return out;
     }
@@ -181,7 +169,7 @@ public class RetranslateActivity extends Activity {
         return r != null ? ReviewBox.title(r) : ReviewMarks.isMarked(better) ? R.string.review_other : 0;
     }
 
-    private boolean same(TalkHistoryStore.Entry e) { return Retranslate.texts().get(id(e)).trim().equals(e.row.text == null ? "" : e.row.text.trim()); }
+    private boolean same(TalkHistoryStore.Entry e) { return Retranslate.texts().get(Retranslate.id(e)).trim().equals(e.row.text == null ? "" : e.row.text.trim()); }
 
     private void stageChanged() {
         boolean fresh = shown == null || done() != (shown == Retranslate.Stage.DONE);
@@ -190,11 +178,11 @@ public class RetranslateActivity extends Activity {
         if (fresh) {
             ticked.clear();
             if (done()) {
-                for (TalkHistoryStore.Entry e : rows) if (!same(e) && check(e, Retranslate.texts().get(id(e))) == 0) ticked.add(id(e));
+                for (TalkHistoryStore.Entry e : rows) if (!same(e) && check(e, Retranslate.texts().get(Retranslate.id(e))) == 0) ticked.add(Retranslate.id(e));
             } else {   //the last conversation
                 for (int i = rows.size() - 1; i >= 0; i--) {
                     if (i + 1 < rows.size() && rows.get(i + 1).row.time - rows.get(i).row.time > PAUSE_MS) break;
-                    ticked.add(id(rows.get(i)));
+                    ticked.add(Retranslate.id(rows.get(i)));
                 }
             }
         }
@@ -212,7 +200,7 @@ public class RetranslateActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setPadding(dp(4), dp(8), dp(12), dp(8));
         box.setBackground(round(R.color.tz_surface, 12));
-        final String id = id(e);
+        final String id = Retranslate.id(e);
         CheckBox tick = new CheckBox(this);
         tick.setMinWidth(dp(48));
         tick.setMinHeight(dp(48));
@@ -248,7 +236,7 @@ public class RetranslateActivity extends Activity {
     private void tickAll() {
         boolean off = !ticked.isEmpty();
         ticked.clear();
-        if (!off) for (TalkHistoryStore.Entry e : rows()) if (!done() || !same(e)) ticked.add(id(e));
+        if (!off) for (TalkHistoryStore.Entry e : rows()) if (!done() || !same(e)) ticked.add(Retranslate.id(e));
         for (int i = 0; i < list.getChildCount(); i++) {
             CheckBox c = (CheckBox) ((ViewGroup) list.getChildAt(i)).getChildAt(0);
             if (c.isEnabled()) c.setChecked(!off);
@@ -326,7 +314,7 @@ public class RetranslateActivity extends Activity {
             return;
         }
         if (Retranslate.next(this) == null) { BigTrDetailActivity.open(this, false); return; }
-        List<Ruled.Row> items = ruled(rows(), ticked);
+        List<Ruled.Row> items = Retranslate.ruled(rows(), ticked);
         if (items.isEmpty()) return;
         if (Retranslate.allowed(this)) { send(items); return; }
         new AlertDialog.Builder(this).setTitle("選んだ文をスマホの外へ送りますか")
@@ -344,12 +332,12 @@ public class RetranslateActivity extends Activity {
     private void other() {
         if (Retranslate.busy()) Retranslate.stopWaiting();
         else if (done()) { Retranslate.finish(this); stageChanged(); showHead(); }
-        else Retranslate.resume(this, ruled(entries, null));
+        else Retranslate.resume(this, Retranslate.ruled(entries, null));
     }
 
     private void take() {
         int n = 0;
-        for (TalkHistoryStore.Entry e : rows()) if (ticked.contains(id(e))) { TalkHistory.replace(this, e, Retranslate.texts().get(id(e))); n++; }
+        for (TalkHistoryStore.Entry e : rows()) if (ticked.contains(Retranslate.id(e))) { TalkHistory.replace(this, e, Retranslate.texts().get(Retranslate.id(e))); n++; }
         Retranslate.finish(this);
         Toast.makeText(this, "履歴の " + n + " 文を新しい訳に替えました", Toast.LENGTH_LONG).show();
         load();
