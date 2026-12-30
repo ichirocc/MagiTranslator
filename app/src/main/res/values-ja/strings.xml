@@ -556,6 +556,12 @@
     <string name="preference_description_photo_order">表は行ごと、画面の横の一覧は別に、縦書きは段ごとに右から読みます。ほかの写真は、読み取ったままの順番です</string>
     <string name="preference_title_photo_grid">写真の表を罫線の升目ごとに読む（試）</string>
     <string name="preference_description_photo_grid">カメラ翻訳：表の罫線で升目を分け、となりの升目や次の時刻の文とつながらないようにします。罫線が見つからない写真は、今までどおりに読みます</string>
+    <string name="preference_title_photo_second">写真の数字を2つの読み方で確かめる（試）</string>
+    <string name="preference_description_photo_second">カメラ翻訳、Pixel 10（Tensor G5）だけ：訳のあと、写真の行を別のモデルがTPUでもう一度読みます。数、単位、「ない」などの打ち消しが2つの読みで違うとき、写真のその部分と並べて示します。選ぶまで文は変わりません。約9 MBのファイルをダウンロードします。</string>
+    <string name="photo_second_other_phone">この機種には、対応するチップ（Pixel 10のTensor G5）がありません。写真は、今までどおり1回だけ読みます。</string>
+    <string name="photo_second_download">ファイル（約%1$d MB）をダウンロードします。終わるまでは、今までどおり1回だけ読みます。</string>
+    <string name="photo_second_ready">写真をもう一度読むためのファイルの準備ができました</string>
+    <string name="photo_second_failed">写真をもう一度読むためのファイルをダウンロードできませんでした。もう一度試すには、設定をオフにしてからオンにしてください（%1$s）</string>
     <string name="preference_title_photo_list">入らない訳を写真の下に並べる（試）</string>
     <string name="preference_description_photo_list">カメラ翻訳：元の場所に入らない訳に番号を付け、写真の下に全文を並べます。写真の端で切れた文は、そのことを書き添えます。「訳を写真に重ねる」がオンのときに働きます</string>
     <string name="photo_list_cut_by_edge">（写真の端で文が切れています。意味が変わることがあります）</string>
