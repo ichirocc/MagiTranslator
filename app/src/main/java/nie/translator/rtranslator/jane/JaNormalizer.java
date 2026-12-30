@@ -14,9 +14,17 @@ public final class JaNormalizer {
     // "~" into the Nepali (आ~, उ~न्न) and did not see えー as the filler it is
     private static final Pattern WAVE_AFTER_KANA = Patterns.of("(?<=[ぁ-んァ-ヶー])[〜~]");
     private static final Pattern SPACES = Patterns.of("[\\s\\u3000]+");
+    // speech recognition writes ?? for a stretch it could not read (南 ?? 村); the model copied it into the
+    // translation (दक्षिण??). Only a free-standing run (space or start before it), so えっ？？本当 stays
+    private static final Pattern UNREAD = Patterns.of("(?:^|\\s+)[?？]{2,}(?=\\s|[、。]|$)");
     private static final Pattern ONLY_PUNCT = Patterns.of("[、。！？,.\\s]");
 
     private JaNormalizer() {}
+
+    /** The ?? speech recognition writes for an unread stretch, dropped (the ja->vi path does not normalize). */
+    public static String dropUnread(String text) {
+        return text == null ? "" : UNREAD.matcher(text).replaceAll("").trim();
+    }
 
     public static String normalize(String text) {
         return text == null ? "" : MagiText.pick("norm", () -> normalizeJava(text), text);
@@ -28,6 +36,7 @@ public final class JaNormalizer {
         // (which looks behind for 、。！？) and the segmenter both see the Japanese marks
         t = t.replace("!", "！").replace("?", "？");
         t = WAVE_AFTER_KANA.matcher(t).replaceAll("ー");
+        t = UNREAD.matcher(t).replaceAll("");
         t = FILLERS.matcher(t).replaceAll("");
         t = LONG_MARKS.matcher(t).replaceAll("ー");
         t = SPACES.matcher(t).replaceAll(" ").trim();

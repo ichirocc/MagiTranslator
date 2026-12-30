@@ -226,6 +226,15 @@ public class JaNeLibraryTest {
         }
         eq("बिस्तारै बिस्तारै हिँड्नुहोस्।", NePostEditor.edit("बिस्तारै बिस्तारै हिँड्नुहोस्।"), "reduplication kept");
         eq("あの人は先生です", JaNormalizer.normalize("あの人は先生です"), "keep あの人");
+        // ?? = a stretch speech recognition could not read: dropped before the model; an emphatic ？？ stays
+        eq("南 村。", JaNormalizer.normalize("南 ?? 村。"), "unread ?? dropped");
+        eq("南 村。", JaNormalizer.normalize("南 ？？？ 村。"), "unread ？？？ dropped");
+        eq("", JaNormalizer.normalize("??"), "only unread");
+        eq("村に行きます。", JaNormalizer.normalize("?? 村に行きます。"), "unread at the head");
+        eq("えっ？？本当？", JaNormalizer.normalize("えっ??本当?"), "emphatic ？？ kept");
+        eq("本当？？", JaNormalizer.normalize("本当??"), "emphatic end kept");
+        eq("南 村。", JaNormalizer.dropUnread("南 ?? 村。"), "unread ?? dropped, ja->vi");
+        eq("えっ??本当?", JaNormalizer.dropUnread("えっ??本当?"), "emphatic ?? kept, ja->vi");
         eq("すみません。いいです", JaNormalizer.normalize("あの、すみません。まあ、いいです"), "multiple fillers");
         eq("そうなんですか。", JaNormalizer.normalize("え~、そうなんですか。"), "wave dash: えー is a filler");
         eq("こんにちは、久しぶりー。", JaNormalizer.normalize("こんにちは、久しぶり〜。"), "wave dash after kana is a long mark");
