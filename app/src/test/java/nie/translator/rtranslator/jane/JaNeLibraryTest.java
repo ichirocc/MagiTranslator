@@ -1199,12 +1199,26 @@ public class JaNeLibraryTest {
             }
             // ne -> ja: a 彼 / 彼女 guessed for the gender-neutral उहाँ is dropped
             eq("右手が動きません。", JaNeTranslator.finishJa("彼の右手が動きません。", "उहाँको दाहिने हात चल्दैन।"), "guessed 彼の dropped");
+            eq("これはあの方のものではありません。", JaNeTranslator.finishJa("これは彼のものではありません。", "यो उहाँको होइन।"), "whose it is stays");
             eq("ベッドから車椅子に移すのを手伝ってください。", JaNeTranslator.finishJa("彼女をベッドから車椅子に移すのを手伝ってください。", "कृपया उहाँलाई ओछ्यानबाट ह्वीलचियरमा सार्न मद्दत गर्नुहोस्।"), "guessed 彼女を dropped");
             eq("食事をさせていると咳き込みました。", JaNeTranslator.finishJa("食事をさせていると彼は咳き込みました。", "खाना खुवाउँदा उहाँलाई खोकी लाग्यो।"), "guessed 彼は mid-sentence dropped");
             eq("彼女は来ました。", JaNeTranslator.finishJa("彼女は来ました。", "मेरी आमा आउनुभयो, उहाँ थाकेको छ।"), "kept when the source names a gendered person");
             eq("彼らは来ました。", JaNeTranslator.finishJa("彼らは来ました。", "उहाँहरू आउनुभयो।"), "plural 彼ら kept");
             eq("彼は医者です。", JaNeTranslator.finishJa("彼は医者です。", "ऊ डाक्टर हो।"), "no उहाँ in the source: kept");
             eq("彼です。", JaNeTranslator.finishJa("彼です。", "उहाँ हो।"), "no particle: kept");
+            eq("あの方のためにお茶を持ってきました。", JaNeTranslator.finishJa("彼のためにお茶を持ってきました。", "उहाँको लागि चिया ल्याएँ।"), "for whom it is stays");
+            eq("あの方のことがとても心配です。", JaNeTranslator.finishJa("彼のことがとても心配です。", "मलाई उहाँको धेरै चिन्ता लाग्छ।"), "whom one worries about stays");
+            eq("あの方のように歩いてください。", JaNeTranslator.finishJa("彼のように歩いてください。", "उहाँ जस्तै हिँड्नुहोस्।"), "like whom stays");
+            // vi -> ja: the 彼 / 彼女 put in for bà, ông, who is spoken to
+            for (String[] p : new String[][]{
+                    {"Bà giận con hả?", "彼女は私に怒っているのですか。", "私に怒っているのですか。"}, {"Bà có khỏe không?", "彼女の体調はどうですか。", "体調はどうですか。"},
+                    {"Tôi có thể giúp gì cho bà?", "彼女のために何かお手伝いしましょうか。", "何かお手伝いしましょうか。"}, {"Ông uống thuốc rồi.", "彼は薬を飲みました。", "薬を飲みました。"},
+                    {"Bà nằm yên nhé.", "彼女、じっとしていてください。", "じっとしていてください。"}, {"Bà ấy khóc.", "彼女は泣いています。", "彼女は泣いています。"}, {"Nó bị sốt.", "彼は熱があります。", "彼は熱があります。"},
+                    {"Anh gặp bạn gái chưa?", "彼女に会いましたか。", "彼女に会いましたか。"}, {"Đây là phần của ông.", "これは彼の分です。", "これはおじいさんの分です。"}, {"Bà nhìn sang bên ông nhé.", "彼の方を見てください。", "彼の方を見てください。"},
+                    {"Tôi rất lo cho bà.", "私は彼女のことがとても心配です。", "私はおばあさんのことがとても心配です。"}, {"Cháu thương ông lắm.", "彼のことが大好きです。", "おじいさんのことが大好きです。"},
+                    {"Tôi lo cho bác lắm.", "彼女のことが、とても心配です。", "とても心配です。"}, {"Con thương bà ấy lắm.", "彼女のことが大好きです。", "彼女のことが大好きです。"}, {"Con sẽ ở bên bà.", "私は彼女と一緒にいます。", "私は一緒にいます。"},
+                    {"Cái này của bà.", "これは彼女のものです。", "これはおばあさんのものです。"}, {"Cái này của bác.", "これは彼女のものです。", "これは彼女のものです。"},
+                    {"Con muốn khỏe như bà.", "私は彼女のように元気になりたいです。", "私はおばあさんのように元気になりたいです。"}, {"Ông ơi.", "彼は。", "彼は。"}}) eq(p[2], JaUnsaidPerson.drop(p[0], p[1]), "vi, guessed 彼女 " + p[1]);
             // ne -> ja: a first person past report with no subject is retried with मैले when read as a request
             yes(PlamoTranslator.firstPersonPastWithoutSubject("ब्रेक लगाउन बिर्सें।"), "1sg past without subject");
             yes(!PlamoTranslator.firstPersonPastWithoutSubject("मैले राम्ररी बुझिनँ"), "subject written: no retry");
