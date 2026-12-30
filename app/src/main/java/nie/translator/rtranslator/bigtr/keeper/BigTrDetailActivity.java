@@ -48,10 +48,10 @@ public class BigTrDetailActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final TextView[] steps = new TextView[Guide.STEPS.length];
     private final View[] stepBars = new View[Guide.STEPS.length];
-    private TextView title, text, after;
+    private TextView title, text, after, laterHead;
     private Button go;
     private LinearLayout card, stepRow, more;
-    private Row model, where, left, details, idle, route, page, records, look, end, laterModel;
+    private Row model, where, left, details, idle, route, page, records, look, end, run, laterModel, key;
     private View endGroup;
     private ProgressBar bar;
     private boolean opened;
@@ -155,16 +155,22 @@ public class BigTrDetailActivity extends Activity {
         card.addView(after, gap(12));
         root.addView(card, gap(0));
 
+        //its own group with its name, right under the card: the card's button starts only the model for the conversation, and
+        //nobody found where Kaggle is started
+        LinearLayout later = group(root, "Kaggle（会話のあとに、まとめて訳す）");
+        laterHead = (TextView) root.getChildAt(root.indexOfChild(later) - 1);
+        run = new Row(later, "Kaggle で訳し直す", () -> RetranslateActivity.open(this));
+        run.name.setTypeface(Typeface.DEFAULT_BOLD);
+        run.name.setTextColor(getColor(R.color.tz_a_text));
+        laterModel = new Row(later, "Kaggle のモデル", this::chooseLater);
+        key = new Row(later, "Kaggle の鍵", this::kaggleKey);
+
         LinearLayout now = group(root, "会話中");
         model = new Row(now, "モデル", this::chooseModel);
         where = new Row(now, "訳す場所", this::chooseWhere);
         left = new Row(now, "残り時間", this::extend);
         left.arrow.setVisibility(View.GONE);
         look = new Row(now, "ページで、終わったか確かめる", this::openPage);
-
-        LinearLayout later = group(root, "会話のあと");
-        new Row(later, "会話の履歴を訳し直す", () -> RetranslateActivity.open(this)).value("大きなモデルで、まとめて訳し直します");
-        laterModel = new Row(later, "Kaggle で訳し直すモデル", this::chooseLater);
 
         more = group(root, null);
         details = new Row(more, "くわしい設定", () -> { opened = !opened; show(); });
@@ -292,7 +298,17 @@ public class BigTrDetailActivity extends Activity {
         boolean on = BigTrMode.on(), there = on && BigTrMode.connected();
         String chosen = BigTrMode.chosenName(this);
         model.show(on || Retranslate.route(this) != Route.KAGGLE);
-        laterModel.show(Retranslate.route(this) != Route.COLAB);
+        boolean kaggle = Retranslate.route(this) != Route.COLAB, stored = KaggleKey.stored(this);
+        put(laterHead, kaggle ? "Kaggle（会話のあとに、まとめて訳す）" : "会話のあと");
+        put(run.name, kaggle ? "Kaggle で訳し直す" : "会話の履歴を訳し直す");
+        run.value(Retranslate.busy() ? "動いています。押すと、ようすが見られます"
+                : Retranslate.stage() == Retranslate.Stage.DONE || Retranslate.kept(this) ? "押すと、届いた訳を見られます"
+                : !kaggle ? "いま動いている大きなモデルで、まとめて訳し直します"
+                : BigTrMode.there() ? "「高精度の訳」を使っている間は、そちらのモデルで訳し直します"
+                : stored ? "押すと、会話の履歴から文を選んで始められます" : "先に、下の「Kaggle の鍵」を入れてください");
+        key.show(kaggle);
+        key.value(stored ? "入れてあります" : "まだ入っていません。押すと入れられます（1 回だけ）");
+        laterModel.show(kaggle);
         laterModel.value(Retranslate.model(this).name);
         model.value((chosen == null ? "まだ選んでいません" : chosen) + (BigTrMode.preparing() ? "（準備中）" : ""));
         where.value(BigTrMode.where(this).label);
@@ -326,7 +342,7 @@ public class BigTrDetailActivity extends Activity {
                     break;
                 }
                 if (Retranslate.route(this) == Route.KAGGLE) {
-                    new AlertDialog.Builder(this).setMessage("使う先が「Kaggle だけ」なので、会話中はスマホの中のモデルで訳します。Kaggle は会話のあとの訳し直しに使います。会話中も大きなモデルで訳すには、使う先を変えてください。")
+                    new AlertDialog.Builder(this).setMessage("使う先が「Kaggle だけ」なので、会話中はスマホの中のモデルで訳します。Kaggle は、下の「Kaggle で訳し直す」から始めます。会話中も大きなモデルで訳すには、使う先を変えてください。")
                             .setPositiveButton("使う先を変える", (d, w) -> chooseRoute()).setNegativeButton("戻る", null).show();
                     break;
                 }
@@ -373,10 +389,23 @@ public class BigTrDetailActivity extends Activity {
         if (key) labels[all.length] = "Kaggle の鍵を消す（次に使うときに、もう一度入れます）";
         choices("大きなモデルの場所", null, labels, Retranslate.route(this).ordinal(), i -> {
             if (i < all.length) Retranslate.route(this, all[i]);
-            else new AlertDialog.Builder(this).setMessage("この端末にしまった Kaggle の鍵を消しますか。")
-                    .setPositiveButton("消す", (d, w) -> { KaggleKey.forget(this); say("消しました"); })
-                    .setNegativeButton("戻る", null).show();
+            else askForget();
             show();
+        });
+    }
+
+    private void askForget() {
+        new AlertDialog.Builder(this).setMessage("この端末にしまった Kaggle の鍵を消しますか。")
+                .setPositiveButton("消す", (d, w) -> { KaggleKey.forget(this); say("消しました"); })
+                .setNegativeButton("戻る", null).show();
+    }
+
+    private void kaggleKey() {
+        if (Retranslate.busy()) { say("いまの訳が終わってから変えてください"); return; }
+        if (!KaggleKey.stored(this)) { RetranslateActivity.askKey(this, this::show); return; }
+        choices("Kaggle の鍵", null, new String[]{"入れ直す", "消す"}, -1, i -> {
+            if (i == 0) RetranslateActivity.askKey(this, this::show);
+            else askForget();
         });
     }
 
@@ -479,7 +508,7 @@ public class BigTrDetailActivity extends Activity {
 
     private void chooseLater() {
         if (Retranslate.busy()) { say("いまの訳が終わってから変えてください"); return; }
-        models("Kaggle で訳し直すモデル", "会話の履歴を訳し直すときに使います。", Catalog.LATER, Catalog.LATER.indexOf(Retranslate.model(this)), false,
+        models("Kaggle のモデル", "会話の履歴を訳し直すときに使います。", Catalog.LATER, Catalog.LATER.indexOf(Retranslate.model(this)), false,
                 m -> Retranslate.model(this, m.id));
     }
 

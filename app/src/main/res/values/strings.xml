@@ -533,8 +533,8 @@
     <string name="preference_description_ctc_one_char_tail">A sentence-final よ ね た す か な の that only the CTC head heard at the end is added</string>
     <string name="preference_title_cap_part_join">Join a sentence cut at the length cap (trial)</string>
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
-    <string name="preference_title_open_big_tr">High-accuracy translation (trial)</string>
-    <string name="preference_description_open_big_tr">A large model outside the phone translates. Start, state and end are on this screen. The sentences heard leave the phone.</string>
+    <string name="preference_title_open_big_tr">High-accuracy translation</string>
+    <string name="preference_description_open_big_tr">A large model outside the phone translates: Colab during a conversation, Kaggle after it. Both are run from this screen. The sentences leave the phone.</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>
     <string name="preference_description_speculate_stability_log">Numbers only in the log: no text is recorded, display and translation do not change. Needs \"Listen ahead\"</string>
     <string name="preference_title_parakeet_first_dual">Japanese first (trial)</string>
