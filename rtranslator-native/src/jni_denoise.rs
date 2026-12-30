@@ -54,9 +54,13 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeHeard<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, hurry: jboolean) -> jfloatArray {
     let null = std::ptr::null_mut();
     let Some(x) = samples(&env, &pcm) else { return null };
-    let (heard, before) = match with_hurry(handle, hurry != 0, |e| { e.before_end = None; e.heard(&x).map(|h| (h, e.before_end)) }) {
-        Some((h, b)) => (Some(h), b),
-        None => (None, None),
+    let (heard, before, db) = match with_hurry(handle, hurry != 0, |e| {
+        e.before_end = None;
+        e.last_db = None;
+        e.heard(&x).map(|h| (h, e.before_end, e.last_db))
+    }) {
+        Some((h, b, d)) => (Some(h), b, d),
+        None => (None, None, None),
     };
     // how far the work done while the person spoke had come (device log magi.649: mostly too far behind, cause unknown)
     let before = before.map_or(String::new(), |(feeds, done)| format!("; before its end fed {feeds} times, {} ms of it worked out", done / 16));
@@ -69,7 +73,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
         }
         Some(Heard::Raw) | None => return null,
     };
-    crate::log::info(TAG, &format!("{} ms of audio, worked on{before}", x.len() / 16));
+    // music alone falls 30-50 dB, talk under music 5 to 10 dB louder than it falls about 20 (desk 12-30, public sounds)
+    let db = db.map_or(String::new(), |(noisy, drop)| format!("; loud {noisy:.1} dB over the quiet, {drop:.1} dB after the reduction"));
+    crate::log::info(TAG, &format!("{} ms of audio, worked on{before}{db}", x.len() / 16));
     let Ok(out) = env.new_float_array(y.len() as i32) else { return null };
     if env.set_float_array_region(&out, 0, &y).is_err() { return null; }
     out.into_raw()
