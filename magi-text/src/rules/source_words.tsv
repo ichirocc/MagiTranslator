@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator 85b83bb7; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator 4fa4406c; do not edit by hand.
 # language	pattern	replacement
 ja	(?<=禁食|絶食)でお願い(?:し|いたし|致し)ます	にしてください
 ja	(?<=^|[、。！？!?\s])((?:[\p{IsHan}\p{IsKatakana}ー]{1,8}|\p{IsHiragana}{2,6})(?:さん|さま|様|くん|君|ちゃん))は((?:(?!さん|さま|様|くん|君|ちゃん)[^。！？!?]){0,16}?)(?:禁食|絶食)にして(?:おいて)?(?=ください|下さい|、)	$2$1に何も食べさせないで
@@ -764,6 +764,7 @@ ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])けん引	牽引
 ja-modern	覚せい剤	覚醒剤
 ja-modern	誘かい	誘拐
 ja-modern	補てん	補填
+ja-modern	(?<=うとしたら、?)(?:止めて|とめて)(?=ください|下さい|ね)	制止して
 ja-modern	猫の手も借りたいほど	とても
 ja-modern	猫の手も借りたい	人手が足りない
 ja-modern	(?:触|さわ)らぬ(?:神|かみ)に(?:祟|たた)り(?:なし|無し)	余計なことに関わらなければ災いは起きない
