@@ -13,6 +13,8 @@ public final class Guide {
         public Mode.State state = Mode.State.OFF;
         /** the page does not answer: the user signs in and presses play there; runAgain: it was stopped before */
         public boolean waitsForUser, runAgain;
+        /** no larger machine was free: the page asks for a smaller one now, and its ▶ has to be pressed too */
+        public boolean smaller;
         /** the model's name, null: none chosen yet */
         public String model;
         /** idle, install, download, load, selftest, ready, error as the other side tells it; "" not told yet */
@@ -73,6 +75,8 @@ public final class Guide {
     }
 
     private static Guide preparing(Now n) {
+        if (n.waitsForUser && n.smaller) return new Guide(0, false, "▶ をもう 1 度押してください",
+                "大きい方の割り当てが空いていないので、小さい方で開き直しました。▶ をもう 1 度押すとつながります。選べるモデルは少なくなります。", Act.PAGE, "▶ を押しに行く");
         if (n.waitsForUser) return new Guide(0, false, n.runAgain ? "▶ をもう 1 度押してください" : "ログインして ▶ を押してください",
                 "次の画面で Google にログインし、▶ を 1 度押します。つながると、この画面に自動で戻ります。\nパスキーは使えないことがあります。そのときは「別の方法を試す」からパスワードで入ってください。", Act.PAGE, "ページを開く");
         if ("install".equals(n.phase)) return step(n, "訳すための道具を用意しています（最初だけ、数分）");

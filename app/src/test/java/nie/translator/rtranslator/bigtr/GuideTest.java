@@ -31,6 +31,10 @@ public final class GuideTest {
         same(Guide.stays(n), "ログインと ▶ を待っている", "record: not signed in");
         n.waited = 37;
         same(Guide.record(n), "高精度で訳す: ログインと ▶ を待っている。大きなモデルが訳した 0 回、スマホの中で訳した 37 回（うち、使えるようになる前 37 回）", "record: switched on, never connected");
+        n.smaller = true;
+        is(n, 0, Guide.Act.PAGE, false, "もう 1 度", "no larger machine: the smaller one's page");
+        has(n, "小さい方で開き直しました", "why it has to be pressed again");
+        n.smaller = false;
         n.runAgain = true;
         same(Guide.stays(n), "▶ の押し直しを待っている", "record: stopped before");
         n.waitsForUser = n.runAgain = false;

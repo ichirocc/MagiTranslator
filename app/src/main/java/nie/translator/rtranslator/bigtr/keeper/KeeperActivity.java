@@ -114,6 +114,12 @@ public class KeeperActivity extends Activity {
             showLog();
             return true;
         });
+        if (keeper.page() == Keeper.Page.BIGTR_L4 && BigTrMode.on()) {
+            m.getMenu().add("小さい方の割り当てで開き直す").setOnMenuItemClickListener(i -> {
+                keeper.smaller("メニュー");
+                return true;
+            });
+        }
         if (!batteryFree()) {
             m.getMenu().add("電池の制限を外す").setOnMenuItemClickListener(i -> {
                 askBattery();
@@ -162,6 +168,7 @@ public class KeeperActivity extends Activity {
         if (at != null && at.contains("accounts.google.")) return "ログインしてください（パスキーが使えないときは「別の方法を試す」→ パスワード）";
         if (BigTrMode.connected()) return "つながっています";
         if (!BigTrMode.on()) return "高精度の訳は終わっています";
+        if (keeper != null && keeper.page() == Keeper.Page.BIGTR) return "大きい方が空いていません。小さい方の ▶ を押してください";
         if (BigTrMode.runAgain()) return "▶ をもう 1 度押してください（前の回は終わっています）";
         return "▶ を 1 度押してください（画面の確かめが出たら押してください）";
     }

@@ -72,6 +72,7 @@ public final class BigTrMode {
     public static void switched(Context context, boolean on) {
         final Context app = context.getApplicationContext();
         if (on) {
+            Keeper.begin(app);
             mode.switchedOn();
             refused = afterStop = null;
             askedAt = phaseAt = 0;
@@ -148,6 +149,8 @@ public final class BigTrMode {
         n.state = mode.state();
         n.waitsForUser = waitsForUser();
         n.runAgain = needsRun;
+        Keeper keeper = Keeper.peek();
+        n.smaller = keeper != null && keeper.page() == Keeper.Page.BIGTR;
         n.model = chosenName(context);
         n.phase = mode.phase();
         n.progress = mode.progress();
