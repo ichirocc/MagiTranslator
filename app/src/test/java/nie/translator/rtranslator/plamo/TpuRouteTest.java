@@ -74,9 +74,9 @@ public class TpuRouteTest {
                 "そういう話じゃないから。", "そういう話ではないですから。", "そういう話じゃないかもしれない。", "そういう話じゃないかぎり。"})
             check(nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless(no)), "kept: " + no);
 
-        for (String yes : new String[]{"具体的な対策をしなければならない。", "早く行かないといけません。", "気持ちを受け止めてください。", "一緒に行きましょう。"})
+        for (String yes : new String[]{"具体的な対策をしなければならない。", "早く行かないといけません。", "気持ちを受け止めてください。", "一緒に行きましょう。", "一人一人が熱心に聞きました。"})
             check(!nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless(yes)), "not kept: " + yes);
-        for (String no : new String[]{"食べてはならない。", "行かなければならないわけではない。", "痛み止めを飲まなければなりません。", "一人で行ってはいけません。", "一緒に二回歩きます。", "行かないといいですね。", "出血を止めなければならない。"})
+        for (String no : new String[]{"食べてはならない。", "行かなければならないわけではない。", "痛み止めを飲まなければなりません。", "一人で行ってはいけません。", "一緒に二回歩きます。", "行かないといいですね。", "出血を止めなければならない。", "熱中症です。", "一人で来ました。"})
             check(nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless(no)), "kept: " + no);
 
         // trust: compared first; unlike the CPU's or two failures in a row, off for this run
@@ -108,8 +108,8 @@ public class TpuRouteTest {
         check(TpuRoute.line() == null && !TpuRoute.wanted(), "setting off");
         TpuRoute.state("closed_by_measurement");
         check("model=closed_by_measurement prompts=none".equals(TpuRoute.line()) && TpuRoute.wanted(), "no prompt yet");
-        TpuRoute.note("not_ready"); TpuRoute.note("kept"); TpuRoute.note("not_ready");
-        check("model=closed_by_measurement prompts={kept=1, not_ready=2}".equals(TpuRoute.line()), "counted: " + TpuRoute.line());
+        TpuRoute.note("not_ready"); TpuRoute.note("cpu_by_rule_number"); TpuRoute.note("not_ready");
+        check("model=closed_by_measurement prompts={cpu_by_rule_number=1, not_ready=2}".equals(TpuRoute.line()), "counted: " + TpuRoute.line());
         TpuRoute.state(null);
         check(TpuRoute.line() == null, "switched off");
 
