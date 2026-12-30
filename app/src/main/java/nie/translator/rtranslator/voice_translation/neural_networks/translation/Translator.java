@@ -602,6 +602,31 @@ public class Translator extends NeuralNetworkApi {
         return nie.translator.rtranslator.jane.FixedTerms.add(src, tgt, read, jaViTerms(read, src));
     }
 
+    private volatile nie.translator.rtranslator.jane.SharedHints sharedHints;   //read once: the lists as they are installed
+
+    /** high-accuracy mode: the words of {@code read} the larger model outside the phone is given with it, {source, target};
+     *  never one of the user's own (SharedHints). Empty: none, or the lists could not be read (the sentence goes alone) */
+    public java.util.List<String[]> sharedHints(String src, String tgt, String read) {
+        try {
+            nie.translator.rtranslator.jane.SharedHints s = sharedHints;
+            if (s == null) {
+                try (java.io.Reader a = shippedAsset(nie.translator.rtranslator.jane.DictOverlay.TERMS_JA_NE); java.io.Reader b = shippedAsset(nie.translator.rtranslator.jane.DictOverlay.TERMS_NE_JA);
+                     java.io.Reader c = shippedAsset(nie.translator.rtranslator.jane.DictOverlay.TERMS_EXTRA_NE_JA); java.io.Reader d = shippedAsset(nie.translator.rtranslator.jane.DictOverlay.TERMS_JA_VI)) {
+                    sharedHints = s = new nie.translator.rtranslator.jane.SharedHints(a, b, c, d);
+                }
+            }
+            nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
+            return s.of(src, tgt, read, jaVi(src, tgt) ? jaViHints(read, src, tgt) : pt == null ? new java.util.ArrayList<>() : pt.terms(src, read));
+        } catch (java.io.IOException | RuntimeException e) {
+            Log.w("bigtr", "no hints with the sentence: " + e.getClass().getSimpleName());
+            return new java.util.ArrayList<>();
+        }
+    }
+
+    private java.io.Reader shippedAsset(nie.translator.rtranslator.jane.DictOverlay.Dict d) throws java.io.IOException {
+        return new java.io.InputStreamReader(global.getAssets().open(d.path), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     /** magi.337: sentences of a Japanese or Vietnamese text (after 。？！?!.) */
     static int sentences(String t) {
         int k = 0;
@@ -669,6 +694,12 @@ public class Translator extends NeuralNetworkApi {
             String out = far == null ? null : far.complete(src, tgt, read, null);
             if (ruling() && (out == null || out.trim().isEmpty())) return null;
             if (out != null && out.trim().isEmpty()) out = null;
+            //a number changed or a "not" lost: the larger model would say the same again, so the phone's own translates the sentence
+            if (!ruling() && out != null && (nie.translator.rtranslator.jane.SafetyCheck.find(src, tgt, text, out) != null || "ja".equals(src)
+                    && !"ok".equals(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, out)))) {
+                Log.i("plamo_vi", "the larger model's answer failed a check: the phone's own used");
+                out = null;
+            }
             if (out == null) out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
                     draft == null ? null : part -> draft.accept(nie.translator.rtranslator.jane.PlamoPrompt.clean(
                             java.text.Normalizer.normalize(part, java.text.Normalizer.Form.NFC))),   //as PlamoTranslator.complete

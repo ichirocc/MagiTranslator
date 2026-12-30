@@ -518,7 +518,7 @@ public class Recorder {
     private CutRule.State cutState(long now) {
         CutRule.State s = cutState;
         s.flags = (isManualMode ? CutRule.MANUAL : 0) | (phraseSplitting ? CutRule.SPLITTING : 0) | (keepListening ? CutRule.KEEP_LISTENING : 0)
-                | (latencyGuards ? CutRule.LATENCY_GUARDS : 0) | (endAtSentence ? CutRule.END_AT_SENTENCE : 0);
+                | (latencyGuards ? CutRule.LATENCY_GUARDS : 0) | (endAtSentence ? CutRule.END_AT_SENTENCE : 0) | (midSentenceCut ? CutRule.MID_SENTENCE : 0);
         s.samples = getMBufferRangeSize(startVoiceIndex, tailIndex);
         s.sampleRate = sampleRate;
         s.now = now;
@@ -532,6 +532,10 @@ public class Recorder {
         s.aheadAt = aheadToken;
         s.sentenceFor = sentenceSaid;
         s.partSpeechStart = partSpeechStartMillis;
+        s.lastMid = midToken;
+        s.midBusy = midBusy;
+        s.lastAhead = aheadHandedAt;
+        s.heardFor = speculatedVoice;
         return s;
     }
 
@@ -971,10 +975,8 @@ public class Recorder {
                                 executePhrase(now, false, "sentence in speech", (int) found[1]);
                             }
                         }
-                        if (isManualMode && phraseSplitting && keepListening && midSentenceCut && isRecording
-                                && partSpeechStartMillis > phraseCutMillis && now - manualLastSpeechMillis < PhraseSplit.HEAR_AHEAD_QUIET_MILLIS
-                                && PhraseSplit.hearMidSpeech(now, partSpeechStartMillis, midToken, midBusy, aheadHandedAt)
-                                && !PhraseSplit.midTooLate(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate)) {
+                        int hear = isManualMode && isRecording ? CutRule.hearNow(cutState(now)) : 0;   //the same rule in Rust with the setting rustFlow
+                        if ((hear & CutRule.HEAR_MID) != 0) {
                             midToken = now;
                             midStartIndex = startVoiceIndex;
                             midBusy = true;
@@ -988,8 +990,7 @@ public class Recorder {
                         if (isManualMode && aheadToken != 0 && manualLastSpeechMillis > aheadToken) {
                             aheadToken = 0;   // somebody spoke after it: not the part any more
                         }
-                        if (isManualMode && phraseSplitting && keepListening && endAtSentence && isRecording
-                                && PhraseSplit.hearAhead(now, manualLastSpeechMillis, phraseCutMillis, speculatedVoice)) {
+                        if ((hear & CutRule.HEAR_AHEAD) != 0) {
                             speculatedVoice = manualLastSpeechMillis;
                             aheadToken = now;
                             aheadHandedAt = now;
@@ -1428,7 +1429,7 @@ public class Recorder {
         if (mLastVoiceHeardMillis == Long.MAX_VALUE) return;
         long previousCut = phraseCutMillis;
         final float[] all = copyVoice(startVoiceIndex, tailIndex);
-        final int cut = cutAt > 0 ? Math.min(cutAt, all.length) : atCap ? PhraseSplit.quietestCut(all, sampleRate) : all.length;
+        final int cut = cutAt > 0 ? Math.min(cutAt, all.length) : atCap ? CutRule.quietest(all, sampleRate) : all.length;
         float[] cutData = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
         //magi.219: the silence kept before the first speech (up to SILENCE_KEEP_MILLIS) is trimmed to LEAD_SILENCE_MILLIS:
         //Gemini's time grows with the audio (12-09 17:54:17: 「こんにちは。」 in 12.2 s, Gemini 3.56 s, Whisper 1.18 s)

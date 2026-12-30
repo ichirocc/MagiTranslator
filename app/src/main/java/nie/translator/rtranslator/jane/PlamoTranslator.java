@@ -346,6 +346,7 @@ public final class PlamoTranslator {
     }
 
     public JaNeTranslator.Result translate(String text, String src, String tgt) throws Exception {
+        answeredFar.clear();
         historyExpired = expireHistory(System.currentTimeMillis());
         // a conversation cleared (language change) while this runs: its turn is not added to the new one
         synchronized (this) { conversationAtStart = conversation; }
@@ -904,7 +905,7 @@ public final class PlamoTranslator {
         JaNeTranslator.Candidate c = listItemsKept(src, tgt, text, terms, runOnce(src, tgt, text, terms));
         if (!"ja".equals(src)) return c;
         boolean lostEx = NegRequest.lost(text, c.output);
-        if ((c.hard() == 0 && !lostEx) || examples(src, text).isEmpty()) return c;
+        if ((c.hard() == 0 && !lostEx) || examples(src, text).isEmpty() || answeredFar.contains(text)) return c;
         List<String> required = new ArrayList<>();
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
         JaNeTranslator.Candidate no;
@@ -984,7 +985,7 @@ public final class PlamoTranslator {
                     //magi.337 (device 12-15 16:53: サンタさんからのプレゼント、届きましたか?まだです。 -> only the question): the
                     //dropped-sentence check ran on the retry only, and this translation had no hard problem to be retried
                     first = bySentenceIfDropped("plamo+history-by-sentence", src, tgt, text, history, terms, required, first);
-                    if (first.hard() == 0 || skipRetry(first)) return first;
+                    if (first.hard() == 0 || skipRetry(first) || answeredFar.contains(text)) return first;
                 }
             } catch (java.io.IOException tooLong) {
                 //magi.212: a cancelled request is not "too long": no retry for it
@@ -1200,6 +1201,43 @@ public final class PlamoTranslator {
 
     private JaNeTranslator.Candidate candidate(String label, String src, String tgt, String text, List<PlamoPrompt.Turn> history,
                                                List<Glossary.Term> terms, List<String> required) throws Exception {
+        farAnswer = false;
+        JaNeTranslator.Candidate c = asked(label, src, tgt, text, history, terms, required);
+        return farAnswer ? secondLook(c, src, tgt, text, terms, required) : c;
+    }
+
+    /** The larger model's answer has a hard problem (a lost "not", a changed number): the phone's own model translates the
+     *  sentence too, and its answer is taken only when it has fewer problems. */
+    private JaNeTranslator.Candidate secondLook(JaNeTranslator.Candidate c, String src, String tgt, String text,
+                                                List<Glossary.Term> terms, List<String> required) throws Exception {
+        boolean ja = "ja".equals(src);
+        String fixed = ja ? NegRequest.repair(text, c.output) : null;
+        if (fixed != null) c = new JaNeTranslator.Candidate(c.label + "+neg-repair", c.input, fixed, c.backTranslation, c.score, JaNeTranslator.validate(text, fixed, required, tgt));
+        boolean lost = ja && NegRequest.lost(text, c.output);
+        if (c.hard() == 0 && !lost || skipRetry(c)) return c;
+        java.util.function.Consumer<String> draft = activeDraft;
+        boolean was = retrying;
+        String why = slotWhy;
+        activeDraft = null;
+        retrying = true;
+        slotWhy = "second";
+        try {
+            List<PlamoPrompt.Turn> ex = examples(src, text);
+            JaNeTranslator.Candidate own = asked(retryLabel(ex.size(), 0) + "+own", src, tgt, text, ex, terms, required);
+            boolean ownLost = ja && NegRequest.lost(text, own.output);
+            return (lost != ownLost ? !ownLost && !own.output.trim().isEmpty() : JaNeTranslator.better(own, c)) ? own : c;
+        } catch (java.io.IOException e) {
+            if (String.valueOf(e.getMessage()).contains("cancel")) throw e;
+            return c;
+        } finally {
+            activeDraft = draft;
+            retrying = was;
+            slotWhy = why;
+        }
+    }
+
+    private JaNeTranslator.Candidate asked(String label, String src, String tgt, String text, List<PlamoPrompt.Turn> history,
+                                           List<Glossary.Term> terms, List<String> required) throws Exception {
         String out = "ne".equals(tgt) ? CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(translatePieces(src, tgt, text, history, terms), text)))
                 : JaNeTranslator.finishJa(translatePieces(src, tgt, text, history, terms), text);
         List<TranslationValidator.Issue> iss = JaNeTranslator.validate(text, out, required, tgt);
@@ -1287,7 +1325,8 @@ public final class PlamoTranslator {
     }
 
     /** High-accuracy mode: a larger model outside the phone is asked first. It gets the sentence as prepared here and
-     *  the turns of the conversation (no examples, no glossary: the user's own words stay on the phone); null from it,
+     *  the turns of the conversation (no examples; of the hints only those of SharedHints, which it looks up itself: the
+     *  user's own words stay on the phone); null from it,
      *  or no remote at all (the default), and the phone's own model translates as before. The rules after a
      *  translation run on its answer as on the phone's own. */
     public interface Remote {
@@ -1300,6 +1339,11 @@ public final class PlamoTranslator {
      *  has no answer for is not written by the phone's own */
     public static final ThreadLocal<Remote> only = new ThreadLocal<>();
 
+    /** what the larger model has answered for the sentence being translated: it says the same again, so whatever is asked
+     *  once more (a check found a problem) is asked of the phone's own model */
+    private final java.util.Set<String> answeredFar = new java.util.HashSet<>();
+    private boolean farAnswer;
+
     private String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
         if ("ja".equals(src)) usedJaNe = true; else usedNeJa = true;
         Remote alone = only.get();
@@ -1309,14 +1353,18 @@ public final class PlamoTranslator {
             return PlamoPrompt.clean(Normalizer.normalize(got, Normalizer.Form.NFC));
         }
         Remote far = remote;
-        if (far != null) {
+        if (far != null && !answeredFar.contains(text)) {
             String got = null;
             try {
                 int n = Math.max(0, Math.min(conversationTurns(src, history), history == null ? 0 : history.size()));
                 got = far.complete(src, tgt, text, history == null ? null : history.subList(0, n));
             } catch (RuntimeException ignored) {   //the mode never stops a translation
             }
-            if (got != null && !got.trim().isEmpty()) return PlamoPrompt.clean(Normalizer.normalize(got, Normalizer.Form.NFC));
+            if (got != null && !got.trim().isEmpty()) {
+                answeredFar.add(text);
+                farAnswer = true;
+                return PlamoPrompt.clean(Normalizer.normalize(got, Normalizer.Form.NFC));
+            }
         }
         if (!retrying) setCachedTurns(src, conversationTurns(src, history));   // the prompt starts with these turns
         String prompt = PlamoPrompt.build(src, tgt, text, history, terms, polite);

@@ -30,7 +30,12 @@ public final class SafetyCheck {
 
     /** ja <-> vi: the number whose unit changed, "not" when a prohibition or a "not yet" was lost, or null */
     public static String wrong(String src, String tgt, String text, String out) {
-        if (!enabled() || text == null || out == null || out.trim().isEmpty()) return null;
+        return enabled() ? find(src, tgt, text, out) : null;
+    }
+
+    /** the same, whatever the setting says */
+    public static String find(String src, String tgt, String text, String out) {
+        if (text == null || out == null || out.trim().isEmpty()) return null;
         boolean fromJa = "ja".equals(src) && "vi".equals(tgt);
         if (!fromJa && !("vi".equals(src) && "ja".equals(tgt))) return null;
         String unit = UnitCheck.wrong(text, out);

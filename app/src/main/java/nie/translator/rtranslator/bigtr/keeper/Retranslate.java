@@ -221,7 +221,7 @@ public final class Retranslate {
         int min = KaggleBatch.minutes(items.size());
         String model = model(app).id;
         String job = "a" + Long.toString(new java.security.SecureRandom().nextLong() >>> 1, 36);
-        String body = KaggleBatch.body(template, user, KaggleBatch.lines(items, model), model, model(app).ref, min, job);
+        String body = KaggleBatch.body(template, user, KaggleBatch.lines(items, model, i -> BigTrMode.hints(app, i.src, i.tgt, i.text)), model, model(app).ref, min, job);
         note(app, "送る " + items.size() + " 文、モデル " + model + "、上限 " + min + " 分、番号 " + job);
         //kept before the put: an answer lost on the way back does not lose a run that is there
         prefs(app).edit().putString(JOB, job).putInt(MIN, min).putLong(AT, System.currentTimeMillis()).commit();
