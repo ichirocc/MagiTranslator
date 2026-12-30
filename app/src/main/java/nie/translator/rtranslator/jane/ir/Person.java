@@ -54,6 +54,14 @@ public final class Person {
     private static final Pattern NE_FIRST_PRONOUN = Patterns.of("(^|[\\s,।])(म|मैले|मलाई|मेरो|हामी|हामीले)(?=[\\s,।])");
     private static final Pattern JA_FIRST_PRONOUN = Patterns.of("私|僕|わたし");
 
+    private static final Pattern NE_DID = Patterns.of("नु(?:भयो|भएछ|भएन|भएको\\s+(?:छ|छैन|थियो|थिएन))\\s*[।.!]?\\s*$");
+    private static final Pattern JA_REQUEST_END = Patterns.of("[てで](?:ください|下さい)(?:ね|よ)?[。！!\\s]*$");
+
+    /** औषधि नखाईकन सुत्नुभयो (went to sleep without the medicine) came out as 薬を飲まずに寝てください: what somebody did, told as a request (a larger model, 2026-12-30) */
+    public static boolean neToldAsRequest(String ne, String ja) {
+        return ne != null && ja != null && JA_REQUEST_END.matcher(lastJa(ja)).find() && NE_DID.matcher(lastNe(ne)).find();
+    }
+
     /** "सुजुकीज्यूले चिया पिउनुभयो" (Suzuki drank) rendered as "私が飲みました": a resident's action reported as the speaker's */
     public static boolean neThirdPersonAsFirst(String ne, String ja) {
         if (ne == null || ja == null) return false;

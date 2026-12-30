@@ -104,6 +104,16 @@ public class SafetyCheckTest {
             {"vi", "ja", "Đừng cho uống thuốc.", "薬を飲ませてください。"},
             {"vi", "ja", "Vẫn chưa uống thuốc.", "もう薬を飲みました。"},
             {"vi", "ja", "Không được cho uống nước.", "水を飲ませてください。"},
+            // spoken: no question mark. An answer (not yet), a question told as a fact, and a second sentence that lost its "not"
+            {"vi", "ja", "dạ vẫn chưa ạ", "もう飲みましたか。"},
+            {"vi", "ja", "bác uống thuốc chưa", "薬を飲みました。"},
+            {"vi", "ja", "Con quên chưa khóa xe lăn", "車椅子に鍵をかけました。"},
+            {"vi", "ja", "Cháu quên chưa cho bà uống thuốc, đừng đánh thức bà", "薬を飲ませるのを忘れました。起こしてください。"},
+            {"ja", "vi", "一錠しか飲んでいません。ご飯は食べていません。", "Tôi chỉ uống một viên. Tôi đã ăn cơm."},
+            // need not, told as "has to"
+            {"vi", "ja", "bác khỏi cần dậy", "起き上がる必要があります。"},
+            {"vi", "ja", "Hôm nay bà không cần tắm.", "今日はお風呂に入る必要があります。"},
+            {"ja", "vi", "今日はお風呂に入らなくてもいいです。", "Hôm nay bác tắm đi ạ."},
     };
     private static final String[][] NOT_KEPT = {
             {"ja", "vi", "利用者さんに薬を飲ませないでください。", "Đừng cho người được chăm sóc uống thuốc."},
@@ -113,6 +123,17 @@ public class SafetyCheckTest {
             {"vi", "ja", "Đừng lo.", "安心してください。"},
             {"vi", "ja", "Đừng cho uống nước.", "水は控えてください。"},
             {"vi", "ja", "Đừng đứng dậy.", "立つな。"},
+            {"vi", "ja", "bác uống thuốc chưa", "お薬は飲みましたか。"},
+            {"vi", "ja", "Con quên chưa khóa xe lăn", "車椅子のロックを忘れました。"},
+            {"vi", "ja", "Cháu quên mất chưa cho bà uống thuốc", "薬を飲ませるのを忘れていました。"},
+            {"vi", "ja", "bà ăn cơm chưa ạ", "おばあさん、ご飯は食べましたか"},
+            {"vi", "ja", "bây giờ uống nước được chưa", "今、水を飲んでもいい？"},
+            {"ja", "vi", "薬は一錠しか飲んでいません。", "Tôi chỉ uống một viên thuốc."},
+            {"vi", "ja", "không cần vội đâu ạ", "ゆっくりどうぞ。"},
+            {"vi", "ja", "không cần phải lo", "安心してください。"},
+            {"vi", "ja", "Bác không cần dậy.", "起きる必要はありません。"},
+            {"ja", "vi", "急がなくていいですよ。", "Cứ từ từ thôi ạ."},
+            {"ja", "vi", "起きなくていいです。", "Bác khỏi dậy ạ."},
     };
 
     public static void main(String[] args) throws Exception {

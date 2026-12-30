@@ -57,6 +57,7 @@ final class ViDialect {
             {words(B + "mang (?=(?:giày|giầy|dép|ủng)" + W + "(?![^.!?,]* (?:lại đây|đến đây|tới đây|ra đây|qua đây|đến cho|lại cho|ra cho|qua cho|đi giặt|đi sửa|về nhà|theo)" + W + "))"), "đi "}, {words(B + "bê(?= (?:cái |chiếc )?(?:bàn|ghế|giường|tủ|thùng|máy)" + W + ")"), "khiêng"},
             {words(B + "mở (?:to (?:tiếng )?(?:cái )?(tivi|ti vi|TV|đài|radio|nhạc)|(?:tiếng )?(?:cái )?(tivi|ti vi|TV|đài|radio|nhạc) to)(?: lên| hơn)*" + W), "vặn to $1$2 lên"},   // the sound, not the picture
             {words(B + "xích(?= (?:ra|lại|qua|vào|sang|lên|xuống)" + W + ")"), "nhích"},   // to move a little; also a chain
+            {words(B + "(?:dìa|vìa)(?= (?:nhà|quê|sớm|muộn|trễ|liền|ngay|trước|sau|phòng|bển|đó|đây|chưa|rồi|đi|nghen|nghe|nha|nhé|không|hông|" + PEOPLE + ")" + W + "|" + STOP + ")"), "về"},   // to go home; dìa đường is the edge of the road
             // falls, burns, illness
             {words(B + "té (?:ngã|nhào)" + W), "ngã"},
             {words(B + "té xỉu" + W), "ngất xỉu"},
