@@ -317,8 +317,9 @@ final class JaRequests {
             {Patterns.of("(?<=と[^。、！!？?うくすつぬむるたいだ]{1,20}を、?)間違えない(?=で|よう)"), "取り違えない"},
             // reading round 9 (2026-12-30): 佐藤さんを担当してください was read as "give Sato the responsibility"; の担当をして is read right
             {Patterns.of("(?<=さん|様|さま)を担当して(?=ください|下さい|ね|。|$)"), "の担当をして"},
-            // 粉薬は…水で飲んでもらってください: "drink it" (said to the carer); 飲ませてください is read right
-            {Patterns.of("(?<=薬[^。！!？?]{0,20})(?<!自分で)飲んでもらってください"), "飲ませてください"},
+            // 粉薬は…水で飲んでもらってください: "drink it" (said to the carer); 飲ませてください is read right.
+            // Not when the person takes it alone or someone else takes it (自分, 一人, 本人, 家族 anywhere before)
+            {Patterns.of("((?:^|[。！!？?])(?:(?!自分|自身|一人|ひとり|独り|本人|家族|ご家族)[^。！!？?])*?薬(?:(?!自分|自身|一人|ひとり|独り|本人|家族|ご家族)[^。！!？?]){0,20})飲んでもらってください"), "$1飲ませてください"},
             // 夜は眠れなかったのではなく、トイレが近かった: "the toilet was near"; said of the night or sleep, where the place is not meant
             {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近かった"), "$1何度もトイレに行きたくなった"},
             {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近くて"), "$1何度もトイレに行きたくなって"},

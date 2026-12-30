@@ -3443,6 +3443,12 @@ public class FixedExpressionsTest {
         eq(JaRequests.forNepali("粉薬はとろみ剤を入れた水で飲んでもらってください。"), "粉薬はとろみ剤を入れた水で飲ませてください。", "have them take medicine");
         eq(JaRequests.forNepali("お薬はご自分で飲んでもらってください。"), "お薬はご自分で飲んでもらってください。", "by themselves: stays");
         eq(JaRequests.forNepali("お茶を飲んでもらってください。"), "お茶を飲んでもらってください。", "not medicine: stays");
+        eq(JaRequests.forNepali("薬は自分の手で飲んでもらってください。"), "薬は自分の手で飲んでもらってください。", "taken by themselves or by another: stays");
+        eq(JaRequests.forNepali("お薬は一人で飲んでもらってください。"), "お薬は一人で飲んでもらってください。", "taken by themselves or by another: stays");
+        eq(JaRequests.forNepali("薬は自分でお水と一緒に飲んでもらってください。"), "薬は自分でお水と一緒に飲んでもらってください。", "taken by themselves or by another: stays");
+        eq(JaRequests.forNepali("薬はご家族に飲んでもらってください。"), "薬はご家族に飲んでもらってください。", "taken by themselves or by another: stays");
+        eq(JaRequests.forNepali("ご本人に、お薬を飲んでもらってください。"), "ご本人に、お薬を飲んでもらってください。", "taken by themselves or by another: stays");
+        eq(JaRequests.forNepali("朝の薬は白湯で飲んでもらってください。"), "朝の薬は白湯で飲ませてください。", "have them take medicine 2");
         eq(JaRequests.forNepali("麦茶を2口飲まれる。"), "麦茶を2すすり飲まれる。", "sips of a drink");
         eq(JaRequests.forNepali("紅茶はひと口ずつ召し上がる。"), "紅茶は1すすり召し上がる。", "sips, honorific");
         eq(JaRequests.forNepali("お茶をふた口ほど飲まれました。"), "お茶を約2すすり飲まれました。", "sips, about");

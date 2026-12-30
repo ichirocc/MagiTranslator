@@ -268,7 +268,7 @@ static JA: LazyLock<Ja> = LazyLock::new(|| {
             // reading round 9 (2026-12-30): 佐藤さんを担当してください was read as "give Sato the responsibility"
             (j::p(r"(?<=さん|様|さま)を担当して(?=ください|下さい|ね|。|$)"), "の担当をして"),
             // 粉薬は…水で飲んでもらってください: "drink it" (said to the carer)
-            (j::p(r"(?<=薬[^。！!？?]{0,20})(?<!自分で)飲んでもらってください"), "飲ませてください"),
+            (j::p(r"((?:^|[。！!？?])(?:(?!自分|自身|一人|ひとり|独り|本人|家族|ご家族)[^。！!？?])*?薬(?:(?!自分|自身|一人|ひとり|独り|本人|家族|ご家族)[^。！!？?]){0,20})飲んでもらってください"), "$1飲ませてください"),
             // 夜は…トイレが近かった: "the toilet was near"; said of the night or sleep only, not of
             // a room or seat (部屋はトイレが近い)
             (
