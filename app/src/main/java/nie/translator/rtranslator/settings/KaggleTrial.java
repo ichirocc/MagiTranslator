@@ -23,7 +23,7 @@ import nie.translator.rtranslator.bigtr.keeper.KaggleKey;
 /** Trial screen, "Kaggle の道を試す": the batch road of the high-accuracy mode tried without a GPU. Four made-up
  *  sentences go to a private script on the user's own Kaggle account, which answers them by echo; the screen shows
  *  each step and how long it took. Nothing the user said is sent. */
-final class KaggleTrial {
+public final class KaggleTrial {
     private KaggleTrial() {}
 
     private static final String TAG = "bigtr_kaggle", SCRIPT = "bigtr_kaggle_echo.py";
@@ -50,7 +50,7 @@ final class KaggleTrial {
                 .setNegativeButton("閉じる", null).show();
     }
 
-    private static void ask(Context c) {
+    public static void ask(Context c) {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (20 * c.getResources().getDisplayMetrics().density);
@@ -120,7 +120,7 @@ final class KaggleTrial {
     }
 
     /** redirects by hand: the key goes to Kaggle's own host only (the answer file is served from elsewhere) */
-    private static KaggleJob.Reply call(String method, String url, String auth, String body) throws Exception {
+    public static KaggleJob.Reply call(String method, String url, String auth, String body) throws Exception {
         String at = url;
         for (int hop = 0; hop < 5; hop++) {
             URL u = new URL(at);
@@ -151,7 +151,7 @@ final class KaggleTrial {
         throw new java.io.IOException("too many redirects");
     }
 
-    private static byte[] all(InputStream in) throws java.io.IOException {
+    public static byte[] all(InputStream in) throws java.io.IOException {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         byte[] b = new byte[8192];
         for (int n; (n = in.read(b)) > 0 && o.size() < 4_000_000; ) o.write(b, 0, n);

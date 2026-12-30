@@ -115,6 +115,7 @@ public class BigTrDetailActivity extends Activity {
         root.addView(idleRow);
         page = button("ページを見る", this::openPage);
         root.addView(page, gap(4));
+        root.addView(button("会話をまとめて訳し直す（Kaggle）", () -> KaggleBatchActivity.open(this)), gap(12));
         root.addView(button("記録を見る・共有する", () -> KeeperActivity.showLog(this)), gap(4));
         end = button("高精度の訳を終わる", this::askEnd);
         end.setTextColor(getColor(R.color.tz_error));
