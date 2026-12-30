@@ -45,12 +45,16 @@ final class MagiTerms {
     /** as {@link #pick} for the terms of {@code text} in the list {@code id}, whose {@code rows} (source, target, required) are given once */
     static List<Glossary.Term> find(String id, Stamp stamp, java.util.function.Supplier<List<Glossary.Term>> rows, Rule jv, String text, int max) {
         if (MagiText.mode() == MagiText.OFF) return jv.run();
-        give(id, stamp, () -> {
+        giveRows(id, stamp, rows);
+        return pick("terms", jv, null, id, stamp.name, String.valueOf(max), text);
+    }
+
+    static String giveRows(String id, Stamp stamp, java.util.function.Supplier<List<Glossary.Term>> rows) {
+        return give(id, stamp, () -> {
             StringBuilder b = new StringBuilder();
             for (Glossary.Term t : rows.get()) b.append('\n').append(t.source).append('\t').append(t.target).append('\t').append(t.required ? "1" : "");
             return b.toString();
         });
-        return pick("terms", jv, null, id, stamp.name, String.valueOf(max), text);
     }
 
     /** as {@link MagiText#pickOrNull} for {@code text} in the book {@code id}, whose {@code lines} are given once */

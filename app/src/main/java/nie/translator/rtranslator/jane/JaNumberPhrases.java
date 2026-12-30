@@ -39,6 +39,9 @@ public final class JaNumberPhrases {
             {"(?<=[0-9０-９](?:[、,，]|[ 　])?)水(?=[0-9０-９]{3,4}(?![0-9０-９時:：]))", "水分"},
             {"サチュレーション|サチュ(?=[、がはもを]|[0-9０-９〇一二三四五六七八九])", "酸素飽和度"},
             {"血圧(?:は|、|が)?上が([0-9０-９〇一二三四五六七八九十百]+)を?切って", "上の血圧が$1を下回って"},
+            // 1日半錠, 1回半錠: "1.5 tablets" in both languages, 夜半錠 "at midnight", 毎食後半錠 "the last half tablet of each meal" (Nepali);
+            // 1日に半錠 is right (made-up sentences, the phone's own model, 2026-12-31)
+            {"(?<=[0-9０-９一二三四五六七八九十][日回]|[後前朝昼夕夜晩])半(?=錠(?!剤)|カプセル|包(?![帯丁装まみむめん]))", "に半"}, {"(?<=[0-9０-９一二三四五六七八九十][日週]間)半(?=錠(?!剤))", "は半"},
             // not a step of a dose change anywhere later in the sentence: 1錠ずつ減らしていきます, 1錠ずつ減量, 1錠ずつ、1週間ごとに減らす
             {"([0-9０-９一二三四五六七八九十]+)錠ずつ(?![^。！!？?]*(?:減|増|漸|追加|足す|足し|へら|ふや|抜い|抜き|やめ|止め))", "1回$1錠"},
             // a care record in the honorific present (長女が面会される, 全量召し上がる, 良眠される): "will visit", "must eat", "sleep!" in
@@ -72,6 +75,23 @@ public final class JaNumberPhrases {
     private static final Pattern SHARE = Patterns.of("(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])(?!セット|回|本|錠|秒|個|枚|杯|粒|包|日|人|時|種|袋|件|歩|キロ|km|kg|mg|ml|cm)");
     // //magi.432 not when a counter follows: 30分の3セット is three sets of 30 minutes, not 3/30
 
+    // 薬を3錠半: "3 टोक एक चक्की", 1時間半 "1 hour 3 minutes" in Nepali, 粉薬を1包半 "some packs", お茶を1杯半 "wine" in Vietnamese; 3.5錠 is right
+    // (own sentences, the phone's own model, 2026-12-31). Not 1日半錠 (half a tablet a day), 2個半額, 明日半休
+    private static final String SOME = "(?<![0-9０-９〇一二三四五六七八九十百千.．,，:：/／\\-])([0-9０-９]{1,3}|[一二三四五六七八九])";
+    private static final String HALF = "(?:半|と半分)(?![錠袋杯枚分量額年月日粥端数袖角期周切丁玉ばズ]|包(?!帯)|休(?![みんもむま憩])|減(?![りっらるれ少])|本(?![をが人])|個(?![室人])"
+            + "|熟(?!睡)|身(?!体)|生(?![き活])|焼(?![いきく])|煮(?![てこまる込])|世(?!話)|透(?!析)|開(?![けい始])|面(?![会談倒])|カップ|コップ|パック)";
+    private static final Pattern HALVED = Patterns.of(SOME + "((?<=[二三四五六七八九])錠|包|杯|袋|本|枚|合|キロ(?:グラム|メートル)?|単位)" + HALF);
+    private static final Pattern HALVED_NE = Patterns.of(SOME + "(錠|個|粒|切れ|カプセル|時間|日間?|週間|(?:か|ヶ|カ|ケ|ヵ|箇)月間?|年間?|分)" + HALF);
+
+    /** 3錠半 -> 3.5錠, 一杯半 -> 1.5杯, 1分半 -> 1分30秒 */
+    private static String halves(String t, Pattern p) {
+        return !t.contains("半") ? t : p.matcher(t).replaceAll(m -> {
+            int kanji = "一二三四五六七八九".indexOf(m.group(1)) + 1;
+            String n = kanji > 0 ? String.valueOf(kanji) : m.group(1);
+            return "分".equals(m.group(2)) ? n + "分30秒" : n + ".5" + m.group(2);
+        });
+    }
+
     /** The text for the model. Never throws: on any failure the text comes back as it was. */
     public static String apply(String ja) { return MagiText.pick("phr", () -> applyJava(ja), ja); }
 
@@ -81,6 +101,7 @@ public final class JaNumberPhrases {
             // idioms and older words in plain Japanese: done for Nepali before this, for Vietnamese only here (顔が広い, 耳が遠い, 手が離せません)
             String t = SourceWords.ja(JaRequests.rewrite(JaIdioms.rewrite(JaNormalizer.modernize(ja))));
             for (int i = 0; i < WORDS.length; i++) t = WORD_P[i].matcher(t).replaceAll(WORDS[i][1]);
+            t = halves(t, HALVED);
             if (t.contains("分前")) t = KANJI_BEFORE.matcher(t).replaceAll(m -> Matcher.quoteReplacement(KanjiNumber.toDigits(m.group())));
             return share(before(t));
         } catch (RuntimeException e) {
@@ -95,7 +116,7 @@ public final class JaNumberPhrases {
         String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
-            return JaSubject.givenTo(JaSubject.watched(JaSubject.foundDown(JaSubject.aloneMay(JaBans.forNepali(JaRequests.forNepali(JaSubject.onARound(grouped(t))))))));
+            return JaSubject.givenTo(JaSubject.watched(JaSubject.foundDown(JaSubject.aloneMay(JaBans.forNepali(JaRequests.forNepali(JaSubject.onARound(grouped(halves(t, HALVED_NE)))))))));
         } catch (RuntimeException e) {
             return t;
         }

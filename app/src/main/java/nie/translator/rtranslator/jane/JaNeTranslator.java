@@ -598,9 +598,9 @@ public final class JaNeTranslator {
 
     /**
      * Japanese output of a Nepali source: as {@link #finishJa(String)}, and a 彼 / 彼女 the model guessed for
-     * the honorific उहाँ is dropped. उहाँ (and its verbs) carry no gender, so the guess is wrong half the time
-     * (an elderly woman became 彼), and Japanese leaves a known person unsaid anyway. Kept when the source
-     * names a gendered person (आमा, श्रीमान् ...) or the sentence would become empty.
+     * the honorific उहाँ is あの方. उहाँ (and its verbs) carry no gender, so the guess is wrong half the time
+     * (an elderly woman became 彼); left out, the sentence read as the speaker's own (2026-12-31). Kept when the
+     * source names a gendered person (आमा, श्रीमान् ...).
      */
     static String finishJa(String ja, String sourceNe) {
         if (ja == null || sourceNe == null) return finishJaJava(ja, sourceNe);
@@ -613,8 +613,10 @@ public final class JaNeTranslator {
         if (sourceNe != null && NE_KIN_VOCATIVE.matcher(sourceNe).find()) t = JA_KIN_VOCATIVE.matcher(t).replaceFirst("すみません、");
         if (sourceNe == null || !NE_HONORIFIC_THIRD.matcher(sourceNe).find() || NE_GENDERED_PERSON.matcher(sourceNe).find()) return t;
         // यो उहाँको होइन: これは彼のものではありません said "this is not a thing" without 彼の (a larger model, 2026-12-30), उहाँको लागि as ために
-        String d = JA_GUESSED_PRONOUN.matcher(JaUnsaidPerson.OWNER.matcher(t).replaceAll("あの方の")).replaceAll("").replaceFirst("^[、,]+", "").replace("。、", "。");
-        return d.replaceAll("[。！？]", "").isEmpty() ? t : d;
+        String d = JA_GUESSED_ELSE.matcher(JaUnsaidPerson.OWNER.matcher(t).replaceAll("あの方の")).replaceAll("あの方");
+        // the first one says whom it is about, the ones after it go
+        if (!d.contains("あの方")) d = JA_GUESSED_PRONOUN.matcher(d).replaceFirst("あの方$1");
+        return JA_GUESSED_PRONOUN.matcher(d).replaceAll("").replace("。、", "。");
     }
 
     private static final java.util.regex.Pattern NE_KIN_VOCATIVE = Patterns.of("^\\s*(दिदी|दाइ|दाजु|भाइ|बहिनी)\\s*[,،]");
@@ -624,7 +626,7 @@ public final class JaNeTranslator {
     private static final java.util.regex.Pattern NE_GENDERED_PERSON = Patterns.of(
             "केटा|केटी|श्रीमान|श्रीमती|दाइ|दिदी|बहिनी|भाइ|आमा|बुबा|बाबा|हजुरबा|हजुरआमा|महिला|पुरुष|छोरा|छोरी|अंकल|आन्टी|म्याडम|दाजु");
     // 彼は / 彼女の ... not 彼ら / 彼女たち (plural) nor a word such as 彼岸 (no particle follows)
-    private static final java.util.regex.Pattern JA_GUESSED_PRONOUN = Patterns.of("彼女?(?![らた等])[はがのを]");
+    private static final java.util.regex.Pattern JA_GUESSED_PRONOUN = Patterns.of("彼女?([はがのを])"), JA_GUESSED_ELSE = Patterns.of("彼女?(?=[にもとへ])");
 
     // a bracketed part in Japanese script inside the Nepali output: the model copied the source's abbreviation
     private static final java.util.regex.Pattern JA_IN_BRACKETS = Patterns.of(

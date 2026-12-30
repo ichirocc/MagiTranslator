@@ -162,9 +162,11 @@ public final class CrashLog {
                 cuts = nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRule.line();   //setting rustFlow
         String totals = nie.translator.rtranslator.jane.MagiText.totals();   //magi.614: also from before a restart
         String tpu = nie.translator.rtranslator.plamo.TpuRoute.line();   //setting plamoTpuRead
-        if (rules == null && flow == null && cuts == null && totals == null && tpu == null) return;
+        String plamo = nie.translator.rtranslator.jane.PlamoTranslator.rustLine();   //setting rustPlamo
+        if (rules == null && plamo == null && flow == null && cuts == null && totals == null && tpu == null) return;
         sb.append("\n=== Rust の試し（アプリを開いてから） ===\n");
         if (rules != null) sb.append("rust_text: ").append(rules).append('\n');
+        if (plamo != null) sb.append("rust_plamo: ").append(plamo).append('\n');
         if (totals != null) sb.append("rust_text（この版の合計）: ").append(totals).append('\n');
         if (flow != null) sb.append("flow_shadow: ").append(flow).append('\n');
         if (cuts != null) sb.append("rust_flow: ").append(cuts).append(RustTwin.line()).append('\n');

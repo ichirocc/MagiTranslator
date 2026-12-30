@@ -25,7 +25,7 @@ final class ViRequests {
     private static final Set<String> ASKED = set("lấy mở đóng tắt bật gọi uống ăn nằm ngồi đứng rửa đánh thay mặc cởi tháo đeo đo dọn giặt nghỉ chờ đợi nói nhìn há thở giơ nắm viết ký kí mang đem đẩy kéo "
             + "kiểm bỏ dìu đỡ gác co duỗi đút xúc bưng rót khuấy vắt lật chườm pha cài hâm lau quét gội tắm cắt đưa giữ cầm xem thử tập xoay quay nghiêng nhắm chải nuốt nhai súc ngậm nhổ khạc hít báo hỏi trả ghi đọc gửi "
             + "đặt treo xếp cất vứt đổ nấu hấp luộc dừng ngừng trông coi theo chăm xoa bóp bôi dán nhỏ xịt đắp kê chỉnh hạ nâng bế cõng dắt dẫn chuyển dời thả buông bấm nhấn khóa khoá sạc cắm rút mua chụp dịch "
-            + "nhắc nhắn chỉ giải hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp cho làm cứu giúp khám tiêm băng tính đổi nhận liên phiên dạy gắp bóc gọt thái mài tra để nhặt cạo buộc xỏ cúi ngẩng bám vịn tựa xích nhích");
+            + "nhắc nhắn chỉ giải hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp cho làm cứu giúp khám tiêm băng tính đổi nhận liên phiên dạy gắp bóc gọt thái mài tra để nhặt cạo buộc xỏ hút thoa thắt trải sấy gài dẹp cúi ngẩng bám vịn tựa xích nhích");
     private static final Set<String> LISTENER = set("anh chị bạn bác ông bà cô chú cụ"), COLLEAGUE = set("anh chị bạn");
     private static final Set<String> LISTENERS = new HashSet<>(Arrays.asList("mọi người", "các anh", "các chị", "các bạn", "các bác", "bác sĩ", "y tá"));
     private static final Set<String> SPEAKER = set("tôi em cháu con mình tớ"), PEOPLE = set("ông bà bác cụ cô chú anh chị mẹ bố ba má bé tôi em cháu con mình");

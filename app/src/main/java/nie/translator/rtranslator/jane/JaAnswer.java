@@ -87,6 +87,12 @@ public final class JaAnswer {
             + "(?:自分で|一人で|ひとりで|1人で)(?![^。！!？?]*(?:も(?:いい|よい|良い|大丈夫)|なら|たら|れば|[てで](?:もら|いただ|頂|くれ|くださ|下さ)))[^。！!？?]*(?:ます|できる)(?:から|ので)?(?=[。！!]|$)"
             + "|(?:もう)?(?:お腹|おなか)が?いっぱい(?=です|なの|なん|だ|で[、。]|[、。！!]|$)(?!だったら)|もう(?:食べ|飲め|入り)(?:られ)?ません(?!でした)))");
 
+    /** A short answer, whose meaning the question before it may decide ({@link #clarify}). */
+    static boolean dependsOnQuestion(String ja) {
+        String a = ja.trim();
+        return YES.matcher(a).matches() || NO.matcher(a).matches() || FINE.matcher(a).matches() || HESITATE.matcher(a).matches();
+    }
+
     /** The answer written out for the translation, or the answer itself when the question does not decide it. */
     public static String clarify(String question, String answer) {
         if (question == null || answer == null) return answer;

@@ -430,7 +430,7 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})[Đđ]ỡ sốt(?!\\p{L})", "熱が下がる"), new Rule("vi", "ja", "(?<=(?:[Ăă]n|[Uu]ống|[Hh]úp)[^.,?!]{0,24} )cho nóng(?!\\p{L})", "温かいうちに"),
             new Rule("vi", "ja", "(?<!\\p{L})(?:[Bb]ị )?khê(?= (?:rồi|mất|hết)|\\s*[.,?!]|\\s*$)", "焦げた"), new Rule("vi", "ja", "(?<!\\p{L})[Ll]âu lâu(?= (?:tôi|em|cháu|bác|ông|bà|cụ|anh|chị|mới|lại|một))", "たまに"),
             new Rule("vi", "ja", "(?<!\\p{L})[Xx]ích lại(?: gần)?(?: đây)?(?!\\p{L})", "こちらに寄る"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]gả lưng ra (?:đằng |phía )?sau(?!\\p{L})", "後ろにもたれる"),
-            new Rule("vi", "ja", "(?<!\\p{L})[Hh]ết nước(?= (?:rồi|mất)|\\s*[.,?!]|\\s*$)", "水がなくなる"), new Rule("vi", "ja", "(?<!\\p{L})[Tt]ỉnh lại(?!\\p{L})", "意識が戻る"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?<!(?:[Uu]ống|[Đđ]ổ|[Rr]ót|[Hh]úp|[Tt]át) )[Hh]ết nước(?= (?:rồi|mất)|\\s*[.,?!]|\\s*$)", "水がなくなる"), new Rule("vi", "ja", "(?<!\\p{L})[Tt]ỉnh lại(?!\\p{L})", "意識が戻る"),
             new Rule("vi", "ja", "(?<!\\p{L})[Bb]ắt mạch(?!\\p{L})", "脈を取る"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]gủ (?:gật|gà ngủ gật|gà gật)(?!\\p{L})", "うとうとする"),
             new Rule("vi", "ja", "(?<!\\p{L})(?:[Bb]ị )?(?:[Tt]rẹo|[Vv]ẹo|[Ss]ái) cổ(?!\\p{L}| (?:tay|chân))", "首を寝違える"), new Rule("vi", "ja", "(?<=(?:[Vv]ai|[Gg]áy|[Cc]ổ)(?: tôi| em| cháu| bác| bà| ông)? (?:bị |hơi )?)mỏi(?!\\p{L})|(?<!\\p{L})[Mm]ỏi(?= (?:vai|cổ|gáy)(?!\\p{L}))", "こる"),
             new Rule("vi", "ja", "(?<!\\p{L})[Kk]ê lại gối(?!\\p{L})", "枕を直す"), new Rule("vi", "ja", "(?<!\\p{L})[Kk]ê cao gối(?!\\p{L})", "枕を高くする"),

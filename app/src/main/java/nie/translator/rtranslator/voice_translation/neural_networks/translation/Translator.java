@@ -572,9 +572,8 @@ public class Translator extends NeuralNetworkApi {
     /** magi.470: the Vietnamese speaker's last question, read by a short Japanese answer (conversation modes only) */
     private final nie.translator.rtranslator.jane.ViAnswer viAnswer = new nie.translator.rtranslator.jane.ViAnswer();
 
-    /** magi.304: the built-in ja->vi terms (jane/terms_builtin_ja_vi.tsv) found in a Japanese text, as PLaMo glossary hints */
-    private java.util.List<nie.translator.rtranslator.jane.Glossary.Term> jaViTerms(String text, String src) {
-        if (!"ja".equals(src) || text == null) return new java.util.ArrayList<>();
+    /** magi.304: the built-in ja->vi terms (jane/terms_builtin_ja_vi.tsv), which are found in a Japanese text as PLaMo glossary hints */
+    private java.util.List<String[]> jaViTerms() {
         long g = overlayCheck();
         java.util.List<String[]> list = jaViTermList;
         if (list == null) {
@@ -591,17 +590,15 @@ public class Translator extends NeuralNetworkApi {
             }
             synchronized (overlayLock) { if (overlayStill(g)) jaViTermList = list; }
         }
-        return nie.translator.rtranslator.jane.Glossary.longestHints(text, list);
+        return list;
     }
 
-    /** what PLaMo and Nano read for a ja<->vi text: "có đau đâu" as "không đau đâu", 8時10分前 as 7時50分 */
-    private static String jaViRead(String text, String src) {
-        return "ja".equals(src) ? nie.translator.rtranslator.jane.JaNumberPhrases.closed(nie.translator.rtranslator.jane.JaNumberPhrases.forVietnamese(nie.translator.rtranslator.jane.JaNormalizer.dropUnread(text))) : nie.translator.rtranslator.jane.ViNormalizer.forViJa(text);
-    }
+    /** what PLaMo and Nano read for a ja<->vi text */
+    private static String jaViRead(String text, String src) { return nie.translator.rtranslator.jane.JaViTranslator.read(text, src); }
 
     /** the words of a ja<->vi text that PLaMo and Nano are given with their translation */
     private java.util.List<nie.translator.rtranslator.jane.Glossary.Term> jaViHints(String read, String src, String tgt) {
-        return nie.translator.rtranslator.jane.FixedTerms.add(src, tgt, read, jaViTerms(read, src));
+        return nie.translator.rtranslator.jane.JaViTranslator.hints(read, src, tgt, jaViTerms());
     }
 
     private volatile nie.translator.rtranslator.jane.SharedHints sharedHints;   //read once: the lists as they are installed
@@ -627,14 +624,6 @@ public class Translator extends NeuralNetworkApi {
 
     private java.io.Reader shippedAsset(nie.translator.rtranslator.jane.DictOverlay.Dict d) throws java.io.IOException {
         return new java.io.InputStreamReader(global.getAssets().open(d.path), java.nio.charset.StandardCharsets.UTF_8);
-    }
-
-    /** magi.337: sentences of a Japanese or Vietnamese text (after 。？！?!.) */
-    static int sentences(String t) {
-        int k = 0;
-        //magi.340 (desk check): a decimal point (37.5度, 1.000) and a pause (Ừ... được) are not a sentence end
-        for (String x : (t == null ? "" : t).split("(?<=[。？！?!])|(?<=[^.]\\.)(?![\\d.])")) if (!x.trim().isEmpty() && !x.trim().matches("[\\d.]+")) k++;
-        return k;
     }
 
     /** setting viBothDoubtful (trial, off): see where it is read, after PLaMo's vi->ja answer */
@@ -682,73 +671,14 @@ public class Translator extends NeuralNetworkApi {
         try {
             if (preparePlamo(model) == null || plamoEngine == null) return null;   //memory short
             long t0 = android.os.SystemClock.elapsedRealtime();
-            //what the model reads: set phrases it misreads, written so that it reads them right (8時10分前 -> 7時50分, thứ ba -> thứ Ba)
-            String read = jaViRead(text, src);
-            String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, read, null, jaViHints(read, src, tgt), "ja".equals(tgt));
-            int maxTokens = 48 + 2 * read.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;   //bounds a looping output
-            if ("ja".equals(tgt) && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
-                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false))   //magi.351
-                maxTokens = nie.translator.rtranslator.jane.PlamoTranslator.maxTokens(read, true, true);
-            //magi.337: the times the Japanese says one phrase in a row (走る、走る、走る): the loop guard lets the Vietnamese repeat it
-            //high-accuracy mode (setting bigTr, off by default): the larger model outside the phone first, the phone's own when it gives nothing
-            nie.translator.rtranslator.jane.PlamoTranslator.Remote far = nie.translator.rtranslator.jane.PlamoTranslator.remote;
-            if (ruling()) far = nie.translator.rtranslator.jane.PlamoTranslator.only.get();
-            String out = far == null ? null : far.complete(src, tgt, read, null);
-            if (ruling() && (out == null || out.trim().isEmpty())) return null;
-            if (out != null && out.trim().isEmpty()) out = null;
-            //a number changed or a "not" lost: the larger model would say the same again, so the phone's own translates the sentence
-            if (!ruling() && out != null && (nie.translator.rtranslator.jane.SafetyCheck.find(src, tgt, text, out) != null || "ja".equals(src)
-                    && !"ok".equals(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, out)))) {
-                Log.i("plamo_vi", "the larger model's answer failed a check: the phone's own used");
-                out = null;
-            }
-            if (out == null) out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
-                    draft == null ? null : part -> draft.accept(nie.translator.rtranslator.jane.PlamoPrompt.clean(
-                            java.text.Normalizer.normalize(part, java.text.Normalizer.Form.NFC))),   //as PlamoTranslator.complete
-                    "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0,
-                    nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
-            out = out == null ? "" : out.trim();
-            if ("ja".equals(tgt)) out = nie.translator.rtranslator.jane.AddedDay.without(text, out);   //magi.494: 1日1錠 only when a day was spoken of
+            android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);
+            nie.translator.rtranslator.jane.JaViTranslator jv = new nie.translator.rtranslator.jane.JaViTranslator(plamoEngine, this::jaViTerms, l -> Log.i("plamo_vi", l));
+            jv.tightJaCap = sp.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false);
+            jv.keepShorter = sp.getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder.KEY_LATENCY_GUARDS, false);
+            jv.safetyCheck = sp.getBoolean(nie.translator.rtranslator.jane.SafetyCheck.KEY, false);
+            String out = jv.translate(text, src, tgt, draft);
             Log.i("plamo_vi", src + "->" + tgt + " in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms: "
-                    + nie.translator.rtranslator.tools.PrivacyLog.text(out.isEmpty() ? "(none)" : out));
-            if (out.isEmpty()) return null;
-            //magi.337 (as ja<->ne): fewer sentences than the source (the second one dropped): HY-MT instead
-            if (sentences(text) >= 2 && sentences(out) < sentences(text)) {
-                //magi.408 (setting latencyGuards; device 12-20 09:40:46): HY-MT took 36.5 s and made up a sentence while the
-                //recognition queue waited. PLaMo's shorter answer is kept
-                if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
-                        .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder.KEY_LATENCY_GUARDS, false)) {
-                    Log.i("plamo_vi", "sentence dropped: PLaMo's answer kept (latencyGuards)");
-                    return out;
-                }
-                Log.i("plamo_vi", "sentence dropped: HY-MT used"); return null;
-            }
-            //magi.300: a number of the Japanese lost in the Vietnamese (the check Nano's answers get): HY-MT instead
-            if ("ja".equals(src)) {
-                String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, out);
-                if (!"ok".equals(n)) { Log.i("plamo_vi", n + ": HY-MT used"); return null; }
-            }
-            //magi.642: a list sentence (マカオ、マニラ、トマト、ピザ。) lost an item: drawn once more, kept only with every item
-            if (!ruling() && "ja".equals(src) && nie.translator.rtranslator.jane.ListItems.dropped(text, out, "vi")) {
-                String listAgain = plamoEngine.draw(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens, 0.4f, 1,
-                        nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
-                listAgain = listAgain == null ? "" : listAgain.trim();
-                boolean all = !listAgain.isEmpty() && !nie.translator.rtranslator.jane.ListItems.dropped(text, listAgain, "vi");
-                Log.i("plamo_vi", "list item lost: translated once more, " + (all ? "used" : "no better"));
-                if (all) out = listAgain;
-            }
-            //setting safetyCheck: the unit of a number changed, or a prohibition lost its "not": drawn once more, and kept only
-            //when that one is right. Still wrong: the mark "to be checked" is put at the end of the translation
-            if (!ruling() && safetyWrong(text, src, tgt, out) != null) {
-                String again = plamoEngine.draw(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens, 0.4f, 1,
-                        nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
-                again = again == null ? "" : again.trim();
-                if ("ja".equals(tgt)) again = nie.translator.rtranslator.jane.AddedDay.without(text, again);
-                boolean right = !again.isEmpty() && sentences(again) >= sentences(out) && safetyWrong(text, src, tgt, again) == null
-                        && (!"ja".equals(src) || "ok".equals(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, again)));
-                Log.i("plamo_vi", "safety check: translated once more, " + (right ? "used" : "no better"));
-                if (right) out = again;
-            }
+                    + nie.translator.rtranslator.tools.PrivacyLog.text(out == null ? "(not used)" : out));
             return out;
         } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
             Log.w("plamo_vi", "not translated (" + e.getClass().getSimpleName() + "): HY-MT used");
@@ -2150,7 +2080,7 @@ public class Translator extends NeuralNetworkApi {
     }
 
     /** @param givenTicket the utterance's ticket for a draft-first translation, null: a new one (taken at submit time) */
-    private void translateInternal(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener, @Nullable final Plan plan, @Nullable final TranslationCancellation.Ticket givenTicket) {
+    private void translateInternal(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener, @Nullable final Plan givenPlan, @Nullable final TranslationCancellation.Ticket givenTicket) {
         final TranslationCancellation.Ticket ticket = givenTicket != null ? givenTicket : cancellation.newTicket(rtranslatorMode.ordinal());
         terminatorLogPending = true;
         //counted from submission, as the UI may ask right after; for both overloads (the listener one was not
@@ -2166,6 +2096,8 @@ public class Translator extends NeuralNetworkApi {
         final boolean saidUnseen = screenOff();
         final boolean photo = keepAlive && inputFromPhoto;
         if (!photo) askEarly(textToTranslate, languageInput, languageOutput, translating.get() - 1, ticket);
+        final Plan plan = givenPlan != null || keepAlive || translating.get() < 2 ? givenPlan
+                : showReady(textToTranslate, languageInput, languageOutput, ticket, responseListener);
         final Runnable t = new Runnable() {
             public void run() {
                 //how long the request waited for the worker, and how many wait behind it
@@ -2240,6 +2172,7 @@ public class Translator extends NeuralNetworkApi {
                             : nie.translator.rtranslator.tools.NoiseGuard.othersRest() ? "noise reduction is slow" : null;
                     nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
                             sp.getBoolean("rustText", false), compare && rest == null), rest);
+                    nie.translator.rtranslator.jane.PlamoTranslator.setRust(sp.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.RUST_KEY, false));
                 }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
@@ -2598,6 +2531,16 @@ public class Translator extends NeuralNetworkApi {
                 finalResult = unsaid;
             }
         }
+        //ne -> ja: उहाँ, the one a colleague is told about, is said when the Japanese names nobody, whichever engine wrote it
+        if (!chosenWhole && !viDoubtNote && finalResult != null && textToTranslate != null
+                && "ne".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode())) {
+            String about = nie.translator.rtranslator.jane.JaAboutPerson.say(textToTranslate, finalResult);
+            if (!about.equals(finalResult)) {
+                Log.i("ne_about", "ne->ja: the one told about said");
+                if (nie.translator.rtranslator.jane.ReviewMarks.isMarked(finalResult)) nie.translator.rtranslator.jane.ReviewMarks.record(about, true);
+                finalResult = about;
+            }
+        }
         //the tone of the Nepali / Vietnamese (है, nhé -> ね; said to a close person -> plain Japanese), whichever engine wrote it;
         //before viAnswer.asked and the bubble, so what is shown, read aloud and remembered is the same text. Setting jaTone.
         //A whole sentence of the user's word table (chosenWhole) stays as it was chosen
@@ -2680,6 +2623,33 @@ public class Translator extends NeuralNetworkApi {
         w.setDaemon(true);
         return w;
     });
+
+    /** a spoken sentence of the phrase book that has to wait for the ones before it: its translation is shown now, as a draft
+     *  under the ID its own turn will use; that turn keeps the conversation in order and gives the final result.
+     *  @return the ID kept for it, or null (nothing shown) */
+    @Nullable
+    private Plan showReady(final String text, final CustomLocale in, final CustomLocale out, final TranslationCancellation.Ticket ticket, @Nullable final TranslateListener listener) {
+        if (text == null || in == null || out == null || !"ja".equals(in.getCode())) return null;
+        final String tgt = out.getCode(), ready;
+        try {
+            if (nie.translator.rtranslator.jane.UserGlossary.whole("ja", tgt, text) != null) return null;
+            String read = nie.translator.rtranslator.jane.Glossary.nameTablets(nie.translator.rtranslator.jane.ShinshuDialect.toStandard(text), tgt);
+            ready = "vi".equals(tgt) ? nie.translator.rtranslator.jane.ReadyPhrase.vi(builtinViPhraseBook, read)
+                    : "ne".equals(tgt) && plamoTranslator != null ? nie.translator.rtranslator.jane.ReadyPhrase.ne(janePhraseBook, read) : null;
+        } catch (RuntimeException e) {
+            Log.w("queue", "phrase not shown ahead: " + e.getClass().getSimpleName());
+            return null;
+        }
+        if (ready == null) return null;
+        final Plan plan = new Plan(incrementCurrentResultID(), false, null);
+        Log.i("queue", "phrase shown ahead of " + (translating.get() - 1) + " waiting");
+        mainHandler.post(() -> {
+            if (ticket.isCancelled()) return;
+            if (listener != null) listener.onTranslatedText(text, ready, null, plan.resultId, false, TranslateListener.ResultType.NORMAL, in, out);
+            else notifyResult(text, ready, null, plan.resultId, false, TranslateListener.ResultType.NORMAL, in, out);
+        });
+        return plan;
+    }
 
     /** high-accuracy mode, a sentence that has to wait: the server is asked for it now, beside the ones before it. The rules
      *  run on a copy apart from the conversation, only to find what they would ask; the sentence's own turn takes the
