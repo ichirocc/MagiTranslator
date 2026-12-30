@@ -57,7 +57,7 @@ public final class Retranslate {
     /** a run is, or may still be, going on over there: nothing else is started beside it */
     static boolean mayRun(Context c) {
         SharedPreferences p = prefs(c);
-        return busy() || p.contains(JOB) && !p.getBoolean(OVER, false) && sinceMs(c) < (p.getInt(MIN, 0) + 10) * 60_000L;
+        return busy() || p.contains(JOB) && !p.getBoolean(OVER, false) && sinceMs(c) < KaggleBatch.QUEUE_MS + (p.getInt(MIN, 0) + 10) * 60_000L;
     }
 
     /** the user said once that kept sentences may leave the phone */
@@ -221,7 +221,7 @@ public final class Retranslate {
         int min = KaggleBatch.minutes(items.size());
         String model = model(app).id;
         String job = "a" + Long.toString(new java.security.SecureRandom().nextLong() >>> 1, 36);
-        String body = KaggleBatch.body(template, user, KaggleBatch.lines(items, model), model, KaggleBatch.REF, min, job);
+        String body = KaggleBatch.body(template, user, KaggleBatch.lines(items, model), model, model(app).ref, min, job);
         note(app, "送る " + items.size() + " 文、モデル " + model + "、上限 " + min + " 分、番号 " + job);
         //kept before the put: an answer lost on the way back does not lose a run that is there
         prefs(app).edit().putString(JOB, job).putInt(MIN, min).putLong(AT, System.currentTimeMillis()).commit();

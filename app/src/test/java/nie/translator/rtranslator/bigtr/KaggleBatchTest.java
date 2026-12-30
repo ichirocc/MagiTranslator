@@ -27,7 +27,8 @@ public class KaggleBatchTest {
             if (url.contains("/kernels/status")) {
                 if (breaks-- > 0) throw new IllegalStateException("line broke");
                 if (code != 200) return new KaggleJob.Reply(code, "");
-                return new KaggleJob.Reply(200, "{\"status\":\"" + states[Math.min(at++, states.length - 1)] + "\"}");
+                String st = states[Math.min(at++, states.length - 1)];
+                return new KaggleJob.Reply(200, st == null ? "{}" : "{\"status\":\"" + st + "\"}");
             }
             if (url.endsWith("/job.json") && busyFiles-- > 0 || url.endsWith(KaggleJob.ANSWERS) && busyAnswers-- > 0) return new KaggleJob.Reply(503, "<html>");
             if (url.endsWith("/job.json")) return job == null ? new KaggleJob.Reply(404, "") : new KaggleJob.Reply(200, old-- > 0 ? oldJob : job);
@@ -59,6 +60,7 @@ public class KaggleBatchTest {
         check(!lines.get(1).contains("\n") && "/translate".equals(one.get("path")) && "「はい」\nです".equals(((Map<?, ?>) one.get("body")).get("text")), "one line each");
         check(KaggleBatch.minutes(4) == 10 && KaggleBatch.minutes(4000) == KaggleBatch.MAX_MIN, "minutes");
 
+        Time t;
         Fake f = new Fake();
         KaggleBatch.Result r = fetch(f, new Time());
         check(r.failure == null && r.texts.size() == 2 && "a".equals(r.texts.get("s0")) && !r.texts.containsKey("s1"), "fetched: " + r.failure + " " + r.texts);
@@ -77,6 +79,13 @@ public class KaggleBatchTest {
         f = new Fake(); f.states = new String[]{"error"}; f.job = null;
         r = fetch(f, new Time());
         check(r.failure != null && r.failure.contains("ERROR"), "an error without files: " + r.failure);
+        f = new Fake(); f.states = new String[160]; f.states[158] = "running"; f.states[159] = "complete";
+        t = new Time();
+        r = fetch(f, t);
+        check(r.failure == null && t.t > 40 * 60_000, "an answer without a state is the queue, longer than the run may take: " + r.failure + " " + t.t);
+        f = new Fake(); f.states = new String[]{null};
+        r = fetch(f, new Time());
+        check(r.later && r.failure.contains("QUEUED"), "a queue without an end: later: " + r.failure);
         f = new Fake(); f.breaks = 15;
         check(fetch(f, new Time()).failure == null, "a minute without a line is passed over");
         f = new Fake(); f.breaks = 1000;
@@ -84,7 +93,7 @@ public class KaggleBatchTest {
         check(r.failure != null && r.failure.contains("つながりません") && r.later, "three minutes end the wait: " + r.failure);
         f = new Fake(); f.states = new String[]{"running"};
         check(fetch(f, new Time()).failure.contains("終わりません"), "never ends");
-        Time t = new Time(); t.giveUpAt = 2;
+        t = new Time(); t.giveUpAt = 2;
         f = new Fake(); f.states = new String[]{"running"};
         check(fetch(f, t).failure.contains("やめました"), "the user stops waiting");
         f = new Fake(); f.busyFiles = 3; f.busyAnswers = 3;

@@ -11,19 +11,19 @@ import java.util.Map;
 
 /** Sentences translated together by the large model on the user's own Kaggle account: a private script holding the
  *  sentences is put there, runs on its two T4, and its files are fetched. The template (assets/bigtr_kaggle_batch.py)
- *  and the body are those of ColabMagi's bigtr/kaggle_job.py at {@link #REF}, checked against its fixture. Plain Java;
+ *  and the body are those of ColabMagi's bigtr/kaggle_job.py (its version: {@link Catalog.One#ref}), checked against its fixture. Plain Java;
  *  the key is passed in and never kept, logged or put into the script. */
 public final class KaggleBatch {
     private KaggleBatch() {}
 
-    /** the version of ColabMagi that the script fetches over there: the one that passed on the real Kaggle without a GPU (12-30), and one setting for the two T4 */
-    public static final String REF = "7f17cd37c2d3583f9250ab9e480725f9b64bf6cb";
     /** the longest run while this road is new */
     public static final int MAX_MIN = 15;
     /** an earlier run's state and files can still be served right after a put */
     private static final long OLD_MS = 90_000;
     /** a line that is gone for this long ends the wait; the run goes on and is fetched later */
     private static final long GONE_MS = 180_000;
+    /** the longest wait for a machine with graphics cards (31 minutes were seen on 12-30); it uses none of the week's time */
+    public static final long QUEUE_MS = 3 * 60 * 60_000;
 
     public static final class Item {
         public final String id, src, tgt, text;
@@ -117,16 +117,16 @@ public final class KaggleBatch {
         }
     }
 
-    /** waits for the run with this number and fetches its translations; also for one that was put before the app was closed */
+    /** waits for the run with this number ({@link #QUEUE_MS} for its start, then {@code waitMs}) and fetches its translations; also for one that was put before the app was closed */
     public static Result fetch(KaggleJob.Http http, KaggleJob.Clock clock, String user, String key, String job, long waitMs, KaggleJob.Listener say) {
         Result r = new Result();
         String auth = KaggleJob.auth(user, key), last = "";
         long t0 = clock.now();
-        long gone = -1;
+        long gone = -1, ran = -1;
         try {
             while (true) {
                 long waited = r.ms = clock.now() - t0;
-                if (waited > waitMs) { r.later = true; r.failure = "待っても終わりませんでした（最後の状態 " + (last.isEmpty() ? "なし" : last) + "）"; return r; }
+                if (ran < 0 ? waited > QUEUE_MS : waited - ran > waitMs) { r.later = true; r.failure = "待っても終わりませんでした（最後の状態 " + (last.isEmpty() ? "なし" : last) + "）"; return r; }
                 Map<?, ?> m;
                 KaggleJob.Reply own;
                 String st;
@@ -140,8 +140,10 @@ public final class KaggleBatch {
                         continue;
                     }
                     m = map(ok(s));
-                    if (m == null || m.get("status") == null) throw new java.io.IOException("no state");
-                    st = String.valueOf(m.get("status")).toUpperCase(Locale.ROOT);
+                    if (m == null) throw new java.io.IOException("no state");
+                    //an answer without a state: it still waits for a machine (seen on 12-30)
+                    st = m.get("status") == null ? "QUEUED" : String.valueOf(m.get("status")).toUpperCase(Locale.ROOT);
+                    if (ran < 0 && st.contains("RUNNING")) ran = waited;
                     if (!st.equals(last)) { last = st; say.step(st); }
                     boolean broke = st.contains("ERROR") || st.contains("CANCEL");
                     if (broke || st.contains("COMPLETE")) {

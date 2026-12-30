@@ -268,7 +268,7 @@ public class RetranslateActivity extends Activity {
         String leave = "この画面を閉じて、会話を続けてかまいません。";
         switch (s) {
             case SENDING: t = "送っています"; x = leave; break;
-            case WAITING: t = "準備を待っています"; x = since + "数分から 20 分ほどかかる見込みです。" + leave; o = "待つのをやめる"; break;
+            case WAITING: t = "順番を待っています"; x = since + "空きが無いと 30 分以上かかることがあります。待つ間は、使える時間は減りません。" + leave; o = "待つのをやめる"; break;
             case RUNNING: t = "訳しています"; x = since + leave; o = "待つのをやめる"; break;
             case DONE:
                 t = "訳が届きました";

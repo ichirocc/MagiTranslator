@@ -12,21 +12,25 @@ public final class Catalog {
     private Catalog() {}
 
     public static final class One {
-        public final String id, name;
+        public final String id, name, say;
+        /** the version of ColabMagi that translated with it to the end on a real graphics card (its bigtr/app_refs.json); null: none did */
+        public final String ref;
         public final double gb;
         /** it runs on the smaller machine too, the one given when no larger one is free */
         public final boolean small;
-        One(String id, String name, double gb, boolean small) { this.id = id; this.name = name; this.gb = gb; this.small = small; }
+        One(String id, String name, double gb, boolean small, String say, String ref) { this.id = id; this.name = name; this.gb = gb; this.small = small; this.say = say; this.ref = ref; }
 
-        public String hint() { return Math.round(gb) + " GB・" + (small ? "小さい割り当てでも動く" : "大きい割り当てが取れたときだけ動く"); }
+        public String hint() { return Math.round(gb) + " GB・" + (small ? "小さい割り当てでも動く" : "大きい割り当てが取れたときだけ動く") + "・" + say; }
     }
 
-    private static final One PLAMO8 = new One("plamo8", "PLaMo 3 Translate 8B", 5.3, true), QWEN32 = new One("qwen32", "Qwen3 32B", 19.3, false);
+    private static final String UNTRIED = "動くかは未確認";
+    private static final One PLAMO8 = new One("plamo8", "PLaMo 3 Translate 8B", 5.3, true, "翻訳専用", "3b8d5071d4f684462fce2ac79306bbf9bf1a813b"),
+            QWEN32 = new One("qwen32", "Qwen3 32B", 19.3, false, "ネパール語の訳は弱い", "7f17cd37c2d3583f9250ab9e480725f9b64bf6cb");
 
     /** during a conversation */
-    public static final List<One> TALK = Collections.unmodifiableList(Arrays.asList(PLAMO8, new One("plamo31", "PLaMo 3 Translate 31B", 17.2, false),
-            new One("hymt7", "Hy-MT3 7B", 8.7, true), new One("hymt30", "Hy-MT3 30B", 19.5, false), new One("tg27", "TranslateGemma 27B", 16.9, false),
-            new One("qwen14", "Qwen3 14B", 10, true), QWEN32));
+    public static final List<One> TALK = Collections.unmodifiableList(Arrays.asList(PLAMO8, new One("plamo31", "PLaMo 3 Translate 31B", 17.2, false, UNTRIED, null),
+            new One("hymt7", "Hy-MT3 7B", 8.7, true, UNTRIED, null), new One("hymt30", "Hy-MT3 30B", 19.5, false, UNTRIED, null),
+            new One("tg27", "TranslateGemma 27B", 16.9, false, UNTRIED, null), new One("qwen14", "Qwen3 14B", 10, true, "動くことは確認済み", null), QWEN32));
 
     /** after a conversation, on Kaggle: those kept ready in the user's account; the first is used until they choose */
     public static final List<One> LATER = Collections.unmodifiableList(Arrays.asList(PLAMO8, QWEN32));
