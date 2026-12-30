@@ -32,6 +32,8 @@ import java.util.Set;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.bigtr.KaggleBatch;
 import nie.translator.rtranslator.bigtr.Route;
+import nie.translator.rtranslator.bigtr.Ruled;
+import nie.translator.rtranslator.jane.ReviewMarks;
 import nie.translator.rtranslator.jane.ReviewReason;
 import nie.translator.rtranslator.tools.TalkHistory;
 import nie.translator.rtranslator.tools.TalkHistoryStore;
@@ -121,7 +123,6 @@ public class RetranslateActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         root.addView(foot);
         setContentView(root);
-        Retranslate.resume(this);
         load();
     }
 
@@ -147,12 +148,21 @@ public class RetranslateActivity extends Activity {
                 if (!e.photo && e.row.source != null && !e.row.source.trim().isEmpty() && e.row.source.length() <= 500
                         && langs.contains(e.row.from) && langs.contains(e.row.to) && !e.row.from.equals(e.row.to)) entries.add(e);
             loaded = true;
+            Retranslate.resume(this, ruled(entries, null));
             stageChanged();
             showHead();
         });
     }
 
     private static String id(TalkHistoryStore.Entry e) { return "t" + e.row.time + (e.row.mine ? "m" : "p") + "-" + e.row.to; }
+
+    /** the kept sentences for the way out and back; {@code only}: these, null: all */
+    private static List<Ruled.Row> ruled(List<TalkHistoryStore.Entry> from, Set<String> only) {
+        List<Ruled.Row> out = new ArrayList<>();
+        for (TalkHistoryStore.Entry e : from)
+            if (e.row.text != null && (only == null || only.contains(id(e)))) out.add(new Ruled.Row(id(e), e.row.from, e.row.to, e.row.source.trim(), e.row.text));
+        return out;
+    }
 
     private static boolean done() { return Retranslate.stage() == Retranslate.Stage.DONE; }
 
@@ -168,7 +178,7 @@ public class RetranslateActivity extends Activity {
     /** the title to check the new translation by, 0 for none */
     private static int check(TalkHistoryStore.Entry e, String better) {
         ReviewReason r = ReviewReason.of(e.row.from, e.row.to, e.row.source, better);
-        return r == null ? 0 : ReviewBox.title(r);
+        return r != null ? ReviewBox.title(r) : ReviewMarks.isMarked(better) ? R.string.review_other : 0;
     }
 
     private boolean same(TalkHistoryStore.Entry e) { return Retranslate.texts().get(id(e)).trim().equals(e.row.text == null ? "" : e.row.text.trim()); }
@@ -316,8 +326,7 @@ public class RetranslateActivity extends Activity {
             return;
         }
         if (Retranslate.next(this) == null) { BigTrDetailActivity.open(this, false); return; }
-        List<KaggleBatch.Item> items = new ArrayList<>();
-        for (TalkHistoryStore.Entry e : rows()) if (ticked.contains(id(e))) items.add(new KaggleBatch.Item(id(e), e.row.from, e.row.to, e.row.source.trim()));
+        List<Ruled.Row> items = ruled(rows(), ticked);
         if (items.isEmpty()) return;
         if (Retranslate.allowed(this)) { send(items); return; }
         new AlertDialog.Builder(this).setTitle("選んだ文をスマホの外へ送りますか")
@@ -326,7 +335,7 @@ public class RetranslateActivity extends Activity {
                 .setNegativeButton("やめる", null).show();
     }
 
-    private void send(List<KaggleBatch.Item> items) {
+    private void send(List<Ruled.Row> items) {
         Retranslate.start(this, items);
         stageChanged();
         showHead();
@@ -335,7 +344,7 @@ public class RetranslateActivity extends Activity {
     private void other() {
         if (Retranslate.busy()) Retranslate.stopWaiting();
         else if (done()) { Retranslate.finish(this); stageChanged(); showHead(); }
-        else Retranslate.resume(this);
+        else Retranslate.resume(this, ruled(entries, null));
     }
 
     private void take() {

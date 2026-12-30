@@ -16,8 +16,8 @@ import java.util.Map;
 public final class KaggleBatch {
     private KaggleBatch() {}
 
-    /** the version of ColabMagi that the script fetches over there: the one that passed on the real Kaggle (without a GPU, 12-30) */
-    public static final String REF = "4dd261ad68fd899b3458293b9f6b3a22c33b33c8";
+    /** the version of ColabMagi that the script fetches over there: the one that passed on the real Kaggle without a GPU (12-30), and one setting for the two T4 */
+    public static final String REF = "7f17cd37c2d3583f9250ab9e480725f9b64bf6cb";
     /** the user's choice, kept ready in their account */
     public static final String MODEL = "qwen32", MODEL_NAME = "Qwen3 32B";
     /** the longest run while this road is new */

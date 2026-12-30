@@ -358,8 +358,9 @@ public final class PlamoTranslator {
         apartNext = false;
         lastTurnOnly = skipConversation && lastTurnNext;
         lastTurnNext = false;
-        noteHistoryUse("ja".equals(src), skipConversation);
-        if ("ja".equals(src)) { sinceJaNe = 0; sinceNeJa++; } else { sinceNeJa = 0; sinceJaNe++; }
+        boolean aside = only.get() != null;   //a kept sentence: the conversation's own counts stay as they are
+        if (!aside) noteHistoryUse("ja".equals(src), skipConversation);
+        if (aside) { } else if ("ja".equals(src)) { sinceJaNe = 0; sinceNeJa++; } else { sinceNeJa = 0; sinceJaNe++; }
         historyUnread = -1;
         coldSkip = false;
         if (coldNoHistory && !skipConversation) {   //counted as a use: read ahead again from here
@@ -1269,8 +1270,18 @@ public final class PlamoTranslator {
 
     public static volatile Remote remote;
 
+    /** set for one sentence on its own thread (Translator.throughRules): it stands in the place of the model, and what it
+     *  has no answer for is not written by the phone's own */
+    public static final ThreadLocal<Remote> only = new ThreadLocal<>();
+
     private String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
         if ("ja".equals(src)) usedJaNe = true; else usedNeJa = true;
+        Remote alone = only.get();
+        if (alone != null) {
+            String got = alone.complete(src, tgt, text, null);
+            if (got == null || got.trim().isEmpty()) throw new IllegalStateException("no answer");
+            return PlamoPrompt.clean(Normalizer.normalize(got, Normalizer.Form.NFC));
+        }
         Remote far = remote;
         if (far != null) {
             String got = null;

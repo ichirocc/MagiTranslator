@@ -10,14 +10,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.bigtr.KaggleBatch;
 import nie.translator.rtranslator.bigtr.KaggleJob;
 import nie.translator.rtranslator.bigtr.Route;
+import nie.translator.rtranslator.bigtr.Ruled;
+import nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator;
 
 /**
  * The one run that translates kept sentences again by a large model: the one the user already started for the
  * conversation, or one on their own Kaggle account, never both at once ({@link Route}). The latter goes on over there when the app is closed: its number is kept for a day, so {@link #resume} fetches its translations later. The record gets
- * counts and reasons, never a sentence.
+ * counts and reasons, never a sentence. Sentences leave and come back through the app's own rules ({@link Ruled}).
  */
 public final class Retranslate {
     private Retranslate() {}
@@ -66,7 +69,7 @@ public final class Retranslate {
         return prefs(c).contains(JOB) && System.currentTimeMillis() - prefs(c).getLong(AT, 0) < KEPT_MS;
     }
 
-    static void start(Context context, List<KaggleBatch.Item> items) {
+    static void start(Context context, List<Ruled.Row> rows) {
         if (busy()) return;
         final Context app = context.getApplicationContext();
         begin(Stage.SENDING);
@@ -75,7 +78,12 @@ public final class Retranslate {
             Map<String, String> got = new HashMap<>();
             String reason = "いまは使える先がありません";
             boolean later = false;
+            Map<String, String> ready = new HashMap<>();
+            Ruled.Rules rules = rules(app);
+            List<KaggleBatch.Item> items = new ArrayList<>();
             try {
+                if (rules == null) { end(app, Stage.FAILED, NOT_READY); return; }
+                items = Ruled.ask(rows, rules, ready);
                 //one place after the other, never both: the second one only after the first is over
                 for (Route r, before = null; (r = next(app)) != null && r != before && !gaveUp; before = r) {
                     List<KaggleBatch.Item> left = new ArrayList<>();
@@ -93,11 +101,30 @@ public final class Retranslate {
             } catch (Exception e) {
                 reason = "続けられませんでした（" + e.getClass().getSimpleName() + "）";
             }
-            if (!later && got.isEmpty()) forget(app);
-            texts = got;
-            end(app, got.isEmpty() ? Stage.FAILED : Stage.DONE, got.size() == items.size() ? "" : got.isEmpty() ? reason
-                    : items.size() + " 文のうち " + got.size() + " 文です。" + reason);
+            if (items.isEmpty()) reason = ready.isEmpty() ? NOT_READY : "";
+            taken(app, rows, rules, got, ready, got.size() == items.size() && !items.isEmpty() ? "" : reason, later);
         }, "retranslate").start();
+    }
+
+    private static final String NOT_READY = "スマホの中のモデルが開いていません。会話の画面を一度開いてから、もう一度押してください";
+
+    /** the app's own rules, before and after the model; null: the models are not open yet */
+    private static Ruled.Rules rules(Context app) {
+        final Translator t = app instanceof Global ? ((Global) app).getTranslator() : null;
+        return t == null ? null : (row, model) -> t.throughRules(row.source, row.src, row.tgt, (src, tgt, text, conversation) -> model.apply(text));
+    }
+
+    /** the answers through the rules, then shown; a sentence whose answer the checks threw away keeps its translation */
+    private static void taken(Context app, List<Ruled.Row> rows, Ruled.Rules rules, Map<String, String> answers, Map<String, String> ready, String reason, boolean later) {
+        Map<String, String> done = new HashMap<>(ready);
+        if (rules != null) done.putAll(Ruled.take(rows, rules, answers));
+        int answered = 0;
+        for (Ruled.Row r : rows) if (ready.containsKey(r.id) || answers.containsKey(r.id + "-0")) answered++;
+        note(app, "規則を通した訳 " + done.size() + " / " + answered + " 文");
+        if (answered > done.size()) reason = (reason.isEmpty() ? "" : reason + "。") + (answered - done.size()) + " 文は、アプリの確かめを通らなかったので、いまの訳のままにします";
+        if (!later && answers.isEmpty()) forget(app);
+        texts = done;
+        end(app, done.isEmpty() ? Stage.FAILED : Stage.DONE, reason);
     }
 
     /** one by one to the model that is already there; @return why it stopped before the end, "" when it did not */
@@ -140,7 +167,7 @@ public final class Retranslate {
     }
 
     /** goes on with the run put before the app was closed */
-    static void resume(Context context) {
+    static void resume(Context context, List<Ruled.Row> rows) {
         final Context app = context.getApplicationContext();
         if (busy() || stage == Stage.DONE || !kept(app)) return;
         begin(Stage.WAITING);
@@ -148,10 +175,10 @@ public final class Retranslate {
             try {
                 String key = KaggleKey.key(app);
                 if (key == null) { end(app, Stage.FAILED, "鍵を読めません。入れ直してください"); return; }
+                Ruled.Rules rules = rules(app);
+                if (rules == null) { end(app, Stage.FAILED, NOT_READY); return; }
                 KaggleBatch.Result r = fetch(app, KaggleKey.user(app), key);
-                if (!r.later && r.texts.isEmpty()) forget(app);
-                texts = r.texts;
-                end(app, r.texts.isEmpty() ? Stage.FAILED : Stage.DONE, r.failure == null ? "" : r.failure);
+                taken(app, rows, rules, r.texts, new HashMap<>(), r.failure == null ? "" : r.failure, r.later);
             } catch (RuntimeException e) {
                 end(app, Stage.FAILED, "続けられませんでした（" + e.getClass().getSimpleName() + "）");
             }
