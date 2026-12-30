@@ -28,13 +28,23 @@ final class KaggleTrial {
 
     private static final String TAG = "bigtr_kaggle", SCRIPT = "bigtr_kaggle_echo.py";
     private static volatile boolean running;
+    /** the lines of the last trial since the app started: shown again when its window was closed before the end */
+    private static volatile String last;
+
+    private static String mark() {
+        byte[] b = new byte[8];
+        new java.security.SecureRandom().nextBytes(b);
+        StringBuilder m = new StringBuilder();
+        for (byte x : b) m.append(String.format("%02x", x & 0xff));
+        return m.toString();
+    }
 
     static void open(Fragment f) {
         Context c = f.requireContext();
         if (running) { android.widget.Toast.makeText(c, "いま試しています", android.widget.Toast.LENGTH_SHORT).show(); return; }
         if (!KaggleKey.stored(c) || KaggleKey.key(c) == null) { ask(c); return; }
         new AlertDialog.Builder(c).setTitle("Kaggle の道を試す")
-                .setMessage("作り物の例文 4 つを、あなたの Kaggle の非公開のスクリプトに置いて動かし、答えを受け取ります。GPU は使いません。話した文は送りません。数分かかります。\n\n利用者名: " + KaggleKey.user(c))
+                .setMessage("作り物の例文 4 つを、あなたの Kaggle の非公開のスクリプトに置いて動かし、答えを受け取ります。GPU は使いません。話した文は送りません。ふつう 1 分ほどです。\n\n利用者名: " + KaggleKey.user(c) + (last == null ? "" : "\n\n前の結果:\n" + last))
                 .setPositiveButton("試す", (d, w) -> run(c))
                 .setNeutralButton("鍵を消す", (d, w) -> KaggleKey.forget(c))
                 .setNegativeButton("閉じる", null).show();
@@ -76,6 +86,7 @@ final class KaggleTrial {
         Handler main = new Handler(Looper.getMainLooper());
         KaggleJob.Listener say = line -> main.post(() -> {
             text.append('\n').append(line);
+            last = text.toString();
             if (dialog.isShowing()) dialog.setMessage(text.toString());
         });
         running = true;
@@ -93,7 +104,7 @@ final class KaggleTrial {
                         }
                         return !gaveUp[0];
                     }
-                }, user, key, script, say);
+                }, user, key, script, mark(), say);
             } catch (Exception e) {
                 r = new KaggleJob.Result();
                 r.failure = "始められませんでした（" + e.getClass().getSimpleName() + "）";
@@ -121,6 +132,7 @@ final class KaggleTrial {
             h.setRequestMethod(hop == 0 ? method : "GET");
             if ("www.kaggle.com".equals(u.getHost())) h.setRequestProperty("Authorization", auth);
             h.setRequestProperty("Accept", "application/json");
+            h.setRequestProperty("User-Agent", "kaggle-api/v1.7.0");   //the client the calls were checked with on the real Kaggle
             if (hop == 0 && body != null) {
                 h.setDoOutput(true);
                 h.setRequestProperty("Content-Type", "application/json");

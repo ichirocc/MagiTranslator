@@ -42,7 +42,6 @@ public final class BigTrMode {
     private static volatile boolean prepareOnTap;
     private static volatile Runnable onChange;
     private static volatile long lastHeard, lastPing, lastHealth;
-    private static int utterance;
     /** the other side was stopped (by the switch, or it ended): its page still answers "stopped" until the user runs the
      *  cell again, so nothing counts as connected before an answer that is not "stopped" */
     private static volatile boolean needsRun;
@@ -177,7 +176,7 @@ public final class BigTrMode {
         watcher = new Thread(() -> {
             Mode.State before = mode.state();
             String shown = "";
-            while (mode.state() != Mode.State.OFF && mode.state() != Mode.State.ENDED) {
+            while (goesOn()) {
                 try {
                     step(app);
                 } catch (RuntimeException e) {
@@ -201,6 +200,13 @@ public final class BigTrMode {
             }
         }, "bigtr-watch");
         watcher.start();
+    }
+
+    /** false: this watcher ends, and a tap on the switch from now on starts a new one (not relying on a thread about to end) */
+    private static synchronized boolean goesOn() {
+        if (mode.state() != Mode.State.OFF && mode.state() != Mode.State.ENDED) return true;
+        watcher = null;
+        return false;
     }
 
     private static void step(Context app) {
@@ -256,7 +262,7 @@ public final class BigTrMode {
             return null;
         }
         if (c.health() == null) c.refresh();
-        BigTr.Outcome o = c.translate("u-" + (++utterance), src, tgt, text, null, null, null);
+        BigTr.Outcome o = c.translate(BigTr.newId("u"), src, tgt, text, null, null, null);
         long t1 = SystemClock.elapsedRealtime();
         mode.sent(o.remote(), o.reason, t1);
         if (o.remote()) lastPing = t1;   //a translation counts as use on the other side

@@ -85,10 +85,18 @@ public final class BigTr {
 
     private final Carrier carrier;
     private long waitMs = DEFAULT_WAIT_MS;
-    private long nextReq = 1;
-    private Health health;
+    private volatile Health health;
     /** counts only: translated by the large model / by the phone's own, and resends */
     private int remote, local, resent;
+
+    /** the other side answers a number it has seen before with what it answered then (sentences for ten minutes, commands
+     *  always), and it outlives the app: numbers counted from 1 at every start gave another sentence's translation back,
+     *  and a stop that was not carried out. So every start of the app has its own */
+    private static final String RUN = Long.toString(new java.security.SecureRandom().nextLong() >>> 1, 36);
+    private static final java.util.concurrent.atomic.AtomicLong NEXT = new java.util.concurrent.atomic.AtomicLong();
+
+    /** a number never used before, by any thread or an earlier start of the app; {@code kind}: "u" a sentence, "c" a command */
+    public static String newId(String kind) { return kind + "-" + RUN + "-" + NEXT.incrementAndGet(); }
 
     public BigTr(Carrier carrier) {
         this.carrier = carrier;
@@ -160,7 +168,7 @@ public final class BigTr {
      */
     public Map<String, Object> command(String cmd, Map<String, Object> args, boolean byUser) {
         Map<String, Object> b = base();
-        b.put("req", "c-" + nextReq++);
+        b.put("req", newId("c"));
         b.put("cmd", cmd);
         if (args != null && !args.isEmpty()) b.put("args", args);
         b.put("by", byUser ? "user" : "app");
