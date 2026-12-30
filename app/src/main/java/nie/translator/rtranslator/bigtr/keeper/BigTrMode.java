@@ -504,7 +504,7 @@ public final class BigTrMode {
         return ahead.get(src, tgt, text, SystemClock.elapsedRealtime(), WAIT_MS, () -> asked(app, src, tgt, text));
     }
 
-    private static final long WAIT_MS = 10_000, WAIT_CLOGGED_MS = 4_000;
+    private static final long WAIT_MS = BigTr.MOST_WAIT_MS + 3_000, WAIT_CLOGGED_MS = 4_000;
 
     /** one sentence of the conversation; null: the phone's own model translates it */
     private static String live(Context app, String src, String tgt, String text) {

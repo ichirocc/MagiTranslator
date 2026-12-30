@@ -60,6 +60,7 @@ public class BigTrTest {
         Fake f = new Fake();
         BigTr b = new BigTr(f);
         // before /health was asked nothing leaves the phone
+        check(BigTr.waitFor(5, 8000) == 8000 && BigTr.waitFor(45, 8000) == 15250 && BigTr.waitFor(400, 8000) == 30000, "a long sentence is waited for longer, not for ever");
         check(!b.translate("u-1", "ja", "ne", "はい", null, null, null).remote() && f.bodies.isEmpty(), "no health: the phone's own model, nothing sent");
         BigTr.Health h = b.refresh();
         check(h != null && h.ready && "m1".equals(h.modelId) && h.caps.contains("glossary") && h.maxChars == 20 && "b1".equals(h.boot), "health is read, unknown fields ignored");
