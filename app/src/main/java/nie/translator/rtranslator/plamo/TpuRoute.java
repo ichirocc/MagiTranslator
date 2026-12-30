@@ -105,6 +105,8 @@ public final class TpuRoute {
 
     /** where the TPU's model is (open, no_files, closed_by_measurement ...); null: the setting is off. The device log keeps only its last lines, {@link #line} goes into the report */
     public static synchronized void state(String now) { state = now; }
+    /** the model is being opened: another one for the TPU waits, each asks for memory alone */
+    public static synchronized boolean opening() { return "opening".equals(state); }
     static synchronized boolean wanted() { return state != null; }
     static synchronized void note(String why) { REASONS.merge(why, 1, Integer::sum); }
 
