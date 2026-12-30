@@ -43,8 +43,23 @@ public final class NeSpelling {
     private static final String LITTLE = "(?:कति(?!\\s+(?:बजे|जना|वटा|ओटा|दिन|वर्ष|बर्ष|साल|महिना|पटक|समय|हो|छ))|बढ[ीि]|कम" + END + "|धेरै|थोरै|गा(?:ह्र|र्ह)|सजिलो|सन्चो|असजिलो|अ[पफ]्ठ्यारो|छि(?:टो|ट्टै)|चाँ?डो|चाँ?डै|ढिल|टाढा|नजिक|(?:पर|वर|तल|अघि|पछि|यता|उता)" + END + "|माथि|अगाडि|पछाडि|पहिले|ठ[ूु]ल|सान|अग्ल|होच|लामो|छोट|मोट|पातल|चिस|तात|न्यान|गुलिय|नुनिल|पिरो|अमिल|नरम|कडा|साह्र|कमजोर|थाक|थक|[वब]्यस्त|फरक|अनौ|अजीब|अचम्म|चिन्त|गम्भीर|रिस(?:" + END + "|ाए)|डर(?:" + END + "|ाए|लाग)|समय|बेर" + END + "|न?राम्र|असहज|मह[ँं]ग|सस्त|सुन्नि|दुख|पोल|चिला|बिस्तार|हतार|झुक|निहुर|रोकि|थपि|मिलाइ|सघाइ|हल्का|हलुका|भारी|गह्रौ|गह्रु|गहिर|अँध्यार|उज्याल|चर्क|मसिन|बाक्ल|सुस्त|पागल|जोड|जोर|जिद्दी|साँघुर|खुकुल)";
     /** what is pressed, or with what; हातमा दबाई दिनुहोस्: medicine on the hand */
     private static final String PRESSED = START + "(?:बटन|स्विच|घण्टी|घन्टी|बेल|रिमोट|खुट्टा|गोडा|ढाड|कम्मर|काँध|टाउको|हात|पिठ्युँ|घाँटी|घाउ|पेट|छाती|नसा|कपडाले|हातले|औ[ँं]लाले|जोरले|बेस्सरी|कसेर)\\s";
+    /** न after a request softens it (बस्नु न, यता आऊ न: do sit down, do come). It is a "not" before the verb it denies, written apart (आउनु न भएको, खानु न पर्ने, बस्नु न उठ्नु) */
+    private static final String SOFT = "\\s+न" + END + "(?!\\s+(?:त\\s+)?(?:" + LETTER + "{0,24}(?:नु(?:होस्?|स्?|होला|भ" + LETTER + "*|हु" + LETTER + "*|पर" + LETTER + "*)?|[ऊउ])"
+            + "|(?:गर|जा|हेर|भन|बोल|छोड|छाड|उठ|हिँड|हिड|दौड|चल|खोल|सुत|बस|राख|हो(?:स्?|ला))"
+            + "|(?:भ[एई]|हु(?:ने|न(?!्)|ँद)|पर(?:्न|्द|े|ोस)|पा(?:ए|उन|उँद|ई)|सक(?:्न|े|्द|ी)|मिल(?:्न|े|्द)|दि(?:ने|ए|ई))" + LETTER + "*)" + END + ")";
+    /** न खानु न पिउनु, न खाना खानु न पानी पिउनु: neither ... nor; not the न of the request before (बस्नु न औषधि खानु न) */
+    private static final String A_WORD = LETTER + "{1,24}\\s", NOR = "(?<!(?:नु|स्|ला)\\s)" + START + "न\\s", NOT_NOR = "(?<!" + NOR + ")(?<!" + NOR + A_WORD + ")(?<!" + NOR + A_WORD + A_WORD + ")";
+    /** ends in -नु, but is no verb: a menu, people's names */
+    private static final String NO_VERB = "(?!(?:मे|भा|सा|रे|धे|बि|मि|म|अ|त|ध|का|सो|मो|टि|चि|शा|बा)नु" + END + ")";
+    private static final String CLOSE = "न?(?:गर|बस|राख|उठ|सोध|बोल|खोल|लेख|पढ|हिँड|हिड|पर्ख|सुत|छोड|छाड|थाप|समात|निकाल|पुछ|फाल|रोक|थिच|तान|मान|दौड|चल|घुम|खेल|बुझ|सम्झ|फर्क|टेक|झर|चढ|पस|निस्क|काट|ठेल|लैजा|जा|खा|आइज|दे|ले)";
     /** spellings that are words of their own as well: only where the words around them decide it */
     private static final Object[][] SENTENCE = {
+            // both models read the softening न as "not": 薬を飲まないで for औषधि खानु न (made-up sentences, 2026-12-30: 22 of 34 with the large model,
+            // 7 of 24 with the phone's own when more words follow)
+            {Patterns.of(NOT_NOR + START + NO_VERB + "(" + LETTER + "{1,24}नु)(?:होस्?|स्?)?" + SOFT), "$1होस्"},
+            {Patterns.of(NOT_NOR + START + "(" + LETTER + "{1,24}नुहोला)" + SOFT), "$1"},
+            {Patterns.of(NOT_NOR + START + "(?!भाउ" + END + ")(" + LETTER + "{0,12}[ऊउ]|न?(?:हेर|सुन|भन))" + SOFT), "$1"},
+            {Patterns.of(NOT_NOR + START + "(" + CLOSE + ")\\s+न(?=\\s*(?:[।,.?!]|$)|\\s+(?:है|त|ल|नि|हजुर|सर|म्याडम|म्याम|दिदी|दाइ|दाई|भाइ|भाई|बहिनी|आमा|बुवा|बुबा|बा|बाबु)" + END + ")"), "$1"},
             // होस गर्नुहोस्, be careful; होस् is "may it be" (जे होस्: whatever)
             {Patterns.of("(?<!" + START + "(?:जे|जो|जस्तो|भलो|यस्तै|त्यस्तै|शुभ)\\s)" + START + "(?:होस्|होश)(?=\\s+(?:गर|पुर्))"), "होस"},
             // half past, before a number; साँढे is also a bull
