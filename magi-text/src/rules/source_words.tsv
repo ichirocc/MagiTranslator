@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator d872c221; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator 4b3fa570; do not edit by hand.
 # language	pattern	replacement
 ja	(我慢|がまん|辛抱)(?:しないで|せずに)[、,]?(すぐに?|早めに|遠慮なく)?(?:言って|いって|教えて|おしえて|伝えて)(?=(?:ください|下さい|ね|[。！!]|$))	$1しないで$2知らせて
 ja	((?:トイレ|お手洗い|おしっこ|お小水)[はを]?(?:我慢|がまん))(?:しないで|せずに)(?=(?:すぐ)?(?:声を(?:かけ|掛け)|呼んで|よんで|ナースコール))	$1しないで、
@@ -797,6 +797,7 @@ ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])けん引	牽引
 ja-modern	覚せい剤	覚醒剤
 ja-modern	誘かい	誘拐
 ja-modern	補てん	補填
+ja-modern	(?<=うとしたら、?)(?:止めて|とめて)(?=ください|下さい|ね)	制止して
 ja-modern	猫の手も借りたいほど	とても
 ja-modern	猫の手も借りたい	人手が足りない
 ja-modern	(?:触|さわ)らぬ(?:神|かみ)に(?:祟|たた)り(?:なし|無し)	余計なことに関わらなければ災いは起きない
