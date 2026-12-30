@@ -214,6 +214,8 @@ public class Recorder {
     private volatile long sentenceSaid = 0;
     /** conversation mode: the token of the part heard ahead (speechToken) */
     private volatile long aheadToken = 0;
+    /** when a part so far was last handed on to be heard ahead (kept when somebody speaks after it) */
+    private long aheadHandedAt = 0;
     /**
      * The timestamp when the current voice is started.
      */
@@ -951,7 +953,7 @@ public class Recorder {
                         }
                         if (isManualMode && phraseSplitting && keepListening && midSentenceCut && isRecording
                                 && partSpeechStartMillis > phraseCutMillis && now - manualLastSpeechMillis < PhraseSplit.HEAR_AHEAD_QUIET_MILLIS
-                                && PhraseSplit.hearMidSpeech(now, partSpeechStartMillis, midToken, midBusy)
+                                && PhraseSplit.hearMidSpeech(now, partSpeechStartMillis, midToken, midBusy, aheadHandedAt)
                                 && !PhraseSplit.midTooLate(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate)) {
                             midToken = now;
                             midStartIndex = startVoiceIndex;
@@ -970,6 +972,7 @@ public class Recorder {
                                 && PhraseSplit.hearAhead(now, manualLastSpeechMillis, phraseCutMillis, speculatedVoice)) {
                             speculatedVoice = manualLastSpeechMillis;
                             aheadToken = now;
+                            aheadHandedAt = now;
                             mCallback.onSpeculate(PhraseSplit.trimLead(copyVoice(startVoiceIndex, tailIndex), sampleRate,
                                     partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1), now);
                         }

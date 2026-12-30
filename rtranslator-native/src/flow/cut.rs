@@ -15,6 +15,8 @@ pub const END_PAUSE_MS: i64 = 1500;
 /// a part is heard mid-speech from this length on, and again every [`MID_STEP_MS`]
 pub const MID_MIN_PART_MS: i64 = 4000;
 pub const MID_STEP_MS: i64 = 3000;
+/// nor this soon after the part so far was handed on to be heard ahead
+pub const MID_AFTER_AHEAD_MS: i64 = 800;
 /// tokens that must follow a sentence end before the part is cut there (the end of a part is the least sure text)
 pub const MID_TOKENS_AFTER: usize = 3;
 
@@ -38,8 +40,8 @@ pub fn cut_at_sentence(ahead_at: i64, sentence_for: i64, last_speech: i64) -> bo
 
 /// Whether the part so far is heard mid-speech now: long enough, a step since the last time, and the last hearing
 /// has returned (they never queue up).
-pub fn hear_mid_speech(now: i64, part_start: i64, last_mid: i64, busy: bool) -> bool {
-    !busy && part_start != 0 && now - part_start >= MID_MIN_PART_MS && (last_mid < part_start || now - last_mid >= MID_STEP_MS)
+pub fn hear_mid_speech(now: i64, part_start: i64, last_mid: i64, busy: bool, last_ahead: i64) -> bool {
+    !busy && now - last_ahead >= MID_AFTER_AHEAD_MS && part_start != 0 && now - part_start >= MID_MIN_PART_MS && (last_mid < part_start || now - last_mid >= MID_STEP_MS)
 }
 
 /// A cut between two sentences of a part heard mid-speech.
@@ -115,11 +117,12 @@ mod tests {
 
     #[test]
     fn mid_speech_hearing_steps() {
-        assert!(!hear_mid_speech(4_900, 1_000, 0, false) && hear_mid_speech(5_000, 1_000, 0, false));
-        assert!(!hear_mid_speech(7_900, 1_000, 5_000, false) && hear_mid_speech(8_000, 1_000, 5_000, false));
-        assert!(!hear_mid_speech(9_000, 1_000, 5_000, true), "never while the last one has not returned");
-        assert!(hear_mid_speech(10_000, 6_000, 5_000, false), "a hearing before this part does not count");
-        assert!(!hear_mid_speech(10_000, 0, 0, false));
+        assert!(!hear_mid_speech(4_900, 1_000, 0, false, 0) && hear_mid_speech(5_000, 1_000, 0, false, 0));
+        assert!(!hear_mid_speech(7_900, 1_000, 5_000, false, 0) && hear_mid_speech(8_000, 1_000, 5_000, false, 0));
+        assert!(!hear_mid_speech(9_000, 1_000, 5_000, true, 0), "never while the last one has not returned");
+        assert!(hear_mid_speech(10_000, 6_000, 5_000, false, 0), "a hearing before this part does not count");
+        assert!(!hear_mid_speech(10_000, 0, 0, false, 0));
+        assert!(!hear_mid_speech(8_000, 1_000, 0, false, 7_300) && hear_mid_speech(8_000, 1_000, 0, false, 7_200));
     }
 
     #[test]

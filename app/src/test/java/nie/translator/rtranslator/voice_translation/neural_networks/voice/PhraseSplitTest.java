@@ -290,10 +290,11 @@ public class PhraseSplitTest {
                 "ahead: not without speech, not for speech before the cut, not once the usual cut is due");
         yes(PhraseSplit.cutAtSentence(10_300, 10_300, 10_000) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_500)
                 && !PhraseSplit.cutAtSentence(0, 0, 0) && !PhraseSplit.cutAtSentence(10_300, 9_000, 10_000), "ahead: cut at a whole sentence only while nobody spoke since");
-        yes(!PhraseSplit.hearMidSpeech(4_900, 1_000, 0, false) && PhraseSplit.hearMidSpeech(5_000, 1_000, 0, false), "mid-speech: from 4 s of the part on");
+        yes(!PhraseSplit.hearMidSpeech(4_900, 1_000, 0, false, 0) && PhraseSplit.hearMidSpeech(5_000, 1_000, 0, false, 0), "mid-speech: from 4 s of the part on");
+        yes(!PhraseSplit.hearMidSpeech(8_000, 1_000, 0, false, 7_300) && PhraseSplit.hearMidSpeech(8_000, 1_000, 0, false, 7_200), "mid-speech: not within 0.8 s of a hearing ahead");
         yes(!PhraseSplit.midTooLate(13 * 16000, 16000) && PhraseSplit.midTooLate(13 * 16000 + 1, 16000) && !PhraseSplit.midTooLate(1, 0), "mid-speech: not in the last 2 s before the cap");
-        yes(!PhraseSplit.hearMidSpeech(7_900, 1_000, 5_000, false) && PhraseSplit.hearMidSpeech(8_000, 1_000, 5_000, false), "mid-speech: every 3 s");
-        yes(!PhraseSplit.hearMidSpeech(9_000, 1_000, 5_000, true) && PhraseSplit.hearMidSpeech(10_000, 6_000, 5_000, false) && !PhraseSplit.hearMidSpeech(10_000, 0, 0, false),
+        yes(!PhraseSplit.hearMidSpeech(7_900, 1_000, 5_000, false, 0) && PhraseSplit.hearMidSpeech(8_000, 1_000, 5_000, false, 0), "mid-speech: every 3 s");
+        yes(!PhraseSplit.hearMidSpeech(9_000, 1_000, 5_000, true, 0) && PhraseSplit.hearMidSpeech(10_000, 6_000, 5_000, false, 0) && !PhraseSplit.hearMidSpeech(10_000, 0, 0, false, 0),
                 "mid-speech: never while the last one is not back; a hearing before this part does not count");
         PhraseSplit.countMid(0, 77L, 5_000, 400);
         yes(PhraseSplit.isMidToken(77L) && !PhraseSplit.isMidToken(78L) && !PhraseSplit.isMidToken(0), "mid-speech: its parts are told by the token");
