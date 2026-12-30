@@ -204,7 +204,6 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private final TpuRoute.Trust trust = new TpuRoute.Trust();
     private final TpuRoute.Pace pace = new TpuRoute.Pace();
     private boolean handedOver;
-    private String lastWhy;
 
     /** null: every prompt is read here, as without the setting */
     public void setReader(PromptReader r) {
@@ -260,11 +259,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (trust.off() && !"refused".equals(why) && r != null) r.known(false);
         TpuRoute.note(why);
         java.util.function.Consumer<String> log = callLog;
-        //the reasons that say nothing about one sentence are written when they change, not with every sentence
-        if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu: slot=" + slot + (total == 0 ? " not counted" : " total=" + total + " fresh=" + fresh) + " busy=" + busy
+        if (log != null) log.accept("plamo_tpu: slot=" + slot + (total == 0 ? " not counted" : " total=" + total + " fresh=" + fresh) + " busy=" + busy
                 + (total == 0 ? "" : estimate != null ? estimate : " cpuEst=" + pace.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + pace.tpuMs(total, busy) + " gainWanted=" + TpuRoute.GAIN_MS)
                 + " route=" + (handedOver ? "tpu" : "cpu") + " reason=" + why + " " + TpuRoute.line() + " ms=" + (System.nanoTime() - t0) / 1_000_000);
-        lastWhy = why;
         return compare;
     }
 

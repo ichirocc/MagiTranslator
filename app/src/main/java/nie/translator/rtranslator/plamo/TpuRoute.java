@@ -14,7 +14,9 @@ public final class TpuRoute {
     static final int CHUNK = 128, MOST = 1024;
     /** the TPU must be this much faster by the table: read there, about one translation in three comes out in other words
      *  (6 of 16), which is not worth a gain nobody notices */
-    static final int GAIN_MS = 150;
+    static final int GAIN_MS = 50;
+    /** what the CPU still does after the TPU's read: its last token, 57-100 ms (device magi.649) */
+    static final int TAIL_MS = 80;
     /** the time for one chunk with the hand-over: the CPU free, and beside a recognition */
     static final int CHUNK_MS = 245, CHUNK_BUSY_MS = 280;
     /** new tokens -> ms on the CPU; past the last row {@link #PER_TOKEN} each. More than 128 tokens: not measured yet */
@@ -44,23 +46,27 @@ public final class TpuRoute {
 
     /** {@code total}: every token of the prompt; {@code fresh}: those the CPU's cache does not hold */
     static boolean toTpu(int total, int fresh, boolean busy, Pace pace) {
-        return total > 1 && total - 1 <= MOST && fresh >= 0 && fresh <= total && pace.cpuMs(fresh, busy) - pace.tpuMs(total, busy) >= GAIN_MS;
+        return total > 1 && total - 1 <= MOST && fresh >= 0 && fresh <= total && pace.cpuMs(fresh, busy) - pace.tpuMs(total, busy) - TAIL_MS >= GAIN_MS;
     }
 
     /**
      * How the phone runs now against the tables: a warm phone in a conversation took more than twice the table's time on
      * the CPU, and the TPU half of it (device magi.642), so prompts stayed on the CPU that the TPU would have read
-     * 0.5 s sooner. Each side is a running mean of measured / table.
+     * 0.5 s sooner. Each side is a running mean of measured / table, from what a conversation showed (magi.647: 1.4-2.5
+     * for the CPU): begun at the table itself, the first sentences of every start were estimated too low.
      */
     static final class Pace {
         private static final int LEAST_FRESH = 14;   // under it the time is mostly the call itself
-        private float cpu = 1, tpu = 1;
+        private float cpu, tpu;
+
+        Pace() { this(1.6f, 0.7f); }
+        Pace(float cpu, float tpu) { this.cpu = cpu; this.tpu = tpu; }
 
         int cpuMs(int fresh, boolean busy) { return Math.round(cpu * TpuRoute.cpuMs(fresh, busy)); }
         int tpuMs(int total, boolean busy) { return Math.round(tpu * TpuRoute.tpuMs(total, busy)); }
 
         void cpuTook(int fresh, boolean busy, long ms) {
-            if (fresh >= LEAST_FRESH && ms > 0) cpu += 0.25f * (ratio(ms, TpuRoute.cpuMs(fresh, busy)) - cpu);
+            if (fresh >= LEAST_FRESH && ms > 0) cpu += 0.35f * (ratio(ms, TpuRoute.cpuMs(fresh, busy)) - cpu);
         }
 
         /** measured only when it is used, so each time counts more; never so slow that it would not be tried again */
