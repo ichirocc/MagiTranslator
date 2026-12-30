@@ -17,6 +17,7 @@ import android.view.Window;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -43,7 +44,10 @@ public class BigTrDetailActivity extends Activity {
     private final TextView[] steps = new TextView[Guide.STEPS.length];
     private TextView title, text, after, idleTitle;
     private Button go, choose, longer, end, page, route, where;
-    private LinearLayout card, idleRow;
+    private LinearLayout card, idleRow, more;
+    private Button details;
+    private ProgressBar bar;
+    private boolean opened;
     private Guide.Act act = Guide.Act.NONE;
     private boolean asking;
     private final Runnable tick = new Runnable() {
@@ -90,6 +94,10 @@ public class BigTrDetailActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         card.addView(title);
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(ColorStateList.valueOf(getColor(R.color.tz_a)));
+        card.addView(bar, gap(4));
         text = line("", 16, R.color.tz_ink2);
         text.setLineSpacing(0, 1.2f);
         card.addView(text);
@@ -109,20 +117,25 @@ public class BigTrDetailActivity extends Activity {
         root.addView(choose, gap(12));
         longer = button("30 分延ばす", this::extend);
         root.addView(longer, gap(4));
+        root.addView(button("会話の履歴を訳し直す", () -> RetranslateActivity.open(this)), gap(4));
+        details = button("", () -> { opened = !opened; show(); });
+        root.addView(details, gap(12));
+        more = new LinearLayout(this);
+        more.setOrientation(LinearLayout.VERTICAL);
+        root.addView(more);
         idleTitle = line("使わないときに自動で終わるまで", 14, R.color.tz_ink2);
-        root.addView(idleTitle, gap(8));
+        more.addView(idleTitle, gap(8));
         idleRow = new LinearLayout(this);
         for (final int min : new int[]{10, 30, 60}) {
             Button bt = button(min + " 分", () -> set("idle_min", min, "使わないと " + min + " 分で終わります"));
             idleRow.addView(bt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         }
-        root.addView(idleRow);
+        more.addView(idleRow);
         page = button("ページを見る", this::openPage);
-        root.addView(page, gap(4));
-        root.addView(button("会話をまとめて訳し直す", () -> RetranslateActivity.open(this)), gap(12));
+        more.addView(page, gap(4));
         route = button("", this::chooseRoute);
-        root.addView(route, gap(4));
-        root.addView(button("記録を見る・共有する", () -> KeeperActivity.showLog(this)), gap(4));
+        more.addView(route, gap(4));
+        more.addView(button("記録を見る・共有する", () -> KeeperActivity.showLog(this)), gap(4));
         end = button("高精度の訳を終わる", this::askEnd);
         end.setTextColor(getColor(R.color.tz_error));
         root.addView(end, gap(12));
@@ -203,11 +216,16 @@ public class BigTrDetailActivity extends Activity {
         put(after, stopped == null ? "" : stopped);
         after.setVisibility(stopped == null ? View.GONE : View.VISIBLE);
         boolean on = BigTrMode.on(), there = on && BigTrMode.connected();
-        int more = there ? View.VISIBLE : View.GONE;
+        int shown = there ? View.VISIBLE : View.GONE;
         choose.setVisibility(there && g.act != Guide.Act.CHOOSE ? View.VISIBLE : View.GONE);
-        longer.setVisibility(more);
-        idleTitle.setVisibility(more);
-        idleRow.setVisibility(more);
+        longer.setVisibility(there && g.step == 3 ? View.VISIBLE : View.GONE);
+        idleTitle.setVisibility(shown);
+        idleRow.setVisibility(shown);
+        put(choose, BigTrMode.preparing() ? "準備をやめて、別のモデルにする" : "別のモデルに替える");
+        bar.setVisibility(g.percent < 0 ? View.GONE : View.VISIBLE);
+        bar.setProgress(Math.max(0, g.percent));
+        put(details, opened ? "くわしい設定を閉じる ▲" : "くわしい設定 ▼");
+        more.setVisibility(opened ? View.VISIBLE : View.GONE);
         put(where, "会話中の訳: " + BigTrMode.where(this).label);
         put(route, "使う先: " + Retranslate.route(this).label);
         page.setVisibility(there || stopped != null ? View.VISIBLE : View.GONE);
@@ -330,37 +348,23 @@ public class BigTrDetailActivity extends Activity {
                 if (!(o instanceof Map) || !(((Map<?, ?>) o).get("id") instanceof String)) continue;
                 (Boolean.FALSE.equals(((Map<?, ?>) o).get("fits")) ? not : models).add((Map<?, ?>) o);
             }
-            final int fit = models.size();
-            models.addAll(not);
-            if (models.isEmpty()) {
-                say("一覧を受け取れませんでした。もう一度押してください");
-                return;
-            }
-            if (fit == 0) {
+            if (models.isEmpty() && not.isEmpty()) {
                 new AlertDialog.Builder(this).setTitle("いまは動かせません").setMessage(Guide.NONE_FITS)
                         .setPositiveButton("ページを開く", (d, w) -> openPage()).setNegativeButton("戻る", null).show();
+                return;
+            }
+            if (models.isEmpty()) {
+                say("一覧を受け取れませんでした。もう一度押してください");
                 return;
             }
             final List<String> rows = new ArrayList<>();
             final int[] picked = {-1};
             for (int i = 0; i < models.size(); i++) {
-                rows.add(row(models.get(i)));
-                if (i < fit && models.get(i).get("id").equals(BigTrMode.chosen(this))) picked[0] = i;
+                boolean mine = models.get(i).get("id").equals(BigTrMode.chosen(this));
+                rows.add(row(models.get(i)) + (!mine ? "" : BigTrMode.preparing() ? "\n→ いま準備しています" : BigTrMode.usable() ? "\n→ いま使っています" : ""));
+                if (mine) picked[0] = i;
             }
-            ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_single_choice, rows) {
-                @Override
-                public boolean areAllItemsEnabled() { return false; }
-
-                @Override
-                public boolean isEnabled(int at) { return at < fit; }
-
-                @Override
-                public View getView(int at, View old, ViewGroup parent) {
-                    View v = super.getView(at, old, parent);
-                    v.setAlpha(at < fit ? 1 : 0.5f);
-                    return v;
-                }
-            };
+            ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_list_item_single_choice, rows);
             final AlertDialog d = new AlertDialog.Builder(this).setTitle("訳のモデルを選ぶ")
                     .setSingleChoiceItems(adapter, picked[0], (dialog, which) -> {
                         picked[0] = which;
@@ -380,6 +384,11 @@ public class BigTrDetailActivity extends Activity {
                     })
                     .setNegativeButton("戻る", null)
                     .create();
+            if (!not.isEmpty()) d.setButton(AlertDialog.BUTTON_NEUTRAL, "使えない " + not.size() + " 件", (dialog, w) -> {
+                StringBuilder s = new StringBuilder("いまの割り当てでは、次のモデルは動きません。大きい割り当てが取れると選べます。\n");
+                for (Map<?, ?> m : not) s.append("\n").append(m.get("name") instanceof String ? m.get("name") : m.get("id"));
+                new AlertDialog.Builder(this).setTitle("使えないモデル").setMessage(s).setPositiveButton("一覧に戻る", (d2, w2) -> chooseModel()).show();
+            });
             d.show();
             d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);   //a tap on a row first, also on the one chosen before
         });
@@ -389,7 +398,7 @@ public class BigTrDetailActivity extends Activity {
         Object name = m.get("name"), size = m.get("size_gb"), score = m.get("score");
         StringBuilder s = new StringBuilder(name instanceof String ? (String) name : (String) m.get("id")).append('\n');
         if (size instanceof Number) s.append(Math.round(((Number) size).doubleValue())).append(" GB、");
-        s.append(score == null ? "訳の点は未測定" : score instanceof Number || score instanceof String ? "訳の点 " + score : "訳の点は測定あり");
+        s.append(score == null ? "訳の良さは未測定" : score instanceof Number || score instanceof String ? "訳の点 " + score : "訳の点は測定あり");
         if (Boolean.TRUE.equals(m.get("downloaded"))) s.append("、受け取り済み");
         if (Boolean.FALSE.equals(m.get("fits"))) s.append("、いまの割り当てでは使えません");
         return s.toString();

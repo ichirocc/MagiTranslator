@@ -23,6 +23,8 @@ public final class Guide {
         public int progress = -1, etaS = -1;
         /** no memory for a large model was given: none can be prepared */
         public boolean noRoom;
+        /** the memory given for a large model, in GB; -1: not told */
+        public double room = -1;
         public String errorKind;
         /** why the last model was not taken (too_big, busy, no_answer ...), null: it was */
         public String refused;
@@ -45,6 +47,8 @@ public final class Guide {
     public final int step;
     public final String title, text, button;
     public final Act act;
+    /** how far the whole preparation is, 0 to 100; -1: nothing is being prepared */
+    public int percent = -1;
     /** something went wrong (shown in the colour of a warning) */
     public final boolean warn;
 
@@ -66,7 +70,7 @@ public final class Guide {
                             : "max".equals(n.ended) ? "時間の上限になったので、自動で終わりました。"
                             : "user".equals(n.ended) ? ""
                             : "stopped".equals(n.ended) ? "使わない時間が続いたか、時間の上限になりました。"
-                            : "other".equals(n.ended) ? "つないだ先が新しくなり、準備したモデルが消えました。" : "返事が無くなりました。")
+                            : "other".equals(n.ended) ? "つないだ先が新しくなり、準備したモデルが消えました。もう一度はじめると、同じモデルを準備します。" : "返事が無くなりました。")
                             + "いまはスマホの中のモデルで訳しています。", Act.START, "もう一度はじめる");
             case UNAVAILABLE: return new Guide(3, true, "返事を待っています",
                     "返事が続けて来なかったので、いまはスマホの中のモデルで訳しています。10 秒ごとに確かめ、戻れば自動で続けます。", Act.TALK, "会話に戻る");
@@ -96,13 +100,32 @@ public final class Guide {
         }
         if (n.noRoom) return new Guide(1, true, "いまは動かせません", NONE_FITS, Act.PAGE, "ページを開く");
         if (n.refused != null) return new Guide(1, true, "準備を始められませんでした", refused(n.refused), Act.CHOOSE, "モデルを選ぶ");
-        return new Guide(1, false, "つながりました。モデルを選んでください", "選んだモデルの受け取りが、ここで始まります。", Act.CHOOSE, "モデルを選ぶ");
+        return new Guide(1, false, "つながりました。モデルを選んでください", room(n) + "選んだモデルの受け取りが、ここで始まります。", Act.CHOOSE, "モデルを選ぶ");
     }
 
     private static Guide step(Now n, String title) {
-        return new Guide(2, false, title, (n.model == null ? "" : n.model + "\n") + (n.minutesInStep > 0 ? "この段で " + n.minutesInStep + " 分たちました。" : "")
+        Guide g = new Guide(2, false, title, (n.model == null ? "" : n.model + "\n") + (n.minutesInStep > 0 ? "この段で " + n.minutesInStep + " 分たちました。" : "")
                 + (n.etaS > 0 ? "残りは目安で " + Math.max(1, Math.round(n.etaS / 60f)) + " 分です。" : "")
-                + "終わるまでは、スマホの中のモデルで訳します。この画面は閉じてもかまいません。", Act.TALK, "会話に戻る");
+                + "\n待つだけで大丈夫です。使えるようになったら知らせます。それまではスマホの中のモデルで訳すので、この画面を閉じて会話を始めてもかまいません。", Act.TALK, "会話に戻る");
+        g.percent = percent(n.phase, n.progress);
+        return g;
+    }
+
+    /** the four parts as long as they took on a real machine (12-30, 526 s: tools 164, model 192, reading 168, trial 2) */
+    static int percent(String phase, int progress) {
+        int p = Math.max(0, Math.min(100, progress));
+        switch (phase) {
+            case "download": return 31 + p * 36 / 100;
+            case "load": return 67 + p * 31 / 100;
+            case "selftest": return 98;
+            default: return 3;
+        }
+    }
+
+    /** the size of what was given, in words: it decides which models can be chosen */
+    static String room(Now n) {
+        return n.room < 1 ? "" : (n.room >= 20 ? "大きい割り当て（" : "小さい割り当て（") + Math.round(n.room) + " GB）です。"
+                + (n.room >= 20 ? "重いモデルも選べます。" : "選べるモデルは少なめです。");
     }
 
     private static String ready(Now n) {

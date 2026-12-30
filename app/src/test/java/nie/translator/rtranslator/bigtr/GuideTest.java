@@ -88,6 +88,11 @@ public final class GuideTest {
         n.waitsForUser = false;
         n.phase = "idle";
         is(n, 1, Guide.Act.CHOOSE, false, "モデルを選んで", "connected, nothing chosen");
+        n.room = 24.2;
+        has(n, "大きい割り当て（24 GB）", "what was given");
+        same(String.valueOf(Guide.of(n).percent), "-1", "nothing is prepared: no bar");
+        n.room = 16.1;
+        has(n, "小さい割り当て（16 GB）", "what was given, smaller");
         n.refused = "too_big";
         is(n, 1, Guide.Act.CHOOSE, true, "始められません", "too big");
         n.noRoom = true;
@@ -99,12 +104,14 @@ public final class GuideTest {
         is(n, 2, Guide.Act.TALK, false, "始めて", "asked for, not told back yet");
         n.phase = "install";
         is(n, 2, Guide.Act.TALK, false, "道具", "tools put in first");
+        same(String.valueOf(Guide.of(n).percent), "3", "the whole: just begun");
         n.phase = "download";
         n.progress = 40;
         n.minutesInStep = 3;
         n.etaS = 200;
         is(n, 2, Guide.Act.TALK, false, "40%", "fetched");
         has(n, "残りは目安で 3 分", "a guess of the rest");
+        same(String.valueOf(Guide.of(n).percent), "45", "the whole: 40% of the model");
         n.phase = "load";
         is(n, 2, Guide.Act.TALK, false, "読み込んで", "read");
         n.phase = "error";

@@ -119,7 +119,7 @@ public final class BigTrMode {
                         }
                         if (i == 11) {
                             note(app, "終わる: " + s + " 秒たっても返事があります");
-                            after("まだ動いているようです。「ページを見る」から、ランタイムを終わらせてください");
+                            after("まだ動いているようです。「くわしい設定」の「ページを見る」から、ランタイムを終わらせてください");
                         }
                     }
                     } finally { leaving = false; }
@@ -169,6 +169,7 @@ public final class BigTrMode {
         n.progress = mode.progress();
         n.etaS = mode.etaS();
         n.noRoom = mode.noRoom();
+        n.room = mode.room();
         n.errorKind = mode.errorKind();
         n.refused = refused;
         long now = SystemClock.elapsedRealtime();
@@ -326,6 +327,7 @@ public final class BigTrMode {
                     note(app, "状態 " + before + " → " + now + (now == Mode.State.ENDED ? "（" + mode.ended() + "）" : ""));
                     before = now;
                     if (now != Mode.State.PREPARING) tell(app, label);
+                    if (now == Mode.State.READY || now == Mode.State.ENDED) KeepService.tellState(app, guide(app).title, now == Mode.State.READY ? "会話を始めると、大きなモデルが訳します" : "いまはスマホの中のモデルで訳しています");
                 }
                 if (!label.equals(shown)) { shown = label; changed(); }
                 SystemClock.sleep(WATCH_EVERY_MS);
@@ -385,6 +387,7 @@ public final class BigTrMode {
             long at = SystemClock.elapsedRealtime();
             note(app, "段 " + (phaseLogged.isEmpty() || phaseAt == 0 ? "" : phaseLogged + "（" + (at - phaseAt) / 1000 + " 秒）→ ") + phase);
             phaseLogged = phase;
+            if (h.errorKind != null) KeepService.tellState(app, "準備できませんでした", "開くと、次にすることが出ます");
             phaseAt = at;
         }
         if ("idle".equals(h.phase) && prepareOnTap) {

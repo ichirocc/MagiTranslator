@@ -19,6 +19,7 @@ public final class Mode {
     private String boot;
     private int fails, probesLeft, progress = -1, etaS = -1;
     private boolean noRoom, again;
+    private double room = -1;
     private int anew;
     static final int ANEW_MAX = 2;
 
@@ -42,6 +43,9 @@ public final class Mode {
     /** the other side has told that no memory for a large model was given */
     public synchronized boolean noRoom() { return noRoom; }
 
+    /** the memory for a large model, in GB; -1: not told */
+    public synchronized double room() { return room; }
+
     /** why the mode is over: idle, max (the limit), user, stopped (not told why), other (another machine), silent */
     public synchronized String ended() { return ended; }
 
@@ -53,6 +57,7 @@ public final class Mode {
         boot = null;
         fails = anew = 0;
         again = false;
+        room = -1;
         progress = -1;
         errorKind = null;
         phase = "";
@@ -93,6 +98,7 @@ public final class Mode {
         phase = h.step != null && ("download".equals(h.phase) || "load".equals(h.phase)) ? h.step : h.phase;
         etaS = h.etaS;
         noRoom = h.gpuGb == 0;
+        if (h.gpuGb >= 0) room = h.gpuGb;
         stopAt = h.stopAt;
         idleStopAt = h.idleStopAt;
     }

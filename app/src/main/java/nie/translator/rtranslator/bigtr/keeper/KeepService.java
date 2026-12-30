@@ -30,6 +30,7 @@ public class KeepService extends Service {
     private static final String CH_TELL = "bigtr_tell";
     private static final int ID_KEEP = 7101;
     private static final int ID_TELL = 7102;
+    private static final int ID_STATE = 7646;
     private static boolean running;
     private static String shown = "";       // 通知に出しているページの名前
     private PowerManager.WakeLock wake;
@@ -123,6 +124,22 @@ public class KeepService extends Service {
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle(t + " に「" + label + "」のページを開き直しました")
                 .setContentText("学習中なら、開いてセルをもう一度実行すると続きにつながります")
+                .setContentIntent(openApp(c))
+                .setAutoCancel(true)
+                .build());
+    }
+
+    /** 準備が終わった・終わりになった・できなかったときの知らせ（別のアプリを見ていても分かるように）。会話のじゃまをしないよう、音は出さない。 */
+    static void tellState(Context c, String title, String text) {
+        NotificationManager nm = manager(c);
+        NotificationChannel ch = new NotificationChannel("bigtr_state", "準備が終わった知らせ", NotificationManager.IMPORTANCE_HIGH);
+        ch.setSound(null, null);
+        ch.enableVibration(true);
+        nm.createNotificationChannel(ch);
+        nm.notify(ID_STATE, new Notification.Builder(c, "bigtr_state")
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setContentTitle("高精度の訳: " + title)
+                .setContentText(text)
                 .setContentIntent(openApp(c))
                 .setAutoCancel(true)
                 .build());
