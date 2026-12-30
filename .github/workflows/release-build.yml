@@ -230,6 +230,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistoryTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLines.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TextParts.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoText.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFix.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTurn.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLight.java \
@@ -254,6 +255,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TextFile.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLinesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextPartsTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTextTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFixTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTurnTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoMarksTest.java \
@@ -360,6 +362,7 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextPartsTest   # a typed Nepali text goes by sentence
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoTextTest   # what a photo's line becomes before the model (as MPtranslation)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoLinesTest   # the lines of a photo (magi.441)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFixTest   # the misreadings offered for a photo (magi.442)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoShapesTest   # times without their colon, values no body has, half-width katakana

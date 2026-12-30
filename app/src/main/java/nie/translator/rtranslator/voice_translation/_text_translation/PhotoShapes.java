@@ -178,7 +178,8 @@ final class PhotoShapes {
             if (bare.isEmpty()) continue;
             int misread = misreadTimeEnd(bare);
             if (misread > 0) {
-                out.add(look(line, at, place, bare.substring(0, misread)));
+                String time = bare.substring(0, misread), sure = PhotoText.sureTimes(time);   //08:圓 can only be 08:00, and is translated so
+                out.add(misreadTime(sure) || sure.equals(time) ? look(line, at, place, time) : change(line, at, place, time, sure, true));
                 continue;
             }
             Matcher m = TIME_LETTER.matcher(bare);
