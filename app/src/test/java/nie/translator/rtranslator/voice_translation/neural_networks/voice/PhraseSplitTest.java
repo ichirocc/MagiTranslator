@@ -241,6 +241,18 @@ public class PhraseSplitTest {
         float[] led = new float[1];
         PhraseSplit.putLeadSpoken(led);
         yes(!PhraseSplit.takeLeadSpoken(new float[1]) && PhraseSplit.takeLeadSpoken(led) && !PhraseSplit.takeLeadSpoken(led), "lead-in: the mark is the part's own, once");
+        float[] capped = new float[1];
+        short[] waiting = new short[1];
+        PhraseSplit.putCapCut(capped);
+        yes(!PhraseSplit.takeCapCut(new float[1]) && PhraseSplit.takeCapCut(capped) && !PhraseSplit.takeCapCut(capped), "cap cut: the mark is the part's own, once");
+        PhraseSplit.putCapCut(capped);
+        PhraseSplit.rekey(capped, waiting);
+        yes(!PhraseSplit.takeCapCut(capped) && PhraseSplit.takeCapCut(waiting), "cap cut: the mark follows the audio waiting as 16 bit");
+        //magi.642 with capPartJoin: the text CtcCheck.withoutTailAfterCut leaves (no 。, the word cut) is held as its last
+        //sentence, and the next part, which hears the cut word again, is joined to it once
+        String[] cutHeld = PhraseSplit.capHold("熱はありません。明日は仕事がで", false);
+        yes(cutHeld != null && cutHeld[0].equals("熱はありません。") && cutHeld[1].equals("明日は仕事がで"), "cap cut: the cut sentence is held, the earlier one goes now");
+        yes(PhraseSplit.capHold("明日は仕事がで", false, s -> nie.translator.rtranslator.jane.SentenceEnd.complete(s, "ja"), true) != null, "cap cut: a cut word is no whole sentence, held");
         yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
         yes(PhraseSplit.spoken(6, 6) && PhraseSplit.spoken(8, 4), "spoken: speech");
         yes(!PhraseSplit.spoken(3, 3) && !PhraseSplit.spoken(64, 3) && !PhraseSplit.spoken(20, 9) && !PhraseSplit.spoken(-1, -1) && !PhraseSplit.spoken(-1, 9), "spoken: short, noise or unknown");

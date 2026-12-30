@@ -152,11 +152,26 @@ public final class PhraseSplit {
         while (speculationTokens.size() > 8) speculationTokens.pollFirst();
     }
 
+    /** magi.642: the parts cut at the length cap while the speaker goes on, by identity, until {@link #takeCapCut}
+     *  asks (the recogniser: such a part ends inside a word, CtcCheck.withoutTailAfterCut) */
+    private static final java.util.ArrayDeque<Object[]> capCuts = new java.util.ArrayDeque<>();
+
+    public static synchronized void putCapCut(float[] data) {
+        if (data == null) return;
+        capCuts.addLast(new Object[]{data});
+        while (capCuts.size() > 8) capCuts.pollFirst();
+    }
+
+    public static synchronized boolean takeCapCut(Object data) {
+        return capCuts.removeIf(a -> a[0] == data);
+    }
+
     /** the audio waits as 16 bit: what is known of it goes to {@code to} (a stand-in, then the new array), and the
      *  old array is not held here any more */
     public static synchronized void rekey(Object from, Object to) {
         for (Object[] a : partVoicing) if (a[0] == from) a[0] = to;
         for (Object[] a : speculationTokens) if (a[0] == from) a[0] = to;
+        for (Object[] a : capCuts) if (a[0] == from) a[0] = to;
     }
 
     /** the token the recorder gave this audio, 0 when none */

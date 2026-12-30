@@ -893,7 +893,14 @@ public class Recognizer extends NeuralNetworkApi {
             //magi.428 (setting ctcOneCharTail): a sentence-final kana (よ ね た す か な の) the CTC text ends with is taken too
             boolean oneChar = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.ONE_CHAR_KEY, false);
             String add = r.text.isEmpty() ? null : CtcCheck.tailToAdd(r.text, r.ctcTail, r.ctcText, oneChar);
-            if (add != null && r.tailAgain != null) add = CtcCheck.heardAgain(r.text, r.tailAgain);   //the transducer's own words for the tail
+            boolean endTrim = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.END_TRIM_KEY, false);
+            boolean capCut = PhraseSplit.takeCapCut(data.data);   //magi.642: cut at the length cap, the speaker goes on
+            if (add != null && r.tailAgain != null) {   //the transducer's own words for the tail
+                String again = CtcCheck.heardAgain(r.text, r.tailAgain);
+                //setting ctcEndTrim (device magi.642): not when they are other words than the CTC tail
+                add = endTrim ? CtcCheck.heardAgain(r.text, r.tailAgain, r.ctcTail) : again;
+                if (add == null && again != null) android.util.Log.i("asr_ctc", "heard again: " + again.length() + " chars not added, other words than the CTC tail");
+            }
             boolean numbers = CtcCheck.numbersDiffer(r.text, r.ctcText, r.ctcTail);
             android.util.Log.i("asr_ctc", "tail=" + (add == null ? "none" : add.length() + " chars added")
                     + (r.tailAgain == null ? "" : " heard again: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.tailAgain.isEmpty() ? "(none)" : r.tailAgain))
@@ -904,8 +911,15 @@ public class Recognizer extends NeuralNetworkApi {
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
             //setting ctcEndTrim (device magi.624): a doubtful text whose last clause the CTC head has no letter of loses that
             //clause. Not when a CTC tail was just added: that text ends with the CTC head's own words
-            if (add == null && !r.text.isEmpty() && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)
-                    && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.END_TRIM_KEY, false)) {
+            if (add == null && !r.text.isEmpty() && endTrim && capCut) {
+                //the same setting (device magi.642): a part cut at the cap stops inside a word, and the transducer finishes
+                //the word and the sentence on its own. Whatever its score: the next part hears those sounds again
+                String kept = CtcCheck.withoutTailAfterCut(r.text, r.ctcText);
+                if (!kept.equals(r.text)) {
+                    android.util.Log.i("asr_ctc", "cap cut: " + (r.text.length() - kept.length()) + " chars only the transducer wrote taken off");
+                    r = r.withText(kept);
+                }
+            } else if (add == null && !r.text.isEmpty() && endTrim && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)) {
                 String kept = CtcCheck.withoutUnheardEnd(r.text, r.ctcText);
                 if (!kept.equals(r.text)) {
                     android.util.Log.i("asr_ctc", "end trimmed: " + (r.text.length() - kept.length()) + " chars only the transducer wrote");

@@ -1315,6 +1315,7 @@ public class Recorder {
         if (!unvoiced) {
             lastRecognisedSpeechMillis = manualLastSpeechMillis;
             nie.translator.rtranslator.tools.Timeline.audio(data, partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, atCap ? 0 : lastVoiceMillis(), now);   //magi.220
+            if (atCap) PhraseSplit.putCapCut(data);   //magi.642: the recogniser takes off the ending the transducer makes up there
             mCallback.onPhrase(data, data.length, atCap);   //magi.428: a cut at the cap ("cap" / "part cap") said so
         }
         //magi.239: the speaker stopped at this cut (the recording goes on): a part held for the next one waits

@@ -137,6 +137,36 @@ public final class CtcCheck {
         return CLAUSE_END.matcher(tdt.substring(0, cut)).replaceFirst("") + "。";
     }
 
+    /** letters the transducer must have written alone after a cut for them to be taken off */
+    static final int CUT_TAIL_MIN = 3;
+
+    /**
+     * For a part the recorder cut in the middle of speech (the length cap): the transducer's text up to the last letter
+     * the CTC head wrote too, else the text itself. Device 12-30 (magi.642): where the sound stops inside a word, the
+     * transducer finishes the word and the sentence on its own (a 「…ません」 nobody said), while the CTC head, which
+     * decides every frame on its own, stops where the sound stops. Taken off only when the letters after the last
+     * shared one are {@link #CUT_TAIL_MIN} or more and at least half of the text stays. The kept text gets no 「。」:
+     * the speaker goes on in the next part, which hears those sounds again. Measured on the desk, 300 public clips cut
+     * at 50 to 85% of their length: 26 changed, 23 nearer to what was said, 3 lost letters that were right. Not for a
+     * part that ended in a pause: there the letters only the transducer wrote are mostly right.
+     */
+    public static String withoutTailAfterCut(String tdt, String ctc) {
+        if (tdt == null || ctc == null) return tdt;
+        String a = strip(tdt), b = strip(ctc);
+        int m = b.length();
+        if (a.length() < CUT_TAIL_MIN || m == 0) return tdt;
+        int[][] t = new int[a.length() + 1][m + 1];   //as in withoutUnheardEnd
+        for (int i = 1; i <= a.length(); i++)
+            for (int j = 1; j <= m; j++)
+                t[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? t[i - 1][j - 1] + 1 : Math.max(t[i - 1][j], t[i][j - 1]);
+        int n = t[a.length()][m], keep = 0;
+        while (t[keep][m] < n) keep++;   //the letters up to the last one the CTC head has
+        if (a.length() - keep < CUT_TAIL_MIN || keep * 2 < a.length()) return tdt;
+        int at = 0;
+        for (int letters = 0; letters < keep; at++) if (!strip(tdt.substring(at, at + 1)).isEmpty()) letters++;
+        return CLAUSE_END.matcher(tdt.substring(0, at)).replaceFirst("");
+    }
+
     /** samples of one encoder frame (80 ms at 16 kHz), of the window the quietest moment is looked for with, and the
      *  shortest sound worth hearing again (0.2 s) */
     private static final int FRAME = 1280, WINDOW = 800;
@@ -173,6 +203,24 @@ public final class CtcCheck {
         int words = 0;
         for (Matcher m = WORD.matcher(rest); m.find(); ) words++;
         return words < 2 ? null : rest;
+    }
+
+    /**
+     * As {@link #heardAgain(String, String)}, but null when what would be added is other words than the CTC tail that
+     * asked for it: fewer than half of its letters are found, in order, in the tail. Device 12-30 (magi.642, a radio
+     * voice): the tail was a few letters heard in noise, and hearing that sound again gave a whole sentence nobody
+     * said. Measured on the desk, 500 joined public scenes: 4 additions, all right, with 55 to 100% of their letters in
+     * the tail; none after noise alone. Under the setting ctcEndTrim.
+     */
+    public static String heardAgain(String tdt, String again, String ctcTail) {
+        String rest = heardAgain(tdt, again);
+        if (rest == null || ctcTail == null) return rest;
+        String a = strip(rest), b = strip(ctcTail);
+        int[][] t = new int[a.length() + 1][b.length() + 1];
+        for (int i = 1; i <= a.length(); i++)
+            for (int j = 1; j <= b.length(); j++)
+                t[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? t[i - 1][j - 1] + 1 : Math.max(t[i - 1][j], t[i][j - 1]);
+        return t[a.length()][b.length()] * 2 < a.length() ? null : rest;
     }
 
     /** the transducer's text with the tail added (a full stop between them when the text ends a sentence without one) */
