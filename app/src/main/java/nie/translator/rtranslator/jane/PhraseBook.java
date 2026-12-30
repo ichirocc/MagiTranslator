@@ -18,6 +18,8 @@ public final class PhraseBook {
     private final Map<String, String> jaNe = new HashMap<>();
     /** by the usual spelling ({@link #phraseKey}); asked after {@link #jaNe}, so 可愛いです and かわいいです may both have their own line */
     private final Map<String, String> jaNeUsual = new HashMap<>();
+    /** by {@link NearPhrase#key}, asked last */
+    private final Map<String, String> jaNeNear = new HashMap<>();
     private final Map<String, String> neJa = new HashMap<>();
     private final Set<String> ambiguousNe = new HashSet<>();
 
@@ -74,6 +76,7 @@ public final class PhraseBook {
         if (!neToJaOnly) {
             jaNe.putIfAbsent(kj, ne.trim());
             jaNeUsual.putIfAbsent(phraseKey(ja), ne.trim());
+            jaNeNear.putIfAbsent(NearPhrase.key(ja), ne.trim());
         }
         if (ambiguousNe.contains(kn)) return;
         //a ja>ne line is not read back itself, but it still counts as a second Japanese reading of this Nepali:
@@ -126,7 +129,8 @@ public final class PhraseBook {
 
     private String lookupJaNeJava(String ja) {
         String v = entryJaNe(ja);
-        return v != null ? v : greeting(ja, this::lookupJaNeJava, "। ");
+        if (v == null) v = greeting(ja, this::lookupJaNeJava, "। ");
+        return v != null ? v : nearJaNe(ja);
     }
 
     private String entryJaNe(String ja) {
@@ -134,6 +138,17 @@ public final class PhraseBook {
         if (v == null) v = jaNeUsual.get(phraseKey(ja));
         if (v != null) return questionGuard(ja, v, true);
         return fallback == null ? null : fallback.entryJaNe(ja);
+    }
+
+    /** magi.666: a sentence that differs from a line only by what {@link NearPhrase} takes away */
+    private String nearJaNe(String ja) {
+        String k = NearPhrase.key(ja);
+        if (k.isEmpty()) return null;
+        for (PhraseBook b = this; b != null; b = b.fallback) {
+            String v = b.jaNeNear.get(k);
+            if (v != null) return k.endsWith("?") ? questionGuard(ja, v, true) : v;
+        }
+        return null;
     }
 
     // A greeting and what is said after it. Other pairs stay with the model: お水、お願いします is one request
@@ -222,7 +237,7 @@ public final class PhraseBook {
     /** The key of a whole sentence: {@link #keyJa} in the usual spelling. */
     static String phraseKey(String s) { return MagiText.pick("usual", () -> phraseKeyJava(s), s); }
 
-    private static String phraseKeyJava(String s) {
+    static String phraseKeyJava(String s) {
         String t = keyJa(s);
         for (int i = 0; i < JA_USUAL.length; i++) t = JA_USUAL_P[i].matcher(t).replaceAll(JA_USUAL[i][1]);
         return t;

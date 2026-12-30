@@ -33,6 +33,10 @@ public final class ExampleBank {
     /** inputs shorter than this (normalised, punctuation removed) get no examples */
     static final int MIN_KEY_CHARS = 8;
 
+    /** from Japanese: how alike the closest example must be when it does not stand in the utterance. At 0.67 one led the model astray
+     *  (息をしていない came out as the example's "cannot breathe"); of 31 made-up sentences above 0.70 none was reversed, about half got better */
+    static final double NEAR = 0.70;
+
     /** Adds a pair for both directions, or for one (ja>ne / ne>ja lines of a phrase book). */
     public void add(String ja, String ne, boolean jaToNeOnly, boolean neToJaOnly) {
         if (ja == null || ne == null || ja.trim().isEmpty() || ne.trim().isEmpty()) return;
@@ -110,7 +114,9 @@ public final class ExampleBank {
             String pk = ja ? PhraseBook.keyJa(p[0]) : PhraseBook.keyNe(p[0]);
             if (pk.equals(key)) continue;   // the input itself
             if (!seen.add(pk)) continue;
-            if (!within || key.contains(pk)) out.add(p);
+            // magi.666: and the closest one when it is very much alike (one word of it changed), its end the same: 飲みますか is not shown 飲みましたか
+            boolean alike = taken == 0 && s[0] >= NEAR && pk.endsWith(key.substring(key.length() - 4));
+            if (!within || key.contains(pk) || alike) out.add(p);
             if (++taken >= k) break;
         }
         return out;

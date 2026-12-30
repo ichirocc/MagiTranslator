@@ -12,7 +12,7 @@ import java.util.Map;
  * apart), is answered at once instead of by Gemini Nano or HY-MT. Plain Java.
  */
 public final class ViPhrases {
-    private final Map<String, String> jaVi = new HashMap<>(), jaViUsual = new HashMap<>();   // as written, in the usual spelling
+    private final Map<String, String> jaVi = new HashMap<>(), jaViUsual = new HashMap<>(), jaViNear = new HashMap<>();   // as written, in the usual spelling, by NearPhrase
     private int duplicates = 0;
     private final StringBuilder lines = new StringBuilder();   // as read, for the Rust (MagiTerms)
     private final MagiTerms.Stamp stamp = new MagiTerms.Stamp();
@@ -35,6 +35,7 @@ public final class ViPhrases {
             if (p.jaVi.containsKey(k)) p.duplicates++;
             else p.jaVi.put(k, vi);
             p.jaViUsual.putIfAbsent(PhraseBook.phraseKey(ja), vi);
+            p.jaViNear.putIfAbsent(NearPhrase.key(ja), vi);
         }
         return p;
     }
@@ -53,7 +54,9 @@ public final class ViPhrases {
         if (ja.trim().isEmpty()) return null;
         String hit = jaVi.get(PhraseBook.keyJa(ja));
         if (hit == null) hit = jaViUsual.get(PhraseBook.phraseKey(ja));
-        return hit != null ? hit : PhraseBook.greeting(ja, this::inBook, ". ");
+        if (hit == null) hit = PhraseBook.greeting(ja, this::inBook, ". ");
+        String near = hit != null ? "" : NearPhrase.key(ja);
+        return near.isEmpty() ? hit : jaViNear.get(near);
     }
 
     /** magi.405: setting countingFix (Translator sets it before each translation) */
