@@ -108,7 +108,7 @@ public class Golden {
             String from = dir.substring(0, 2), to = dir.substring(3);
             if (before != null) ne.translate(before, to, from);
             JaNeTranslator.Result r = ne.translate(text, from, to);
-            return new Said(to.equals("ja") ? JaTone.fit(text, "ne", r.text) : r.text, r.needsReview() ? "marked 要確認 " + r.hardKinds() : "");
+            return new Said(to.equals("ja") ? JaTone.fit(text, "ne", JaAboutPerson.say(text, r.text)) : r.text, r.needsReview() ? "marked 要確認 " + r.hardKinds() : "");
         }
 
         /** Translator.translateJaViWithPlamo, Vietnamese to Japanese */
@@ -116,7 +116,7 @@ public class Golden {
             String read = ViNormalizer.forViJa(text);
             String out = engine.complete(PlamoTranslator.SLOT_RETRY, PlamoPrompt.build("vi", "ja", read, null, FixedTerms.add("vi", "ja", read, new ArrayList<>()), true),
                     48 + 2 * read.getBytes(StandardCharsets.UTF_8).length, null, 0, PlamoPrompt.STOPS);
-            return new Said(JaTone.fit(text, "vi", AddedDay.without(text, out == null ? "" : out.trim())), "");
+            return new Said(JaTone.fit(text, "vi", JaUnsaidPerson.drop(text, AddedDay.without(text, out == null ? "" : out.trim()))), "");
         }
 
         /** Translator: a short answer to the question the Vietnamese speaker just asked */

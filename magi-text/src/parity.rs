@@ -199,6 +199,7 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "day" => crate::check::units::without_added_day(f(1)?, f(0)?),
         "unsaid" => crate::post::vi_unsaid::drop(f(1)?, f(0)?),
         "unsaid_ja" => crate::post::ja_unsaid::drop(f(1)?, f(0)?),
+        "unsaid_ne" => crate::post::ja_about::say(f(1)?, f(0)?),
         // JaTone.fit: the Japanese, what it was translated from, in which language
         "tone" => crate::post::ja_tone::fit(f(1)?, f(2)?, f(0)?),
         "declines" => crate::prep::declines(f(0)?),
