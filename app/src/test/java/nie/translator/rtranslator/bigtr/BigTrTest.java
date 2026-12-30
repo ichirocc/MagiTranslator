@@ -135,12 +135,12 @@ public class BigTrTest {
         if (serve != null) reference(serve);
 
         Fake over = new Fake();
-        BigTr o = new BigTr(over);
-        check(o.refresh().release == null, "nothing told about the machine");
+        BigTr ended = new BigTr(over);
+        check(ended.refresh().release == null, "nothing told about the machine");
         over.health = "{\"v\":1,\"boot\":\"b1\",\"phase\":\"stopped\",\"release\":{\"n\":1,\"last\":200,\"ago_s\":2}}";
-        check("200".equals(o.refresh().release), "the answer to giving the machine back: " + o.health().release);
+        check("200".equals(ended.refresh().release), "the answer to giving the machine back: " + ended.health().release);
         over.health = "{\"v\":1,\"boot\":\"b1\",\"phase\":\"stopped\",\"release\":{\"n\":2,\"last\":\"timeout\"}}";
-        check("timeout".equals(o.refresh().release), "or why it gave none");
+        check("timeout".equals(ended.refresh().release), "or why it gave none");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
         System.out.println("BigTrTest OK" + (serve != null ? " (with the reference)" : ""));
     }
