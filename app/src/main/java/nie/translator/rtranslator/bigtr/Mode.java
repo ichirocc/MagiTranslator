@@ -18,7 +18,16 @@ public final class Mode {
     private State state = State.OFF;
     private String boot;
     private int fails, probesLeft, progress = -1, etaS = -1;
-    private boolean noRoom;
+    private boolean noRoom, again;
+    private int anew;
+    static final int ANEW_MAX = 2;
+
+    /** true once after the other side began anew during a preparation: the user's model has to be asked for again */
+    public synchronized boolean takeAgain() {
+        boolean a = again;
+        again = false;
+        return a;
+    }
     private long nextProbeAt, stopAt, idleStopAt;
     private String errorKind, phase = "", ended;
 
@@ -42,7 +51,8 @@ public final class Mode {
     public synchronized void switchedOn() {
         state = State.PREPARING;
         boot = null;
-        fails = 0;
+        fails = anew = 0;
+        again = false;
         progress = -1;
         errorKind = null;
         phase = "";
@@ -63,9 +73,13 @@ public final class Mode {
     /** an answer to /health while the mode is on and not broken (null: none, nothing changes) */
     public synchronized void health(BigTr.Health h) {
         if (h == null || state == State.OFF || state == State.ENDED || state == State.UNAVAILABLE) return;
-        if (boot != null && h.boot != null && !boot.equals(h.boot)) {   //another machine: what was known is gone
-            end("other");
-            return;
+        if (boot != null && h.boot != null && !boot.equals(h.boot)) {   //begun anew over there: what was known is gone
+            if (state != State.PREPARING || anew >= ANEW_MAX || "stopped".equals(h.phase)) {
+                end("other");
+                return;
+            }
+            anew++;   //only the preparation is lost: it goes on with the new one
+            again = true;
         }
         if (h.boot != null) boot = h.boot;
         take(h);

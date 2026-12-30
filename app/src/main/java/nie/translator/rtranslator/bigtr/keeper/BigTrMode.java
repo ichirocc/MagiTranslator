@@ -48,6 +48,9 @@ public final class BigTrMode {
     /** the other side was stopped (by the switch, or it ended): its page still answers "stopped" until the user runs the
      *  cell again, so nothing counts as connected before an answer that is not "stopped" */
     private static volatile boolean needsRun;
+    /** no answer since, while the page is there; 0: it answers */
+    private static long silentSince;
+    private static final long SILENT_MS = 60_000;
     private static String phaseLogged = "";
     private static volatile long phaseAt;
     /** why the model chosen last was not taken, null: it was; askedAt: sent, and not told back by the state yet */
@@ -79,7 +82,7 @@ public final class BigTrMode {
             Keeper.begin(app);
             mode.switchedOn();
             refused = afterStop = null;
-            askedAt = phaseAt = 0;
+            askedAt = phaseAt = silentSince = 0;
             phaseLogged = "";
             synchronized (times) {
                 there = here = waited = 0;
@@ -352,8 +355,23 @@ public final class BigTrMode {
             if (h == null || "stopped".equals(h.phase)) return;   //the old run's answer: the user runs the cell again first
             needsRun = false;
         }
+        if (h != null) silentSince = 0;
+        else if (s == Mode.State.PREPARING) {
+            if (silentSince == 0) silentSince = now;
+            else if (now - silentSince >= SILENT_MS) {   //the page is there and nothing answers behind it: only running the cell again helps
+                needsRun = true;
+                silentSince = 0;
+                note(app, "準備中に返事が " + SILENT_MS / 1000 + " 秒ありません。▶ の押し直しを待ちます");
+                tell(app, "準備が止まりました。ページで ▶ をもう 1 度押してください");
+            }
+        }
         mode.health(h);
         if (h == null) return;
+        if (mode.takeAgain()) {
+            note(app, "つないだ先が始めからになりました。同じモデルをもう一度頼みます");
+            askedAt = 0;
+            prepareOnTap = true;
+        }
         String phase = mode.phase() + (h.errorKind != null ? " " + h.errorKind : "");
         if (!phase.equals(phaseLogged)) { 
             long at = SystemClock.elapsedRealtime();
