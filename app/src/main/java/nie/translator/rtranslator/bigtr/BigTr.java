@@ -63,6 +63,8 @@ public final class BigTr {
         public final double gpuGb;
         /** seconds until the model is ready, as a guess; -1: not told */
         public final int etaS;
+        /** the finer step of a preparation (install, download, load, selftest), null: not told */
+        public final String step;
 
         Health(Map<String, Object> m) {
             ready = Boolean.TRUE.equals(m.get("ready"));
@@ -83,6 +85,7 @@ public final class BigTr {
             errorKind = m.get("error_kind") instanceof String ? (String) m.get("error_kind") : null;
             why = m.get("why") instanceof String ? (String) m.get("why") : null;
             gpuGb = m.get("gpu_gb") instanceof Number ? ((Number) m.get("gpu_gb")).doubleValue() : -1;
+            step = m.get("step") instanceof String ? (String) m.get("step") : null;
             etaS = m.get("eta_s") instanceof Number ? ((Number) m.get("eta_s")).intValue() : -1;
         }
 

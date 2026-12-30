@@ -324,7 +324,7 @@ public final class BigTrMode {
         }
         mode.health(h);
         if (h == null) return;
-        String phase = h.phase + (h.errorKind != null ? " " + h.errorKind : "");
+        String phase = mode.phase() + (h.errorKind != null ? " " + h.errorKind : "");
         if (!phase.equals(phaseLogged)) { 
             long at = SystemClock.elapsedRealtime();
             note(app, "段 " + (phaseLogged.isEmpty() || phaseAt == 0 ? "" : phaseLogged + "（" + (at - phaseAt) / 1000 + " 秒）→ ") + phase);

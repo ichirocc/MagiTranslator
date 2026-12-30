@@ -15,7 +15,7 @@ public final class Guide {
         public boolean waitsForUser, runAgain;
         /** the model's name, null: none chosen yet */
         public String model;
-        /** idle, download, load, selftest, ready, error as the other side tells it; "" not told yet */
+        /** idle, install, download, load, selftest, ready, error as the other side tells it; "" not told yet */
         public String phase = "";
         public int progress = -1, etaS = -1;
         /** no memory for a large model was given: none can be prepared */
@@ -73,6 +73,7 @@ public final class Guide {
     private static Guide preparing(Now n) {
         if (n.waitsForUser) return new Guide(0, false, n.runAgain ? "▶ をもう 1 度押してください" : "ログインして ▶ を押してください",
                 "次の画面で Google にログインし、▶ を 1 度押します。つながると、この画面に自動で戻ります。\nパスキーは使えないことがあります。そのときは「別の方法を試す」からパスワードで入ってください。", Act.PAGE, "ページを開く");
+        if ("install".equals(n.phase)) return step(n, "訳すための道具を用意しています（最初だけ、数分）");
         if ("download".equals(n.phase)) return step(n, "モデルを受け取っています" + (n.progress > 0 ? " " + n.progress + "%" : ""));
         if ("load".equals(n.phase)) return step(n, "モデルを読み込んでいます" + (n.progress > 0 ? " " + n.progress + "%" : ""));
         if ("selftest".equals(n.phase)) return step(n, "試しに訳して確かめています");

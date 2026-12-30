@@ -22,7 +22,7 @@ public final class Mode {
     private long nextProbeAt, stopAt, idleStopAt;
     private String errorKind, phase = "", ended;
 
-    /** idle, download, load, selftest, ready, error as told last; "": nothing told since the switch */
+    /** idle, install, download, load, selftest, ready, error as told last; "": nothing told since the switch */
     public synchronized String phase() { return phase; }
 
     public synchronized int progress() { return progress; }
@@ -76,7 +76,7 @@ public final class Mode {
     private void take(BigTr.Health h) {
         progress = h.progress;
         errorKind = h.errorKind;
-        phase = h.phase;
+        phase = h.step != null && ("download".equals(h.phase) || "load".equals(h.phase)) ? h.step : h.phase;
         etaS = h.etaS;
         noRoom = h.gpuGb == 0;
         stopAt = h.stopAt;

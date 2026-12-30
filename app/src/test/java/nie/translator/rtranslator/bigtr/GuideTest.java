@@ -37,6 +37,8 @@ public final class GuideTest {
         n.model = "M1";
         n.asked = true;
         is(n, 2, Guide.Act.TALK, false, "始めて", "asked for, not told back yet");
+        n.phase = "install";
+        is(n, 2, Guide.Act.TALK, false, "道具", "tools put in first");
         n.phase = "download";
         n.progress = 40;
         n.minutesInStep = 3;
