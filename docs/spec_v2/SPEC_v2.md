@@ -497,7 +497,7 @@ Fine-tuning / BT / PEFT / 蒸留は PC で行い、学習前後を方向別に�
 
 ## 9.1 候補生成
 - **Madlad 経路（`JaNeTranslator`）**：whole / sentences / terms 注入 / name 変種（TRANSLITERATE_BARE 含む）/ beam N-best。単一モデル・複数デコード。**実装済**。
-- **PLaMo 経路（本番、magi.21 以降）**（`PlamoTranslator`）：通常は候補 1 本（会話があれば `plamo+history`、無ければ `plamo` / `plamo+examples`、会話集に一致すれば `phrase`＝モデル呼び出しなし）。name 変種・beam N-best は無い。**履歴付きの訳に hard 問題があるときだけ**、履歴なしでもう一度訳し（専用のキャッシュ枠 SLOT_RETRY、magi.58）、`JaNeTranslator.better`（hard の少ない方）で 2 候補を比べる。同じく比べて採否を決める再試行：`plamo-by-sentence`（日本語 2 文以上で訳から文が落ちたとき、文ごと）、`plamo-noterms`（用語注入でループしたとき、用語なし）、`plamo+subject`（主語・人称の逆転）。さらに重大度 250 以上（`NUMBER_LOST` など）が残れば **`madlad-rescue`**：Madlad 3B int4 の訳を、PLaMo の訳と文字 bigram の Dice ≥ 0.3 で hard 問題が無いときだけ採る。音声モード（会話・トランシーバー）では救済しない（23〜41 秒かかり採用されなかったため、magi.57）。**実装済**。
+- **PLaMo 経路（本番、magi.21 以降）**（`PlamoTranslator`）：通常は候補 1 本（会話があれば `plamo+history`、無ければ `plamo` / `plamo+examples`、履歴を外した再試行で直前の 1 文だけ付けたときは `plamo+last` / `plamo+last+examples`、会話集に一致すれば `phrase`＝モデル呼び出しなし）。name 変種・beam N-best は無い。**履歴付きの訳に hard 問題があるときだけ**、履歴なしでもう一度訳し（専用のキャッシュ枠 SLOT_RETRY、magi.58）、`JaNeTranslator.better`（hard の少ない方）で 2 候補を比べる。同じく比べて採否を決める再試行：`plamo-by-sentence`（日本語 2 文以上で訳から文が落ちたとき、文ごと）、`plamo-noterms`（用語注入でループしたとき、用語なし）、`plamo+subject`（主語・人称の逆転）。さらに重大度 250 以上（`NUMBER_LOST` など）が残れば **`madlad-rescue`**：Madlad 3B int4 の訳を、PLaMo の訳と文字 bigram の Dice ≥ 0.3 で hard 問題が無いときだけ採る。音声モード（会話・トランシーバー）では救済しない（23〜41 秒かかり採用されなかったため、magi.57）。**実装済**。
 - **行のある文**（`TextLines`、ja↔ne の PLaMo 経路）：改行のある文と、行頭に番号や印のある文は、1 行ずつ訳して改行・番号・印を元のまま戻す（`plamo-by-line`）。文字の無い行、```` ``` ```` の行、すでに訳す先の言語の行はモデルに渡さず写す。読点や助詞（を・に・が など）で切れた行は次の行とつなぐ。会話の履歴には全体で 1 件として残す。**実装済（実機では未確認）**。
 - 段階制御：短文会話は低遅延の少数候補、曖昧・低信頼時に追加（05 §4.5）。**部分**。
 - 候補数の上限は要求単位。無制限の再翻訳は禁止。

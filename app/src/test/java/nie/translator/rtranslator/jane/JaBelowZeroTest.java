@@ -55,6 +55,11 @@ public class JaBelowZeroTest {
                 "parts slot=2 conversation=0/0c examples=2/2c glossary=1/0c input=0c prompt=0c", "parts line: nulls counted as empty");
         eq(PlamoTranslator.partsLine(0, null, 5, null, "x", "yz"),
                 "parts slot=0 conversation=0/0c examples=0/0c glossary=0/0c input=1c prompt=2c", "parts line: no history");
+        // magi.638 log: the retry slot's turn just before is not named an example
+        eq(PlamoTranslator.retryLabel(0, 0), "plamo", "retry label: nothing");
+        eq(PlamoTranslator.retryLabel(3, 0), "plamo+examples", "retry label: examples");
+        eq(PlamoTranslator.retryLabel(1, 1), "plamo+last", "retry label: turn just before only");
+        eq(PlamoTranslator.retryLabel(4, 1), "plamo+last+examples", "retry label: turn just before and examples");
         if (failures > 0) { System.out.println(failures + " failure(s)"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
