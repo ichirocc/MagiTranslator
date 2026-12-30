@@ -93,13 +93,27 @@ public final class CrashLog {
         }
     }
 
+    /**
+     * Where the high-accuracy mode stands and where its sentences went, in the log's head: the mode's own lines leave
+     * the latest log lines within minutes of talk (device magi.638: the switch was on, nothing was connected, every
+     * sentence was translated on the phone, and the log held no line of the mode).
+     */
+    private static String bigTr(Context context) {
+        try {
+            return nie.translator.rtranslator.bigtr.keeper.BigTrMode.record(context);
+        } catch (RuntimeException e) {
+            return "高精度で訳す: 読めません（" + e.getClass().getSimpleName() + "）";
+        }
+    }
+
     /** The last crash (or a note that there was none) and this app's latest log lines. */
     public static String read(Context context) {
         StringBuilder sb = new StringBuilder();
         sb.append("MagiTranslator ").append(version(context)).append("  Android ").append(android.os.Build.VERSION.RELEASE)
                 .append("  ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append("\n\n");
         sb.append("=== 設定 ===\n").append(settings(context)).append('\n');
-        sb.append(personalModel(context)).append("\n\n");
+        sb.append(personalModel(context)).append('\n');
+        sb.append(bigTr(context)).append("\n\n");
         File f = new File(context.getFilesDir(), FILE);
         sb.append("=== 最後のクラッシュ ===\n");
         if (f.isFile()) {
