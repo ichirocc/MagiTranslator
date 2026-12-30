@@ -1,9 +1,10 @@
 //! JNI of the shadow of the conversation flow (src/flow/shadow.rs) for FlowShadow.java: numbers and outcome codes only.
 
 use crate::flow::gate::Gate;
+use crate::flow::recorder::{Read, Recorder, Settings};
 use crate::flow::shadow::{line, with_book, Answer};
 use crate::flow::sound::{goes_on, high_pass, louder, periodicity};
-use jni::objects::{JClass, JDoubleArray, JFloatArray, JShortArray, JString};
+use jni::objects::{JClass, JDoubleArray, JFloatArray, JLongArray, JShortArray, JString};
 use jni::sys::{jboolean, jdouble, jfloat, jint, jlong, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -188,4 +189,59 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let Ok(s) = catch_unwind(AssertUnwindSafe(|| high_pass(&mut f, &mut x, gain))) else { return 0 };
     (env.set_short_array_region(&copy, offset, &s).is_ok() && env.set_float_array_region(&buffer, offset, &x).is_ok()
         && env.set_double_array_region(&filter, 0, &f).is_ok()) as jboolean
+}
+
+fn with_recorder<R>(recorder: jlong, f: impl FnOnce(&mut Recorder) -> R) -> Option<R> {
+    let r = crate::handles::get::<Recorder>(recorder).ok()?;
+    catch_unwind(AssertUnwindSafe(|| f(&mut crate::handles::lock(&r)))).ok()
+}
+
+/// setting rustFlow: the recording of one run of the audio thread (flow::recorder); 0 after a panic
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustRecorder_nativeNew(
+    _: JNIEnv, _: JClass, sample_rate: jint, ring: jint, session_start: jlong,
+) -> jlong {
+    catch_unwind(|| crate::handles::insert(Recorder::new(sample_rate.max(0) as usize, ring.max(0) as usize, session_start))).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustRecorder_nativeFree(_: JNIEnv, _: JClass, recorder: jlong) {
+    let _ = catch_unwind(|| crate::handles::remove(recorder));
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustRecorder_nativePush(
+    env: JNIEnv, _: JClass, recorder: jlong, ring: JFloatArray, from: jint, to: jint,
+) {
+    let mut x = vec![0f32; (to - from).max(0) as usize];
+    if env.get_float_array_region(&ring, from, &mut x).is_ok() { with_recorder(recorder, |r| r.push(&x)); }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustRecorder_nativeEnd(
+    _: JNIEnv, _: JClass, recorder: jlong, manual: jboolean,
+) {
+    with_recorder(recorder, |r| r.end(manual != 0, &mut Vec::new()));
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustRecorder_nativeDismiss(_: JNIEnv, _: JClass, recorder: jlong) {
+    with_recorder(recorder, Recorder::dismiss);
+}
+
+/// one read (`input`: see RustRecorder.compare) and the state after it; false: `state` is not written
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustRecorder_nativeRead(
+    env: JNIEnv, _: JClass, recorder: jlong, input: JLongArray, state: JLongArray,
+) -> jboolean {
+    let mut i = [0i64; 14];
+    if env.get_long_array_region(&input, 0, &mut i).is_err() { return 0; }
+    let on = |bit: i64| i[6] & bit != 0;
+    let settings = Settings { flags: i[1] as i32, pre_roll: i[2], speech_timeout: i[3] };
+    let read = Read {
+        now: i[4], speech_at: i[5], voice: on(1), speech: on(2), voicing: f64::from_bits(i[7] as u64), missed: on(128).then_some((i[8], i[9] as u32, i[10] as u32)),
+        hold: on(4), in_voice: on(8), sentence_for: i[11], mid_found: on(256).then_some((i[12], i[13])), mid_busy: on(16), gate_open: on(32), muted: on(64),
+    };
+    let after = with_recorder(recorder, |r| { r.read(i[0].max(0) as usize, &settings, &read); r.snapshot() });
+    after.is_some_and(|s| env.set_long_array_region(&state, 0, &s).is_ok()) as jboolean
 }
