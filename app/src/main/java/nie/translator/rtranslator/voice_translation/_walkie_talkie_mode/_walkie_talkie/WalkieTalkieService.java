@@ -1498,7 +1498,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 }
                 if (isFinal && !logged[0]) {
                     logged[0] = true;
-                    Log.i("metrics", nie.translator.rtranslator.tools.Timeline.line(parts, start, System.currentTimeMillis()) + " id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text));
+                    //"translation start" is when it was asked for: the wait for the worker is named apart (device log
+                    //magi.638: 3.8 s of a sentence's "translation" was the wait behind the one before it)
+                    Translator timedBy = translator;
+                    long waited = timedBy == null ? -1 : timedBy.waitedMs(resultID);
+                    Log.i("metrics", nie.translator.rtranslator.tools.Timeline.line(parts, start, System.currentTimeMillis()) + (waited >= 0 ? " waitedMs=" + waited : "") + " id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text));
                 }
                 target.onTranslatedText(textToTranslate, translatedText, synonyms, resultID, isFinal, resultType, inputLanguage, outputLanguage);
             }
