@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /**
  * magi.240 (Ken 12-10: 「Parakeet 0.6B ja を私のスマホ特化して、アプリで動くようにする」): Japanese speech recognition
