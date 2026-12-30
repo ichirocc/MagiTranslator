@@ -160,7 +160,7 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
     /** A number, a medicine, a "not" or an emergency is read by the CPU: read here with the same weights, 6 of 16 translations
      *  came out otherwise, one with a word that is none beside a temperature (device magi.625, 12-30) */
     @Override
-    public boolean takes(String source) { return !nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutAskedBack(source)); }
+    public boolean takes(String source) { return !nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless(source)); }
 
     @Override
     public boolean known() { return prefs != null && weights.equals(prefs.getString(KEY_ALIKE, null)); }

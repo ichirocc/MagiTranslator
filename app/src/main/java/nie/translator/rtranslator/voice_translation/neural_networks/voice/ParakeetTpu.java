@@ -30,7 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * each in a file and a model of its own. A file holds the installed model's own weights (Japanese: 8-bit, widened to 16
  * inside the model) compiled for the G5 with one signature of 10 s; TpuFiles or the
  * trial screen's measurement downloads and checks it, and only a checked file is opened. The first parts are recognised
- * on both sides and the CPU's text is used, until {@link TpuTrust} has seen the same words. A part goes
+ * on both sides and the CPU's text is used, until {@link TpuTrust} has seen the same words; the Nepali one is judged
+ * when it is opened, by sentences the app brings along ({@link TpuSample}). A part goes
  * features (native) -> this encoder, in overlapping windows when it is over 10 s (TpuWindows) -> decoding (native) in
  * ParakeetJa; any failure here, or a part over 30 s (Nepali: over 10 s), is recognised as before on the CPU.
  */
@@ -106,7 +107,7 @@ public final class ParakeetTpu implements Closeable {
     private static File mark(File f) { return new File(f.getPath() + ".ok"); }
 
     /** beside the file: how far its texts were the CPU's (TpuTrust), kept over restarts */
-    private static File trust(File f) { return new File(f.getPath() + ".same"); }
+    private static File trust(File f) { return new File(f.getPath() + (f.getName().equals(FILE_NE) ? ".same2" : ".same")); }   //2: up to magi.653 the Nepali one was judged by the parts heard
 
     private static int agreed(File f) { return TpuTrust.read(trust(f)); }
 
@@ -124,6 +125,12 @@ public final class ParakeetTpu implements Closeable {
             if (TpuTrust.trusted(now) && file.getName().equals(FILE)) deleteBefore(file.getParentFile());
         }
         return !TpuTrust.refused(now);
+    }
+
+    /** after {@link TpuSample}: used from the first part on, or not any more */
+    synchronized void judged(boolean alike) {
+        if (there(file)) agreed = TpuTrust.update(trust(file), was -> alike ? TpuTrust.NEEDED : TpuTrust.REFUSED);
+        Log.i(TAG, file.getName() + ": " + (alike ? "writes the sample sentences: used from now on" : "does not write the sample sentences: not used"));
     }
 
     /** the measurement, after the file's size and SHA-256 matched the release's list */
