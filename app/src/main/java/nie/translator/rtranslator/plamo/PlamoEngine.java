@@ -153,7 +153,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             if (st != null && st.length >= 5 && maxTokens > 1) {
                 genThreads = threadsNow;
                 since[0]++; since[1] += st[0]; since[2] += st[1]; since[3] += st[2]; since[4] += st[3]; since[5] += st[4];
-                if (compareThreads && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
+                if (compareThreads && !measuring && !contended && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
             }
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
@@ -273,13 +273,16 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         int want = beside && !capped ? threadsBeside(threads, performanceCores(), threadBudget) : threads;
         //setting plamoThreadsCompare: every other call one thread fewer, so that one conversation's log compares the
         //two counts under the same load (threads= and genMs in plamo_call; the translation does not depend on it)
-        if (compareThreads && want == threads && threads > 2 && (compareCalls++ & 1) == 1) want = threads - 1;
+        //not while SpeedBench measures a thread count of its own (measure): half of its calls ran one thread short
+        if (compareThreads && !measuring && want == threads && threads > 2 && (compareCalls++ & 1) == 1) want = threads - 1;
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
         if (beside) contended = true;
     }
 
     public static final String THREADS_COMPARE_KEY = "plamoThreadsCompare";
     private volatile boolean compareThreads;
+    /** SpeedBench's own thread count is in use (measure) */
+    private boolean measuring;
     private int compareCalls;
     public void setCompareThreads(boolean on) { compareThreads = on; }
 
@@ -359,10 +362,12 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         boolean before = contended;
         threads = Math.max(1, n);
         contended = false;
+        measuring = true;
         try {
             complete(slot, prompt, maxTokens, stops);
             return contended ? null : lastStats();
         } finally {
+            measuring = false;
             threads = kept;
             contended |= before;
         }
@@ -463,6 +468,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     /** setting plamoThreadsCompare: tokens and microseconds of generation at the full thread count [0] and at one fewer [1] */
     private final long[][] byThreads = new long[2][3];
     private void compared(int now, long tokens, long us, java.util.function.Consumer<String> log) {
+        if (now != threads && now != threads - 1) return;   //another count (a cap, recognition beside): not one of the two compared
         long[] b = byThreads[now == threads ? 0 : 1];
         b[0]++; b[1] += tokens; b[2] += us;
         long n = byThreads[0][0] + byThreads[1][0];
