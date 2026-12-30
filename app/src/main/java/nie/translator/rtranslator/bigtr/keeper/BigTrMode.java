@@ -53,6 +53,8 @@ public final class BigTrMode {
     private static volatile long askedAt;
     /** after the end by the user: what became of the machine; null: nothing to say */
     private static volatile String afterStop;
+    /** told to stop, and its machine may still be there */
+    private static volatile boolean leaving;
     /** how many sentences the large model and the phone translated since the start, and the waits for the former */
     private static int there, here;
     private static String lastReason;
@@ -90,9 +92,10 @@ public final class BigTrMode {
             final boolean tell = mode.switchedOff();
             final BigTr c = client();
             if (tell && c != null) {
-                needsRun = true;
+                needsRun = leaving = true;
                 afterStop = "使っていた割り当てを返しています";
                 new Thread(() -> {
+                    try {
                     c.command("stop", null, true);
                     //the machine is given back a few seconds after the stop: the log says when it stopped answering
                     long t0 = SystemClock.elapsedRealtime();
@@ -111,6 +114,7 @@ public final class BigTrMode {
                             after("まだ動いているようです。「ページを見る」から、ランタイムを終わらせてください");
                         }
                     }
+                    } finally { leaving = false; }
                 }, "bigtr-stop").start();
             }
         }
@@ -225,6 +229,9 @@ public final class BigTrMode {
         Mode.State s = mode.state();
         return s != Mode.State.OFF && s != Mode.State.ENDED;
     }
+
+    /** on, or just told to stop: its machine is, or may be, there */
+    static boolean there() { return on() || leaving; }
 
     /** the end is near: more time is offered */
     public static boolean endsSoon() {

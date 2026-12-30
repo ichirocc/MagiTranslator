@@ -253,7 +253,7 @@ public class RetranslateActivity extends Activity {
         Route route = Retranslate.route(this);
         if (Retranslate.next(this) == null && !done()) {
             if (route == Route.COLAB) start = true;
-            else wantsKey = !BigTrMode.on();
+            else wantsKey = !BigTrMode.there();
         }
         put(go, start ? "大きなモデルを始める" : wantsKey ? "最初の設定をする" : done() ? ticked.size() + " 文をこの訳に替える" : ticked.size() + " 文を訳し直す");
         boolean can = start || wantsKey || !ticked.isEmpty() && (done() || Retranslate.next(this) != null && !Retranslate.mayRun(this));
@@ -299,6 +299,7 @@ public class RetranslateActivity extends Activity {
     /** which model it will be; it says so when a better one waits behind the one that is on */
     private String use() {
         String then = "届いた訳は、比べてから替えられます。";
+        if (BigTrMode.there() && !BigTrMode.on()) return "「高精度の訳」を片付けています。1 分ほどで訳し直せます。";
         if (!BigTrMode.on()) return "スマホの中のモデルより大きなモデルが訳します。" + then;
         if (Retranslate.route(this) == Route.KAGGLE) return "「高精度の訳」を使っている間は訳し直せません。終わってから、もう一度開いてください。";
         if (!BigTrMode.usable()) return "大きなモデルの準備が終わると、訳し直せます。";
