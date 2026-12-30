@@ -279,7 +279,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_WHOLE_NOW_KEY, false);
     }
 
-    private void translateRecognized(String text, CustomLocale language, int recording, boolean capCut) {
+    private void translateRecognized(String text, CustomLocale language, int recording, boolean capCut, boolean leadSpoken) {
         String now = null;   //magi.428: the earlier sentences of a part cut at the cap, translated now
         long heldSinceKept = -1;
         long heldBefore = -1;   //when the part now joined in front was first held
@@ -289,7 +289,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             //「村さんです…」): the repeated start is dropped (PhraseSplit.dropOverlap)
             if (!isMetaText(text)) {
                 if (lastPartText != null && lastPartRecording == Math.abs(recording) && language.equals(lastPartLanguage)) {
-                    String trimmed = nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.dropOverlap(lastPartText, text);
+                    String trimmed = !leadSpoken ? text : nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.dropOverlap(lastPartText, text);
                     if (!trimmed.equals(text)) Log.i("walkieTalkie", "lead-in heard twice: " + (text.length() - trimmed.length()) + " chars dropped");
                     lastPartText = text;
                     text = trimmed;
@@ -871,14 +871,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 //simultaneous translation: a part of a manual recording that goes on; recognised and translated now
                 if (manualRecognizingFirstLanguage) {
                     int said = instantHanded();   //magi.414
-                    handedParts.handed(said, -manualRecordingId, atCap);   //the result is matched to this recording
+                    handedParts.handed(said, -manualRecordingId, atCap, nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data));   //the result is matched to this recording
                     partStarted();
                     recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId, said);   //earlier parts: the prompt
                     tellPerson(said, data);
                 } else if (manualRecognizingSecondLanguage) {
                     int said = instantHanded();   //magi.414
-                    handedParts.handed(said, -manualRecordingId, atCap);   //the result is matched to this recording
+                    handedParts.handed(said, -manualRecordingId, atCap, nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data));   //the result is matched to this recording
                     partStarted();
                     recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode(), manualRecordingId, said);   //earlier parts: the prompt
@@ -902,7 +902,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 if(manualRecognizingFirstLanguage){
                     // we start the speech recognition in only the first language
                     int said = instantHanded();   //magi.414
-                    handedParts.handed(said, manualRecordingId, false);   //the result is matched to this recording
+                    handedParts.handed(said, manualRecordingId, false, nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data));   //the result is matched to this recording
                     partStarted();
                     recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId, said);   //earlier parts: the prompt
@@ -911,7 +911,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 } else if (manualRecognizingSecondLanguage) {
                     // we start the speech recognition in only the second language
                     int said = instantHanded();   //magi.414
-                    handedParts.handed(said, manualRecordingId, false);   //the result is matched to this recording
+                    handedParts.handed(said, manualRecordingId, false, nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data));   //the result is matched to this recording
                     partStarted();
                     recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode(), manualRecordingId, said);   //earlier parts: the prompt
@@ -1046,7 +1046,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         //magi.319 (device 12-14 14:48:59): an unsure result (score -1.11, words that make no sense)
                         //went in with the history and took 11.2 s (prompt 478 read again); unsure: no history
                         if (confidenceScore < NO_HISTORY_SCORE) translator.noHistoryFor(text);
-                        translateRecognized(text, language, recording, part.capCut);
+                        translateRecognized(text, language, recording, part.capCut, part.leadSpoken);
                     }
                 } else {
                     instantDropped("no_recording");   //magi.414: an answer for no recording goes nowhere
@@ -1285,7 +1285,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             int said = utterances.handedPart(instantNow());
             if (p.language2 == null) {
                 int recording = READ_BACK_RECORDING + p.contextKey;
-                handedParts.handed(said, -recording, false);
+                handedParts.handed(said, -recording, false, false);
                 partStarted();
                 speechRecognizer.recognize(p.sound(), SPEECH_BEAM_SIZE, p.language1, recording, said);
             } else {

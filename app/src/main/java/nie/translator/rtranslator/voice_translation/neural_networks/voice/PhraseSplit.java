@@ -361,6 +361,33 @@ public final class PhraseSplit {
     //after it were a whole word, not a cut syllable; the cut one of 「…中村さんめん」 is 2)
     static final int OVERLAP_END_SLACK = 2;
 
+    /** speech this shortly before a cut can be inside the lead-in: its length and two reads of the microphone */
+    static final long LEAD_SPEECH_MILLIS = LEAD_IN_MILLIS + 240;
+
+    /**
+     * Whether the part after a cut begins with speech the part before it held too. Not after a pause longer than the
+     * lead-in: the same words at its start were then said again (device magi.638: the start of a care instruction was
+     * dropped, 2.8 s after a short sentence with the same words).
+     *
+     * @param betweenSentences cut between two sentences: the next part gets no lead-in
+     * @param quietMillis      from the last speech to the cut; negative: unknown
+     */
+    public static boolean leadInSpoken(boolean atCap, boolean betweenSentences, long quietMillis) {
+        return !betweenSentences && (atCap || quietMillis >= 0 && quietMillis < LEAD_SPEECH_MILLIS);
+    }
+
+    /** the parts handed on that begin with such speech, until {@link #takeLeadSpoken} asks for them */
+    private static final java.util.ArrayDeque<float[]> leadSpoken = new java.util.ArrayDeque<>();
+
+    public static synchronized void putLeadSpoken(float[] data) {
+        leadSpoken.addLast(data);
+        while (leadSpoken.size() > 4) leadSpoken.pollFirst();
+    }
+
+    public static synchronized boolean takeLeadSpoken(float[] data) {
+        return leadSpoken.removeIf(a -> a == data);
+    }
+
     /**
      * The next part of a recording without the words it heard again: each part starts with the last 0.5 s before
      * its cut (the lead-in, so a word cut there is not lost), and when that was speech, its words come out twice.
