@@ -81,6 +81,9 @@ pub struct Output {
 /// each frame on its own, so what it wrote after the transducer's last written frame is what the transducer skipped.
 /// No threshold to tune: the model's own two heads are compared.
 pub static CTC_CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// set while a hearing ahead of the cut is no longer wanted (the part itself waits behind it): the decoding loop
+/// ends with an error at its next frame. The caller clears it before the next part
+pub static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn floats(path: &std::path::Path) -> Result<Vec<f32>, String> {
     let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -319,6 +322,7 @@ impl Parakeet {
         let mut written: Vec<(usize, usize)> = Vec::new();
         let mut boosted = Vec::new();
         while t < len {
+            if STOP.load(std::sync::atomic::Ordering::Relaxed) { return Err("stopped: the part waits".into()); }
             let one = self.joint_run(enc[t * d..(t + 1) * d].to_vec(), 1, d, &pred[0])?;
             joint_runs += 1;
             let logits: &[f32] = &one;

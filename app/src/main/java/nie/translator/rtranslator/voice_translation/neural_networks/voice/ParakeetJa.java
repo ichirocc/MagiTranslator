@@ -265,6 +265,16 @@ final class ParakeetJa {
     private static native long nativeSetNames(long handle, String[] names, String[] terms);
     private static native String nativeTranscribe(long handle, float[] pcm, int valid, double[] stats);
     private static native void nativeSetCtcCheck(boolean on);
+    private static native void nativeStopHearing(boolean on);
+
+    private static volatile boolean stopAsked;
+
+    /** true: the hearing that runs now (one ahead of the cut) ends at the decoder's next frame and gives null; the
+     *  caller sets false again before anything else is heard. No effect with a native library of before */
+    static void stopHearing(boolean on) {
+        stopAsked = on;
+        try { nativeStopHearing(on); } catch (UnsatisfiedLinkError ignored) { stopAsked = false; }
+    }
 
     /** magi.365 setting (off by default): the CTC head of the same encoder as a second opinion on each part (native only) */
     static final String KEY_CTC_CHECK = "parakeetCtcCheck";
@@ -793,12 +803,14 @@ final class ParakeetJa {
                 }
                 t = null;
             }
+            if (text == null && stopAsked) return null;   //stopped, not failed: no second try on the CPU
             boolean viaTpu = t != null && text != null;
             if (t != null) cpuEncoder(!viaTpu);
             if (text == null) {
                 boolean gone = cpuEncoderGone;
                 long asked = android.os.SystemClock.elapsedRealtime();
                 text = nativeTranscribe(h, pcm, valid, st);
+                if (text == null && stopAsked) return null;
                 if (text == null && gone) {   //its weights could not be read again (memory): the sentence is not given up at once
                     Log.w(tag, "the CPU encoder did not come back: tried once more");
                     android.os.SystemClock.sleep(1000);
