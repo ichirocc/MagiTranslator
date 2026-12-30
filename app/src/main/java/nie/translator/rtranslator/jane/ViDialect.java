@@ -23,6 +23,9 @@ final class ViDialect {
     private static final String HIP = "(?:đau|nhức|mỏi|tê|buốt|vùng|xương|khớp|gãy|bên|phần|cái|ở|vào|trật|mổ|sưng|bầm|lắc|xoay|đẩy|nâng|ôm|chống|vỗ|quanh|ngang|dưới|trên|từ|của|đập|trúng|va|chụp|nghiêng|bóp|thay|chỏm|ổ|eo|hai|là|đến|tới|chạm|kê|lót|đỡ|cạnh|khu)";
     private static final String HURT = "(?:đau|nhức|mỏi|tê|buốt|sưng|bầm|gãy|trật|mổ|chụp|thay|khớp|xương|viêm|thoái hóa|thoái hoá|xoay|lót|đệm|nghiêng)";
     private static final String BODY = "(?:chân|tay|bụng|đầu|lưng|ngực|họng|cổ|khớp|gối|mắt|răng|tai|mũi|vai|hông|tim|dạ dày|bàn (?:chân|tay)|cả (?:người|chân|tay)|toàn thân|người|mình|ngón|khắp|hai (?:chân|tay|mắt|bàn)|đôi chân|nửa người|một bên (?:chân|tay|người)|các khớp)";
+    // the end of what is said to somebody: nha, nha bà, nha bà ơi. A request, no report (rồi, được) and nothing to listen to (kể cho bà)
+    private static final String SAID_TO = "(?: (?:ạ|" + PEOPLE + "))?(?: ơi)?" + STOP, NO_REPORT = "(?: (?!(?:cho|để|mà|kể|nói|đọc|hát|mở|bật|và|cùng|không|chưa|đang|muốn|phải|được|rồi|hết|xong|giỏi|ngoan|quá|lắm)" + W + ")\\p{L}+)",
+            ASKS = "(?<=^|[.!?,\\n]\\s?)(?:" + PEOPLE + " )?(?:hãy |nhớ |cứ |đừng )?(?:ăn|uống|nằm|ngồi|đứng|nghỉ|ngủ|mặc|cẩn thận|coi chừng|ở|chờ|đợi|tắm|rửa|há|nuốt|nhai|thở|giữ|nắm|vịn|bám|đi|về|gọi|kêu)" + NO_REPORT + "{0,6}";
     private static final Object[][] RULES = {
             // no, not: hổng was read as a hole, hông as the hip
             {words(B + "(?<!(?:lỗ|lổ|chỗ|khoảng|trống|hở|bị|răng|nền|vá|rỗng|điểm) )hổng(?! (?:kiến thức|chân|hoác|hốc)" + W + ")" + W), "không"},
@@ -72,7 +75,7 @@ final class ViDialect {
             {words(B + "(giảm|tăng|lên) k[ýí](?= (?:nhiều|quá|rồi|lắm|dữ|liên)" + W + "|" + STOP + ")"), "$1 cân"},
             {words(B + "ốm dậy" + W), "khỏi ốm"},
             {words(B + "bịnh" + W), "bệnh"},
-            {words(OPEN + "đàm(?= (?:màu|có|lẫn|đặc|loãng|nhiều|vàng|xanh|trắng|dính)" + W + ")"), "đờm"},
+            {words(OPEN + "đàm(?=(?: (?:của )?" + PEOPLE + "(?: ấy)?)?(?: (?:hơi|rất|bị|vẫn))? (?:màu|có|lẫn|đặc|loãng|nhiều|vàng|xanh|trắng|dính)" + W + ")"), "đờm"},
             {words(B + "sạn(?= (?:thận|mật|bàng quang|niệu)" + W + ")"), "sỏi"},
             {words(B + "phong thấp" + W), "thấp khớp"},
             {words(B + "ruột dư" + W), "ruột thừa"},
@@ -115,6 +118,13 @@ final class ViDialect {
             {words(B + "bột ngọt" + W), "mì chính"},
             {words(B + "con nít" + W), "trẻ con"},
             {words(B + "(?:nghen|hén)" + W), "nhé"},
+            // Bà uống thuốc nha: a request; read as 薬を飲みました, nhớ mang kính nha as 忘れました (the phone's own model, 8 of 25 made-up sentences, nhé 1, 2026-12-30)
+            {words(B + "(?<!" + B + "(?:mạch|kẹo|nguyên) )nh[aá](?=" + SAID_TO + ")"), "nhé"},
+            // hen is asthma too (bị hen, cơn hen)
+            {words(B + "(?<!" + B + "(?:bị|cơn|bệnh|thuốc|chữa|trị|mắc|có|lên|của|hay|là|ho|và|do|vì|với|suyễn|tiền sử|phế quản) )hen(?=" + SAID_TO + ")"), "nhé"},
+            // Bà nằm yên nghe, Mình đi tắm ha, Bà uống nước nè: the same in a request; read as 静かに聞いています, 飲みましたね. kể cho bà nghe, nằm nghe nhạc: to listen
+            {words("(" + ASKS + ") (?:nghe|(?<!\\d )ha)(?=" + SAID_TO + ")"), "$1 nhé"},
+            {words("(?<=^|[.!?\\n]\\s?)((?:ông|bà|bác|cụ|cô|chú) (?:uống|ăn|cầm|nhìn|xem|ngồi|nằm|nắm|vịn|bám|mặc|đội|há)" + NO_REPORT + "{0,5}) nè(?=" + SAID_TO + ")"), "$1 nhé"},
             {words(B + "(?:li hôn|l[iy] dị)" + W), "ly hôn"},
             // the family: ba is also three, má the cheek; anh ba is the second eldest brother
             {words(B + "anh (?:hai|ba|tư|năm|sáu|bảy|tám|chín|út)(?= (?:tôi|tui)" + W + ")"), "anh trai"},

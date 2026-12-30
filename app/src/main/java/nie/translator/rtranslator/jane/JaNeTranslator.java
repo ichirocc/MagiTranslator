@@ -612,7 +612,8 @@ public final class JaNeTranslator {
         // दिदी, / दाइ, at the start calls a colleague, not a sister or a father (it came out as お父さん、)
         if (sourceNe != null && NE_KIN_VOCATIVE.matcher(sourceNe).find()) t = JA_KIN_VOCATIVE.matcher(t).replaceFirst("すみません、");
         if (sourceNe == null || !NE_HONORIFIC_THIRD.matcher(sourceNe).find() || NE_GENDERED_PERSON.matcher(sourceNe).find()) return t;
-        String d = JA_GUESSED_PRONOUN.matcher(t).replaceAll("").replaceFirst("^[、,]+", "").replace("。、", "。");
+        // यो उहाँको होइन: これは彼のものではありません said "this is not a thing" without 彼の (a larger model, 2026-12-30), उहाँको लागि as ために
+        String d = JA_GUESSED_PRONOUN.matcher(JaUnsaidPerson.OWNER.matcher(t).replaceAll("あの方の")).replaceAll("").replaceFirst("^[、,]+", "").replace("。、", "。");
         return d.replaceAll("[。！？]", "").isEmpty() ? t : d;
     }
 
