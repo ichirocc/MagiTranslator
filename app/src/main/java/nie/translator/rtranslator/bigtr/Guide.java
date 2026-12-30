@@ -157,7 +157,7 @@ public final class Guide {
     /** why a model is not prepared, in words */
     public static String refused(String error) {
         switch (error) {
-            case "too_big": return "選んだモデルは、いまの割り当てには入りません。小さいモデルを選んでください。";
+            case "too_big": return "選んだモデルは、いまの割り当てでは使えません。一覧の上の、選べるモデルにしてください。";
             case "busy": return "別の準備が進んでいます。終わってから選び直してください。";
             case "no_answer": return "返事がありませんでした。もう一度選んでください。";
             case "none_fits": return NONE_FITS;

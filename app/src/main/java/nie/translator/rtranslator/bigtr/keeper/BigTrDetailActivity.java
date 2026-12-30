@@ -387,7 +387,7 @@ public class BigTrDetailActivity extends Activity {
         if (size instanceof Number) s.append(Math.round(((Number) size).doubleValue())).append(" GB、");
         s.append(score == null ? "訳の点は未測定" : score instanceof Number || score instanceof String ? "訳の点 " + score : "訳の点は測定あり");
         if (Boolean.TRUE.equals(m.get("downloaded"))) s.append("、受け取り済み");
-        if (Boolean.FALSE.equals(m.get("fits"))) s.append("、いまの割り当てには入りません");
+        if (Boolean.FALSE.equals(m.get("fits"))) s.append("、いまの割り当てでは使えません");
         return s.toString();
     }
 
