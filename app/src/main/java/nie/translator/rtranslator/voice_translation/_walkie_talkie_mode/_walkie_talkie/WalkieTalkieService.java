@@ -243,6 +243,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
      * was translated alone and 「その後に」 dangled). It never goes past this from the first hold (TV sound speaks on).
      */
     private static final int HELD_CAP_MILLIS = 15000;
+    /** how often a held part looks whether the part being recognised after it has been answered */
+    private static final int HELD_LOOK_MILLIS = 200;
+    /** heldLock: the held part waited for the answer of a later part at its last look */
+    private boolean heldForPart = false;
     /** a longer part is not held: it is no clipped phrase (device magi.137 12:38: 100 chars of TV advert held, then
      *  joined to the staff member's 「…移乗してください」 9 s later and translated as one 12 s sentence) */
     private static final int HELD_MAX_CHARS = 60;
@@ -448,9 +452,12 @@ public class WalkieTalkieService extends VoiceTranslationService {
             long now = android.os.SystemClock.uptimeMillis();
             long cap = heldSince + HELD_CAP_MILLIS;
             boolean partComing = handedParts.waits(-heldRecording) || handedParts.waits(heldRecording);
-            if (partComing && now < cap) {
-                Log.d("walkieTalkie", "held part waits: the next part is still being recognised");
-                mainHandler.postAtTime(this::heldWaitEnded, HELD_FLUSH, cap);
+            if ((partComing || heldForPart) && now < cap) {
+                if (partComing && !heldForPart) Log.d("walkieTalkie", "held part waits: the next part is still being recognised");
+                //looked at again soon: that part may come back empty and then never joins this one (device magi.645:
+                //held 13.5 s). Once more after its answer: with text in it, it is about to be joined
+                heldForPart = partComing;
+                mainHandler.postAtTime(this::heldWaitEnded, HELD_FLUSH, Math.min(cap, now + HELD_LOOK_MILLIS));
                 return;
             }
             flushHeldLocked();
@@ -501,6 +508,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         heldText = null;
         heldLanguage = null;
         heldRecording = 0;
+        heldForPart = false;
         mainHandler.removeCallbacksAndMessages(HELD_FLUSH);
         mainHandler.post(this::removeHeldRow);   //before the bubble of the sentence it became part of (posted after this)
     }
