@@ -696,7 +696,7 @@ public class Translator extends NeuralNetworkApi {
                 if (!"ok".equals(n)) { Log.i("plamo_vi", n + ": HY-MT used"); return null; }
             }
             //magi.642: a list sentence (マカオ、マニラ、トマト、ピザ。) lost an item: drawn once more, kept only with every item
-            if ("ja".equals(src) && nie.translator.rtranslator.jane.ListItems.dropped(text, out, "vi")) {
+            if (!ruling() && "ja".equals(src) && nie.translator.rtranslator.jane.ListItems.dropped(text, out, "vi")) {
                 String listAgain = plamoEngine.draw(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens, 0.4f, 1,
                         nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
                 listAgain = listAgain == null ? "" : listAgain.trim();
