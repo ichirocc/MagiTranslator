@@ -114,6 +114,21 @@ public class JaNeLibraryTest {
             for (String l : new String[]{"床に落ちた薬は、飲ませてください。", "手袋は、二人ずつ替えてください。", "食べた後に、しっかり目が覚めているか見てください。", "転んだ人が、すぐに起こさないでください。",
                     "転んだ人、すぐに起こさないでください。", "めまいがないか聞いてから、立ってください。", "手袋は、一人ずつ替えてくれる", "手袋は、一人ずつ替えて", "手袋は、一人ずつ替えないでください。"})
                 yes(np.lookupJaNe(l) == null, "not near: " + l);
+            // magi.667: several sentences of the book in one breath; one that is not there or stands for an answer leaves all to the model
+            PhraseBook two = new PhraseBook();
+            two.add("手袋をつけてください。", "पन्जा लगाउनुहोस्", true);
+            two.add("薬は飲みましたか？", "औषधि खानुभयो?", true);
+            two.add("大丈夫です。", "ठिक छ।", true);
+            eq("पन्जा लगाउनुहोस्। औषधि खानुभयो?", two.lookupJaNe("手袋をつけてください。薬は飲みましたか？"), "two sentences of the book");
+            eq("औषधि खानुभयो? पन्जा लगाउनुहोस्", two.lookupJaNe("薬は飲みましたか？！ 手袋つけてね"), "the last without its mark");
+            for (String l : new String[]{"手袋をつけてください。手を洗ってください。", "薬は飲みましたか？大丈夫です。", "手袋をつけてください薬は飲みましたか？"})
+                yes(two.lookupJaNe(l) == null, "not all from the book: " + l);
+            // magi.667: shown while the sentences before it are translated, only when they cannot change it
+            eq("पन्जा लगाउनुहोस्।", ReadyPhrase.ne(two, "手袋をつけてください。"), "shown ahead as it will be");
+            two.add("いいえ、違います。", "होइन।", true);
+            for (String l : new String[]{"大丈夫です。", "いいえ、違います。", "手袋を外してください。", ""}) yes(ReadyPhrase.ne(two, l) == null, "waits for its turn: " + l);
+            ViPhrases tv = ViPhrases.load(new java.io.StringReader("手袋をつけてください\tHãy đeo găng tay\n薬は飲みましたか？\tBạn đã uống thuốc chưa?\n"));
+            eq("Bạn đã uống thuốc chưa? Hãy đeo găng tay", ReadyPhrase.vi(tv, "薬は飲みましたか？手袋をつけてください。"), "Vietnamese, both");
             System.setProperty("jane.exampleContains", "false");
             java.util.List<String[]> ex = eb.similar("車椅子のブレーキを外してください。", "ja", 2, 0.4);
             yes(!ex.isEmpty() && ex.get(0)[0].startsWith("車椅子のブレーキ"), "the closest example comes first");

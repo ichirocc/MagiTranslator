@@ -56,7 +56,8 @@ public final class ViPhrases {
         if (hit == null) hit = jaViUsual.get(PhraseBook.phraseKey(ja));
         if (hit == null) hit = PhraseBook.greeting(ja, this::inBook, ". ");
         String near = hit != null ? "" : NearPhrase.key(ja);
-        return near.isEmpty() ? hit : jaViNear.get(near);
+        if (!near.isEmpty()) hit = jaViNear.get(near);
+        return hit != null ? hit : PhraseBook.sentences(ja, this::inBook, ".");
     }
 
     /** magi.405: setting countingFix (Translator sets it before each translation) */

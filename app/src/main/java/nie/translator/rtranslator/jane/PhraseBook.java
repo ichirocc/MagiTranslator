@@ -135,8 +135,35 @@ public final class PhraseBook {
     private String lookupJaNeJava(String ja) {
         String v = entryJaNe(ja);
         if (v == null) v = greeting(ja, this::lookupJaNeJava, "। ");
-        return v != null ? v : nearJaNe(ja);
+        if (v == null) v = nearJaNe(ja);
+        return v != null ? v : sentences(ja, this::lookupJaNeJava, "।");
     }
+
+    /**
+     * Several sentences said in one breath, every one of them in the book: their translations one after the other. One that is
+     * not there, or is too short to stand alone (大丈夫です。 answers something), leaves the whole to the model, which reads them together.
+     */
+    static String sentences(String ja, java.util.function.UnaryOperator<String> lookup, String stop) {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        int from = 0;
+        for (int i = 0; i < ja.length(); i++) {
+            if (!endsSentence(ja.charAt(i)) || i + 1 < ja.length() && endsSentence(ja.charAt(i + 1))) continue;
+            parts.add(ja.substring(from, i + 1).trim());
+            from = i + 1;
+        }
+        if (!ja.substring(from).trim().isEmpty()) parts.add(ja.substring(from).trim());
+        if (parts.size() < 2) return null;
+        StringBuilder out = new StringBuilder();
+        for (String p : parts) {
+            String v = NearPhrase.key(p).isEmpty() ? null : lookup.apply(p);
+            if (v == null) return null;
+            if (out.length() > 0) out.append("।.?!…".indexOf(out.charAt(out.length() - 1)) >= 0 ? " " : stop + " ");
+            out.append(v);
+        }
+        return out.toString();
+    }
+
+    private static boolean endsSentence(char c) { return "。！？!?".indexOf(c) >= 0; }
 
     private String entryJaNe(String ja) {
         String v = jaNe.get(keyJa(ja));

@@ -2080,7 +2080,7 @@ public class Translator extends NeuralNetworkApi {
     }
 
     /** @param givenTicket the utterance's ticket for a draft-first translation, null: a new one (taken at submit time) */
-    private void translateInternal(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener, @Nullable final Plan plan, @Nullable final TranslationCancellation.Ticket givenTicket) {
+    private void translateInternal(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener, @Nullable final Plan givenPlan, @Nullable final TranslationCancellation.Ticket givenTicket) {
         final TranslationCancellation.Ticket ticket = givenTicket != null ? givenTicket : cancellation.newTicket(rtranslatorMode.ordinal());
         terminatorLogPending = true;
         //counted from submission, as the UI may ask right after; for both overloads (the listener one was not
@@ -2096,6 +2096,8 @@ public class Translator extends NeuralNetworkApi {
         final boolean saidUnseen = screenOff();
         final boolean photo = keepAlive && inputFromPhoto;
         if (!photo) askEarly(textToTranslate, languageInput, languageOutput, translating.get() - 1, ticket);
+        final Plan plan = givenPlan != null || keepAlive || translating.get() < 2 ? givenPlan
+                : showReady(textToTranslate, languageInput, languageOutput, ticket, responseListener);
         final Runnable t = new Runnable() {
             public void run() {
                 //how long the request waited for the worker, and how many wait behind it
@@ -2611,6 +2613,33 @@ public class Translator extends NeuralNetworkApi {
         w.setDaemon(true);
         return w;
     });
+
+    /** a spoken sentence of the phrase book that has to wait for the ones before it: its translation is shown now, as a draft
+     *  under the ID its own turn will use; that turn keeps the conversation in order and gives the final result.
+     *  @return the ID kept for it, or null (nothing shown) */
+    @Nullable
+    private Plan showReady(final String text, final CustomLocale in, final CustomLocale out, final TranslationCancellation.Ticket ticket, @Nullable final TranslateListener listener) {
+        if (text == null || in == null || out == null || !"ja".equals(in.getCode())) return null;
+        final String tgt = out.getCode(), ready;
+        try {
+            if (nie.translator.rtranslator.jane.UserGlossary.whole("ja", tgt, text) != null) return null;
+            String read = nie.translator.rtranslator.jane.Glossary.nameTablets(nie.translator.rtranslator.jane.ShinshuDialect.toStandard(text), tgt);
+            ready = "vi".equals(tgt) ? nie.translator.rtranslator.jane.ReadyPhrase.vi(builtinViPhraseBook, read)
+                    : "ne".equals(tgt) && plamoTranslator != null ? nie.translator.rtranslator.jane.ReadyPhrase.ne(janePhraseBook, read) : null;
+        } catch (RuntimeException e) {
+            Log.w("queue", "phrase not shown ahead: " + e.getClass().getSimpleName());
+            return null;
+        }
+        if (ready == null) return null;
+        final Plan plan = new Plan(incrementCurrentResultID(), false, null);
+        Log.i("queue", "phrase shown ahead of " + (translating.get() - 1) + " waiting");
+        mainHandler.post(() -> {
+            if (ticket.isCancelled()) return;
+            if (listener != null) listener.onTranslatedText(text, ready, null, plan.resultId, false, TranslateListener.ResultType.NORMAL, in, out);
+            else notifyResult(text, ready, null, plan.resultId, false, TranslateListener.ResultType.NORMAL, in, out);
+        });
+        return plan;
+    }
 
     /** high-accuracy mode, a sentence that has to wait: the server is asked for it now, beside the ones before it. The rules
      *  run on a copy apart from the conversation, only to find what they would ask; the sentence's own turn takes the
