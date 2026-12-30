@@ -57,28 +57,61 @@ public final class InstantRow {
 
     public InstantRow(Ids ids) { this.ids = ids; }
 
+    /** the caller's next number for a row; kept for {@link #twin} */
+    private long newId;
+    private long nextId() { return newId = ids.next(); }
+
+    // ---- setting rustFlow: the same in Rust beside it (RustTwin); the numbers are flow::row's calls
+    private RustTwin twin;
+
+    /** from now on, in its first state only */
+    public synchronized void withRust(boolean on) {
+        if (twin != null) twin.close();
+        twin = on ? RustTwin.create(RustTwin.ROW) : null;
+    }
+
+    private Change beside(int what, long now, long arg, Change c, long answer) {
+        if (twin != null) twin.compare(what, now, arg, 0, 0, c.remove, c.show, c.again ? 1 : 0, answer, id, text ? 1 : 0, 0, 0);
+        return c;
+    }
+
     public synchronized long id() { return id; }
 
     public synchronized boolean showsText() { return text; }
 
     /** a voice started: the row is made unless there is one */
     public synchronized Change voiceStarted(long now) {
+        newId = 0;
+        Change c = inVoiceStarted(now);
+        return beside(0, now, newId, c, 0);
+    }
+
+    private Change inVoiceStarted(long now) {
         voice = true;
         voiceSince = now;
         if (id != 0) return NONE;
-        id = ids.next();
+        id = nextId();
         text = false;
         return new Change(0, id);
     }
 
     /** the voice ended (handed on or not) */
     public synchronized Change voiceEnded(long now) {
+        return beside(1, now, 0, inVoiceEnded(now), 0);
+    }
+
+    private Change inVoiceEnded(long now) {
         voice = false;
         return settle(now);
     }
 
     /** a recording was handed to the recogniser */
     public synchronized void handed(long now) {
+        inHanded(now);
+        beside(2, now, 0, NONE, 0);
+    }
+
+    private void inHanded(long now) {
         expire(now);
         pending.addLast(now);
         while (pending.size() > PENDING_MAX) pending.pollFirst();
@@ -86,6 +119,11 @@ public final class InstantRow {
 
     /** the recogniser answered a recording: its result is on its way to translation, or to nothing */
     public synchronized void answered(long now) {
+        inAnswered(now);
+        beside(3, now, 0, NONE, 0);
+    }
+
+    private void inAnswered(long now) {
         //the newest goes: it is not known which recording an answer is for when one was lost, and this way the lost
         //one keeps its own (old) time and runs out, instead of every later recording renewing it
         pending.pollLast();
@@ -95,6 +133,10 @@ public final class InstantRow {
 
     /** an answer came to nothing (noise, an unsure row, a held part...): the row goes unless more is expected */
     public synchronized Change dropped(long now) {
+        return beside(4, now, 0, inDropped(now), 0);
+    }
+
+    private Change inDropped(long now) {
         if (resolving > 0) resolving--;
         Change c = settle(now);
         if (!c.none() || id == 0 || !text) return c;
@@ -109,6 +151,12 @@ public final class InstantRow {
      *         the bubble's from here on; call {@link #afterTakeOver} next.
      */
     public synchronized long takeOver(long now) {
+        long taken = inTakeOver(now);
+        beside(5, now, 0, NONE, taken);
+        return taken;
+    }
+
+    private long inTakeOver(long now) {
         if (resolving > 0) resolving--;
         long taken = id;
         id = 0;
@@ -118,9 +166,15 @@ public final class InstantRow {
 
     /** after {@link #takeOver}: a new row when more speech is on its way (a voice going on, a recording not answered) */
     public synchronized Change afterTakeOver(long now) {
+        newId = 0;
+        Change c = inAfterTakeOver(now);
+        return beside(6, now, newId, c, 0);
+    }
+
+    private Change inAfterTakeOver(long now) {
         expire(now);
         if (id != 0 || !(voice || !pending.isEmpty())) return NONE;
-        id = ids.next();
+        id = nextId();
         text = false;
         return new Change(0, id);
     }
@@ -131,6 +185,12 @@ public final class InstantRow {
      * @return whether the row may show it
      */
     public synchronized boolean provisionalText(long now) {
+        boolean yes = inProvisionalText(now);
+        beside(7, now, 0, NONE, yes ? 1 : 0);
+        return yes;
+    }
+
+    private boolean inProvisionalText(long now) {
         if (id == 0 || !voice || !pending.isEmpty() || resolving > 0) return false;
         text = true;
         return true;
@@ -138,6 +198,10 @@ public final class InstantRow {
 
     /** nothing is expected any more (recording cancelled, languages changed, service stopped) */
     public synchronized Change reset() {
+        return beside(8, 0, 0, inReset(), 0);
+    }
+
+    private Change inReset() {
         voice = false;
         pending.clear();
         resolving = 0;
@@ -147,11 +211,19 @@ public final class InstantRow {
 
     /** the row alone is taken away; what is expected stays counted (the languages changed: its side may be wrong) */
     public synchronized Change removeOnly() {
+        return beside(9, 0, 0, inRemoveOnly(), 0);
+    }
+
+    private Change inRemoveOnly() {
         return removeRow();
     }
 
     /** called regularly while there is a row: the limits, then {@link #settle} */
     public synchronized Change tick(long now, boolean recorderHearsVoice) {
+        return beside(10, now, recorderHearsVoice ? 1 : 0, inTick(now, recorderHearsVoice), 0);
+    }
+
+    private Change inTick(long now, boolean recorderHearsVoice) {
         //the recorder dropped the voice without saying so. A voice that just started is kept: the recorder's own
         //state is read on another thread and may be a moment behind the start
         if (voice && !recorderHearsVoice && now - voiceSince > VOICE_SETTLE_MS) voice = false;
@@ -159,6 +231,12 @@ public final class InstantRow {
     }
 
     public synchronized boolean expected(long now) {
+        boolean yes = inExpected(now);
+        beside(11, now, 0, NONE, yes ? 1 : 0);
+        return yes;
+    }
+
+    private boolean inExpected(long now) {
         expire(now);
         return voice || !pending.isEmpty() || (resolving > 0 && now < graceUntil);
     }

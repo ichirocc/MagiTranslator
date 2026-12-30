@@ -515,6 +515,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
     @Override
     public void onCreate() {
         super.onCreate();
+        handedParts.withRust(setting(CutRule.KEY));
+        instantRow.withRust(setting(CutRule.KEY));
         translator = ((Global) getApplication()).getTranslator();
         speechRecognizer = ((Global) getApplication()).getSpeechRecognizer();
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
@@ -1244,6 +1246,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
             if (heldPart != null) heldPart.close();
             heldPart = null;
         }
+        handedParts.withRust(false);
+        instantRow.withRust(false);
         super.onDestroy();
     }
 

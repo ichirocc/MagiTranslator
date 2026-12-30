@@ -23,9 +23,11 @@ pub mod gate;
 pub mod hearer;
 pub mod held;
 pub mod recorder;
+pub mod row;
 pub mod run;
 pub mod shadow;
 pub mod sound;
+pub mod turn;
 pub mod waiting;
 
 use std::collections::{BTreeMap, VecDeque};

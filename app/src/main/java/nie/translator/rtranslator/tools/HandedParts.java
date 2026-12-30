@@ -28,9 +28,23 @@ public final class HandedParts {
     private final ArrayDeque<Integer> answered = new ArrayDeque<>();
     private int lost, twice, unknown;
 
+    /** setting rustFlow: the same in Rust (flow::row) beside it */
+    private RustTwin twin;
+
+    /** from now on, before the first part */
+    public synchronized void withRust(boolean on) {
+        if (twin != null) twin.close();
+        twin = on ? RustTwin.create(RustTwin.PARTS) : null;
+    }
+
+    private void beside(int what, long a, long b, long c, long d, long r0, long r1, long r2, long r3) {
+        if (twin != null) twin.compare(what, a, b, c, d, r0, r1, r2, r3, parts.size(), lost, twice, unknown);
+    }
+
     /** @param recording the recording's id for its last part, minus the id for a part cut off while it goes on */
     public synchronized void handed(int utterance, int recording, boolean capCut, boolean leadSpoken) {
         parts.addLast(new Part(utterance, recording, capCut, leadSpoken));
+        beside(0, utterance, recording, capCut ? 1 : 0, leadSpoken ? 1 : 0, 0, 0, 0, 0);
     }
 
     /**
@@ -38,6 +52,12 @@ public final class HandedParts {
      * before it are given up as lost and counted in it.
      */
     public synchronized Part answered(int utterance) {
+        Part p = find(utterance);
+        beside(1, utterance, 0, 0, 0, p == null ? 0 : 1 + p.utterance, p == null ? 0 : p.recording, p == null ? 0 : (p.capCut ? 1 : 0) | (p.leadSpoken ? 2 : 0), p == null ? 0 : p.lost);
+        return p;
+    }
+
+    private Part find(int utterance) {
         if (utterance == 0) return note(parts.pollFirst());
         Part found = null;
         int before = 0;
@@ -67,8 +87,10 @@ public final class HandedParts {
 
     /** whether a part of this recording (the id, or minus the id) waits for its answer */
     public synchronized boolean waits(int recording) {
-        for (Part p : parts) if (p.recording == recording) return true;
-        return false;
+        boolean yes = false;
+        for (Part p : parts) yes |= p.recording == recording;
+        beside(2, recording, 0, 0, 0, yes ? 1 : 0, 0, 0, 0);
+        return yes;
     }
 
     /** the counts so far, for the log */

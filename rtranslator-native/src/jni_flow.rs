@@ -350,3 +350,71 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     })();
     made.unwrap_or_else(|_| null())
 }
+
+enum Twin { Parts(crate::flow::row::Parts), Row(crate::flow::row::Listening), Turn }
+
+/// setting rustFlow: `kind` 0 HandedParts, 1 InstantRow, 2 TurnRule beside the Java object (RustTwin.java); 0 after a panic
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_RustTwin_nativeNew(_: JNIEnv, _: JClass, kind: jint) -> jlong {
+    catch_unwind(|| crate::handles::insert(match kind { 0 => Twin::Parts(Default::default()), 1 => Twin::Row(Default::default()), _ => Twin::Turn })).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_RustTwin_nativeFree(_: JNIEnv, _: JClass, twin: jlong) {
+    let _ = catch_unwind(|| crate::handles::remove(twin));
+}
+
+/// one call of the Java object: its number and arguments (see HandedParts.java and InstantRow.java), and what Rust answers and
+/// holds after it in `out`; false: failed
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_RustTwin_nativeAsk(env: JNIEnv, _: JClass, twin: jlong, what: jint, input: JLongArray, out: JLongArray) -> jboolean {
+    use crate::flow::row::{Change, Part};
+    let mut i = [0i64; 4];
+    if env.get_long_array_region(&input, 0, &mut i).is_err() { return 0; }
+    let done = catch_unwind(AssertUnwindSafe(|| -> Option<[i64; 8]> {
+        let t = crate::handles::get::<Twin>(twin).ok()?;
+        let mut t = crate::handles::lock(&t);
+        Some(match &mut *t {
+            Twin::Parts(p) => {
+                let mut o = [0; 8];
+                match what {
+                    0 => p.handed(Part { utterance: i[0], recording: i[1], cap_cut: i[2] != 0, lead_spoken: i[3] != 0 }),
+                    1 => if let Some((a, lost)) = p.answered(i[0]) { o[..4].copy_from_slice(&[1 + a.utterance, a.recording, a.cap_cut as i64 | (a.lead_spoken as i64) << 1, lost]); },
+                    _ => o[0] = p.waits(i[0]) as i64,
+                }
+                o[4..].copy_from_slice(&[p.len() as i64, p.lost, p.twice, p.unknown]);
+                o
+            }
+            Twin::Turn => {
+                use crate::flow::turn::{turn, History, Sentence, Settings, Turn};
+                let on = |bit: i64| i[3] & bit != 0;
+                let sentence = Sentence { waited_ms: i[0], behind: i[1], chars: (i[2] >> 32) as usize, trimmed: i[2] as u32 as usize, voice: on(16), planned: on(32), keep: on(64) };
+                let bits = match turn(&sentence, &Settings { drop_stale: on(1), long_keeps_history: on(2), last_turn: on(4), no_examples: on(8) }) {
+                    Turn::Stale => 1,
+                    Turn::Translate { history, examples } => (match history { History::All => 0, History::LastTurn => 6, History::None => 2 }) | if examples { 0 } else { 8 },
+                };
+                [bits, 0, 0, 0, 0, 0, 0, 0]
+            }
+            Twin::Row(r) => {
+                let (now, arg) = (i[0], i[1]);
+                let mut answer = 0;
+                let c = match what {
+                    0 => r.voice_started(now, arg),
+                    1 => r.voice_ended(now),
+                    2 => { r.handed(now); Change::default() }
+                    3 => { r.answered(now); Change::default() }
+                    4 => r.dropped(now),
+                    5 => { answer = r.take_over(); Change::default() }
+                    6 => r.after_take_over(now, arg),
+                    7 => { answer = r.provisional_text() as i64; Change::default() }
+                    8 => r.reset(),
+                    9 => r.remove(),
+                    10 => r.tick(now, arg != 0),
+                    _ => { answer = r.expected(now) as i64; Change::default() }
+                };
+                [c.remove, c.show, c.again as i64, answer, r.id(), r.shows_text() as i64, 0, 0]
+            }
+        })
+    }));
+    matches!(done, Ok(Some(o)) if env.set_long_array_region(&out, 0, &o).is_ok()) as jboolean
+}

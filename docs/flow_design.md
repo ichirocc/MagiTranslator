@@ -168,6 +168,11 @@ Java は今のモデル（TPU を含む）と規則でそれを調べて返す�
 答えと持っている部分が同じかを数える（ログの `held parts asked=… different=…`、使うのは Java の答え）。取り出す前の処理と作り物の会話 200 万の出来事で同じ
 （待つ行を出すのが、待ちの予約より必ず先になったことだけ変えた）。Java と Rust は `tools/held_parity/run.sh` で 453 万回、違い 0。
 
+答えがどの区間のものか（`HandedParts`）、画面の「聞いています」の行（`InstantRow`）は `flow::row`、訳の番が来たときに捨てるか、
+前の会話を付けるか（`StaleQueueDrop` と `PlamoTranslator.busy`、`TurnRule` に並べた）は `flow::turn` に書いた。Java の横で動かして
+数えるのは `RustTwin`（ログの `parts asked=…`、`listening row asked=…`、`turns asked=…`）。同じスクリプトで 362 万回、違い 0。
+`TurnRule` を呼ぶのは `Translator` で、まだつないでいない。
+
 Rust が聞き取りを動かすときの部品（まだアプリからは呼ばない）：
 - `flow::hearer::settle`：上の関数に尋ねながら 1 区間を聞く。前に日本語でない言葉を話した人の区間は、その言語のモデルを日本語のモデルと同時に走らせられる（答えは順番に聞くときと同じ）。
 - `flow::waiting` と台帳：待つ音は 3 つ目から 16 bit、1 時間を超えたら古い区間から諦めて行にそう出す。止めたら、まだ聞いていない区間を捨てる。
