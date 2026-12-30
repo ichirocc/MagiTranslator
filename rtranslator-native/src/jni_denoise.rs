@@ -74,6 +74,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     with(handle, |e| Ok(e.pace() as f32)).unwrap_or(0.0)
 }
 
+/// true: only loud noise is worked on, while the phone is too hot for the rest
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeLoudOnly(_: JNIEnv, _: JClass, handle: jlong, on: jboolean) {
+    with(handle, |e| { e.loud_only = on != 0; Ok(()) });
+}
+
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeFree(_: JNIEnv, _: JClass, handle: jlong) {
     crate::handles::remove(handle);

@@ -23,6 +23,9 @@ import nie.translator.rtranslator.tools.NoiseGuard;
  * explained). In a quiet place nothing changes and nothing is worked out. A voice so loud that the microphone cut it off
  * (1% of the samples at the top) is heard as it came: the reducer took it for no voice. Most of the work is done while the person
  * speaks ({@link #feed}); when a phone is too slow for it, or memory is short, the sound goes on as it came.
+ * Too slow (on a hot phone the clock falls: device log magi.638, pace 0.49 to 0.81 in 40 s with a whole core): first only loud
+ * noise is worked on (denoise.rs LOUD_DB), where the reducer does nearly all its good, until the phone is cool again; the
+ * reducer stops only when even that cannot keep up with the speaker, and then for a minute.
  * Measured in ColabMagi (asr/denoise.py).
  * Setting noiseGuard (trial, off): the work goes before the app's other threads, and other work rests before it is given up
  * ({@link NoiseGuard}); the end of a recording does not wait for the piece being worked on.
@@ -35,6 +38,10 @@ public final class NoiseReducer {
     private static final long BYTES = 40L << 20;
     /** too slow, too little memory or not loadable: not tried again for this long */
     private static final long RETRY_MS = 5 * 60_000L;
+    /** off for this long when even loud noise alone cannot be kept up with */
+    private static final long LOUD_OFF_MS = 60_000L;
+    /** loud noise only: slower than this (time for the time of the sound) and the speaker is not kept up with */
+    private static final float KEEPS_UP = 1f;
     /** the recording so far is handed over this often */
     static final long FEED_EVERY_MS = 500;
 
@@ -42,6 +49,9 @@ public final class NoiseReducer {
     private static final AtomicBoolean feeding = new AtomicBoolean();
     private static volatile long handle = 0;
     private static volatile long retryAt = 0;
+    /** only loud noise is worked on, since loudSince */
+    private static volatile boolean loudOnly;
+    private static volatile long loudSince;
 
     private NoiseReducer() {}
 
@@ -65,6 +75,10 @@ public final class NoiseReducer {
                 float pace = nativePace(handle);
                 //much less than 100%: other threads had the cores; near 100%: the core itself is slow (heat, a small core)
                 String had = "pace " + pace + ", the last piece " + wall + " ms, on a core for " + (wall > 0 ? Math.min(100, 100 * cpu / wall) : 100) + "% of it";
+                if (loudOnly && SystemClock.elapsedRealtime() - loudSince >= RETRY_MS && AiCoreGate.thermal() <= 0) {
+                    loudOnly(false);
+                    Log.i(TAG, "cool again (" + had + "): all noise is worked on again");
+                }
                 long off = RETRY_MS;
                 if (guard && (fast || pace >= TOO_SLOW)) {   //otherwise not slow but an error: as without the guard
                     NoiseGuard.Step step = NoiseGuard.live().after(now(), pace);
@@ -72,6 +86,17 @@ public final class NoiseReducer {
                     if (step != NoiseGuard.Step.STOP) return;
                     off = NoiseGuard.live().offMs();
                 } else if (fast) return;
+                if (guard || pace >= TOO_SLOW) {   //too slow, not an error
+                    if (!loudOnly) {
+                        loudOnly(true);
+                        Log.i(TAG, "too slow (" + had + "): only loud noise is worked on until the phone is cool again");
+                        return;
+                    }
+                    if (!guard) {
+                        if (pace < KEEPS_UP) return;
+                        off = LOUD_OFF_MS;
+                    }
+                }
                 Log.i(TAG, "too slow (" + had + "): the sound goes on as it came for " + off / 1000 + " s");
                 close();
                 retryAt = SystemClock.elapsedRealtime() + off;
@@ -83,6 +108,13 @@ public final class NoiseReducer {
 
     /** as denoise.rs, a little under it for the rounding */
     private static final float TOO_SLOW = 0.799f;
+
+    private static void loudOnly(boolean on) {
+        loudOnly = on;
+        loudSince = SystemClock.elapsedRealtime();
+        NoiseGuard.live().forget();
+        if (handle != 0) nativeLoudOnly(handle, on);
+    }
 
     private static boolean guarded(Context c) {
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(NoiseGuard.KEY, false);
@@ -126,6 +158,7 @@ public final class NoiseReducer {
         if (MemoryGuard.hasRoomFor(c, BYTES)) {
             try (InputStream in = NoiseReducer.class.getResourceAsStream(FILE)) {
                 if (in != null) handle = nativeLoad(in.readAllBytes());
+                if (handle != 0 && loudOnly) nativeLoudOnly(handle, true);
             } catch (IOException | UnsatisfiedLinkError e) {   //the file cut short, or a native library of before
                 Log.w(TAG, "not loaded: " + e);
             }
@@ -146,5 +179,6 @@ public final class NoiseReducer {
     private static native boolean nativeFeed(long handle, float[] pcm);
     private static native float[] nativeHeard(long handle, float[] pcm, boolean hurry);
     private static native float nativePace(long handle);
+    private static native void nativeLoudOnly(long handle, boolean on);
     private static native void nativeFree(long handle);
 }
