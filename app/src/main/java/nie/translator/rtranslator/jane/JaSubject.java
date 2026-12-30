@@ -202,7 +202,7 @@ final class JaSubject {
 
     /** what is given, up to the verb: 昼の薬を, 薬を2錠; what stands before it (食後に, 起きたら) is no part of it */
     static final String AMOUNT = "[0-9０-９.．]{1,6}(?:mg|ｍｇ|ミリグラム|ml|mL|ｍｌ|cc|ｃｃ|ミリリットル|ミリ)(?:ずつ)?";
-    private static final String THING = "(?:[^。、！!？?にはでがもら]{0,10}を[^。、！!？?にて]{0,14})?";
+    private static final String THING = "(?:[^。、！!？?にはでがもら]{0,10}を(?:(?![たなだ]ら)[^。、！!？?にて]){0,14})?";
     private static final Pattern GIVEN = Patterns.of("(?<=^|[。！!？?])([^。！!？?]*?)(" + THING + ")(飲ませて(?:あげて)?(?=ください|下さい)|飲ませましたか"
             + "|食べさせて(?:あげて)?(?=ください|下さい)|(?<=薬を|軟膏を|湿布を)(?:さして|差して|塗って|貼って)あげて(?=ください|下さい))");
     /** only what the staff say to one another: a medicine, an amount (200ml, 5mg), or a meal with the care it takes; 水を飲ませてください may be the resident's own wish */

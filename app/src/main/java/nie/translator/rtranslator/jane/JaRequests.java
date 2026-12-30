@@ -103,6 +103,10 @@ final class JaRequests {
     // 鍵をかけないで出かけないでください: "do not lock and go out". With 、 it can be two bans, and 出かけないで済みました is no request: both stay
     private static final Pattern LOCK = Patterns.of("(鍵を(?:かけ|掛け|閉め))(?:ないで|ずに)(出かけ|外出し)ないで(?=(?:ください|下さい)(?!ま)|[ね。！!]|$)");
 
+    // 朝のインスリンは8単位です: "drink the insulin of the morning", also a name (Uyên insulin); 何錠飲ませればいいですか: "... , right?" (made-up sentences, 2026-12-31)
+    private static final Pattern UNITS_ARE = Patterns.of("(?<=インスリン)[はが]、?(?=約?(?:何|[0-9０-９〇一二三四五六七八九十]{1,3})単位(?:です|でした|だ|に|で|[。？?]|$))"),
+            HOW_MANY_GIVEN = Patterns.of("(?<=何(?:錠|包|滴|個|カプセル)(?:ずつ|を)?飲ませ)(?:れば|たら|ると)いい(?=です|の|でしょ|[？?]|$)");
+
     /** Vietnamese only (Nepali reads these right): the one who acts in an offer, "let us", warnings with ないと, whom to help, what one may do. */
     static String forVietnamese(String ja) {
         String t = ja.contains("ましょ") ? OFFER.matcher(TOGETHER.matcher(ja).replaceAll(m -> m.group().endsWith("？") || m.group().endsWith("?") ? "ましょう。" : "ましょう")).replaceAll("私が") : ja;
@@ -125,6 +129,8 @@ final class JaRequests {
         if (t.contains("電気ショック")) t = SHOCK.matcher(t).replaceAll("患者さんに");
         t = fell(t);
         if (t.contains("と言")) t = SAYS_IF.matcher(t).replaceAll("利用者さんが$1");
+        if (t.contains("単位")) t = UNITS_ARE.matcher(t).replaceAll("の量は");
+        if (t.contains("飲ませ")) t = HOW_MANY_GIVEN.matcher(t).replaceAll("るべき");
         if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
@@ -236,6 +242,17 @@ final class JaRequests {
     private static final Object[][] WORDS = {
             // 水を200ml飲ませてください: "drink", said to the staff (Issue 195)
             {Patterns.of("(水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を([0-9０-９.]{1,6}(?:ml|mL|ｍｌ|cc|ミリリットル|ミリ))(?=飲ませて(?:あげて)?(?:ください|下さい))"), "$2の$1を"},
+            // 10ccを注入してください: "10 centimetres" (the phone's own model), 2吸入してください "breathe twice", 今日から3錠に増えました "3 tablets more"
+            // (made-up sentences, the phone's own model and the public one, 2026-12-31)
+            {Patterns.of("(?<=[0-9０-９])\\s?(?:cc|CC|ｃｃ|ＣＣ|シーシー)(?![A-Za-zＡ-Ｚａ-ｚ])"), "ml"},
+            {Patterns.of("(?<![0-9０-９.．〇一二三四五六七八九十])([1-9１-９一二三四])吸入(?!器|薬|剤|口)"), "$1回吸入"},
+            {Patterns.of("(?<=[0-9０-９](?:錠|包|単位|カプセル|滴)に)増え(?=ました|ます)"), "なり"},
+            // 点滴は1時間に60ミリです: "60 millimetres"; 水分 and 尿 are read right
+            {Patterns.of("(?<=(?:点滴|輸液|経管栄養|栄養剤|流動食|注入|シロップ)[^。！!？?]{0,20}[0-9０-９何])ミリ(?!グラム|リットル|メートル|ｍ|m)"), "ml"},
+            // 3日便が出なかったら: "if there is no stool on the 3rd"
+            {Patterns.of("(?<=(?<![0-9０-９月一二三四五六七八九十])[1-9１-９一二三四五六七八九十]日)(?=(?:お?便|お?通じ|排便|おしっこ|尿|排尿)[がはも]、?[^。、！!？?]{0,8}(?:な|ませ))"), "間"},
+            // 酸素を3リットルに上げて "3 litres more", 点滴を1時間40mlに落として "by 40 ml"; まで is read right
+            {Patterns.of("(?<=[0-9０-９一二三四五六七八九十]\\s?(?:リットル|ml|mL|ｍｌ|ミリ|ミリリットル))に(?=上げ|下げ|増や|減ら|落と)"), "まで"},
             {Patterns.of("バグって(?=い?(?:る|ます|ない|ません|た|ました))|バグっちゃって"), "不具合が起きて"},   // "is flowing"
             {Patterns.of("バグ(?:った|りました)(?=[。、！!]|$|ので|から|みたい)"), "不具合が起きました"},
             // left behind at a place: "forgot and brought it". Only a place and a thing: 歌を忘れてきました, 家に帰る道を忘れてきた is a fading memory

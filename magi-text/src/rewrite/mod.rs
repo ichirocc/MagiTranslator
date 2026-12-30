@@ -61,6 +61,8 @@ static KANJI_BEFORE: LazyLock<Regex> =
 static NOT_YET: LazyLock<Regex> = LazyLock::new(|| tables::pattern("JaNumberPhrases.NOT_YET"));
 static TENTHS: LazyLock<Regex> = LazyLock::new(|| tables::pattern("JaNumberPhrases.TENTHS"));
 static SHARE: LazyLock<Regex> = LazyLock::new(|| tables::pattern("JaNumberPhrases.SHARE"));
+static SHARE_OF_ONE: LazyLock<Regex> =
+    LazyLock::new(|| tables::pattern("JaNumberPhrases.SHARE_OF_ONE"));
 static HALVED: LazyLock<Regex> = LazyLock::new(|| tables::pattern("JaNumberPhrases.HALVED"));
 static HALVED_NE: LazyLock<Regex> = LazyLock::new(|| tables::pattern("JaNumberPhrases.HALVED_NE"));
 
@@ -107,7 +109,13 @@ pub fn ja_input(ja: &str) -> String {
             j::group(c, 0).to_string()
         }
     });
-    j::replace_all_with(&SHARE, &t, |c| {
+    share(&share(&t, &SHARE_OF_ONE), &SHARE)
+}
+
+/// JaNumberPhrases.share: 4分の3 -> 3/4.
+fn share(t: &str, r: &Regex) -> String {
+    let num = |s: &str| s.parse::<u32>().unwrap_or(0);
+    j::replace_all_with(r, t, |c| {
         let (of, n) = (num(j::group(c, 1)), num(j::group(c, 2)));
         if n >= 1 && n < of {
             format!("{n}/{of}")

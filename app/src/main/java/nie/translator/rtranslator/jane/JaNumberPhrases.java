@@ -19,6 +19,8 @@ public final class JaNumberPhrases {
     private static final String RB = "(?=[にのはがでまか、。]|$)";
 
     private static final String RECORD = "(?<=^|[。！!？?\\n])(?![^。！!？?\\n]*(?:明日|あした|明朝|今夜|今晩|予定|後で|あとで|これから|来週|来月|次回|毎日|毎朝|毎晩|毎食|いつも|普段|よく|たら|れば|なら|ように|ため|かも|でしょう|つもり|週に|日に|ごと|おき|(?:午前|午後|朝|昼|夕方|夜|時)から|時(?:半|[0-9０-９〇一二三四五六七八九十]+分)?に))";
+    /** the units of a dose, up to the verb: 24単位, 5単位ずつお腹に. A credit of a school is 取る, not 打つ */
+    private static final String UNITS_OF = "(?<=[0-9０-９〇一二三四五六七八九十百何]単位(?:ずつ|だけ|を|も|は|、)?(?:(?:お?腹|おなか|腕|太もも|おしり|お尻|皮下)に|ゆっくり|自分で|食[前後]に|(?:朝|昼|夕方|夜)に?)?)";
     private static final String[][] WORDS = {
             {"翌々日|翌翌日", "2日後"},
             {"再来週", "2週間後"}, {"先々週|先先週", "2週間前"},
@@ -42,6 +44,19 @@ public final class JaNumberPhrases {
             // 1日半錠, 1回半錠: "1.5 tablets" in both languages, 夜半錠 "at midnight", 毎食後半錠 "the last half tablet of each meal" (Nepali);
             // 1日に半錠 is right (made-up sentences, the phone's own model, 2026-12-31)
             {"(?<=[0-9０-９一二三四五六七八九十][日回]|[後前朝昼夕夜晩])半(?=錠(?!剤)|カプセル|包(?![帯丁装まみむめん]))", "に半"}, {"(?<=[0-9０-９一二三四五六七八九十][日週]間)半(?=錠(?!剤))", "は半"},
+            // 今日は24単位打ってください: "play 24 credits", 血糖が250を超えたら4単位打って "feed 4 units" (Nepali), "bấm 5 đơn vị" (Vietnamese); 注射する is right
+            // in both with the hint for 単位 (made-up sentences, the phone's own model and the public one, 2026-12-31)
+            {UNITS_OF + "打っ(?=[てた])", "注射し"}, {UNITS_OF + "打ち忘れ(?=[たてまるち])", "注射するのを忘れ"}, {UNITS_OF + "打ち(?=ま[すしせ]|た[いくか]|ながら|に|終|、)", "注射し"},
+            {UNITS_OF + "打た(?=な)", "注射し"}, {UNITS_OF + "打たず", "注射せず"}, {UNITS_OF + "打た(?=[れせ])", "注射さ"}, {UNITS_OF + "打つ", "注射する"},
+            {UNITS_OF + "打とう", "注射しよう"}, {UNITS_OF + "打てば", "注射すれば"}, {UNITS_OF + "打て(?=ます|る|ない|ません|なかった)", "注射でき"},
+            // 血糖値が100未満なら打たないで、100以上なら4単位打って, 低ければ打たなくていい: "do not vaccinate", "need not come off" (Nepali), "need not grant" (Vietnamese)
+            {"(?<=(?:血糖|インスリン|インシュリン|単位)[^。！!？?\\n]{0,40}(?:なら|たら|れば|ときは|時は|場合は|日は)、?)打た(?=な)|(?<=(?:インスリン|インシュリン)[はも]?)打た(?=なく)", "注射し"},
+            // 今日はインスリンは打たなくていいです: "must not inject" (Nepali)
+            {"(?<=(?:インスリン|インシュリン)[はも]?、?)注射しなくても?(?:いい|良い|よい|大丈夫)(?:です)?(?=[よねわ。、！!]|$)", "注射する必要はありません"},
+            // 酸素を1リットル上げて: one more, read as "up to one" (Vietnamese)
+            {"(?<=[0-9０-９一二三四五六七八九十]リットル(?:だけ)?)上げ(?=[てたま])", "増やし"}, {"(?<=[0-9０-９一二三四五六七八九十]リットル(?:だけ)?)下げ(?=[てたま])", "減らし"},
+            // 薬を半分に割って、片方だけ: "one of them" (Vietnamese một chiếc), 次の薬まで4時間はあけて "about 4 hours"
+            {"(?<=半分に(?:割って|切って|折って|して)、?)片方(?=だけ|を|は)", "半分"}, {"(?<=[0-9０-９一二三四五六七八九十]時間)は(?=、?(?:必ず|最低)?(?:あ|空|開)け(?!て(?:お|待)|とい))", "以上"},
             // not a step of a dose change anywhere later in the sentence: 1錠ずつ減らしていきます, 1錠ずつ減量, 1錠ずつ、1週間ごとに減らす
             {"([0-9０-９一二三四五六七八九十]+)錠ずつ(?![^。！!？?]*(?:減|増|漸|追加|足す|足し|へら|ふや|抜い|抜き|やめ|止め))", "1回$1錠"},
             // a care record in the honorific present (長女が面会される, 全量召し上がる, 良眠される): "will visit", "must eat", "sleep!" in
@@ -74,6 +89,8 @@ public final class JaNumberPhrases {
     private static final Pattern KANJI_BEFORE = Patterns.of("(?<![0-9０-９〇一二三四五六七八九十百])(?:十[一二]?|[一二三四五六七八九])時の?(?:五|十五|十|二十)分前(?!後)");
     private static final Pattern SHARE = Patterns.of("(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])(?!セット|回|本|錠|秒|個|枚|杯|粒|包|日|人|時|種|袋|件|歩|キロ|km|kg|mg|ml|cm)");
     // //magi.432 not when a counter follows: 30分の3セット is three sets of 30 minutes, not 3/30
+    /** 4分の3錠: "4/3 tablets" in Nepali (made-up sentences, both small models, 2026-12-31); 3/4錠 is right in both languages */
+    private static final Pattern SHARE_OF_ONE = Patterns.of("(?<![0-9])([2-4])分の([1-3])(?=錠|粒|包|カプセル|枚|個|杯|本|袋)");
 
     // 薬を3錠半: "3 टोक एक चक्की", 1時間半 "1 hour 3 minutes" in Nepali, 粉薬を1包半 "some packs", お茶を1杯半 "wine" in Vietnamese; 3.5錠 is right
     // (own sentences, the phone's own model, 2026-12-31). Not 1日半錠 (half a tablet a day), 2個半額, 明日半休
@@ -182,8 +199,10 @@ public final class JaNumberPhrases {
     }
 
     /** 4分の3 -> 3/4 */
-    private static String share(String t) {
-        Matcher m = SHARE.matcher(t);
+    private static String share(String t) { return share(share(t, SHARE_OF_ONE), SHARE); }
+
+    private static String share(String t, Pattern p) {
+        Matcher m = p.matcher(t);
         StringBuffer b = new StringBuffer();
         while (m.find()) {
             int of = Integer.parseInt(m.group(1)), n = Integer.parseInt(m.group(2));

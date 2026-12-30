@@ -371,7 +371,7 @@ public final class ViNormalizer {
                 BigDecimal v = number(k);
                 if (v == null) continue;
                 int e = next;   // the word after the number
-                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e)) || every(k, v, e) || tabletHalf(k, v, e) || tablets(k, v, e)) { k = runEnd[k]; continue; }
+                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e)) || every(k, v, e) || tabletHalf(k, v, e) || tablets(k, v, e) || dose(k, v, e)) { k = runEnd[k]; continue; }
                 if (since(k, v, e)) { k = e + 1; continue; }
                 // năm is also "year": trong năm ngày (five days) is read as 56 hours a day, trong 5 ngày is read right
                 if (tok[k].equals("năm") && e == k + 1 && FIVE_OF.contains(at(e)) && !YEAR.contains(before(k)) && !counts(before(k))) { put(k, k, "5"); continue; }
@@ -615,6 +615,16 @@ public final class ViNormalizer {
             if (e != k + 1 || digit(tok[k].charAt(0)) || !(at(e).equals("viên") || at(e).equals("gói"))) return false;
             int m = PER_DAY_VERB.contains(before(k)) ? k - 1 : k;   // mỗi lần ba viên, mỗi lần uống ba viên
             if (!before(m).equals("lần") || !Arrays.asList("mỗi", "một").contains(before(m - 1))) return false;
+            put(k, k, v.toPlainString());
+            return true;
+        }
+
+        /** Cứ tám tiếng uống một viên (every eight hours) is read as eight tablets, Tiêm tám đơn vị as eight times, năm ml as five plums; right in digits */
+        boolean dose(int k, BigDecimal v, int e) {
+            if (e != k + 1 || digit(tok[k].charAt(0)) || v.scale() > 0 || v.signum() == 0) return false;
+            String u = at(e), b = before(k);
+            boolean hours = (u.equals("tiếng") || u.equals("giờ")) && v.compareTo(BigDecimal.ONE) > 0 && (b.equals("cứ") || b.equals("mỗi")) && !at(e + 1).equals("rưỡi");
+            if (!hours && !u.equals("ml") && !u.equals("cc") && !u.equals("mg") && !u.equals("mm") && !u.equals("cm") && !(u.equals("đơn") && at(e + 1).equals("vị") && (INJECT.matcher(s).find() || INSULIN.matcher(s).find()))) return false;
             put(k, k, v.toPlainString());
             return true;
         }
