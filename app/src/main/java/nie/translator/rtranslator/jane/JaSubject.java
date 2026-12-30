@@ -225,6 +225,54 @@ final class JaSubject {
 
     private static boolean namesNobody(String s) { return !OTHERS.matcher(s).find() && !ANIMAL.matcher(s).find(); }
 
+    private static final String NOT_A_NAME = "(?!皆|客|奥|娘|息子|嫁|婿|孫|兄|姉|母|父|主人|看護師|先生|運転手|大家|隣|叔[母父]|伯[母父])";
+    private static final Pattern NAMED = Patterns.of("(?<!\\p{IsHan})" + NOT_A_NAME + "\\p{IsHan}{1,3}さん");
+    /** the one a turn speaks of: 森さんは, 森さんの様子, 森さんについて; not 森さんの娘さんが (the daughter) */
+    private static final Pattern TALKED_OF = Patterns.of("(?<!\\p{IsHan})(" + NOT_A_NAME + "\\p{IsHan}{1,3}さん)(?=は|が|も|の(?:\\p{IsHan}{1,3}の)?(?:様子|状態|こと)|について)"),
+            KIN = Patterns.of("さんの(?:娘|息子|ご?家族|奥|ご主人|お?孫|お?嫁)");
+    /** honorific verbs that are never the passive: 召し上がる, おっしゃる, お休みになる, いらっしゃる, なさる; not お世話になる, said of oneself */
+    private static final Pattern HONOURS = Patterns.of("召し上が|おっしゃ(?!る(?:通り|とおり))|いらっしゃ(?:いま(?!せ)|っ|る|ら)|なさ(?:いま|っ|る|ら)|(?:お|ご)(?!世話|大事|気|待ち|邪魔|迷惑)[\\p{IsHan}ぁ-ゖ]{1,5}にな(?:り|っ|ら|る)");
+    /** what the staff say of themselves (work, private life, a wish, their own body), or to the listener */
+    private static final Pattern STAFF_OWN = Patterns.of("夜勤|日勤|早番|遅番|明け|休憩|休み(?!にな)|上が(?:ります|る)|出勤|通勤|残業|記録|申し送り|片付け|準備|介助|誘導|担当|連絡|報告|薬局|家に|家で|財布|忘れてきました"
+            + "|交換|対応|洗浄|見守り|受付|吸引|練習|確認|配[りっ]|手伝|替え|押して|に追われ|いただ|頂戴|伺|参りま|お持ちし|お運びし|お聞きし|いたし|おります"
+            + "|たい(?:です)?[。！!]?$|ましょう|てきます|てもいいですか|させてもら|ください|下さい|よね|でしょう|ませんか"
+            + "|(?:(?:腰|足|頭|手|肩|お腹|首)(?:を痛め|が痛い|痛がひどい)|(?:痛|眠|寒|暑|だる|つら)いです|疲れ|走り回|頭痛)(?![^。！!？?]{0,3}と(?:おっしゃ|言))");
+
+    /**
+     * The resident the last two turns spoke of, written in front of a sentence that names nobody and says something of
+     * somebody with an honorific verb (お昼は召し上がりませんでした after 森さんの様子です。): the model took it as "I" or "you". Only
+     * with one person named in those turns, and never when the sentence speaks of the staff's work or of the speaker;
+     * the passive (呼ばれました, 注意されました) is said of the staff, so される/られる are no sign. Off unless jane.jaSubjectTalk
+     * (made-up conversations, 2026-12-31: 0 of 1,000+ staff sentences changed; about 6 in 10 honorific ones about the
+     * resident got the name).
+     */
+    static String fromTalk(String ja, List<String[]> turns) {
+        if (ja == null || ja.isEmpty() || turns == null || turns.isEmpty() || SOMEBODY.matcher(ja).find()) return ja;
+        StringBuilder said = new StringBuilder();
+        for (int i = Math.max(0, turns.size() - 2); i < turns.size(); i++) said.append(turns.get(i)[0]).append('\n');
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        for (Matcher m = NAMED.matcher(said); m.find(); ) names.add(m.group());
+        Matcher of = TALKED_OF.matcher(said);
+        if (names.size() != 1 || !of.find() || KIN.matcher(said).find()) return ja;
+        int from = 0;
+        for (String s : ja.split("(?<=[。！!？?])")) {
+            if (HONOURS.matcher(s).find()) {
+                if (s.contains("？") || s.contains("?") || STAFF_OWN.matcher(s).find()) return ja;
+                return ja.substring(0, from) + of.group(1) + "は" + s + ja.substring(from + s.length());
+            }
+            from += s.length();
+        }
+        return ja;
+    }
+
+    /** {@link #fromTalk} when the switch jane.jaSubjectTalk is on; {@code turns}: the conversation, oldest first ({japanese, nepali}) */
+    static String withTalk(String ja, List<String[]> turns) {
+        if (ja == null || turns == null || !Boolean.parseBoolean(System.getProperty("jane.jaSubjectTalk", "false"))) return ja;
+        List<String> fields = new ArrayList<>(java.util.Collections.singletonList(ja));
+        for (String[] t : turns) java.util.Collections.addAll(fields, t[0], t[1]);
+        return fields.contains(null) ? fromTalk(ja, turns) : MagiText.pick("talk", () -> fromTalk(ja, turns), fields.toArray(new String[0]));
+    }
+
     /**
      * {@code ja} without the question back at its end. The model read 元気です。あなたは？ as "where are you?", "who are you?" (half of 14 answers); with
      * a hint it sometimes left the question out. So it translates the rest alone, and {@link #AND_YOU} is written after its answer.

@@ -188,6 +188,31 @@ public class FixedExpressionsTest {
         eq(JaNumberPhrases.forVietnamese("食後に薬を飲ませてください。"), "食後に利用者さんに薬を飲ませてください。", "given to, in the sentence for Vietnamese");
     }
 
+    // the resident the last two turns named, before an honorific sentence about him (made-up talk)
+    private static void talk() {
+        String[][] cases = {
+                {"昼食は半分ほど召し上がりました。", "森さんの今日の様子です。", "森さんは昼食は半分ほど召し上がりました。"},
+                {"足が痛いとおっしゃっていました。", "森さんは朝から元気がありません。", "森さんは足が痛いとおっしゃっていました。"},
+                {"散歩にお出かけになりました。", "森さんについて報告します。", "森さんは散歩にお出かけになりました。"},
+                {"呼ばれました。", "森さんの今日の様子です。", "呼ばれました。"},
+                {"大変お世話になりました。", "森さんの今日の様子です。", "大変お世話になりました。"},
+                {"お部屋に伺いました。", "森さんの今日の様子です。", "お部屋に伺いました。"},
+                {"お茶をお飲みになりました。", "森さんと原さんが同じテーブルでした。", "お茶をお飲みになりました。"},
+                {"お茶をお飲みになりました。", "森さんの娘さんが来られました。", "お茶をお飲みになりました。"},
+                {"何を召し上がりますか？", "森さんの今日の様子です。", "何を召し上がりますか？"},
+                {"どうぞ召し上がってください。", "森さんの今日の様子です。", "どうぞ召し上がってください。"},
+                {"おっしゃる通りです。", "森さんの今日の様子です。", "おっしゃる通りです。"},
+                {"いらっしゃいませ。", "森さんの今日の様子です。", "いらっしゃいませ。"},
+                {"お茶をお飲みになりました。", "皆さんの様子です。", "お茶をお飲みになりました。"},
+        };
+        for (String[] c : cases) {
+            List<String[]> turns = new ArrayList<>();
+            turns.add(new String[]{c[1], "-"});
+            eq(JaSubject.fromTalk(c[0], turns), c[2], "talk " + c[0] + " after " + c[1]);
+        }
+        eq(JaSubject.fromTalk("お茶をお飲みになりました。", new ArrayList<>()), "お茶をお飲みになりました。", "talk with no turns");
+    }
+
     private static void watched() {
         for (String[] p : new String[][]{
                 {"薬を飲むのを嫌がっています。", "利用者さんが薬を飲むのを嫌がっています。"}, {"お風呂を嫌がっています。", "利用者さんが入浴を嫌がっています。"},
@@ -3602,6 +3627,7 @@ public class FixedExpressionsTest {
         emergencies();
         fallsAndDoses();
         watched();
+        talk();
         givenTo();
         staffThemselves();
         whoMayActAlone();

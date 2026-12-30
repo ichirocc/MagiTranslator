@@ -198,6 +198,7 @@ struct Settings {
     most_examples: usize,
     example_similarity: f64,
     below_zero: bool,
+    subject_talk: bool,
     parts: bool,
     user_names: Vec<(String, String)>,
 }
@@ -260,6 +261,7 @@ impl Default for State {
                 most_examples: 3,
                 example_similarity: 0.3,
                 below_zero: false,
+                subject_talk: false,
                 parts: false,
                 user_names: Vec::new(),
             },
@@ -367,6 +369,7 @@ impl State {
             "most_examples" => set.most_examples = n() as usize,
             "example_similarity" => set.example_similarity = value.parse().unwrap_or(0.3),
             "below_zero" => set.below_zero = on,
+            "subject_talk" => set.subject_talk = on,
             "parts" => set.parts = on,
             "user_names" => set.user_names = words::user_names(value),
             "history" => {

@@ -303,3 +303,60 @@ pub fn someone_else(ja: &str, at: usize) -> bool {
     }
     false
 }
+
+/// The resident the last two turns spoke of, written in front of a sentence that names nobody and
+/// says something of somebody with an honorific verb (お昼は召し上がりませんでした after 森さんの様子です。):
+/// only with one person named in those turns, never when the sentence speaks of the staff's work or
+/// of the speaker (JaSubject.fromTalk; the switch jane.jaSubjectTalk, off). `turns`: oldest first.
+pub fn from_talk(ja: &str, turns: &[(&str, &str)]) -> String {
+    struct Talk {
+        named: Regex,
+        talked_of: Regex,
+        kin: Regex,
+        honours: Regex,
+        staff_own: Regex,
+    }
+    static K: LazyLock<Talk> = LazyLock::new(|| {
+        let p = |n: &str| tables::pattern(&format!("JaSubject.{n}"));
+        Talk {
+            named: p("NAMED"),
+            talked_of: p("TALKED_OF"),
+            kin: p("KIN"),
+            honours: p("HONOURS"),
+            staff_own: p("STAFF_OWN"),
+        }
+    });
+    if ja.is_empty() || turns.is_empty() || j::is_match(&T.somebody, ja) {
+        return ja.to_string();
+    }
+    let mut said = String::new();
+    for (a, _) in &turns[turns.len().saturating_sub(2)..] {
+        said.push_str(a);
+        said.push('\n');
+    }
+    let names: std::collections::BTreeSet<&str> = K
+        .named
+        .find_iter(&said)
+        .filter_map(|m| m.ok())
+        .map(|m| m.as_str())
+        .collect();
+    let of = K.talked_of.captures(&said).ok().flatten();
+    let (Some(of), 1) = (of, names.len()) else {
+        return ja.to_string();
+    };
+    if j::is_match(&K.kin, &said) {
+        return ja.to_string();
+    }
+    let who = of.get(1).map_or("", |m| m.as_str());
+    let mut from = 0;
+    for s in j::split(ja, &T.sentence) {
+        if j::is_match(&K.honours, s) {
+            if s.contains('？') || s.contains('?') || j::is_match(&K.staff_own, s) {
+                return ja.to_string();
+            }
+            return format!("{}{who}は{s}{}", &ja[..from], &ja[from + s.len()..]);
+        }
+        from += s.len();
+    }
+    ja.to_string()
+}

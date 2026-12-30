@@ -128,6 +128,7 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
             let turns = turns(a.get(2..)?);
             subject::add(f(0)?, Some(f(1)?).filter(|q| !q.is_empty()), &turns)
         }
+        "talk" => subject::from_talk(f(0)?, &turns(a.get(1..)?)),
         "usual" => crate::phrases::phrase_key(f(0)?),
         "near" => crate::phrases::near_key(f(0)?),
         "count" => counting::to_ne(f(0)?).unwrap_or("-".to_string()),

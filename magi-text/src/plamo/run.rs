@@ -315,6 +315,12 @@ impl<H: Host> Run<'_, H> {
             let s = &mut *self.s;
             let none = Vec::new();
             let turns = if self.way.apart { &none } else { &s.turns };
+            // jane.jaSubjectTalk (trial, off): the resident the last two turns named
+            let m = if s.set.subject_talk && !self.way.apart {
+                subject::from_talk(&m, &pairs(turns))
+            } else {
+                m
+            };
             let m = subject::add(&m, q.as_deref(), &pairs(turns));
             if !self.way.no_history {
                 s.nano = false; // PLaMo translates this way with the conversation again

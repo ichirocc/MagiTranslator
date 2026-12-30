@@ -409,7 +409,7 @@ public final class PlamoTranslator {
                 "tight_ja_cap", flag(tightJaCap), "cold_no_history", flag(coldNoHistory), "counting_fix", flag(countingFix),
                 "number_repair", flag(numberRepair), "polite", flag(polite), "examples", flag(useExamples),
                 "most_examples", String.valueOf(maxExamples(oneExample)), "example_similarity", String.valueOf(minExampleSimilarity),
-                "below_zero", flag(JaBelowZero.enabled), "user_names", namesSetting, "parts", flag(log && partsLog != null));
+                "below_zero", flag(JaBelowZero.enabled), "subject_talk", flag(Boolean.parseBoolean(System.getProperty("jane.jaSubjectTalk", "false"))), "user_names", namesSetting, "parts", flag(log && partsLog != null));
         return f;
     }
 
@@ -685,7 +685,11 @@ public final class PlamoTranslator {
         String said = m;
         m = JaSubject.withoutBack(m);   //元気です。あなたは？ came out as "where are you?": the model translates the rest, "and you?" is written after it
         boolean back = m.length() < said.length();
-        synchronized (this) { m = JaSubject.add(m, q, apart ? Collections.emptyList() : turns); }   //担々麺を食べました after 何を食べましたか？ came out as "you ate"
+        synchronized (this) {
+            // jane.jaSubjectTalk (trial, off): the resident the last two turns named, before an honorific sentence about him
+            if (!apart) m = JaSubject.withTalk(m, turns);
+            m = JaSubject.add(m, q, apart ? Collections.emptyList() : turns);
+        }   //担々麺を食べました after 何を食べましたか？ came out as "you ate"
         //magi.273 (desk check of magi.272): PLaMo translates ja -> ne with the conversation again: its history slot is
         //warmed again. Not on a phrase-book hit (「はい」 came between Nano's turns and turned the warm-up back on)
         if (!skipConversation) nanoHandlesJaNe = false;
