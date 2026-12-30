@@ -43,7 +43,7 @@ public class BigTrDetailActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final TextView[] steps = new TextView[Guide.STEPS.length];
     private TextView title, text, after, idleTitle;
-    private Button go, choose, longer, end, page, route, where;
+    private Button go, choose, longer, end, page, look, route, where;
     private LinearLayout card, idleRow, more;
     private Button details;
     private ProgressBar bar;
@@ -113,6 +113,8 @@ public class BigTrDetailActivity extends Activity {
         root.addView(where, gap(12));
         after = line("", 15, R.color.tz_ink2);
         root.addView(after);
+        look = button("ページで、終わったか確かめる", this::openPage);
+        root.addView(look);
         choose = button("モデルを選び直す", this::chooseModel);
         root.addView(choose, gap(12));
         longer = button("30 分延ばす", this::extend);
@@ -215,6 +217,7 @@ public class BigTrDetailActivity extends Activity {
         String stopped = BigTrMode.afterStop();
         put(after, stopped == null ? "" : stopped);
         after.setVisibility(stopped == null ? View.GONE : View.VISIBLE);
+        look.setVisibility(after.getVisibility());
         boolean on = BigTrMode.on(), there = on && BigTrMode.connected();
         int shown = there ? View.VISIBLE : View.GONE;
         choose.setVisibility(there && g.act != Guide.Act.CHOOSE ? View.VISIBLE : View.GONE);

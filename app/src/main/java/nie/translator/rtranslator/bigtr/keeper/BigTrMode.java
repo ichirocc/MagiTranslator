@@ -60,6 +60,7 @@ public final class BigTrMode {
     private static volatile long askedAt;
     /** after the end by the user: what became of the machine; null: nothing to say */
     private static volatile String afterStop;
+    private static final String LOOK = "下のボタンでページを開き、つながったままなら、メニューの「ランタイム」から「接続を解除してランタイムを削除」を選んでください";
     /** told to stop, and its machine may still be there */
     private static volatile boolean leaving;
     /** how many sentences the large model and the phone translated since the start, and the waits for the former */
@@ -118,12 +119,12 @@ public final class BigTrMode {
                         long s = (SystemClock.elapsedRealtime() - t0) / 1000;
                         if (!answers) {
                             note(app, "終わる: " + s + " 秒で返事が無くなりました");
-                            after("返事が無くなりました。使っていた割り当ては返っている見込みです");
+                            after("訳すのは止まりました。割り当てが返ったかどうかは、アプリからは分かりません。" + LOOK);
                             return;
                         }
                         if (i == 11) {
                             note(app, "終わる: " + s + " 秒たっても返事があります");
-                            after("まだ動いているようです。「くわしい設定」の「ページを見る」から、ランタイムを終わらせてください");
+                            after("まだ動いています。" + LOOK);
                         }
                     }
                     } finally { leaving = false; }
