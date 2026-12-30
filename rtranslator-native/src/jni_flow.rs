@@ -4,7 +4,7 @@ use crate::flow::gate::Gate;
 use crate::flow::recorder::{Read, Recorder, Settings};
 use crate::flow::shadow::{line, with_book, Answer};
 use crate::flow::sound::{goes_on, high_pass, louder, periodicity};
-use jni::objects::{JClass, JDoubleArray, JFloatArray, JLongArray, JShortArray, JString};
+use jni::objects::{JCharArray, JClass, JDoubleArray, JFloatArray, JLongArray, JObjectArray, JShortArray, JString};
 use jni::sys::{jboolean, jdouble, jfloat, jint, jlong, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -244,4 +244,177 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     };
     let after = with_recorder(recorder, |r| { r.read(i[0].max(0) as usize, &settings, &read); r.snapshot() });
     after.is_some_and(|s| env.set_long_array_region(&state, 0, &s).is_ok()) as jboolean
+}
+
+/// setting rustFlow: the answer for a two-language part (flow::choose::two) from what Recognizer.java found out (RustChoice.java):
+/// the answer in the low 4 bits (15: a fact is missing), the facts read (13 bits), the missing fact (4 bits), bit 21: only the
+/// first 3 s of the part are wanted; -1 after a panic
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustChoice_nativeTwo(
+    mut env: JNIEnv, _: JClass, flags: jint, audio_ms: jlong, speech_reads: jint, facts: jint, loud: jdouble,
+    ja: JString, ja_score: jdouble, ne: JString, ne_score: jdouble, vi: JString, vi_score: jdouble,
+) -> jint {
+    use crate::flow::choose::{two, Answer, Heard, Lang, Need, Part};
+    let on = |bit: i32| flags >> bit & 1 != 0;
+    let lang = |bits: i32| match bits & 3 { 0 => Lang::Ja, 1 => Lang::Ne, _ => Lang::Vi };
+    let fact = |n: i32| match facts >> (2 * n) & 3 { 0 => None, f => Some(f == 2) };
+    let mut heard = |s: &JString, score: f64| {
+        if s.is_null() { return None; }
+        let text: String = env.get_string(s).ok()?.into();
+        Some(Some(Heard { text, score, ..Default::default() }))
+    };
+    let mut heard = [heard(&ja, ja_score), heard(&ne, ne_score), heard(&vi, vi_score)];
+    for (l, h) in heard.iter_mut().enumerate() { if h.is_none() && on(14 + l as i32) { *h = Some(None); } }
+    if let Some(Some(h)) = &mut heard[0] { (h.no_voice, h.sounds_vietnamese) = (on(12), on(13)); }
+    let p = Part {
+        langs: [lang(flags), lang(flags >> 2)], audio_ms, speech_reads, usable: [on(4), on(5), on(6)], first: [on(7), on(8), on(9)], guard: on(10), ahead: on(11),
+        heard, only: [fact(0), fact(1), fact(2)], made_up: [fact(3), fact(4), fact(5)], voiced: fact(6), any_voice: fact(7), nepali_start: fact(8),
+        loud: (loud >= 0.0).then_some(loud),
+    };
+    catch_unwind(|| {
+        let (answer, used) = two(&p);
+        used as jint * 16 | match answer {
+            Ok(Answer::Take(l)) => l as jint,
+            Ok(Answer::Unheard) => 3,
+            Ok(Answer::Nothing) => 4,
+            Ok(Answer::NoModel) => 5,
+            Err(n) => 15 | (n.bit().trailing_zeros() as jint) << 17 | (matches!(n, Need::NepaliStart(ms) if ms < 8000) as jint) << 21,
+        }
+    }).unwrap_or(-1)
+}
+
+/// setting rustFlow: the held part of a conversation in Rust (flow::held) beside HeldPart.java
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_HeldPart_nativeNew(_: JNIEnv, _: JClass) -> jlong {
+    catch_unwind(|| crate::handles::insert(crate::flow::held::Holder::default())).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_HeldPart_nativeFree(_: JNIEnv, _: JClass, holder: jlong) {
+    let _ = catch_unwind(|| crate::handles::remove(holder));
+}
+
+/// One event (`what`: HeldPart.HEARD, VOICE, DUE, FLUSH; `input`: see HeldPart.ask); `out`: see HeldPart.Out; the texts
+/// {alone, text, held}; null after a panic.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_HeldPart_nativeAsk<'a>(
+    mut env: JNIEnv<'a>, _: JClass<'a>, holder: jlong, what: jint, text: JCharArray<'a>, input: JLongArray<'a>, out: JLongArray<'a>,
+) -> JObjectArray<'a> {
+    use crate::flow::held::{End, Heard, Holder, Lang};
+    let null = || JObjectArray::from(jni::objects::JObject::null());
+    let mut i = [0i64; 6];
+    if env.get_long_array_region(&input, 0, &mut i).is_err() { return null(); }
+    let mut units = vec![0u16; if text.is_null() { 0 } else { env.get_array_length(&text).unwrap_or(0) as usize }];
+    if !units.is_empty() && env.get_char_array_region(&text, 0, &mut units).is_err() { return null(); }
+    let (now, selected, on) = (i[0], [i[1] as i32, i[2] as i32], |bit: i64| i[5] >> bit & 1 != 0);
+    let done = catch_unwind(AssertUnwindSafe(|| {
+        let h = crate::handles::get::<Holder>(holder).ok()?;
+        let mut h = crate::handles::lock(&h);
+        let split = |end: End| match end {
+            End::Translate(t) => (1, Some(t)),
+            End::Nothing(t) => (2, Some(t)),
+            End::OtherLanguage(t) => (3, Some(t)),
+            End::Wait => (4, None),
+        };
+        let mut o = [0i64; 9];
+        let mut texts = [None, None, None];
+        let before = match what {
+            0 => {
+                let lang = Lang { id: i[3] as i32, ja: on(0) };
+                let r = h.heard(Heard { text: units, lang, recording: i[4] as i32, cap_cut: on(1), lead_spoken: on(2), goes_on: on(3), cap_join: on(4), whole_now: on(5) }, selected, now);
+                (o[2], texts[1]) = split(r.end);
+                (o[3], o[4]) = (r.held as i64, r.dropped as i64);
+                r.before
+            }
+            1 => { h.voice(on(0), now); None }
+            2 => h.due(on(0), selected, now).unwrap_or_else(|look| { o[5] = look; None }),
+            _ => h.flush(selected),
+        };
+        if let Some((end, lang)) = before { (o[0], texts[0]) = split(end); o[1] = lang.id as i64; }
+        if let Some(held) = h.held() {
+            o[6] = h.at(now).unwrap_or(0);
+            (o[7], o[8]) = (held.since, held.lang.id as i64);
+            texts[2] = Some(held.text.clone());
+        }
+        Some((o, texts))
+    }));
+    let Ok(Some((o, texts))) = done else { return null() };
+    let made = (|| -> jni::errors::Result<JObjectArray<'a>> {
+        env.set_long_array_region(&out, 0, &o)?;
+        let all = env.new_object_array(3, "java/lang/String", jni::objects::JObject::null())?;
+        for (n, t) in texts.iter().enumerate() {
+            if let Some(t) = t { let s = env.new_string(crate::flow::held::string(t))?; env.set_object_array_element(&all, n as i32, s)?; }
+        }
+        Ok(all)
+    })();
+    made.unwrap_or_else(|_| null())
+}
+
+enum Twin { Parts(crate::flow::row::Parts), Row(crate::flow::row::Listening), Turn }
+
+/// setting rustFlow: `kind` 0 HandedParts, 1 InstantRow, 2 TurnRule beside the Java object (RustTwin.java); 0 after a panic
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_RustTwin_nativeNew(_: JNIEnv, _: JClass, kind: jint) -> jlong {
+    catch_unwind(|| crate::handles::insert(match kind { 0 => Twin::Parts(Default::default()), 1 => Twin::Row(Default::default()), _ => Twin::Turn })).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_RustTwin_nativeFree(_: JNIEnv, _: JClass, twin: jlong) {
+    let _ = catch_unwind(|| crate::handles::remove(twin));
+}
+
+/// one call of the Java object: its number and arguments (see HandedParts.java and InstantRow.java), and what Rust answers and
+/// holds after it in `out`; false: failed
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_RustTwin_nativeAsk(env: JNIEnv, _: JClass, twin: jlong, what: jint, input: JLongArray, out: JLongArray) -> jboolean {
+    use crate::flow::row::{Change, Part};
+    let mut i = [0i64; 4];
+    if env.get_long_array_region(&input, 0, &mut i).is_err() { return 0; }
+    let done = catch_unwind(AssertUnwindSafe(|| -> Option<[i64; 8]> {
+        let t = crate::handles::get::<Twin>(twin).ok()?;
+        let mut t = crate::handles::lock(&t);
+        Some(match &mut *t {
+            Twin::Parts(p) => {
+                let mut o = [0; 8];
+                match what {
+                    0 => p.handed(Part { utterance: i[0], recording: i[1], cap_cut: i[2] != 0, lead_spoken: i[3] != 0 }),
+                    1 => if let Some((a, lost)) = p.answered(i[0]) { o[..4].copy_from_slice(&[1 + a.utterance, a.recording, a.cap_cut as i64 | (a.lead_spoken as i64) << 1, lost]); },
+                    _ => o[0] = p.waits(i[0]) as i64,
+                }
+                o[4..].copy_from_slice(&[p.len() as i64, p.lost, p.twice, p.unknown]);
+                o
+            }
+            Twin::Turn => {
+                use crate::flow::turn::{turn, History, Sentence, Settings, Turn};
+                let on = |bit: i64| i[3] & bit != 0;
+                let sentence = Sentence { waited_ms: i[0], behind: i[1], chars: (i[2] >> 32) as usize, trimmed: i[2] as u32 as usize, voice: on(16), planned: on(32), keep: on(64) };
+                let bits = match turn(&sentence, &Settings { drop_stale: on(1), long_keeps_history: on(2), last_turn: on(4), no_examples: on(8) }) {
+                    Turn::Stale => 1,
+                    Turn::Translate { history, examples } => (match history { History::All => 0, History::LastTurn => 6, History::None => 2 }) | if examples { 0 } else { 8 },
+                };
+                [bits, 0, 0, 0, 0, 0, 0, 0]
+            }
+            Twin::Row(r) => {
+                let (now, arg) = (i[0], i[1]);
+                let mut answer = 0;
+                let c = match what {
+                    0 => r.voice_started(now, arg),
+                    1 => r.voice_ended(now),
+                    2 => { r.handed(now); Change::default() }
+                    3 => { r.answered(now); Change::default() }
+                    4 => r.dropped(now),
+                    5 => { answer = r.take_over(); Change::default() }
+                    6 => r.after_take_over(now, arg),
+                    7 => { answer = r.provisional_text() as i64; Change::default() }
+                    8 => r.reset(),
+                    9 => r.remove(),
+                    10 => r.tick(now, arg != 0),
+                    _ => { answer = r.expected(now) as i64; Change::default() }
+                };
+                [c.remove, c.show, c.again as i64, answer, r.id(), r.shows_text() as i64, 0, 0]
+            }
+        })
+    }));
+    matches!(done, Ok(Some(o)) if env.set_long_array_region(&out, 0, &o).is_ok()) as jboolean
 }

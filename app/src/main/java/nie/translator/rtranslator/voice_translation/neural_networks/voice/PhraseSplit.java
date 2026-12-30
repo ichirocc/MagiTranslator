@@ -436,6 +436,7 @@ public final class PhraseSplit {
         if (p.isEmpty() || n.isEmpty()) return next;
         String tail = p.length() > OVERLAP_MAX_CHARS + OVERLAP_END_SLACK ? p.substring(p.length() - OVERLAP_MAX_CHARS - OVERLAP_END_SLACK) : p;
         for (int k = Math.min(OVERLAP_MAX_CHARS, n.length()); k >= OVERLAP_MIN_CHARS; k--) {
+            if (Character.isHighSurrogate(n.charAt(k - 1))) continue;   //not through the middle of a character
             String head = n.substring(0, k);
             if (!head.matches("[^。．.、，,！!？?\\s]+")) continue;
             int at = tail.lastIndexOf(head);

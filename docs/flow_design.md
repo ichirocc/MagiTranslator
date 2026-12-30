@@ -155,6 +155,28 @@ Java は、文の途中で切れた部分の文字を持っておき、同じ録
 `python3 tools/recorder_parity/gen.py . OUT/…/voice/Harness.java`、`javac -sourcepath app/src/main/java`、
 `java …voice.Harness librtranslator_native.so 1500`。次は、実機の違いが 0 なら進行を Rust に任せる。
 
+二つの言語の区間でどちらの文を採るか（`Recognizer.hearTwo` の決まり）は `flow::choose::two`。分かっていることだけを受け取り、
+答えか、次に要る 1 つの事実（どのモデルに聞かせるか、どの決まりに尋ねるか）を返す関数にした。`rustFlow` を入れると
+`RustChoice` が Java の調べた事実を渡し、答えと、読んだ事実の両方が同じかを数える（ログの `choices asked=… different=…`）。
+机上では `tools/choice_parity`（使い方は `recorder_parity` と同じ、クラスパスに `app/src/main/resources` の中身を足す）で 19 万区間、違い 0。
+最初の 100 区間は Java が決めて比べ、違いが 0 なら 101 区間目から Rust が決める（`Recognizer.leadTwo`）：Rust が次に要る事実を言い、
+Java は今のモデル（TPU を含む）と規則でそれを調べて返す。Rust が失敗したらその区間から Java に戻る。同じ区間を両方に決めさせると、
+出る文・点数・言語が 6 万区間で同じ。
+
+文の途中で切れた部分を次の部分とつなぐ判断（`WalkieTalkieService` の中にあった `heldText` など）は `HeldPart.java` に取り出し、
+同じものを `flow::held` に書いた。サービスは結果どおりに訳す、待たせる、捨てるだけになる。`rustFlow` が入のとき、Rust が横で同じ出来事を受け、
+答えと持っている部分が同じかを数える（ログの `held parts asked=… different=…`、使うのは Java の答え）。取り出す前の処理と作り物の会話 200 万の出来事で同じ
+（待つ行を出すのが、待ちの予約より必ず先になったことだけ変えた）。Java と Rust は `tools/held_parity/run.sh` で 453 万回、違い 0。
+
+答えがどの区間のものか（`HandedParts`）、画面の「聞いています」の行（`InstantRow`）は `flow::row`、訳の番が来たときに捨てるか、
+前の会話を付けるか（`StaleQueueDrop` と `PlamoTranslator.busy`、`TurnRule` に並べた）は `flow::turn` に書いた。Java の横で動かして
+数えるのは `RustTwin`（ログの `parts asked=…`、`listening row asked=…`、`turns asked=…`）。同じスクリプトで 362 万回、違い 0。
+`TurnRule` を呼ぶのは `Translator` で、まだつないでいない。
+
+Rust が聞き取りを動かすときの部品（まだアプリからは呼ばない）：
+- `flow::hearer::settle`：上の関数に尋ねながら 1 区間を聞く。前に日本語でない言葉を話した人の区間は、その言語のモデルを日本語のモデルと同時に走らせられる（答えは順番に聞くときと同じ）。
+- `flow::waiting` と台帳：待つ音は 3 つ目から 16 bit、1 時間を超えたら古い区間から諦めて行にそう出す。止めたら、まだ聞いていない区間を捨てる。
+
 ### 3.4 画面が消えている間
 
 - 聞き取りを先にし、訳は聞き取りの合間に進める（PR 366 の動き）。画面がついたら普段の配り方に戻す。
