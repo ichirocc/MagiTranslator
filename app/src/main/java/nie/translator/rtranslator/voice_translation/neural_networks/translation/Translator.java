@@ -627,6 +627,17 @@ public class Translator extends NeuralNetworkApi {
     }
 
     /** magi.414: whether the result with this ID came from another engine after PLaMo's answer was not used */
+    /** how long each of the last requests waited for the translation worker, by result id (for the timeline line) */
+    private final java.util.LinkedHashMap<Long, Long> waitedById = new java.util.LinkedHashMap<>();
+
+    /** the time the request of this result waited for the worker before its translation began, -1: not known */
+    public long waitedMs(long resultId) {
+        synchronized (waitedById) {
+            Long w = waitedById.get(resultId);
+            return w == null ? -1 : w;
+        }
+    }
+
     public boolean wasFallback(long resultId) {
         synchronized (fallbackIds) { return fallbackIds.contains(resultId); }
     }
@@ -2220,7 +2231,12 @@ public class Translator extends NeuralNetworkApi {
                     if (!skip) {
                         //magi.177: an ordinary translation reserves its ID now; it read the counter while it ran, and a
                         //draft-first utterance reserving one meanwhile shared its ID (partials and draft in one bubble)
-                        activePlan = plan != null ? plan : new Plan(incrementCurrentResultID(), false, null);
+                        final Plan now = plan != null ? plan : new Plan(incrementCurrentResultID(), false, null);
+                        activePlan = now;
+                        synchronized (waitedById) {
+                            waitedById.put(now.resultId, waitedMs);
+                            while (waitedById.size() > 16) waitedById.remove(waitedById.keySet().iterator().next());
+                        }
                         performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
                     }
                 } finally {
