@@ -1232,6 +1232,8 @@ public class JaNeLibraryTest {
                 eq(JaPerson.Person.ME, JaPerson.of("腰が痛い。"), "a sensation stated: the speaker");
                 eq(JaPerson.Person.ME, JaPerson.of("早く帰りたい。"), "a wish stated: the speaker");
                 eq(JaPerson.Person.ME, JaPerson.of("お茶をお持ちします。"), "humble お〜します: the speaker");
+                eq(null, JaPerson.of("よろしくお願いいたします。"), "a greeting: nobody");
+                eq(JaPerson.Person.ME, JaPerson.of("ご案内いたします。"), "humble いたします: the speaker");
                 eq(null, JaPerson.of("おむつ交換をお願いします。"), "お願いします is a request, not humble speech of the speaker");
                 eq(JaPerson.Person.NOT_ME, JaPerson.of("息子さんがいらっしゃいました。".replace("息子さんが", "")), "respect speech: not the speaker");
                 eq(null, JaPerson.of("昨日、資料を送りました。"), "plain ます fixes nobody");
