@@ -1391,6 +1391,18 @@ public class FixedExpressionsTest {
     // spoken reports of the one in care (2026-12-29): 〜ちゃって, ムセ, 振戦, ご飯のとき, うんち 3日, 酸素 2リットル流してます, 二、三回, サチュ, 上が九十切って, 錠ずつ, もう一か月
     // own sentences run on Kaggle (2026-12-29): meal amounts read as "I ate", 薬をつぶさないで, 八時十分前 in kanji for Vietnamese; 水1200 read as Wednesday
     private static void ownBatch1229() {
+        // words written half in kana (交ぜ書き): the kanji; not inside other words (から致します, いちばん回って)
+        for (String[] p : new String[][] {{"こん身の選曲でした。", "渾身の選曲でした。"},
+                {"食事のとき誤えんに注意してください。", "食事のとき誤嚥に注意してください。"},
+                {"脳こうそくで入院しました。", "脳梗塞で入院しました。"},
+                {"じょくそうができています。", "褥瘡ができています。"},
+                {"吸たんをお願いします。", "吸痰をお願いします。"},
+                {"失きんがありました。", "失禁がありました。"},
+                {"点数をばん回しました。", "点数を挽回しました。"},
+                {"こちらから致します。"},
+                {"いちばん回ってます。"},
+                {"急こうそくで走る。"}})
+            eq(JaNormalizer.modernize(p[0]), p[p.length - 1], "mazegaki " + p[0]);
         // なると as an item of a list of foods was read as "then": なると巻き; not a clause (そうなると, なると、大変。)
         for (String[] p : new String[][] {{"なると、ラーメン、餃子。", "なると巻き、ラーメン、餃子。"}, {"ちくわ、なると、ラーメン。", "ちくわ、なると巻き、ラーメン。"},
                 {"なると、大変。"}, {"なると、困る、大変。"}, {"そうなると、ラーメン、餃子。"}, {"大人になると、驚きます。"}})

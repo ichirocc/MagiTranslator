@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator aa737092; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator 55bb9300; do not edit by hand.
 # language	pattern	replacement
 ja	(?<=禁食|絶食)でお願い(?:し|いたし|致し)ます	にしてください
 ja	(?<=^|[、。！？!?\s])((?:[\p{IsHan}\p{IsKatakana}ー]{1,8}|\p{IsHiragana}{2,6})(?:さん|さま|様|くん|君|ちゃん))は((?:(?!さん|さま|様|くん|君|ちゃん)[^。！？!?]){0,16}?)(?:禁食|絶食)にして(?:おいて)?(?=ください|下さい|、)	$2$1に何も食べさせないで
@@ -728,6 +728,38 @@ ja-modern	手を貸す	手伝う
 ja-modern	耳が遠(?=い|く|かっ)	耳がよく聞こえな
 ja-modern	油を売っ	さぼっ
 ja-modern	油を売る	さぼる
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])こん身	渾身
+ja-modern	誤えん	誤嚥
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])えん下	嚥下
+ja-modern	(?<=脳|心筋)こうそく	梗塞
+ja-modern	褥そう	褥瘡
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])じょくそう	褥瘡
+ja-modern	浮しゅ	浮腫
+ja-modern	骨そしょう症	骨粗鬆症
+ja-modern	吸たん	吸痰
+ja-modern	喀たん	喀痰
+ja-modern	失きん	失禁
+ja-modern	拘しゅく	拘縮
+ja-modern	脱きゅう	脱臼
+ja-modern	打ぼく	打撲
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])おう吐	嘔吐
+ja-modern	嘔と	嘔吐
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])とう痛	疼痛
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])そう痒	瘙痒
+ja-modern	進ちょく	進捗
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])ひっ迫	逼迫
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])ばん回	挽回
+ja-modern	改ざん	改竄
+ja-modern	漏えい	漏洩
+ja-modern	破たん	破綻
+ja-modern	隠ぺい	隠蔽
+ja-modern	危ぐ	危惧
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])ら致	拉致
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])ねつ造	捏造
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])けん引	牽引
+ja-modern	覚せい剤	覚醒剤
+ja-modern	誘かい	誘拐
+ja-modern	補てん	補填
 ja-modern	猫の手も借りたいほど	とても
 ja-modern	猫の手も借りたい	人手が足りない
 ja-modern	(?<=(?:チーム|みんな|皆|人|仲間|他の人)の)足を引っ張って	邪魔をして
