@@ -269,6 +269,7 @@ public final class Retranslate {
             note(app, "状態 " + st);
         });
         note(app, "段 " + r.stage + "、訳 " + r.texts.size() + " 文、" + r.ms / 1000 + " 秒");
+        if (r.refused) KaggleKey.forget(app);
         if (!r.later) prefs(app).edit().putBoolean(OVER, true).commit();
         return r;
     }

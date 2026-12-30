@@ -22,12 +22,14 @@ public class KaggleBatchTest {
         String[] states = {"KernelWorkerStatus.QUEUED", "KernelWorkerStatus.RUNNING", "KernelWorkerStatus.COMPLETE"};
         String job = "{\"job\":\"j1\",\"stage\":\"done\"}", oldJob = "{\"job\":\"j0\",\"stage\":\"done\"}";
         String file = "{\"v\":1,\"req\":\"p\",\"ok\":true}\n{\"v\":1,\"id\":\"s0\",\"text\":\" a \"}\n{\"v\":1,\"error\":\"too_long\",\"id\":\"s1\"}\n{\"v\":1,\"id\":\"s2\",\"text\":\"b\"}\n";
-        int at, old, breaks;
+        int at, old, breaks, code = 200, busyFiles, busyAnswers;
         public KaggleJob.Reply call(String method, String url, String auth, String body) {
             if (url.contains("/kernels/status")) {
                 if (breaks-- > 0) throw new IllegalStateException("line broke");
+                if (code != 200) return new KaggleJob.Reply(code, "");
                 return new KaggleJob.Reply(200, "{\"status\":\"" + states[Math.min(at++, states.length - 1)] + "\"}");
             }
+            if (url.endsWith("/job.json") && busyFiles-- > 0 || url.endsWith(KaggleJob.ANSWERS) && busyAnswers-- > 0) return new KaggleJob.Reply(503, "<html>");
             if (url.endsWith("/job.json")) return job == null ? new KaggleJob.Reply(404, "") : new KaggleJob.Reply(200, old-- > 0 ? oldJob : job);
             return new KaggleJob.Reply(200, file);
         }
@@ -75,16 +77,43 @@ public class KaggleBatchTest {
         f = new Fake(); f.states = new String[]{"error"}; f.job = null;
         r = fetch(f, new Time());
         check(r.failure != null && r.failure.contains("ERROR"), "an error without files: " + r.failure);
-        f = new Fake(); f.breaks = 4;
-        check(fetch(f, new Time()).failure == null, "four breaks in the line are passed over");
-        f = new Fake(); f.breaks = 5;
+        f = new Fake(); f.breaks = 15;
+        check(fetch(f, new Time()).failure == null, "a minute without a line is passed over");
+        f = new Fake(); f.breaks = 1000;
         r = fetch(f, new Time());
-        check(r.failure != null && r.failure.contains("つながりません") && r.later, "five end the wait: " + r.failure);
+        check(r.failure != null && r.failure.contains("つながりません") && r.later, "three minutes end the wait: " + r.failure);
         f = new Fake(); f.states = new String[]{"running"};
         check(fetch(f, new Time()).failure.contains("終わりません"), "never ends");
         Time t = new Time(); t.giveUpAt = 2;
         f = new Fake(); f.states = new String[]{"running"};
         check(fetch(f, t).failure.contains("やめました"), "the user stops waiting");
+        f = new Fake(); f.busyFiles = 3; f.busyAnswers = 3;
+        r = fetch(f, new Time());
+        check(r.failure == null && r.texts.size() == 2, "a busy server at the end does not lose the translations: " + r.failure);
+        f = new Fake(); f.states = new String[]{"complete"}; f.busyFiles = 40;
+        t = new Time();
+        r = fetch(f, t);
+        check(r.failure == null || r.later, "nor for longer: " + r.failure);
+        f = new Fake(); f.busyAnswers = 1000;
+        r = fetch(f, new Time());
+        check(r.later && r.failure != null, "answers that cannot be fetched now stay for later: " + r.failure);
+        f = new Fake(); f.code = 404;
+        t = new Time();
+        r = fetch(f, t);
+        check(r.failure != null && r.failure.contains("届いていません") && !r.later && t.t < 120_000, "never put: known after a while: " + r.failure);
+        f = new Fake(); f.code = 401;
+        r = fetch(f, new Time());
+        check(r.refused && r.later, "the key ran out on the way: the run is not thrown away");
+        f = new Fake(); f.code = 429;
+        r = fetch(f, new Time());
+        check(r.later && !r.refused, "asked too often: later");
+        f = new Fake(); f.job = "{\"job\":\"j1\",\"stage\":\"run\"}"; f.states = new String[]{"cancelAcknowledged"}; f.file = "{\"id\":\"s0\",\"text\":\"a\"}\n{\"id\":\"s2\",\"te";
+        r = fetch(f, new Time());
+        check(r.failure != null && r.texts.size() == 1 && !r.later, "ended by its time: what was done is taken, the line cut in the middle is not: " + r.texts);
+        check(KaggleBatch.put((m, u, a, b) -> { throw new java.net.SocketTimeoutException("read"); }, "u", "k", "{}") == null, "no answer to the put: it may be there");
+        check(KaggleBatch.put((m, u, a, b) -> new KaggleJob.Reply(502, ""), "u", "k", "{}") == null, "nor from a busy server");
+        check(KaggleBatch.put((m, u, a, b) -> { throw new java.net.UnknownHostException("x"); }, "u", "k", "{}") != null, "no line at all: nothing was put");
+        check(KaggleBatch.put((m, u, a, b) -> new KaggleJob.Reply(401, ""), "u", "k", "{}").contains("（401"), "the key is refused");
         KaggleJob.Http refuses = (m, u, a, b) -> new KaggleJob.Reply(200, "{\"error\":\"Maximum weekly GPU quota reached\"}");
         check(KaggleBatch.put(refuses, "u", "k", "{}").contains("quota") && KaggleBatch.put((m, u, a, b) -> new KaggleJob.Reply(200, "{\"error\":\"\"}"), "u", "k", "{}") == null, "put");
         check(KaggleJob.auth("u", "KGAT_x").equals("Bearer KGAT_x") && KaggleJob.auth("u", "k").equals("Basic dTpr"), "both forms of the key");
