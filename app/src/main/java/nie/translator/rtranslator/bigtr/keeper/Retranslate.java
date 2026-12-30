@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import nie.translator.rtranslator.Global;
+import nie.translator.rtranslator.bigtr.Catalog;
 import nie.translator.rtranslator.bigtr.KaggleBatch;
 import nie.translator.rtranslator.bigtr.KaggleJob;
 import nie.translator.rtranslator.bigtr.Later;
@@ -56,7 +57,7 @@ public final class Retranslate {
     /** a run is, or may still be, going on over there: nothing else is started beside it */
     static boolean mayRun(Context c) {
         SharedPreferences p = prefs(c);
-        return busy() || p.contains(JOB) && !p.getBoolean(OVER, false) && sinceMs(c) < (p.getInt(MIN, 0) + 10) * 60_000L;
+        return busy() || p.contains(JOB) && !p.getBoolean(OVER, false) && sinceMs(c) < KaggleBatch.QUEUE_MS + (p.getInt(MIN, 0) + 10) * 60_000L;
     }
 
     /** the user said once that kept sentences may leave the phone */
@@ -204,6 +205,13 @@ public final class Retranslate {
         return missed == 0 ? "" : missed + " 文は訳が来ませんでした";
     }
 
+    private static final String MODEL = "later_model";
+
+    /** the model that translates the history again on Kaggle: the user's choice */
+    static Catalog.One model(Context context) { return Catalog.of(Catalog.LATER, context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).getString(MODEL, null)); }
+
+    static void model(Context context, String id) { context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString(MODEL, id).apply(); }
+
     private static KaggleBatch.Result batch(Context app, List<KaggleBatch.Item> items) throws Exception {
         stage = Stage.SENDING;
         KaggleBatch.Result r = new KaggleBatch.Result();
@@ -211,9 +219,10 @@ public final class Retranslate {
         if (key == null) { r.failure = "鍵を読めません。入れ直してください"; return r; }
         try (InputStream in = app.getAssets().open("bigtr_kaggle_batch.py")) { template = new String(KaggleHttp.all(in), StandardCharsets.UTF_8); }
         int min = KaggleBatch.minutes(items.size());
+        String model = model(app).id;
         String job = "a" + Long.toString(new java.security.SecureRandom().nextLong() >>> 1, 36);
-        String body = KaggleBatch.body(template, user, KaggleBatch.lines(items, KaggleBatch.MODEL), KaggleBatch.MODEL, KaggleBatch.REF, min, job);
-        note(app, "送る " + items.size() + " 文、上限 " + min + " 分、番号 " + job);
+        String body = KaggleBatch.body(template, user, KaggleBatch.lines(items, model), model, model(app).ref, min, job);
+        note(app, "送る " + items.size() + " 文、モデル " + model + "、上限 " + min + " 分、番号 " + job);
         //kept before the put: an answer lost on the way back does not lose a run that is there
         prefs(app).edit().putString(JOB, job).putInt(MIN, min).putLong(AT, System.currentTimeMillis()).commit();
         r.failure = KaggleBatch.put(KaggleHttp::call, user, key, body);

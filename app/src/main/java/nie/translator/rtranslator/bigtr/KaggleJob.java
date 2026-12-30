@@ -11,7 +11,7 @@ public final class KaggleJob {
     public static final String HOST = "https://www.kaggle.com", SLUG = "magi-bigtr-batch", ANSWERS = "replies.jsonl";
 
     /** between two looks at the state: the first minute closely, a long run seldom */
-    public static long pollMs(long waited) { return waited < 60_000 ? 3_000 : waited < 5 * 60_000 ? 10_000 : 30_000; }
+    public static long pollMs(long waited) { return waited < 60_000 ? 3_000 : waited < 5 * 60_000 ? 10_000 : waited < 30 * 60_000 ? 30_000 : 60_000; }
 
     public static final class Reply {
         public final int code;

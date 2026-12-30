@@ -197,6 +197,8 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGateTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GateRelief.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/MissedVoice.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/MissedVoiceTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GateReliefTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AutoCut.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AutoCutTest.java \
@@ -222,6 +224,8 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFixTest.java \
             app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRule.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRuleTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContextTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TwoLanguageRule.java \
@@ -309,6 +313,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeculateStability.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeculateStabilityTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.MissedVoiceTest   # a voice the recorder's VAD missed
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.GateReliefTest   # a voice under the gate over music: the line comes down
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AutoCutTest   # automatic recordings: begin, end, no voice (micSteadyCut)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
@@ -353,6 +358,7 @@ jobs:
           javac -encoding UTF-8 -d /tmp/jtse -sourcepath app/src/main/java app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java app/src/test/java/nie/translator/rtranslator/jane/SentenceEndTest.java
           java -cp /tmp/jtse:app/src/main/resources nie.translator.rtranslator.jane.SentenceEndTest   # when a recording may be closed after a shorter silence
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRuleTest   # where the recorder cuts (the rule that is in Rust too)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PromptContextTest   # which texts are kept as context
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.TwoLanguageRuleTest   # which of two languages a part is in
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHintsTest   # names (古田さん) given to Whisper
@@ -423,7 +429,8 @@ jobs:
           javac -encoding UTF-8 -sourcepath rtranslator-native/java -d /tmp/jtpv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoice.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoiceTest.java
           cp -r app/src/main/resources/vad /tmp/jtpv/
           java -cp /tmp/jtpv nie.translator.rtranslator.voice_translation.neural_networks.voice.PartVoiceTest   # the frames of partVoiceCheck; its model is run after the Rust tests
-          javac -encoding UTF-8 -d /tmp/jtbt app/src/main/java/nie/translator/rtranslator/bigtr/Json.java app/src/main/java/nie/translator/rtranslator/bigtr/BigTr.java app/src/main/java/nie/translator/rtranslator/bigtr/Mode.java app/src/main/java/nie/translator/rtranslator/bigtr/Guide.java app/src/main/java/nie/translator/rtranslator/bigtr/Where.java app/src/test/java/nie/translator/rtranslator/bigtr/BigTrTest.java app/src/test/java/nie/translator/rtranslator/bigtr/ModeTest.java app/src/test/java/nie/translator/rtranslator/bigtr/GuideTest.java
+          javac -encoding UTF-8 -d /tmp/jtbt app/src/main/java/nie/translator/rtranslator/bigtr/Json.java app/src/main/java/nie/translator/rtranslator/bigtr/BigTr.java app/src/main/java/nie/translator/rtranslator/bigtr/Mode.java app/src/main/java/nie/translator/rtranslator/bigtr/Guide.java app/src/main/java/nie/translator/rtranslator/bigtr/Where.java app/src/main/java/nie/translator/rtranslator/bigtr/Catalog.java app/src/test/java/nie/translator/rtranslator/bigtr/CatalogTest.java app/src/test/java/nie/translator/rtranslator/bigtr/BigTrTest.java app/src/test/java/nie/translator/rtranslator/bigtr/ModeTest.java app/src/test/java/nie/translator/rtranslator/bigtr/GuideTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.CatalogTest   # high-accuracy mode: the models offered before anything is connected
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.BigTrTest   # high-accuracy mode: the wire to the notebook (fake carrier, the shared vectors)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.ModeTest   # high-accuracy mode: when to send, stop sending, ask again, end
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.GuideTest   # high-accuracy mode: what its screen says in each situation

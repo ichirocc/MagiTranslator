@@ -33,28 +33,13 @@ public final class FlagDefaults {
             //magi.414: on by default (the owner's instruction); the button sets them back to on
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
-            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "noiseGuard", "asrDoubt", "ctcEndTrim", "countingFix",
-            "parakeetValidLength", "capWholeNow", "midSentenceCut", "clauseDraft", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "micSteadyCut", "latencyGuards", "dualGuard", 
-            "voiceQueueDropStale",
-            "numberRepair", "jaBelowZero", "safetyCheck", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
-            "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "partVoiceCheck", "vietAsrScoreFloor", "viBothDoubtful", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile",
+            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustTextCompare", "rustFlowShadow", "rustFlow",
+            "speakerTpu", "thermalProfile",
             "plamoTpuRead",   //the prompt of a translation without the conversation read on the TPU, off by default
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
-            "vietAsrV2",   //the further trained Vietnamese model rather than the earlier one, on by default
-            "vietAsrV3",   //Vietnamese v3 rather than v2, on by default
             "jaTone",   //the tone of the Nepali / Vietnamese carried into the Japanese, on by default
-            "userGlossary",   //the user's own word table, on by default (nothing happens while it is empty)
-            "myWordsSound",   //its words put right by their reading, on by default since magi.522
-            "photoOrder",   //the order a photo is read in, on by default since magi.474
-            "photoGrid",   //trial, off by default: a photo's ruled table cell by cell
             "photoSecond",   //trial, off by default: a photo's lines read a second time on the TPU, differing numbers and negations offered
-            "photoList",   //trial, off by default: translations without room on the photo, numbered under it
-            "recordCards",   //trial, off by default: a photo's record table as cards
-            "reviewBox",   //trial, off by default: a translation to be checked in a red box, in the conversation
-            "talkStage",   //trial, off by default: the new conversation screen, 対面 and the kept history
-            "photoOverlay",   //the translation drawn back onto the photo, on by default since magi.523
-            "photoGuide", "photoAutoShutter",   //trial, off by default: the app\'s own camera with advice, and its automatic shutter
     };
 
     /**
@@ -65,6 +50,7 @@ public final class FlagDefaults {
     public static final String[] KEPT = {
             "conversationMode", "fontScale", "screenOffStop", "markRecognition",
             "logConversationText", "saveRecognitionAudio", "sceneLog", "accentPalette", "speakerColor3", "speakerColor4",
+            "talkStage", "reviewBox", "recordCards", "photoGuide", "photoAutoShutter", "speakerSplit", "speakerColors",
     };
 
     /** the default of every row of every settings file, written for the keys that have no value (a stored value stays) */
