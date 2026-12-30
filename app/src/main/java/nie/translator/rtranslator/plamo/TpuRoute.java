@@ -71,6 +71,17 @@ public final class TpuRoute {
     /** the tokens of a prompt but the last, which the CPU reads itself */
     static int[] body(int[] ids) { return Arrays.copyOf(ids, ids.length - 1); }
 
+    private static String state;
+    private static final java.util.Map<String, Integer> REASONS = new java.util.TreeMap<>();
+
+    /** where the TPU's model is (open, no_files, closed_by_measurement ...); null: the setting is off. The device log keeps only its last lines, {@link #line} goes into the report */
+    public static synchronized void state(String now) { state = now; }
+    static synchronized boolean wanted() { return state != null; }
+    static synchronized void note(String why) { REASONS.merge(why, 1, Integer::sum); }
+
+    /** for the report: the model's state, and how often each reason was given since the app started; null: the setting is off */
+    public static synchronized String line() { return state == null ? null : "model=" + state + " prompts=" + (REASONS.isEmpty() ? "none" : REASONS.toString()); }
+
     /** What this run of the app has seen of the TPU. Two failures in a row, or an answer unlike the CPU's: not used again. */
     static final class Trust {
         private boolean refused, compared;

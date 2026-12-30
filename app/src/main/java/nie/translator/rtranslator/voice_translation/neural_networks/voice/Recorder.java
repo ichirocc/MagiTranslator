@@ -236,6 +236,8 @@ public class Recorder {
     private double partMaxVoicing = 0;
     /** magi.486: the part begins with speech carried over from a cut at the length cap (up to 3 s), which its counts leave out (audio thread only) */
     private boolean partCarried = false;
+    /** the part being recorded begins with speech the one before it held too (its lead-in). Audio thread only. */
+    private boolean partLeadSpoken = false;
     /** Manual mode with phrase splitting (PhraseSplit): when the last part was cut off and handed on, 0 for none. Audio thread. */
     private long phraseCutMillis = 0;
     private long partSpeechStartMillis = 0;
@@ -1087,6 +1089,8 @@ public class Recorder {
         startVoiceIndex = 0;
         clearPartCounts();
         partCarried = false;
+        if (partLeadSpoken && data.length > 0) PhraseSplit.putLeadSpoken(data);
+        partLeadSpoken = false;
 
         mCallback.onVoice(data, voiceLength);
         isRecording = false;
@@ -1102,6 +1106,7 @@ public class Recorder {
         phraseCutMillis = 0;
         clearPartCounts();
         partCarried = false;
+        partLeadSpoken = false;
     }
 
     /** the manual part's counts: a next recording without speech must not be sent on the last one's. Audio thread only. */
@@ -1199,6 +1204,7 @@ public class Recorder {
     private void executeSkip(long now, int keepSamples) {
         int have = getMBufferRangeSize(startVoiceIndex, tailIndex);
         int keep = Math.min(keepSamples, have);
+        if (have > keep) partLeadSpoken = false;   //the start of the part is dropped: what is left is silence
         //nobody speaking drops one read (~128 ms) at a time: summed and logged at most every 5 s (it was a line per read)
         if (have - keep > 0) silenceDroppedMs += (have - keep) * 1000L / Math.max(1, sampleRate);
         if (silenceDroppedMs > 0 && now - silenceLoggedMillis >= 5000) {
@@ -1304,6 +1310,8 @@ public class Recorder {
         if (unvoiced) Log.i(TAG, "part not recognised: speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);
         clearPartCounts();
         partCarried = cut < all.length;
+        if (partLeadSpoken && !unvoiced) PhraseSplit.putLeadSpoken(data);
+        partLeadSpoken = PhraseSplit.leadInSpoken(atCap, cutAt > 0, manualLastSpeechMillis > 0 ? Math.max(0, now - manualLastSpeechMillis) : -1);
         if (!unvoiced) {
             lastRecognisedSpeechMillis = manualLastSpeechMillis;
             nie.translator.rtranslator.tools.Timeline.audio(data, partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, atCap ? 0 : lastVoiceMillis(), now);   //magi.220

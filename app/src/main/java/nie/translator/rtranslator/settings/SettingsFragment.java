@@ -439,7 +439,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (plamoTpu != null) plamoTpu.setOnPreferenceChangeListener((preference, value) -> {
             if (Boolean.TRUE.equals(value) && !nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.checked(requireContext()))
                 android.widget.Toast.makeText(requireContext(), R.string.plamo_tpu_no_file, android.widget.Toast.LENGTH_LONG).show();
-            if (Boolean.FALSE.equals(value)) new Thread(nie.translator.rtranslator.plamo.tpu.PlamoTpuReader::closeAll, "plamoTpuClose").start();
+            if (Boolean.FALSE.equals(value)) new Thread(() -> nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.closeAll(null), "plamoTpuClose").start();
+            else nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.openAgain();
             return true;
         });
         Preference openLicenses = findPreference("openLicenses");
