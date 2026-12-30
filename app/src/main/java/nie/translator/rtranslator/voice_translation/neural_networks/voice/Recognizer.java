@@ -382,7 +382,7 @@ public class Recognizer extends NeuralNetworkApi {
             notifyMultiResult(UNDEFINED_TEXT, polled.languageCode, 0, UNDEFINED_TEXT, polled.languageCode2, 0);
             polled = null;
         }
-        if (polled != null && noiseOnly(polled.data)) {
+        if (polled != null && noiseOnly(polled.data) && !wellHeardAhead(polled)) {
             dumpNoise(polled.data);
             answerDropped(polled);
             polled = null;
@@ -852,7 +852,7 @@ public class Recognizer extends NeuralNetworkApi {
             AsrDoubt.clear();
             return;
         }
-        boolean doubtful = AsrDoubt.doubtful(r.text, r.score, r.ctcSure);
+        boolean doubtful = AsrDoubt.marks(r.text, r.score, r.ctcSure);
         AsrDoubt.record(r.text, doubtful);
         android.util.Log.i("asr_doubt", "p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r)
                 + " letters=" + letters(r.text) + " doubtful=" + doubtful);
@@ -1268,6 +1268,17 @@ public class Recognizer extends NeuralNetworkApi {
             if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio); noiseAsked = audio; }
             return noiseAnswer;
         }
+    }
+
+    /** the text heard ahead of this part was surely spoken: it stays, although the part check found no voice (device magi.653: three
+     *  sentences of a soft radio were on the screen already and were taken away) */
+    private boolean wellHeardAhead(DataContainer d) {
+        long token = PhraseSplit.speculationToken(d.data);
+        ParakeetJa.Result r = token == 0 ? null : token == midResultToken && midResultGen == d.gen ? midResult
+                : token == aheadToken && aheadGen == d.gen ? aheadResult : null;
+        if (r == null || !AsrDoubt.wellHeard(r.text, r.score, r.ctcSure)) return false;
+        android.util.Log.i("part_voice", "no voice, but the text heard ahead is sure (" + Math.round(r.ctcSure * 100) / 100.0 + "): it stays");
+        return true;
     }
 
     /** any thread, before the recording is looked at for another speaker (SpeakerSplit): the same answer as the

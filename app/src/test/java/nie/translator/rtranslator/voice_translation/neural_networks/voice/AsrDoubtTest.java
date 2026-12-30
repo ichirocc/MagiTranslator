@@ -16,6 +16,11 @@ public class AsrDoubtTest {
         check(!AsrDoubt.doubtful(s, -0.2, -0.3), "a sure score, the CTC head fairly sure: not marked");
         check(AsrDoubt.doubtful(s, -0.31, -0.01), "an unsure score alone: marked");
         check(!AsrDoubt.doubtful(s, -0.2, Double.NaN) && AsrDoubt.doubtful(s, -0.5, Double.NaN), "CTC head not known: the score decides");
+        check(AsrDoubt.marks("中熱心。", -0.64, -1.19) && !AsrDoubt.marks("はい。", -0.1, -0.3) && !AsrDoubt.marks("あ", -2, -3), "short: only far under");
+        check(AsrDoubt.marks("パンパンパンパンパン。", -0.05, -0.1) && !AsrDoubt.marks("はいはいはい。", -0.05, -0.1) && !AsrDoubt.oneOverAndOver(null), "one word four times or more");
+        check(AsrDoubt.marks(s, -0.2, -0.6) && !AsrDoubt.marks(s, -0.05, -0.2), "longer ones as before");
+        check(AsrDoubt.wellHeard("今日はいい天気", -0.05, -0.38) && !AsrDoubt.wellHeard("今日はいい天気", -0.05, Double.NaN) && !AsrDoubt.wellHeard("今日はいい天気", -0.05, -0.41)
+                && !AsrDoubt.wellHeard("こんこん。", -0.13, -0.13) && !AsrDoubt.wellHeard("トントントントン", -0.05, -0.1), "surely spoken");
         check(!AsrDoubt.doubtful("そうですね。", -0.9, -3) && !AsrDoubt.doubtful("", -0.9, -3) && !AsrDoubt.doubtful(null, -0.9, -3), "short, empty, null: left alone");
 
         AsrDoubt.clear();

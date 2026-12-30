@@ -158,12 +158,19 @@ final class ParakeetJa {
     Result transcribeTail(float[] pcm, boolean pad, boolean valid) {
         if (noiseReduced != null) {
             float[] reduced = NoiseReducer.heard(noiseReduced, pcm);
-            if (reduced != null || !speaksAnyway(pcm)) pcm = reduced;   //otherwise the sound as it came
-            if (pcm == null) {   //nobody speaks
+            if (reduced == null && !speaksAnyway(pcm)) {
+                //both detectors miss soft voices (device magi.653: four parts of 6 to 9 s with 12 to 32 voiced reads were dropped
+                //so): what has a pitch is heard as it came, and only a text that was surely spoken is taken
+                Result r = Voicing.periodicity(pcm, 16000) < Voicing.VOICED ? null
+                        : pad ? transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1) : transcribe(pcm);
+                boolean said = r != null && AsrDoubt.wellHeard(r.text, r.score, r.ctcSure);
+                if (r != null) android.util.Log.i("part_voice", "a pitch without a voice, heard as it came: " + (said ? "sure, taken" : r.text.isEmpty() ? "nothing written" : "not sure, left out"));
+                if (said) return r;
                 Result nobody = new Result("", 0, 0, 0, 0, 0, 0);
                 nobody.noVoice = true;
                 return nobody;
             }
+            if (reduced != null) pcm = reduced;   //otherwise the sound as it came
         }
         Result r = pad ? transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1) : transcribe(pcm);
         if (r != null && r.tailFrame > 0 && !r.text.isEmpty() && CtcCheck.tailToAdd(r.text, r.ctcTail) != null) {
