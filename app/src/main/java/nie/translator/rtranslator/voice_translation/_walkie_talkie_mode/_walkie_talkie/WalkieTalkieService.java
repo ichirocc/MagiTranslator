@@ -139,11 +139,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
         if (voicesWaiting.incrementAndGet() > MOST_VOICES_WAITING) { voicesWaiting.decrementAndGet(); return; }
         people.expected(utterance);
         try {
+            final Recognizer hearing = speechRecognizer;
             speakerThread.execute(() -> {
                 try {
                     //with work waiting the translations need the cores (HearBrake): the row stays grey then
                     if (destroyed || nie.translator.rtranslator.tools.NoiseGuard.othersRest() || nie.translator.rtranslator.tools.HearBrake.pausesOnly(translationsWaiting(), speakerQueue.get(), screenIsOn()))
                         people.heard(utterance, null, 0, instantNow());
+                    //noise by partVoiceCheck (the recogniser drops it): no voice to tell. Its answer is kept, so it is not heard twice
+                    else if (hearing != null && hearing.noiseOnlyAhead(sound)) people.heard(utterance, null, 0, instantNow());
                     else SpeakerSplit.voice(this, sound, (voice, ms) -> people.heard(utterance, voice, ms, instantNow()));
                 } finally {
                     voicesWaiting.decrementAndGet();
