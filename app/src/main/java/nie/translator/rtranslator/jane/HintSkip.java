@@ -65,6 +65,8 @@ final class HintSkip {
             new Row("ja>vi", "軟膏", "thuốc mỡ bôi da", null),
             new Row("ja>vi", "二人介助", "hỗ trợ 2 người", null),
             new Row("ja>vi", "見守り", "trông chừng quan sát", null),
+            // 今朝はしみる (Nagano: bitterly cold) stays; おしっこをするとしみる, 目にしみる came out as icy cold, freezing (PLaMo 8B, 2026-12-31)
+            new Row("ja>vi", "しみる", "lạnh buốt", "(?:^|[。、！!？?\\s]|今朝|今日|今夜|昨日|昨夜|朝|夜|外|風|空気|冬)(?:は|が|も)?(?:本当に|ほんとに|とても|よく|ずいぶん|だいぶ)?しみる"),
             new Row("ja>vi", "お盆", "lễ Obon", "(?s)^(?!.*(?:" + FixedTerms.TRAY + "))"),   // the festival stays
             new Row("ne>ja", "कोल्टे", "横向き", "कोल्टे(?!\\s+फेर)"),   // कोल्टे फेर्नु, to turn over: FixedTerms
             new Row("ne>ja", "तरकारी", "タルカリ", null),   // 野菜, おかず
