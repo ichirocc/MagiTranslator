@@ -1403,6 +1403,12 @@ public class FixedExpressionsTest {
                 {"いちばん回ってます。"},
                 {"急こうそくで走る。"}})
             eq(JaNormalizer.modernize(p[0]), p[p.length - 1], "mazegaki " + p[0]);
+        // proverbs in kanji or kana: the meaning, not the words (gods and curses, the sound alone)
+        for (String[] p : new String[][] {{"相変わらずさわらぬ神にたたりなしという態度です。", "相変わらず余計なことに関わらなければ災いは起きないという態度です。"},
+                {"いそがばまわれですね。", "急ぐときほど遠回りでも確かな方法がよいですね。"}, {"猿も木から落ちるって言いますから。", "上手な人でも失敗することがあるって言いますから。"},
+                {"石の上にも3年ですよ。", "我慢して続ければいつか報われるですよ。"}, {"転ばぬ先の杖です。", "失敗しないように前もって用心することです。"},
+                {"神社にお参りして、さわらないでね。"}})
+            eq(JaNormalizer.modernize(p[0]), p[p.length - 1], "proverb " + p[0]);
         // なると as an item of a list of foods was read as "then": なると巻き; not a clause (そうなると, なると、大変。)
         for (String[] p : new String[][] {{"なると、ラーメン、餃子。", "なると巻き、ラーメン、餃子。"}, {"ちくわ、なると、ラーメン。", "ちくわ、なると巻き、ラーメン。"},
                 {"なると、大変。"}, {"なると、困る、大変。"}, {"そうなると、ラーメン、餃子。"}, {"大人になると、驚きます。"}})

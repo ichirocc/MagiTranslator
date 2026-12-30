@@ -30,6 +30,23 @@ public class AutoCutTest {
         yes(!AutoCut.noVoice(800 * 16 - 1, 0, sr), "just under 0.8 s: kept");
         yes(AutoCut.noVoice(800 * 16, 0, sr), "0.8 s of near sound without one voiced read: not recognised");
         yes(!AutoCut.noVoice(100000, 1, sr), "one voiced read: kept, however long");
+        // the end is still a voice (device magi.652)
+        float[] quietVoice = new float[3 * sr], ended = new float[3 * sr], softer = new float[3 * sr];
+        for (int i = 0; i < 3 * sr; i++) {
+            float v = (float) (0.02 * Math.sin(i * 0.05));
+            quietVoice[i] = v;
+            ended[i] = i < 2 * sr ? v : v / 50;
+            softer[i] = i < 2 * sr ? v : v * 0.4f;
+        }
+        float[] voice = new float[47], none47 = new float[47], early = new float[47];
+        java.util.Arrays.fill(voice, 0.9f);
+        java.util.Arrays.fill(early, 0, 36, 0.9f);
+        yes(AutoCut.goesOn(quietVoice, voice, sr), "a voice as loud as before up to the end: goes on");
+        yes(!AutoCut.goesOn(quietVoice, none47, sr), "a sound that is no voice: ended");
+        yes(!AutoCut.goesOn(quietVoice, early, sr), "no voice in the last 0.3 s: ended");
+        yes(!AutoCut.goesOn(ended, voice, sr), "quiet: ended");
+        yes(!AutoCut.goesOn(softer, voice, sr), "a voice less than half as loud (somebody farther away): ended");
+        yes(!AutoCut.goesOn(new float[100], voice, sr) && !AutoCut.goesOn(quietVoice, new float[0], sr), "too short, not heard: ended");
         if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
         System.out.println("all passed");
     }

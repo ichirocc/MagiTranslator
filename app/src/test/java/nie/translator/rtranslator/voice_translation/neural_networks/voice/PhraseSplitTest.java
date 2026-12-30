@@ -191,6 +191,10 @@ public class PhraseSplitTest {
             yes(PhraseSplit.trimLead(lead, r, 2000).length == r * 7 / 2, "12 s part, speech 2 s before the end: 3.5 s kept");
             yes(PhraseSplit.trimLead(lead, r, 11000).length == r * 12, "speech from the start: whole");
             yes(PhraseSplit.trimLead(lead, r, -1).length == r * 12, "unknown: whole");
+            // device magi.652: the noise reduction leaves out the same silence, 0.25 s less, so the part heard lies inside it
+            yes(PhraseSplit.soFarSkip(r * 12, r, 2000) == r * 12 - r * 15 / 4, "12 s, speech 2 s before the end: 3.75 s kept");
+            yes(PhraseSplit.soFarSkip(r * 12, r, 2000) <= r * 12 - PhraseSplit.trimLead(lead, r, 2000).length, "starts before the heard part");
+            yes(PhraseSplit.soFarSkip(r * 12, r, 11000) == 0 && PhraseSplit.soFarSkip(r * 12, r, -1) == 0, "speech from the start, unknown: none left out");
         }
         {   // magi.216: parts with almost no voiced speech, device 12-09 16:15 (audio checked)
             yes(PhraseSplit.unvoicedPart(2, 0), "BGM singing 2/0 not recognised");

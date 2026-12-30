@@ -45,6 +45,40 @@ public final class AutoCut {
         return (int) Math.min((long) preRoll + run, sinceEnd);   //never what the last recording already held
     }
 
+    /** the end of a part looked at: {@link #TAIL_MILLIS} of it, with this much before it for the voice detector */
+    static final int TAIL_MILLIS = 300, TAIL_HEARD_MILLIS = 1500;
+    static final float TAIL_VOICE = 0.5f;
+    static final double TAIL_LEVEL = 0.5;
+    /** a part is held open this long at most for a voice only this check hears (a television as loud as the speaker) */
+    public static final int TAIL_HOLD_MILLIS = 3000;
+
+    /**
+     * Whether somebody still speaks at the end of a part the recorder takes for quiet. Device 12-30 (magi.652): the
+     * recorder's detector lost a soft voice, 10 recordings of 10 ended at the voice's own level, and the recogniser made up
+     * the rest of the sentence. True when the last 0.3 s holds a voice (PartVoice) and is at least half as loud
+     * as the louder part of the speech before it. Desk, 120 public clips with noise 5 to 20 dB under the voice: in the middle of
+     * speech true in 92 to 93%, 0.7 s after the end never; another voice after the speaker, 8 dB softer 7%, as loud 41%.
+     *
+     * @param voices PartVoice.voices of the last TAIL_HEARD_MILLIS
+     */
+    static boolean goesOn(float[] part, float[] voices, int sampleRate) {
+        int tail = TAIL_MILLIS * sampleRate / 1000, frame = sampleRate / 50, n = frame == 0 ? 0 : part.length / frame;
+        if (part.length < 2 * tail || n == 0) return false;
+        boolean voice = false;
+        for (int i = Math.max(0, voices.length - 10); i < voices.length; i++) voice |= voices[i] >= TAIL_VOICE;
+        if (!voice) return false;
+        double[] level = new double[n];
+        for (int i = 0; i < n; i++) level[i] = power(part, i * frame, (i + 1) * frame);
+        java.util.Arrays.sort(level);
+        return power(part, part.length - tail, part.length) >= TAIL_LEVEL * TAIL_LEVEL * level[Math.min(n - 1, n * 4 / 5)];
+    }
+
+    private static double power(float[] x, int from, int to) {
+        double s = 0;
+        for (int i = from; i < to; i++) s += x[i] * x[i];
+        return s / (to - from);
+    }
+
     /** speechSamples: the reads judged near speech, added up */
     public static boolean noVoice(long speechSamples, int voicedReads, int sampleRate) {
         return voicedReads == 0 && speechSamples * 1000 >= (long) NO_VOICE_MIN_MILLIS * sampleRate;

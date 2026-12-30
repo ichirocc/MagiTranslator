@@ -40,7 +40,14 @@ public final class PartVoice {
     static final float SPEAKS = 0.3f;
 
     /** the highest voice probability in this 16 kHz sound */
-    static synchronized float highest(float[] pcm) throws IOException, OrtException {
+    static float highest(float[] pcm) throws IOException, OrtException {
+        float highest = 0;
+        for (float p : voices(pcm)) highest = Math.max(highest, p);
+        return highest;
+    }
+
+    /** the voice probability of each 32 ms of this 16 kHz sound */
+    static synchronized float[] voices(float[] pcm) throws IOException, OrtException {
         OrtEnvironment env = OrtEnvironment.getEnvironment();
         if (session == null) {
             try (InputStream in = PartVoice.class.getResourceAsStream(FILE)) {
@@ -49,13 +56,11 @@ public final class PartVoice {
             }
         }
         float[] x = frames(pcm);
-        if (x.length == 0) return 0;
-        float highest = 0;
+        if (x.length == 0) return new float[0];
         try (OnnxTensor in = OnnxTensor.createTensor(env, FloatBuffer.wrap(x), new long[]{x.length / FRAME, FRAME});
              OrtSession.Result out = session.run(Collections.singletonMap("frames", in))) {
-            for (float p : (float[]) out.get(0).getValue()) highest = Math.max(highest, p);
+            return (float[]) out.get(0).getValue();
         }
-        return highest;
     }
 
     /** the frames one after the other; silence before the first and after the last sample */

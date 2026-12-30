@@ -656,7 +656,7 @@
     <string name="preference_description_ab_compare_translation">The same Japanese sentence is also translated into Nepali by Gemini Nano and written to the log. The display does not change; the device works harder</string>
     <string name="preference_title_ab_compare_mic">Compare: microphone noise gate</string>
     <string name="preference_description_ab_compare_mic">The same sound also goes through another gate; how much voice it kept is written to the log. Recording and recognition do not change</string>
-    <string name="preference_title_screen_off_stop">Recording with the screen off</string>
+    <string name="preference_title_screen_off_stop">Recording with the screen off or another app shown</string>
     <string-array name="screen_off_stop_entries">
         <item>Never stop (uses battery)</item>
         <item>Stop after 10 min without voice</item>
