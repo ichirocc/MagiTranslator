@@ -32,6 +32,8 @@ final class SourceWords {
     private static final String AGAIN = "また(?:転ぶ|転倒する|倒れる)かも(?:しれ(?:ません|ない)|[。！!]|$)(?![^。！!？?]{0,16}(?:怖|こわ|不安|心配|支えて|つかま|手を貸|(?:言わ|いわ)れ))";
     /** the same with nobody named before it either: 田中さんが転びました。頭から血が出ています is about 田中さん; 看護師さん、すぐ来てください calls one */
     private static final String NOBODY_YET = NOBODY + "(?<!(?:(?<!看護師|看護婦|介護士|職員|ヘルパー|皆|みな)さん|さま|様|くん|君|ちゃん|私|わたし|僕|俺|自分)[^\\n]{1,60})";
+    /** no drink or meal is spoken of before it: お茶は、今日の分をもう飲みました */
+    private static final String NO_DRINK = "(?<!(?:茶|水|水分|ジュース|牛乳|ミルク|酒|ビール|ワイン|コーヒー|ドリンク|スープ|汁|食事|ご飯|ごはん|おやつ|ゼリー|ヤクルト)[^。！!？?]{0,30})";
     private static final String TOLD_ME = "(?![^。！!？?]{0,24}と(?:言わ|いわ)れ)";
     /** what comes in front of an emergency with nobody named: さっきから, 5分前から, 食事中に, トイレで, 転んで、, 頭を打って、 */
     private static final String SINCE_OR_WHERE = "((?:(?:さっき|先ほど|今朝|昨夜|夕べ|昨日|朝|夜|[0-9０-９]{1,2}(?:分|時間)(?:くらい|ぐらい|ほど)?前|[0-9０-９]{1,2}時(?:頃|ごろ)?)から(?:ずっと)?|(?:食事|入浴|散歩|移乗|体操|リハビリ|トイレ)の?(?:最中|中)に"
@@ -166,9 +168,12 @@ final class SourceWords {
             {Patterns.of(NOBODY_YET + ONLY_CARE + "(?=(?:(?:朝|昼|夕|夕方|夜|寝る前|食前|食後)の)?お?薬[はも]、?(?:もう|まだ|全部|ちゃんと|きちんと)?飲まれ(?:ました|ませんでした|て(?:い)?(?:ます|ません))よ?(?:[。！!]|$))"), "利用者さんが"},
             {Patterns.of(NOBODY_YET + "((?:(?:今|いま|もう|まだ|さっきから|ずっと)(?:は|も)?、?)?(?:ぐっすり|よく)?)お休みになって(?:い)?(?=(?:ます|る)(?:よ|か|ので|から|[。！!？?]|$))"), "利用者さんは$1眠ってい"},
             {Patterns.of(NOBODY_YET + ONLY_CARE + "(?=[^。、！!？?はがを\\s]{1,12}(?:に|へ|まで|で)(?:移|座|乗|横にな|寝|着替え|入|休|待)[^。、！!？?はがを\\s]{0,3}[てで]もらいましょう(?:か)?(?:[。！!？?]|$))"), "利用者さんに"},
+            // 飲み忘れても、2回分を一度に飲まないで, 昼の分を飲み忘れました: a dose; read as a meal, a cup in Nepali, "two times at once" in Vietnamese
+            {Patterns.of(NO_DRINK + "((?:[0-9０-９]{1,2}|[一二三四五六七八九十])(?:回|日|週間)分)(?=[をはも]、?[^。、！!？?]{0,12}飲[まみむめもん])"), "$1の薬"},
+            {Patterns.of(NO_DRINK + "(朝|昼|夕|夕方|夜|晩|寝る前|食前|食後|今日|昨日|きのう|明日|今朝|昨夜)の分(?=(?:と(?:朝|昼|夕|夕方|夜|晩|寝る前|食前|食後)の分)?[をはも]、?[^。、！!？?]{0,12}飲[まみむめもん])"), "$1の薬"},
             // 薬を飲んでもらいました: "I took the medicine and gave", お薬を飲んでもらってください: "take the medicine" (Nepali, the phone's own model); お風呂に入ってもらいました: "bathed and took it"
             {Patterns.of(NOBODY_YET + ONLY_CARE + "(?=(?:(?:(?:(?:朝|昼|夕|夕方|夜|寝る前|食前|食後)の)?お?薬|痛み止め)を、?(?:もう|全部|ちゃんと|きちんと)?飲んで|(?:お?風呂|シャワー)に入って|シャワーを浴びて|入浴して|(?:お?トイレ|お手洗い)に行って|(?:パジャマに|服を)?お?着替えて)もら(?:いました|った)よ?(?:[。！!]|$))"), "利用者さんに"},
-            {Patterns.of(NOBODY_YET + ONLY_CARE + "((?:(?:(?:朝|昼|夕|夕方|夜|寝る前|食前|食後)の)?お?薬|痛み止め)を、?(?:全部|ちゃんと|きちんと)?)飲んでもらって(?=ください|下さい|ね|[。！!]|$)"), "利用者さんに$1飲ませて"},
+            {Patterns.of(NOBODY_YET + ONLY_CARE + "((?:(?:(?:朝|昼|夕|夕方|夜|寝る前|食前|食後|血圧|風邪|心臓|糖尿)の)?お?薬|痛み止め|下剤|眠剤|睡眠薬|安定剤|解熱剤|鎮痛剤|抗生剤)を、?(?:全部|ちゃんと|きちんと)?)飲んでもらって(?=ください|下さい|ね|[。！!]|$)"), "利用者さんに$1飲ませて"},
             {Patterns.of("(?<=[っいんし][ただ]ら)(?=しみ(?:ま[すし]|る(?![るん])|て|た))"), "、"},   // 薬を塗ったらしみました: read as 塗ったらしい
             {Patterns.of("お(?:つけもの|漬け?物)|(?<![\\p{IsHiragana}])つけもの"), "漬物"},
             // 夜中に一度も起きませんでした, told after a night shift: "I did not wake"
@@ -433,6 +438,9 @@ final class SourceWords {
     /** not said of oneself, of a doctor or of the pharmacy */
     private static final String THEIR_DOSE = "(?<=^|[।.!?,]\\s?)((?:(?!" + START + "(?:म|मैले|मेरो|मलाई|हामी|हामीले|हाम्रो|डाक्टर|फार्मेसी|अस्पताल))[^।.!?,]){0,40}?" + START + "औषधि\\s+)";
     private static final String PIECES = "((?:एउटा|एकवटा|एक\\s?चक्की|दुईवटा|दुइवटा|दुईटा|दुइटा|दुई\\s?चक्की|तीनवटा|तीनटा|तीन\\s?चक्की|चारवटा|आधा|[0-9०-९]{1,2}\\s?(?:वटा|चक्की))(?:\\s+मात्र|\\s+मात्रै)?)";
+    /** the number of a dose, as the number rules leave it */
+    private static final String DOSE_NUMBER = "(?:[0-9०-९]+(?:\\.[0-9०-९]+)?|एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दश|दस|आधा|डेढ|अढाई)",
+            TO_LITRES = "(?<=अक्सिजन[^।.!?]{0,60}\\s)(?<!बाट\\s)((?:(?:प्रति\\s|एक\\s)?मिनेट(?:को|मा)?\\s)?" + DOSE_NUMBER + "\\s{1,2}लिटर)मा\\s+";
     private static final String GIVEN = "(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको|खुवाएँ|खुवाएछु|खानुभयो|खानुभएछ|खाएछ|खायो)";
     private static final String DUE = "(?:दिनु|खुवाउनु|खानु)पर्ने थियो, तर";
     /** a number said alone, not the end of a longer one (दुई सय पचास, साढे सात), before the unit of a dose */
@@ -485,6 +493,40 @@ final class SourceWords {
             {Patterns.of(START + "खानु\\s?पर्नेमा(?=\\s[^।.!?,]{2,40}\\s(?:खानुभयो|खाएछ|खानुभएछ|खायो|खाएँ)" + END + ")"), "खानुपर्ने थियो, तर"},
             // १० युनिट दिनुपर्नेमा २० युनिट दिएँ: the wrong dose was given; read as "when giving 10, I gave 20"
             {Patterns.of(START + "दिनु\\s?पर्नेमा(?=\\s[^।.!?,]{2,40}\\s(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको)" + END + ")"), "दिनुपर्ने थियो, तर"},
+            // The dose, each form right on the phone's own model and on the public one (made-up sentences, 2026-12-31).
+            // बेलुका आठ युनिट इन्सुलिन: read as "at eight in the evening"; with the insulin first it is eight units
+            {Patterns.of(START + "(" + DOSE_NUMBER + "\\s+युनिट)\\s+इन्सुलिन(?=\\s+(?:लगाउ|लगाइ|लगाए|दिनु|दिन|दिए|दिइ|लिनु|लिन|लिए|खुवा))"), "इन्सुलिन $1"},
+            // बिहान आधा, बेलुका डेढ चक्की: the first half was read as half an hour
+            {Patterns.of(START + "((?:बिहान|दिउँसो|दिउसो|बेलुका|साँझ|राति)\\s+(?:आधा|डेढ|अढाई))(?=\\s*,\\s*(?:बिहान|दिउँसो|दिउसो|बेलुका|साँझ|राति)\\s+[^\\s,।.!?]+\\s+(चक्की|गोली|ट्याब्लेट|प्याकेट|चम्चा)" + END + ")"), "$1 $2"},
+            // पाँच दिन खाएर रोक्नुहोस्: five days of the medicine, then stop; read as 5日間は食べてください
+            {Patterns.of("(?<=" + START + "(?:औषधि|गोली|चक्की|दबाइ|क्याप्सुल|सिरप)[^।.!?,]{0,30}(?:दिन|हप्ता)(?:सम्म)?\\s)खाएर(?=\\s+(?:रोक्|बन्द\\s+गर्))"), "खाएपछि"},
+            {Patterns.of("(?<=^|[।.!?,]\\s?)((?:यो\\s+)?" + DOSE_NUMBER + "\\s+(?:दिन|हप्ता))(?:सम्म)?\\s+खाएर(?=\\s+(?:रोक्|बन्द\\s+गर्))"), "$1 औषधि खाएपछि"},
+            // यो दुई हप्तालाई पुग्छ: enough for two weeks; read as これで2週間になります
+            {Patterns.of(START + "(" + DOSE_NUMBER + "\\s(?:दिन|हप्ता|महिना))लाई(?=\\s+(?:पुग्छ|पुग्ने|पुग्दैन|पुग्यो))"), "$1को लागि"},
+            // अक्सिजन ... दुई लिटर बनाउनुहोस्: set it to two litres; read as 作って
+            {Patterns.of("(?<=अक्सिजन[^।.!?]{0,40}लिटर\\s)बनाउ(?=नुहोस्|नुस्|नु\\s?पर्)"), "गर्"},
+            // डाक्टरले इन्सुलिन दस युनिटमा घटाउनुभयो: down to ten; read as 10単位減らしました. घटाउनुहोस् is read right
+            {Patterns.of(START + "(" + DOSE_NUMBER + "\\s{1,2}(?:युनिट|चक्की|गोली|ट्याब्लेट))मा(?=\\s+(?:घटाउनुभ|घटाइयो|घटाइए|घटाए|घटायो))"), "$1सम्म"},
+            // अक्सिजन एक लिटरमा घटाउनुहोस्: down to one; read as 1リットル減らして (PLaMo 3 8B), also with सम्म. तीन लिटरबाट दुई लिटरमा is read right
+            {Patterns.of(TO_LITRES + "घटाउ(?=न)"), "घटाएर $1मा राख्"}, {Patterns.of(TO_LITRES + "घटाइ(?=यो|ए)"), "घटाएर $1मा राखि"}, {Patterns.of(TO_LITRES + "घटाए(?=को|का)"), "घटाएर $1मा राखे"},
+            // कति घण्टामा एक पटक दिने: every how many hours; read as 1時間に1回. कति गोली दिने: how many to give; read as 何本もらえますか
+            {Patterns.of(START + "कति\\s+(घण्टा|घन्टा)मा\\s+(?:एक|[1१])\\s?(?:पटक|चोटि)(?=\\s+(?:दिने|दिनु|खुवाउने|खुवाउनु|फेर्ने|फेर्नु|फर्काउने|लगाउने|लगाउनु|हाल्ने|हाल्नु))"), "कति कति $1मा"},
+            {Patterns.of("(?<=" + START + "कति(?:वटा)?\\s(?:गोली|चक्की|ट्याब्लेट|क्याप्सुल)\\s)दि(?=(?:ने|नु\\s?पर्छ|नु\\s?पर्ने)\\s*(?:[।.!?]|$))"), "खुवाउ"},
+            // इन्सुलिन छ युनिट लगाएर मात्र खाना दिनुहोस्: only after it; read as 6単位だけ注射して
+            {Patterns.of("(?<=" + START + "युनिट\\s)(लगा|दि)एर(?=\\s+मात्र" + END + ")"), "$1एपछि"},
+            // अक्सिजन आधा लिटर बढाउनुहोस्: half a litre more; the number rules leave 500 मिलिलिटर, read as 500mlに上げて
+            {Patterns.of("(?<=अक्सिजन[^।.!?]{0,40}\\s)500 (?:मिलिलिटर|ml)"), "0.5 लिटर"},
+            // अक्सिजन 90भन्दा कम भए: when it is under 90; read as 酸素を90未満に下げて (the public model)
+            {Patterns.of(START + "अक्सिजन(?=\\s+[0-9०-९]{2,3}\\s*भन्दा\\s+(?:कम|तल|बढी|माथि)" + END + ")"), "अक्सिजनको मात्रा"},
+            // ... 90भन्दा कम भए दुई लिटर पुर्‍याउनुहोस्: 90未満にして2リットル届けて (PLaMo 3 8B); कम भएमा is read right by all
+            {Patterns.of("(?<=अक्सिजनको\\sमात्रा\\s{1,2}[0-9०-९]{2,3}\\s{0,2}भन्दा\\s{1,2}(?:कम|तल|बढी|माथि)\\s)भए(?=\\s(?!पनि))"), "भएमा"},
+            // दुखेको बेला मात्र खानुहोस्: a medicine; read as 痛いときだけ食べて
+            {Patterns.of("(?<=" + START + "(?:दुखेको|दुख्दा|(?:ज्वरो|खोकी) (?:आएको|लागेको)|निद्रा नलागेको|नसुतेको) (?:बेला|बेलामा|समयमा) (?:मात्र |मात्रै )?(?:एउटा |दुइटा |दुईवटा |[12१२] ?वटा )?)(?=(?:खानुहोस्|खुवाउनुहोस्|खुवाइदिनुहोस्)" + END + ")"), "औषधि "},
+            // प्याच फेर्नुहोस्: read as パッチを当ててください
+            {Patterns.of("(?<=" + START + "प्याच\\s)फेर(?=्न|े|ि)"), "बदल"},
+            {Patterns.of("(?<=^|[।.!?,]\\s?)(?=खानुभन्दा\\s+[^।.!?,]{0,24}(?:अगाडि|अघि)\\s+(?:औषधि|गोली|चक्की|खानुहोस्|खुवाउनुहोस्|खुवाइदिनुहोस्))"), "खाना "},
+            // खाना खाएको दुई घण्टापछि खानुहोस्: what is taken two hours after the meal is the medicine; read as 食べてください
+            {Patterns.of("(?<=^|[।.!?,]\\s?)((?:[^\\s।.!?,]+को\\s+)?खाना\\s+(?:खाएको|खानुभन्दा)\\s+[^।.!?,]{0,24}(?:पछि|अगाडि|अघि)\\s+|(?:[^\\s।.!?,]+को\\s+)?खाना\\s+खाएपछि\\s+(?:(?:तुरुन्तै|लगत्तै|मात्रै?)\\s+)?)(?=(?:खानुहोस्|खुवाउनुहोस्|खुवाइदिनुहोस्)" + END + ")"), "$1औषधि "},
             // एउटा, दुईवटा of a medicine in it: tablets; read as "one day's worth", "twice"
             {Patterns.of("(?<=औषधि )(?:एउटा|एकवटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:एउटा|एकवटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "१ चक्की"},
             {Patterns.of("(?<=औषधि )(?:दुईवटा|दुइवटा|दुईटा|दुइटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:दुईवटा|दुइवटा|दुईटा|दुइटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "२ चक्की"},
@@ -628,6 +670,11 @@ final class SourceWords {
     // what one says "and a half" of without một
     private static final String HALF_OF = "tiếng|giờ|ngày|tuần|tháng|tuổi|viên|gói|ống|liều|muỗng|thìa|chén|bát|tô|ly|cốc|tách|miếng|phần|suất|trái|quả|cái|lít|ký|kí|cân|mét|lần|trăm|nghìn|ngàn|triệu";
     private static final String HOUR = "một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười|mười một|mười hai|\\d{1,2}";
+    // an amount of a dose: tám, hai mươi tư, 12, 1,5; and a sentence that says neither that it is done nor asks for it
+    private static final String FIGURE = "(?:một|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|bẩy|tám|chín|mười|mươi|mốt|trăm|linh|lẻ)", AN_AMOUNT = "(?:[0-9]+(?:[.,][0-9]+)?|" + FIGURE + "(?: " + FIGURE + "){0,4})",
+            DOSED = "(?:(?:(?:liều|lượng|tốc độ|lưu lượng) )?(?:oxy|oxi|ô[ -]?xy|insulin|thuốc(?: (?:ngủ|huyết áp|hạ (?:huyết )?áp|giảm đau|an thần|lợi tiểu|nhuận tràng|xổ|hạ sốt|tiểu đường|tim|dạ dày|chống đông))?|dịch truyền|dịch|truyền|nước|liều|lượng|tốc độ)(?: (?:này|đó|(?:của|cho) (?:bà|ông|bác|cụ)))? )?",
+            A_DOSE = "(?:" + AN_AMOUNT + " ?(?:lít|viên|gói|đơn vị|ml|cc|mg|giọt)|nửa (?:viên|gói|lít))(?![\\p{L}\\p{M}])", FROM_A_DOSE = "(?:từ [^.!?,\\n]{1,20} )?",
+            TO_BE_DONE = "(?![^.!?\\n]*(?<!\\p{L})(?:rồi|đã|xong|chưa|không|hả|à|ạ|qua|nãy|vừa|mới|bị|được|hay|nhé|nha|nhá|nghen)(?![\\p{L}\\p{M}]))(?![^.!?\\n]*\\?)";
     private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
     private static final String FORMERLY = "(?:hồi (?:trước|đó|xưa|ấy|nãy)|trước đây|(?:lần|đợt|năm|tháng|tuần|ngày|hôm|bữa|lúc) trước|năm ngoái|(?:hôm|tối|đêm) qua|(?:hôm|bữa) (?:nọ|kia|hổm)|(?:lúc|khi) (?:đó|ấy)|ngày xưa)",
             NOT_TOLD = "(?!(?:phải|đã|vừa|mới|mãi|rồi|thì|xong|không|chưa|chỉ|khi nào|bao giờ|bao lâu|" + FORMERLY + ")" + W + ")";
@@ -943,6 +990,67 @@ final class SourceWords {
             {words("(?<!\\p{L}|\\d|\\d |(?:một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín|mười|mươi|mốt|lăm|mấy|vài|nửa|trăm|nghìn|ngàn|triệu|bây) )(" + HALF_OF + ") rưỡi" + W), "một $1 rưỡi"},
             // Liều gấp rưỡi: 1.5 times; read as twice, Uống gấp rưỡi liều as 半量を急いで (the phone's own model)
             {words("(?<!\\p{L})gấp rưỡi" + W), "gấp 1,5 lần"},
+            // The dose, each form right on the phone's own model and on the public one (made-up sentences, 2026-12-31).
+            // Hôm nay tiêm 24 đơn vị, Tiêm 12 đơn vị insulin trước bữa sáng: a plan, an order or a report without đã; read as 注射しました. With sẽ it is 注射します,
+            // which leaves that open; hãy would ask for a second dose after a report
+            {words("(?<=^|[.!?\\n]\\s?)((?:hôm|bữa) nay(?: thì)?,? )(?=(?:tiêm|chích) (?:insulin )?" + AN_AMOUNT + " đơn vị" + W + TO_BE_DONE + ")"), "$1sẽ "},
+            {words("(?<=^|[.!?\\n]\\s?)(tiêm|chích) (?=(?:insulin )?" + AN_AMOUNT + " đơn vị" + W + TO_BE_DONE + ")"), "sẽ $1 "},
+            // Uống trong 5 ngày rồi ngưng: for five days, then stop; read as 止めました. Bà uống 5 ngày rồi ngưng is told of her
+            {words("(?<=^|[.!?\\n]\\s?)uống (?=(?:thuốc )?(?:trong |khoảng )?" + AN_AMOUNT + " (?:ngày|tuần) rồi (?:ngưng|ngừng|dừng|nghỉ|thôi)(?: (?:thuốc|lại|luôn))?" + CLOSE + ")"), "sẽ uống "},
+            // Mỗi bữa tiêm năm đơn vị: read as 注射は1年ごとに1単位, Mỗi bữa uống hai viên as 1回2錠
+            {words("(?<!\\p{L})mỗi bữa (?=(?:uống|tiêm|chích|dùng|cho uống|" + AN_AMOUNT + " (?:viên|gói|đơn vị))" + W + ")"), "mỗi bữa ăn "},
+            // Cách tám tiếng uống một viên: every eight hours; read as eight tablets (8錠の飲み方です)
+            {words("(?<=^|[.!?,\\n]\\s?)cách (?:nhau )?(" + AN_AMOUNT + " (?:tiếng|giờ))(?: (?:một|1) lần)?,? (?=(?:uống|cho|tiêm|chích|nhỏ|xịt|hít|đo|thay|bôi)" + W + "(?! (?:lại|tiếp)" + W + "))"), "cứ $1 "},
+            // giảm còn nửa viên: read as "halved"
+            {words("(?<=(?<!\\p{L})giảm (?:[^.!?\\n]{0,40} )?)((?:xuống )?(?:còn )?nửa viên)" + W + "(?! (?:thuốc|kẹo))"), "$1 thuốc"},
+            // năm mi li si rô: read as 五味の梅シロップ, mười xê xê as 10セゼ; ml and cc are right. Not mi li mét, mi li gam
+            {words("(?<=(?<![\\p{L}\\p{M}])" + FIGURE + " |[0-9] ?)mi[ -]?li(?:[ -]?l[ií]t)?" + W + "(?![ -]?(?:mét|gam|gram|g|m)" + W + ")"), "ml"},
+            {words("(?<=(?<![\\p{L}\\p{M}])" + FIGURE + " |[0-9] ?)(?:xê[ -]?xê|xi[ -]?xi|cê[ -]?cê)" + W), "cc"},
+            {words("(?<=(?<![\\p{L}\\p{M}])" + FIGURE + " |[0-9] ?)mi[ -]?li[ -]?m[ée]t" + W), "mm"}, {words("(?<=(?<![\\p{L}\\p{M}])" + FIGURE + " |[0-9] ?)(?:xen|xăng|sen)[ -]?ti[ -]?m[ée]t" + W), "cm"},
+            // Viên này năm mi li gam: read as 500グラム. Vết thương dài năm phân: five centimetres, read as 5年
+            {words("(?<=(?<![\\p{L}\\p{M}])" + FIGURE + " |[0-9] ?)mi[ -]?li[ -]?gr?am" + W), "mg"},
+            {words("(?<=(?<!\\p{L})(?:dài|rộng|sâu|dày|đường kính) (?:(?:khoảng|chừng|gần|hơn|tầm) )?(?:" + FIGURE + "|[0-9]{1,2}) )phân" + W + "(?! (?:nửa|tư|chia|vân))"), "cm"},
+            // Oxy trên 95 thì giảm, dưới 90 thì tăng: in one sentence read as 90未満の場合は3リットルに減らして, 下がり、上がります; as two sentences right
+            {words("(?<=(?<!\\p{L})thì (?:hãy )?(?:giảm|tăng|hạ|bớt)" + W + "[^.!?,\\n]{0,60}), ?(?:còn )?(?:(?:nếu|khi) )?(trên|dưới|hơn|quá) (?=[0-9][^.!?,\\n]{0,30} thì (?:hãy )?(?:giảm|tăng|hạ|bớt)" + W + ")"), ". Nếu $1 "},
+            // giảm nửa lít: by half a litre; read as 半分に減らして
+            {words("(?<=(?<!\\p{L})(?:giảm|tăng|hạ|bớt) " + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|xuống|còn|lên|thêm|đi) )?)nửa lít" + W), "0,5 lít"},
+            // Giảm thuốc còn hai viên, Giảm oxy xuống một lít: to two, to one; read as 2錠減らして, 1リットル下げます. Not Thuốc giảm đau còn hai viên (two are left)
+            {words("(?<=(?<!\\p{L})(?:giảm|hạ|bớt) " + DOSED + FROM_A_DOSE + ")(?:xuống còn|xuống|còn) (?=" + A_DOSE + ")"), "xuống còn "},
+            // Giảm oxy xuống một lít, Tăng thuốc lên ba viên: as open as Tiêm 12 đơn vị above; read as 減らしました or 減らしてください. trên 95 thì giảm xuống còn một lít: to be done; read as 下がります
+            {words("(?<=^|[.!?\\n]\\s?)(giảm|tăng|hạ|bớt) (?=" + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|lên|thêm|đi) )?" + A_DOSE + TO_BE_DONE + "[^.!?,\\n]*" + CLOSE + ")"), "sẽ $1 "},
+            {words("(?<=^|[.!?\\n]\\s?)((?:hôm|bữa) nay(?: thì)?,? )(?=(?:giảm|tăng|hạ|bớt) " + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|lên|thêm|đi) )?" + A_DOSE + TO_BE_DONE + "[^.!?,\\n]*" + CLOSE + ")"), "$1sẽ "},
+            {words("(?<!\\p{L})thì (?=(?:giảm|tăng|hạ|bớt) " + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|lên|thêm|đi) )?" + A_DOSE + TO_BE_DONE + "[^.!?,\\n]*" + CLOSE + ")"), "thì hãy "},
+            {words("(?<=(?<!\\p{L})(?:trên|dưới|hơn|quá) [0-9]{1,3} thì )(?=(?:giảm|tăng|hạ|bớt)" + CLOSE + ")"), "hãy "},
+            // Khi oxy trên 95 thì có thể giảm xuống một lít, ... là được: you may; read as 下がることがあります, 下がります
+            {words("(?<=(?<!\\p{L})thì )(?:có thể |hãy )?((?:giảm|tăng|hạ|bớt) " + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|xuống|còn|lên|thêm|đi) )?" + A_DOSE + ") (?:là|cũng) được" + CLOSE), "được phép $1"},
+            {words("(?<=(?<!\\p{L})thì )có thể ((?:giảm|tăng|hạ|bớt) " + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|xuống|còn|lên|thêm|đi) )?" + A_DOSE + ")" + CLOSE), "được phép $1"},
+            // Mạch dưới 50 thì không cho uống: read as 下脈
+            {words("(?<=^|[.!?,\\n]\\s?)mạch (?=(?:dưới|trên|hơn|quá) [0-9]{2,3} thì" + W + ")"), "nếu mạch "},
+            // Mấy tiếng uống một lần: every how many hours; read as 1回に何時間くらい飲みますか, 数時間に一度飲みますか
+            {words("(?<!\\p{L})(?:(?:cứ|cách|mỗi) )?(?:mấy|bao nhiêu) (?:tiếng|giờ) (?:thì )?uống (thuốc(?: (?!một|1)[^.!?,\\n]{1,20})?) (?:một|1) lần(?: vậy)?(?: ạ)?(?=\\s*(?:\\?|$))"), "$1 mấy tiếng thì uống một lần vậy"},
+            {words("(?<!\\p{L})(?:(?:cứ|cách|mỗi) )?(?:mấy|bao nhiêu) (?:tiếng|giờ) (?:thì )?((?:uống|cho|nhỏ|tiêm|chích|thay|thoa|bôi|xịt|hút|trở)(?: [^.!?,\\n]{1,24})?) (?:một|1) lần(?: vậy)?(?: ạ)?(?=\\s*(?:\\?|$))"), "mấy tiếng thì $1 một lần vậy"},
+            {words("(?<!\\p{L})(?:(?:cứ|cách|mỗi) )?(?:mấy|bao nhiêu) ngày (?:thì )?((?:uống|cho|nhỏ|tiêm|chích|thay|thoa|bôi|xịt|hút|trở)(?: [^.!?,\\n]{1,24})?) (?:một|1) lần(?: vậy)?(?: ạ)?(?=\\s*(?:\\?|$))"), "mấy ngày thì $1 một lần vậy"},
+            // Ba ngày không đi ngoài thì đặt thuốc: a suppository; read as 薬を処方します. Bà táo bón: the name りんごさん (táo is an apple)
+            {words("(?<=(?<!\\p{L})(?:đi ngoài|đi cầu|đi tiêu|đại tiện|táo bón)" + W + "[^.!?\\n]{0,60} )(đặt|nhét) thuốc" + W + "(?! (?:vào|đặt|nhét|ở|mua|hàng|trước|trên|lên|xuống|qua|hậu|đạn))"), "$1 thuốc vào hậu môn"},
+            // dùng thuốc đặt hậu môn: read as 座薬を飲みます beside another medicine
+            {words("(?<!\\p{L})(?:dùng|sử dụng|xài) (?:viên )?(?:thuốc )?(đặt|nhét) hậu môn" + W), "$1 thuốc vào hậu môn"},
+            {words("(?<=(?<!\\p{L})(?:bà|ông|bác|cụ|cô|chú) )táo bón" + W), "bị táo bón"},
+            // Thở oxy một lít rưỡi một phút: a minute; read as 1.5リットルの酸素を1分間吸います
+            {words("(?<=(?<!\\p{L})(?:oxy|oxi|ôxy|ôxi|ô xy|ô xi|thở)" + W + "[^.!?\\n]{0,24} )(lít(?: rưỡi)?) (?:một|1) phút" + W + "(?! (?:rưỡi|rồi|nữa|thôi|sau))"), "$1 mỗi phút"},
+            // bà mới uống được 800 ml: only so much; read as 800ml飲めました, mới đi được mười bước as 10歩歩けました. mới uống được hai ngày: since two days ago
+            {words("(?<!\\p{L})(?<!chỉ )mới (ăn|uống|ngủ|đi|đứng|ngồi|tập) được (?=(?:có )?(?:" + AN_AMOUNT + "|nửa|mấy|vài) (?!(?:ngày|tuần|tháng|năm|hôm|đêm|bữa|buổi)" + W + ")\\p{L})"), "mới chỉ $1 được "},
+            // Nhỏ mỗi mắt hai giọt: read as 片目から2滴ずつ, Nhỏ tai ba giọt with its hint as さすって (rub)
+            {words("(?<!\\p{L})nhỏ (?:thuốc )?mỗi (bên mắt|bên tai|bên mũi|lỗ mũi|mắt|tai|mũi|bên) (" + AN_AMOUNT + ") giọt" + W), "nhỏ $2 giọt vào mỗi $1"},
+            {words("(?<!\\p{L})nhỏ (?:thuốc )?(tai|mũi) (" + AN_AMOUNT + ") giọt mỗi bên" + W), "nhỏ $2 giọt vào mỗi bên $1"},
+            {words("(?<!\\p{L})nhỏ (?:thuốc )?((?:tai|mũi)(?: (?:bên )?(?:phải|trái))?) (" + AN_AMOUNT + ") giọt" + W), "nhỏ $2 giọt vào $1"},
+            // Xịt mỗi bên mũi hai nhát: read as 2本ずつ
+            {words("(?<!\\p{L})xịt (?:thuốc )?(?:vào )?(mỗi (?:bên|lỗ) mũi|mỗi bên|(?:mũi|họng|miệng)(?: (?:bên )?(?:phải|trái))?) (" + AN_AMOUNT + ") (?:nhát|phát)" + W), "xịt $2 lần vào $1"},
+            // Đường huyết dưới 70 thì cho uống nước đường: give it to him; read as 飲んでください
+            {words("(?<!\\p{L})thì cho (?=uống" + W + "[^.!?\\n]*" + CLOSE + TO_BE_DONE + ")"), "thì hãy cho "},
+            // Đường huyết thấp thì cho bà uống nước đường: read as お水 (only water) with the hint 砂糖水, as น้ำตาล without it; một ly nước đường as お茶
+            {words("(?<=(?<!\\p{L})(?:thấp|dưới|hạ|tụt)[ ,][^.!?\\n]{0,60}uống |(?<!\\p{L})(?:ly|cốc|chén) )nước đường" + W + "(?! (?:huyết|ống|phố|ruột|phèn|thốt nốt|nâu|đen))"), "nước pha đường"},
+            // Quên một lần thì không uống bù hai viên: do not; read as something one does not do
+            {words("(?<!\\p{L})thì không uống bù" + W), "thì đừng uống bù"},
             // hôm kìa: three days ago; read as あさって even with the hint. mấy hôm kìa: the other day
             {words("(?<!\\p{L}|(?:mấy|vài|các|những|kia) )hôm kìa" + W), "3 ngày trước"},
             // Mấy hôm kia trời lạnh (some days ago) got the hint おととい, with kìa it came out as あさって. Phòng số năm kia (that room no. 5) as おととしの部屋; tổng số năm kia counts years
