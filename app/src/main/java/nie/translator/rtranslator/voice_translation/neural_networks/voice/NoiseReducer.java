@@ -28,7 +28,9 @@ import nie.translator.rtranslator.tools.NoiseGuard;
  * reducer stops only when even that cannot keep up with the speaker, and then for a minute.
  * Measured in ColabMagi (asr/denoise.py).
  * Setting noiseGuard (trial, off): the work goes before the app's other threads, and other work rests before it is given up
- * ({@link NoiseGuard}); the end of a recording does not wait for the piece being worked on.
+ * ({@link NoiseGuard}).
+ * The end of a recording does not wait for the work being done while the person spoke: it stops within 10 ms, and what is
+ * left is worked out at the end, when it takes less than 0.7 s (denoise.rs).
  */
 public final class NoiseReducer {
     private static final String TAG = "noise_reducer";
@@ -144,7 +146,7 @@ public final class NoiseReducer {
         if (!enabled(c) || !ensureLoaded(c)) return pcm;
         long t0 = SystemClock.elapsedRealtime();
         boolean guard = guarded(c);
-        float[] y = first(guard, () -> nativeHeard(handle, pcm, guard));
+        float[] y = first(guard, () -> nativeHeard(handle, pcm, true));
         if (y == null) return pcm;
         Log.i(TAG, pcm.length / 16 + " ms of audio, " + (y.length == 0 ? "no voice" : "noise reduced") + ", "
                 + (SystemClock.elapsedRealtime() - t0) + " ms after its end, pace " + nativePace(handle));
