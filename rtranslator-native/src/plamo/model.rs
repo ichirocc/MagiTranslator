@@ -319,13 +319,6 @@ impl Model {
     /// forward_rows with the logits of `head`'s rows only (the others -inf): the vocabulary projection reads a
     /// fraction of its weights (Vocabulary Trimming, Ushio et al. 2023; FR-Spec, Zhao et al. 2025).
     pub fn forward_head(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, out: usize, as_one: bool, head: Option<&HeadSubset>) -> Option<Vec<f32>> {
-        self.forward_until(toks, kv, nth, out, as_one, head, None).unwrap_or(None)
-    }
-
-    /// forward_head that gives way: `stop` is asked before every layer but the first, and when it says so the pass
-    /// ends there with Err and the tokens' cells are free again (nothing of them stays in the cache). A read ahead
-    /// made the translation that arrived wait for the rest of its chunk (device magi.649: 93 ms).
-    pub fn forward_until(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, out: usize, as_one: bool, head: Option<&HeadSubset>, stop: Option<&dyn Fn() -> bool>) -> Result<Option<Vec<f32>>, ()> {
         let logits = out > 0;
         let out = out.min(toks.len());
         let nt = toks.len();
@@ -347,10 +340,6 @@ impl Model {
         let mut lap = Lap::new();
         lap.lap(0);
         for (il, l) in self.layers.iter().enumerate() {
-            if il > 0 && stop.is_some_and(|s| s()) {
-                for t in toks { kv.cells[t.cell] = None; }
-                return Err(());
-            }
             let h = self.norm_mul(&x, &l.attn_norm, d);
             lap.lap(1);
             let mut qkv = matmul_rows(&self.w(l.qkv), qkv_w, d, &h, nt, nth, as_one);
@@ -467,7 +456,7 @@ impl Model {
             x = p.iter().zip(&r1).map(|(p, q)| p + q).collect();
             lap.lap(12);
         }
-        if !logits { return Ok(None); }
+        if !logits { return None; }
         let rows = x.len() / d;
         let xl = &x[(rows - out) * d..];
         let hn = self.norm_mul(xl, &self.out_norm, d);
@@ -479,9 +468,9 @@ impl Model {
             for r in 0..out {
                 for (j, &id) in h.ids.iter().enumerate() { full[r * self.n_vocab + id as usize] = part[r * h.ids.len() + j]; }
             }
-            return Ok(Some(full));
+            return Some(full);
         }
-        Ok(Some(matmul_rows(&self.w(self.output), self.n_vocab, d, &hn, out, nth, as_one)))
+        Some(matmul_rows(&self.w(self.output), self.n_vocab, d, &hn, out, nth, as_one))
     }
 }
 
