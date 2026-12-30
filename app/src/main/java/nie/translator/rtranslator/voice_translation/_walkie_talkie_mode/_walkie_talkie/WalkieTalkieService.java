@@ -245,6 +245,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private static final int HELD_MAX_CHARS = 60;
     private long heldSince = 0;
     private boolean voiceGoesOn = false;
+    /** when speech last ended (uptime), for the wait of a held part */
+    private long voiceEndedAt = 0;
 
     /**
      * Translates a recognised manual part (recording: its id, minus the id for a part cut at a pause). A held part of
@@ -426,7 +428,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
         if (heldText == null) return;
         long now = android.os.SystemClock.uptimeMillis();
         long cap = heldSince + HELD_CAP_MILLIS;
-        long at = voiceGoesOn ? cap : Math.min(now + HELD_MAX_MILLIS, cap);
+        //counted from the end of speech, not from the hold: the part is held when it has been recognised, 0.5 to 1 s
+        //after its speaker stopped (device magi.638 12-30: a short sentence waited 2 s more after 1.5 s of quiet and 1 s of hearing)
+        long at = voiceGoesOn ? cap : Math.min(Math.max(now, voiceEndedAt + HELD_MAX_MILLIS), cap);
         mainHandler.postAtTime(this::heldWaitEnded, HELD_FLUSH, at);
     }
 
@@ -455,6 +459,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         mainHandler.post(() -> {
             synchronized (heldLock) {
                 voiceGoesOn = on;
+                if (!on) voiceEndedAt = android.os.SystemClock.uptimeMillis();
                 if (heldText != null) {
                     scheduleHeldFlushLocked();
                     Log.d("walkieTalkie", on ? "held part waits: speech goes on" : "held part: speech ended, waiting up to "
@@ -840,7 +845,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
             public void onMidSpeech(@NonNull float[] data, long token) {   //setting midSentenceCut
                 Recorder r = mVoiceRecorder;
                 if (r == null) return;
-                if (!isMicAutomatic && speechRecognizer != null && hearsJapaneseNow() && screenIsOn()) {
+                //a warm phone: no hearing mid-speech, as no hearing ahead (device magi.638: 6 hearings at thermal status 1)
+                if (!isMicAutomatic && speechRecognizer != null && hearsJapaneseNow() && screenIsOn()
+                        && !nie.translator.rtranslator.tools.ThermalControl.easing()) {
                     final int utterance = utterances.openId();
                     speechRecognizer.hearMid(data, token, r::midToken, r::midHeard, clauseDraftOn() ? text -> clauseHeard(text, utterance) : null);
                 }
