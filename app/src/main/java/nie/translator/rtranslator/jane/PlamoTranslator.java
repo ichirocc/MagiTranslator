@@ -199,6 +199,11 @@ public final class PlamoTranslator {
         return latin;
     }
 
+    /** the next translation is a line read off a photo: neither read with the conversation nor kept in it (after "とろみなし"
+     *  a level とろみA came out as "not thickened A": PC version, 2026-12-30), and it does not use up the question just asked */
+    private volatile boolean apartNext;
+    private boolean apart;
+    public void apartNext() { noHistoryNext(); apartNext = true; }
     public void noHistoryNext() { noHistoryNext = true; lastTurnNext = false; }   //magi.348: no turn at all
     /** magi.272 (device 12-12 06:44-06:51): Gemini Nano translates ja -> ne and its fallback runs without the
      *  conversation in the retry slot, so the ja -> ne history slot warmed after each turn (up to 5 steps, 1-2 s of
@@ -339,6 +344,8 @@ public final class PlamoTranslator {
         noHistoryNext = false;
         skipExamples = noExamplesNext;   //magi.422: for this translation only
         noExamplesNext = false;
+        apart = apartNext;
+        apartNext = false;
         lastTurnOnly = skipConversation && lastTurnNext;
         lastTurnNext = false;
         noteHistoryUse("ja".equals(src), skipConversation);
@@ -356,9 +363,15 @@ public final class PlamoTranslator {
         }
         boolean fromJa = "ja".equals(src) && "ne".equals(tgt);
         if (!fromJa && !("ne".equals(src) && "ja".equals(tgt))) throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
-        List<TextLines.Line> lines = TextLines.split(text, src);
-        if (lines != null) return byLine(text, lines, fromJa);
-        return fromJa ? jaToNe(text) : neToJa(text);
+        String asked = lastQuestionJa;
+        if (apart) lastQuestionJa = null;
+        try {
+            List<TextLines.Line> lines = TextLines.split(text, src);
+            if (lines != null) return byLine(text, lines, fromJa);
+            return fromJa ? jaToNe(text) : neToJa(text);
+        } finally {
+            if (apart) synchronized (this) { lastQuestionJa = conversationAtStart == conversation ? asked : null; }
+        }
     }
 
     /** true while the lines of one text are translated: the text is one turn of the conversation, not one per line */
@@ -435,7 +448,7 @@ public final class PlamoTranslator {
         String said = m;
         m = JaSubject.withoutBack(m);   //元気です。あなたは？ came out as "where are you?": the model translates the rest, "and you?" is written after it
         boolean back = m.length() < said.length();
-        synchronized (this) { m = JaSubject.add(m, q, turns); }   //担々麺を食べました after 何を食べましたか？ came out as "you ate"
+        synchronized (this) { m = JaSubject.add(m, q, apart ? Collections.emptyList() : turns); }   //担々麺を食べました after 何を食べましたか？ came out as "you ate"
         //magi.273 (desk check of magi.272): PLaMo translates ja -> ne with the conversation again: its history slot is
         //warmed again. Not on a phrase-book hit (「はい」 came between Nano's turns and turned the warm-up back on)
         if (!skipConversation) nanoHandlesJaNe = false;
@@ -1358,7 +1371,7 @@ public final class PlamoTranslator {
 
     private synchronized JaNeTranslator.Result remember(String ja, String ne, JaNeTranslator.Result r) {
         // a translation marked for review is not fed back: a wrong rendering would steer the next turns
-        if (inLines || historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;
+        if (apart || inLines || historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;
         if (fragmentJa(ja)) return r;   //magi.319: a cut piece is not kept as context
         turns.add(new String[]{ja, ne});
         lastTurnAt = System.currentTimeMillis();

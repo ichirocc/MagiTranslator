@@ -18,34 +18,87 @@ public final class TextParts {
     private static final Set<String> SHORT = new HashSet<>(Arrays.asList("डा", "प्रा", "श्री", "सु", "रु", "नं", "मि", "कि",
             "वि", "सं", "ई", "पू", "ने", "लि", "Dr", "Mr", "Mrs", "No"));
 
+    /** What the model is asked for a part, or a piece of it: {@code send} goes to the model, null when the piece stays as it is. */
+    public static final class Ask {
+        public final String send;
+        private final String source, open, shut;
+
+        Ask(String send, String source, String open, String shut) {
+            this.send = send;
+            this.source = source;
+            this.open = open;
+            this.shut = shut;
+        }
+    }
+
     /** One part: {@code lead} stands before its translation; one with nothing to translate is copied. */
     public static final class Part {
         public final String lead, text;
         public final boolean copy;
+        /** what the model is asked for it, in order; a line of a photo can be asked in pieces (cut at its arrows) */
+        public final List<Ask> asks;
 
         Part(String lead, String text, boolean copy) {
+            this(lead, text, copy, copy ? new ArrayList<>() : List.of(new Ask(text, "", "", "")));
+        }
+
+        private Part(String lead, String text, boolean copy, List<Ask> asks) {
             this.lead = lead;
             this.text = text;
             this.copy = copy;
+            this.asks = asks;
         }
+
+        /** Its translation from the answers to its asks (not read where nothing was sent), with the marks and arrows of the original. */
+        public String translation(List<String> answers) {
+            if (asks.size() == 1 && asks.get(0).source.isEmpty()) return answers.get(0);
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < asks.size(); i++) {
+                Ask a = asks.get(i);
+                if (i > 0) out.append(' ');
+                if (a.send == null) out.append(a.source);
+                else out.append(a.open).append(PhotoText.withMarks(a.source, answers.get(i).trim())).append(a.shut);
+            }
+            return out.toString();
+        }
+    }
+
+    /** The part for a line of a photo: cut at its arrows, marks around a piece taken off, an amount that was not read said to be unknown. */
+    private static Part photo(String lead, String text) {
+        List<Ask> asks = new ArrayList<>();
+        boolean any = false;
+        for (String piece : PhotoLines.hasJapanese(text) && PhotoText.staffNumber(text) == null ? PhotoText.atArrows(text) : new ArrayList<String>()) {
+            char[] around = PhotoText.around(piece);
+            String inside = around == null ? piece : piece.substring(1, piece.length() - 1).trim(), send = PhotoText.toTranslate(inside);
+            if (!PhotoLines.hasJapanese(send.replace(PhotoText.UNKNOWN, ""))) {
+                asks.add(new Ask(null, piece, "", ""));
+                continue;
+            }
+            any = true;
+            asks.add(new Ask(send, inside, around == null ? "" : String.valueOf(around[0]), around == null ? "" : String.valueOf(around[1])));
+        }
+        return any ? new Part(lead, text, false, asks) : new Part(lead, text, true);
     }
 
     private TextParts() {}
 
     /**
      * The lines of a photo's Japanese; a line without Japanese (a price, a telephone number) or a time misread as a kanji
-     * (10:圓) is copied. A line that starts with such a time (10:圓 入浴) is two parts, the second with a space as its lead.
+     * (17:0口) is copied, one whose minutes can only be 00 (10:圓) is written so. A line that starts with a time misread otherwise (17:0口 入浴) is two parts, the second with a space as its lead.
      */
     public static List<Part> lines(String text) {
         List<Part> out = new ArrayList<>();
-        for (String line : PhotoLines.split(text)) {
+        List<String> lines = PhotoLines.split(text);
+        lines.replaceAll(PhotoText::sureTimes);
+        PhotoText.sameNames(lines);
+        for (String line : lines) {
             String lead = out.isEmpty() ? "" : "\n";
             int time = PhotoShapes.misreadTimeEnd(line);
             String rest = line.substring(time).trim();
             if (time > 0 && !rest.isEmpty()) {
                 out.add(new Part(lead, line.substring(0, time), true));
-                out.add(new Part(" ", rest, !PhotoLines.hasJapanese(rest)));
-            } else out.add(new Part(lead, line, time > 0 || !PhotoLines.hasJapanese(line)));
+                out.add(photo(" ", rest));
+            } else out.add(time > 0 ? new Part(lead, line, true) : photo(lead, line));
         }
         return out;
     }

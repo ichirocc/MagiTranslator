@@ -192,11 +192,12 @@
         </receiver>
         <activity
             android:name=".bigtr.keeper.BigTrDetailActivity"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight"
+            android:launchMode="singleTop"
             android:exported="false" />
         <activity
             android:name=".bigtr.keeper.KeeperActivity"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight"
             android:exported="false"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density"

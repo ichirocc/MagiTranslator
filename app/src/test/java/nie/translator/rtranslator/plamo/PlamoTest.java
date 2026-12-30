@@ -159,6 +159,22 @@ public class PlamoTest {
         check(p2.contains("<|plamo:index|>ह्वीलचियर<|plamo:item|>車椅子"), "reverse glossary in ne->ja");
         check(tr.historySize() == 3, "three turns remembered");
 
+        // a line of a photo: no conversation in its prompt, nothing of it in the conversation, the question still open
+        {
+            Fake fa = new Fake("म पानी पिउँछु।", "手伝いましょうか？", "ढोका बन्द छ।", "पर्दैन।");
+            PlamoTranslator ta = new PlamoTranslator(fa, Glossary.withDefaults());
+            ta.translate("私は水を飲みます。", "ja", "ne");
+            ta.translate("सहयोग गरौँ?", "ne", "ja");
+            int turns = ta.historySize();
+            ta.apartNext();
+            ta.translate("ドアは閉まっています。", "ja", "ne");
+            String photo = fa.prompts.get(fa.prompts.size() - 1);
+            check(!photo.contains("水を飲みます") && photo.contains("ドアは閉まっています") && ta.historySize() == turns, "a photo's line is translated apart from the conversation");
+            ta.translate("大丈夫です", "ja", "ne");
+            String after = fa.prompts.get(fa.prompts.size() - 1);
+            check(after.contains("水を飲みます") && !after.contains("ドアは閉まっています") && after.contains("必要ありません"), "the conversation goes on as before the photo: " + after);
+        }
+
         // the question just asked: a phrase-book hit uses it up (ja->ne) and sets it (ne->ja), like the model path
         {
             PhraseBook qb = new PhraseBook();

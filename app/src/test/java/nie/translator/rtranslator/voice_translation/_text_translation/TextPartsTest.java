@@ -18,6 +18,12 @@ public class TextPartsTest {
         return b.toString();
     }
 
+    private static String sent(TextParts.Part p) {
+        List<String> out = new java.util.ArrayList<>();
+        for (TextParts.Ask a : p.asks) out.add(a.send);
+        return out.toString();
+    }
+
     public static void main(String[] args) {
         eq(show(TextParts.nepali("नमस्ते, म सीता हुँ। ज्वरो छैन।उहाँ आउनुभयो? डा. राम भोलि २.३० बजे आउनुहुन्छ. रु. ५०० छ")),
                 "<नमस्ते, म सीता हुँ।><ज्वरो छैन।><उहाँ आउनुभयो?><डा. राम भोलि २.३० बजे आउनुहुन्छ.><रु. ५०० छ>", "sentences");
@@ -29,8 +35,17 @@ public class TextPartsTest {
         eq(TextParts.several(TextParts.nepali("ज्वरो छैन। 140/90।")), false, "one sentence and a number");
         eq(TextParts.several(TextParts.nepali("ज्वरो छैन। ठीक छ।")), true, "two sentences");
         eq(show(TextParts.nepali(null)) + show(TextParts.nepali(" \n ")), "", "nothing");
-        eq(show(TextParts.lines("記録\n10:圓 入浴\n17:0口~18:00 夕食\n10:圓 128/76\n10:00 入浴")),
-                "<記録>/=10:圓= <入浴>/=17:0口~18:00= <夕食>/=10:圓= =128/76=/<10:00 入浴>", "a misread time is copied, the words after it on the line are translated");
+        eq(show(TextParts.lines("記録\n17:0口 入浴\n17:0口~18:00 夕食\n10:0口 128/76\n10:00 入浴")),
+                "<記録>/=17:0口= <入浴>/=17:0口~18:00= <夕食>/=10:0口= =128/76=/<10:00 入浴>", "a misread time is copied, the words after it on the line are translated");
+        eq(show(TextParts.lines("10:圓 入浴\n08：圓\n10:圓形\n004417 ﾐﾎﾝ ﾋﾉｷｵ\n004417 ﾐﾎﾝ ﾋﾟﾉｷｵ\n004417 ﾐﾎﾝ ﾋﾟﾉｷｵ\n004418 入浴\n2圓ml")),
+                "<10:00 入浴>/=08：00=/<10:圓形>/=004417 ﾐﾎﾝ ﾋﾟﾉｷｵ=/=004417 ﾐﾎﾝ ﾋﾟﾉｷｵ=/=004417 ﾐﾎﾝ ﾋﾟﾉｷｵ=/<004418 入浴>/=2圓ml=", "minutes that can only be 00, one name for one number");
+        TextParts.Part p = TextParts.lines("甲なし→【甲A】に変更").get(0);
+        eq(sent(p), "[甲なし, null, 【甲A】に変更]", "cut at the arrow");
+        eq(p.translation(List.of("ka छैन", "", "[ka A] मा ")), "ka छैन → 【ka A】 मा", "arrow and brackets come back");
+        p = TextParts.lines("「入浴」").get(0);
+        eq(sent(p) + p.translation(List.of("नुहाउने")), "[入浴]「नुहाउने」", "marks around the whole line");
+        eq(sent(TextParts.lines("体温36→37に").get(0)) + sent(TextParts.lines("麦茶2圓mlとプリン").get(0)), "[体温36→37に][麦茶（量は不明）とプリン]", "numbers beside an arrow, an amount not read");
+        eq(TextParts.nepali("ठीक छ।").get(0).translation(List.of(" x ")), " x ", "a Nepali sentence as the model gave it");
         eq(show(TextParts.lines("申し送り\n\n03-1234\n入浴は中止です。明日です。")), "<申し送り>/=03-1234=/<入浴は中止です。明日です。>", "a photo goes by line");
         if (failed > 0) throw new AssertionError(failed + " failed");
     }

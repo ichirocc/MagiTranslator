@@ -63,6 +63,15 @@ public final class ModeTest {
         m.health(health("stopped", false, "b2"));
         check(m.state() == Mode.State.ENDED, "stopped: ended");
         m.switchedOn();
+        m.health(health("ready", true, "b2"));
+        m.health(health("stopped", false, "b2", "why", "idle"));
+        check("idle".equals(m.ended()), "why it ended");
+        m.switchedOn();
+        m.health(health("idle", false, "b2", "gpu_gb", 0.0));
+        check(m.noRoom() && "idle".equals(m.phase()) && m.ended() == null, "no memory given, told by the other side");
+        m.health(health("download", false, "b2", "gpu_gb", 24.2, "step", "install", "progress", 0.0));
+        check("install".equals(m.phase()) && !m.noRoom() && m.state() == Mode.State.PREPARING, "the finer step of a preparation");
+        m.switchedOn();
         m.health(health("ready", true, "b3"));
         m.sent(false, "timeout", 0);
         m.sent(false, "timeout", 0);

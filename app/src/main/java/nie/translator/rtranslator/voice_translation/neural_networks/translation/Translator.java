@@ -1826,29 +1826,33 @@ public class Translator extends NeuralNetworkApi {
     public void translateParts(final String text, final java.util.List<nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part> lines, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize) {
         final long id = incrementCurrentResultID();
         final String[] results = new String[lines.size()];
-        final java.util.List<Integer> toTranslate = new ArrayList<>();
+        //each text once, wherever it stands: the same words get the same translation, and nobody waits twice
+        final java.util.Map<String, String> answers = new java.util.LinkedHashMap<>();
         for (int i = 0; i < results.length; i++) {
-            if (!lines.get(i).copy) toTranslate.add(i);
-            else results[i] = lines.get(i).text;
+            if (lines.get(i).copy) results[i] = lines.get(i).text;
+            else for (nie.translator.rtranslator.voice_translation._text_translation.TextParts.Ask a : lines.get(i).asks) if (a.send != null) answers.put(a.send, null);
         }
-        if (toTranslate.isEmpty()) {   //nothing to translate: the text itself (posted, as every result)
+        if (answers.isEmpty()) {   //nothing to translate: the text itself (posted, as every result)
             final TranslationCancellation.Ticket ticket = cancellation.newTicket(Global.RTranslatorMode.TEXT_TRANSLATION_MODE.ordinal());
             mainHandler.post(() -> { if (!ticket.isCancelled()) notifyLines(text, lines, results, id, true, languageInput, languageOutput); });
             return;
         }
-        //both on the main thread only: the listeners below are called there
-        final int[] left = {toTranslate.size()}, failed = {0};
+        //all on the main thread only: the listeners below are called there
+        final int asked = answers.size();
+        final int[] left = {asked};
+        final java.util.Set<String> failed = new java.util.HashSet<>();
         final int[][] missing = {null};   //a line needed a model that is not installed: told once, at the end
-        for (final int index : toTranslate) {
-            translate(lines.get(index).text, languageInput, languageOutput, beamSize, false, Global.RTranslatorMode.TEXT_TRANSLATION_MODE, new TranslateListener() {
+        for (final String ask : new ArrayList<>(answers.keySet())) {
+            translate(ask, languageInput, languageOutput, beamSize, false, Global.RTranslatorMode.TEXT_TRANSLATION_MODE, new TranslateListener() {
                 @Override
                 public void onTranslatedText(String textToTranslate, String translatedText, @Nullable String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
-                    results[index] = translatedText == null ? "" : translatedText;
+                    answers.put(ask, translatedText == null ? "" : translatedText);
                     if (isFinal) left[0]--;
-                    lineDone();
+                    answered();
                 }
 
-                private void lineDone() {
+                private void answered() {
+                    for (int i = 0; i < results.length; i++) if (!lines.get(i).copy) results[i] = ofAnswers(lines.get(i), answers, failed);
                     notifyLines(text, lines, results, id, left[0] == 0, languageInput, languageOutput);
                     if (left[0] == 0 && missing[0] != null) notifyError(missing[0], 0);
                 }
@@ -1856,20 +1860,39 @@ public class Translator extends NeuralNetworkApi {
                 @Override
                 public void onFailure(int[] reasons, long value) {
                     left[0]--;
-                    failed[0]++;
+                    failed.add(ask);
                     int reason = reasons != null && reasons.length > 0 ? reasons[0] : ErrorCodes.ERROR_EXECUTING_MODEL;
-                    if (failed[0] == toTranslate.size() || reason == ErrorCodes.ERROR_OUT_OF_MEMORY) {
+                    if (failed.size() == asked || reason == ErrorCodes.ERROR_OUT_OF_MEMORY) {
                         cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);   //out of memory: the other lines would fail too
                         notifyError(reasons, value);
                         return;
                     }
                     //a missing Madlad concerns this line alone: PLaMo translates the others without it
                     if (reason == ErrorCodes.ERROR_MISSING_MADLAD || reason == ErrorCodes.ERROR_LANGUAGE_NOT_SUPPORTED) missing[0] = reasons;
-                    results[index] = lines.get(index).text;
-                    lineDone();
+                    answers.put(ask, ask);
+                    answered();
                 }
             });
         }
+    }
+
+    /** The translation of a part from the answers so far: null while one is missing, the original when one failed; the mark "to be checked" goes on to it. */
+    @Nullable
+    private static String ofAnswers(nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part part, java.util.Map<String, String> answers, java.util.Set<String> failed) {
+        java.util.List<String> own = new ArrayList<>();
+        boolean review = false, empty = true;
+        for (nie.translator.rtranslator.voice_translation._text_translation.TextParts.Ask a : part.asks) {
+            if (failed.contains(a.send)) return part.text;
+            String answer = a.send == null ? "" : answers.get(a.send);
+            if (answer == null) return null;
+            review |= nie.translator.rtranslator.jane.ReviewMarks.isMarked(answer);
+            empty &= answer.trim().isEmpty();
+            own.add(answer);
+        }
+        if (empty) return "";
+        String all = part.translation(own);
+        if (review) nie.translator.rtranslator.jane.ReviewMarks.record(all, true);
+        return all;
     }
 
     /** A text translated in parts and the translation of each part: where each goes back on a photo (PhotoOverlay). */
@@ -2073,6 +2096,7 @@ public class Translator extends NeuralNetworkApi {
         }
         final long submittedAtMs = android.os.SystemClock.elapsedRealtime();
         final boolean saidUnseen = screenOff();
+        final boolean photo = keepAlive && inputFromPhoto;
         final Runnable t = new Runnable() {
             public void run() {
                 //how long the request waited for the worker, and how many wait behind it
@@ -2157,6 +2181,9 @@ public class Translator extends NeuralNetworkApi {
                     Log.i("plamo", "no history for this sentence (busy: waited " + waitedMs + "ms, " + behind + " behind, " + textToTranslate.length() + " chars)"
                             + (last ? ": the last turn only" : "") + (noEx ? ", no examples" : ""));
                 }
+                if (photo && !stale && pt != null && languageInput != null && languageOutput != null
+                        && ("ja".equals(languageInput.getCode()) && "ne".equals(languageOutput.getCode())
+                        || "ne".equals(languageInput.getCode()) && "ja".equals(languageOutput.getCode()))) pt.apartNext();
                 String unsure = noHistoryText;
                 if (!stale && pt != null && unsure != null && unsure.equals(textToTranslate)) {
                     noHistoryText = null;
