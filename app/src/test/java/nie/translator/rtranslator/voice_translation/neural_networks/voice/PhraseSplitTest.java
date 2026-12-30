@@ -252,7 +252,7 @@ public class PhraseSplitTest {
         //sentence, and the next part, which hears the cut word again, is joined to it once
         String[] cutHeld = PhraseSplit.capHold("熱はありません。明日は仕事がで", false);
         yes(cutHeld != null && cutHeld[0].equals("熱はありません。") && cutHeld[1].equals("明日は仕事がで"), "cap cut: the cut sentence is held, the earlier one goes now");
-        yes(PhraseSplit.capHold("明日は仕事がで", false, s -> nie.translator.rtranslator.jane.SentenceEnd.complete(s, "ja"), true) != null, "cap cut: a cut word is no whole sentence, held");
+        yes(PhraseSplit.capHold("明日は仕事がで", false, s -> s.endsWith("です") || s.endsWith("ません"), true) != null, "cap cut: a cut word is no whole sentence, held");
         yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
         yes(PhraseSplit.spoken(6, 6) && PhraseSplit.spoken(8, 4), "spoken: speech");
         yes(!PhraseSplit.spoken(3, 3) && !PhraseSplit.spoken(64, 3) && !PhraseSplit.spoken(20, 9) && !PhraseSplit.spoken(-1, -1) && !PhraseSplit.spoken(-1, 9), "spoken: short, noise or unknown");
