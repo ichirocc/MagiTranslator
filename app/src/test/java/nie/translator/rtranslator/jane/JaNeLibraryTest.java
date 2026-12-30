@@ -706,6 +706,16 @@ public class JaNeLibraryTest {
         yes(TranslationValidator.validateJaToNe("早くない。", "छिटो छ।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "早くない。 (statement) still needs a negation");
         eq("[征矢=सोया?, 中島=नाकाजिमा?]", PlamoTranslator.withSurnames("はい、征矢さん。中島さんね", java.util.Collections.emptyList()).toString(), "surnames before an honorific: reading hints for PLaMo");
         eq("[大月=ओत्सुकि?]", PlamoTranslator.withSurnames("大月さん", java.util.Collections.emptyList()).toString(), "大月");
+        { // magi.642: a registered name (one kanji, not in the tables) before an honorific: a reading hint for PLaMo too
+            PlamoTranslator un = new PlamoTranslator(null, Glossary.withDefaults());
+            un.setUserNames("楓=かえで、蒼＝アオイ/ソウ, 名前だけ");
+            eq("[楓=काएदे?]", un.withUserNames("じゃあ、楓さんでした。", java.util.Collections.emptyList()).toString(), "registered one-kanji name before さん");
+            eq("[蒼=अओइ?]", un.withUserNames("蒼くんが来た。", java.util.Collections.emptyList()).toString(), "registered name, first reading");
+            eq("[]", un.withUserNames("楓の葉が落ちた。", java.util.Collections.emptyList()).toString(), "registered name without an honorific: a word");
+            eq("[楓=मेपल?]", un.withUserNames("楓さん", java.util.List.of(new Glossary.Term("楓", "मेपल", false))).toString(), "a dictionary entry wins");
+            un.setUserNames("");
+            eq("[]", un.withUserNames("楓さん", java.util.Collections.emptyList()).toString(), "no registered names");
+        }
         yes(!TranslationValidator.validateJaToNe("12月5日土曜日、夕食後のお薬になります。", "यो डिसेम्बर ५ शनिबार बेलुकाको खानापछिको औषधि हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "12月 -> डिसेम्बर: month kept, no NUMBER_LOST");
         yes(TranslationValidator.validateJaToNe("12月5日です。", "नोभेम्बर ५ हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "12月 -> नोभेम्बर: wrong month still NUMBER_LOST");
         yes(!TranslationValidator.validateJaToNe("5月です。", "मे महिना हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "5月 -> मे");

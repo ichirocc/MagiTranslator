@@ -485,8 +485,46 @@ public final class PlamoTranslator {
 
     /** the hints a sentence is translated with (between Japanese and Nepali), read as the model is given it */
     public List<Glossary.Term> terms(String src, String read) {
-        return "ja".equals(src) ? FixedTerms.add("ja", "ne", read, withSurnames(read, commonDropped(glossary.termsJaNe(read, null, MAX_TERMS))))
+        return "ja".equals(src) ? FixedTerms.add("ja", "ne", read, withSurnames(read, withUserNames(read, commonDropped(glossary.termsJaNe(read, null, MAX_TERMS)))))
                 : FixedTerms.add("ne", "ja", read, glossary.termsNeJa(read, MAX_TERMS));
+    }
+
+    /** the names the user registered with a reading (名前・よく使う言葉: 漢字=カナ), {written, katakana} */
+    private volatile List<String[]> userNames = Collections.emptyList();
+
+    /** magi.642: the registered names reached only Nano; a one-kanji given name (not in the tables, as it is a word
+     *  too) before さん lost its hint, the model read it as a word and the name was gone from the Nepali */
+    public void setUserNames(String setting) {
+        List<String[]> out = new ArrayList<>();
+        if (setting != null) {
+            for (String e : setting.split("[,，、・\\n\\s]+")) {
+                int eq = Math.max(e.indexOf('='), e.indexOf('＝'));
+                if (eq <= 0) continue;
+                String ja = e.substring(0, eq).trim(), r = e.substring(eq + 1).split("[/／]")[0].trim();
+                StringBuilder k = new StringBuilder();
+                for (char c : r.toCharArray()) k.append(c >= 'ぁ' && c <= 'ゖ' ? (char) (c + 0x60) : c);
+                if (!ja.isEmpty() && k.length() > 0) out.add(new String[]{ja, k.toString()});
+                if (out.size() >= 32) break;
+            }
+        }
+        userNames = out;
+    }
+
+    /** a registered name said before an honorific, with its reading in Devanagari, as a hint (a dictionary entry wins) */
+    List<Glossary.Term> withUserNames(String ja, List<Glossary.Term> terms) {
+        List<String[]> names = userNames;
+        if (names.isEmpty() || ja == null) return terms;
+        List<Glossary.Term> out = null;
+        outer:
+        for (String[] n : names) {
+            if (!ja.matches("(?s).*" + java.util.regex.Pattern.quote(n[0]) + "(?:さん|様|さま|くん|君|ちゃん|氏|先生).*")) continue;
+            for (Glossary.Term t : terms) if (t.source.contains(n[0])) continue outer;
+            String ne = KanaDevanagari.transliterate(n[1]);
+            if (ne == null || ne.isEmpty()) continue;
+            if (out == null) out = new ArrayList<>(terms);
+            out.add(new Glossary.Term(n[0], ne, false));
+        }
+        return out == null ? terms : out;
     }
 
     /**
