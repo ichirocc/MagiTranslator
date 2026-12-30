@@ -114,6 +114,10 @@ public class KaggleBatchTest {
         check(KaggleBatch.put((m, u, a, b) -> new KaggleJob.Reply(502, ""), "u", "k", "{}") == null, "nor from a busy server");
         check(KaggleBatch.put((m, u, a, b) -> { throw new java.net.UnknownHostException("x"); }, "u", "k", "{}") != null, "no line at all: nothing was put");
         check(KaggleBatch.put((m, u, a, b) -> new KaggleJob.Reply(401, ""), "u", "k", "{}").contains("（401"), "the key is refused");
+        f = new Fake(); f.file = "{\"req\":\"p\",\"error\":\"too_big\"}\n{\"id\":\"s0\",\"error\":\"not_ready\"}\n";
+        check(fetch(f, new Time()).failure.contains("入りません"), "one graphics card only: said so");
+        f = new Fake(); f.file = "{\"id\":\"s0\",\"error\":\"not_ready\"}\n";
+        check(fetch(f, new Time()).failure.contains("動き出しません"), "the model did not start: said so");
         KaggleJob.Http refuses = (m, u, a, b) -> new KaggleJob.Reply(200, "{\"error\":\"Maximum weekly GPU quota reached\"}");
         check(KaggleBatch.put(refuses, "u", "k", "{}").contains("quota") && KaggleBatch.put((m, u, a, b) -> new KaggleJob.Reply(200, "{\"error\":\"\"}"), "u", "k", "{}") == null, "put");
         check(KaggleJob.auth("u", "KGAT_x").equals("Bearer KGAT_x") && KaggleJob.auth("u", "k").equals("Basic dTpr"), "both forms of the key");
