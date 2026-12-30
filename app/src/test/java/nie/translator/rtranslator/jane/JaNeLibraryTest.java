@@ -97,8 +97,23 @@ public class JaNeLibraryTest {
             eb.add("車椅子のブレーキをかけてください。", "कृपया ह्वीलचियरको ब्रेक लगाउनुहोस्।", false, false);
             eb.add("お茶をどうぞ。", "चिया लिनुहोस्।", false, false);
             eb.add("ベッドの柵を上げてください。", "ओछ्यानको रेलिङ माथि उठाउनुहोस्।", true, false);
-            yes(eb.similar("車椅子のブレーキを外してください。", "ja", 2, 0.4).isEmpty(), "from Japanese an example that only shares some words is left out");
+            yes(eb.similar("車椅子の横に荷物を置いてください。", "ja", 2, 0.2).isEmpty(), "from Japanese an example that only shares some words is left out");
             eq("お茶をどうぞ。", eb.similar("お茶をどうぞ、熱いです。", "ja", 2, 0.4).get(0)[0], "one that stands in the utterance is shown");
+            // magi.666: the closest one is shown when only a word of it differs
+            ExampleBank al = new ExampleBank();
+            al.add("お尻が赤くなっていないか、毎回見てください。", "नितम्ब रातो भएको छ कि छैन, हरेक पटक हेर्नुहोस्।", true, false);
+            eq("1", String.valueOf(al.similar("お尻が濡れていないか、毎回見てください。", "ja", 3, 0.3).size()), "one word changed: shown");
+            eq("0", String.valueOf(al.similar("背中が濡れていないか、一度見てください。", "ja", 3, 0.3).size()), "less alike: not shown");
+            eq("0", String.valueOf(al.similar("お尻が赤くなっていないか、毎回見ましたか。", "ja", 3, 0.3).size()), "another ending: not shown");
+            // magi.666: said almost as a line of the book; a negation, a number, an order or a person makes it another sentence
+            PhraseBook np = new PhraseBook();
+            for (String l : new String[]{"先に、車椅子のブレーキをかけてください。", "床に落ちた薬は、飲ませないでください。", "手袋は、一人ずつ替えてください。",
+                    "食べる前に、しっかり目が覚めているか見てください。", "転んだ人を、すぐに起こさないでください。", "めまいがないか聞いてから、立ってもらってください。"}) np.add(l, "N " + l, true);
+            for (String l : new String[]{"えっと、先に車いすのブレーキかけてもらえますか", "床に落ちた薬は飲ませないでね", "手袋、1人ずつ替えてくれる？", "食べる前にしっかり目が覚めているか見てもらえますか？"})
+                yes(np.lookupJaNe(l) != null, "near: " + l);
+            for (String l : new String[]{"床に落ちた薬は、飲ませてください。", "手袋は、二人ずつ替えてください。", "食べた後に、しっかり目が覚めているか見てください。", "転んだ人が、すぐに起こさないでください。",
+                    "転んだ人、すぐに起こさないでください。", "めまいがないか聞いてから、立ってください。", "手袋は、一人ずつ替えてくれる", "手袋は、一人ずつ替えて", "手袋は、一人ずつ替えないでください。"})
+                yes(np.lookupJaNe(l) == null, "not near: " + l);
             System.setProperty("jane.exampleContains", "false");
             java.util.List<String[]> ex = eb.similar("車椅子のブレーキを外してください。", "ja", 2, 0.4);
             yes(!ex.isEmpty() && ex.get(0)[0].startsWith("車椅子のブレーキ"), "the closest example comes first");

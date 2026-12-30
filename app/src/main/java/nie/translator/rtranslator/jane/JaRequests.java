@@ -279,6 +279,7 @@ final class JaRequests {
             {Patterns.of("とろみ(?:付き|つき)の"), "とろみ剤を入れた"},
             {Patterns.of("とろみ(?:付き|つき)(?=で|に)"), "とろみ剤あり"},
             {Patterns.of("とろみを(?:付け|つけ)(?=て|な|ま|る|た)"), "とろみ剤を入れ"},
+            {Patterns.of("とろみの(?=濃さ|量|強さ|具合|程度)"), "とろみ剤の"},
             // 髭もそれた was read as "the beard got attached"
             {Patterns.of("(?<=(?:髭|ひげ|ヒゲ)[もをは]?)それ(?=た|まし|て)"), "剃れ"},
             // 残留音もクリア was read as "the remaining sound is also clear"
@@ -300,6 +301,9 @@ final class JaRequests {
             {Patterns.of("(?<=^|[、。])勝手に薬を飲まないように注意して"), "利用者さんが勝手に薬を飲まないように気をつけて"},
             // 話がかみ合いません: an unclear phrase; つじつまが合いません is read right
             {Patterns.of("話が(?:かみ|噛み)合(?=わ|い)"), "話のつじつまが合"},
+            // OJT phrases (2026-12-31): 看護師に代わって (hand over to the nurse) was read as "speak in place of the nurse" on both models
+            {Patterns.of("電話を((?:看護師|ナース|リーダー|主任|先輩|上司|医師|先生)(?:さん)?)に代わって(?=ください|下さい)"), "電話を$1に渡して"},
+            {Patterns.of("(?<=(?:看護師|ナース|リーダー|主任|先輩|上司|医師|先生)(?:さん)?)に代わって(?=ください|下さい)"), "に答えてもらって"},
             // インスリンの前に: "before eating insulin"; インスリンを打つ前に is read right (reading round 7, 2026-12-29)
             {Patterns.of("(?<=インスリン)の前に(?!ある|あった|置)"), "を打つ前に"},
             // この方は糖尿病なので、甘いものは控えて: "please eat fewer sweets" (said to the carer); 食べさせないで is right

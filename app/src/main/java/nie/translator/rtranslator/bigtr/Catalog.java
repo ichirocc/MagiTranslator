@@ -24,7 +24,7 @@ public final class Catalog {
     }
 
     private static final String UNTRIED = "動くかは未確認";
-    private static final One PLAMO8 = new One("plamo8", "PLaMo 3 Translate 8B", 5.3, true, "翻訳専用", "c5a4489f75719807546f57aef77304fed099d4f5"),
+    private static final One PLAMO8 = new One("plamo8", "PLaMo 3 Translate 8B", 5.3, true, "翻訳専用", "47234dfa856107e38a09ceb4dbf8ada7442e2fac"),
             QWEN32 = new One("qwen32", "Qwen3 32B", 19.3, false, "ネパール語の訳は弱い", "7f17cd37c2d3583f9250ab9e480725f9b64bf6cb");
 
     /** during a conversation */
