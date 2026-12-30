@@ -150,9 +150,11 @@ public final class AdoptedFlags {
     static final String OFF_ONCE_DONE = "offOnce.";
     /**
      * switched off one time wherever it is on: with two microphones mixed, minutes went by in which hardly any read was
-     * taken for a voice (device magi.638, 645, 647; one microphone: 35 of 35 parts heard). A later choice stays
+     * taken for a voice (device magi.638, 645, 647; one microphone: 35 of 35 parts heard); and the comparison of thread
+     * counts, which runs every other call one thread short (device magi.645: 4 threads 31.5 ms a token, 3 threads
+     * 41.0: the question is answered). A later choice stays
      */
-    static final String OFF_ONCE_ALWAYS = "micBeamform";
+    static final String[] OFF_ONCE_ALWAYS = {"micBeamform", "plamoThreadsCompare"};
 
     /** at start, before any of these settings is read (Global.onCreate) */
     public static void apply(SharedPreferences sp) {
@@ -176,9 +178,10 @@ public final class AdoptedFlags {
             if (TrialOverlap.blockedByOn(k, key -> sp.getBoolean(key, false))) e.putBoolean(k, false);
             e.putBoolean(OFF_ONCE_DONE + k, true);
         }
-        if (!sp.getBoolean(OFF_ONCE_DONE + OFF_ONCE_ALWAYS, false)) {
+        for (String k : OFF_ONCE_ALWAYS) {
+            if (sp.getBoolean(OFF_ONCE_DONE + k, false)) continue;
             if (e == null) e = sp.edit();
-            e.putBoolean(OFF_ONCE_ALWAYS, false).putBoolean(OFF_ONCE_DONE + OFF_ONCE_ALWAYS, true);
+            e.putBoolean(k, false).putBoolean(OFF_ONCE_DONE + k, true);
         }
         for (Object[] h : HIDDEN) {
             if (h[1] instanceof Boolean && sp.getBoolean((String) h[0], !(Boolean) h[1]) != (Boolean) h[1]) {
