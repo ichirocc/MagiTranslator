@@ -1,11 +1,14 @@
 //! What is read from a photo, in the order to read and as the writer left it: the phone's PhotoLines, PhotoMarks,
 //! PhotoOrder and PhotoGrid (app `voice_translation/_text_translation`). The reasons for each number are written there
 //! as long as the Java is in use; the answers must be the same (tools/photo_parity.sh).
+pub mod fix;
 pub mod grid;
 pub mod lines;
 pub mod marks;
 pub mod order;
 pub mod page;
+pub mod second;
+pub mod shapes;
 #[cfg(test)]
 mod tests;
 

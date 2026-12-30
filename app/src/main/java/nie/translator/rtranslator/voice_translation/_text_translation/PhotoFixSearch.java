@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+import nie.translator.rtranslator.jane.MagiText;
 import nie.translator.rtranslator.tools.AppForeground;
 import nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix;
 
@@ -77,7 +78,12 @@ final class PhotoFixSearch {
     @Nullable
     private List<Offer> run(android.content.Context context, PhotoReader.Photo photo) throws InterruptedException {
         long t0 = System.currentTimeMillis();
-        List<PhotoFix.Chunk> chunks = PhotoFix.chunks(photo.text);
+        rust = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PhotoPage.KEY, false);
+        String asks = pick("photo_ask", () -> {
+            List<PhotoFix.Chunk> c = PhotoFix.chunks(photo.text);
+            return PhotoRepair.chunks(c, PhotoFix.cutShort(photo.text, c));
+        }, photo.text);
+        List<PhotoFix.Chunk> chunks = PhotoRepair.readChunks(asks);
         List<PhotoFix.Candidate> all = new ArrayList<>();
         int answered = 0, asked = 0, failed = 0;
         for (int i = 0; i < chunks.size(); i++) {
@@ -95,22 +101,24 @@ final class PhotoFixSearch {
             }
             answered++;
             failed = 0;
-            all.addAll(PhotoFix.candidates(photo.text, chunk, answer));
+            all.addAll(changes("photo_answer", () -> PhotoFix.candidates(photo.text, chunk, answer), photo.text, String.valueOf(chunk.from), String.valueOf(chunk.to), answer));
             Log.i("photo_fix", "answer " + (i + 1) + ": " + PhotoFix.tally(photo.text, chunk, answer));
         }
         nanoAnswered = answered > 0;
-        complete = answered == chunks.size() && !PhotoFix.cutShort(photo.text, chunks);
+        complete = answered == chunks.size() && !PhotoRepair.cutShort(asks);
         int found = all.size();
         List<Offer> offers = new ArrayList<>();
         int[] places = PhotoFix.places(photo.text, photo.chars);
         List<PhotoFix.Candidate> shown = new ArrayList<>(all.subList(0, Math.min(found, PhotoFix.MAX_CANDIDATES)));
         String[] reads = PhotoSecondTpu.read(context, photo, () -> cancelled);   //trial photoSecond: null when it is off or cannot be used
         if (cancelled) return null;
-        List<PhotoFix.Candidate> second = reads == null ? new ArrayList<>() : PhotoSecond.find(photo.text, photo.chars, places, reads, shown);
+        List<PhotoFix.Candidate> second = reads == null ? new ArrayList<>()
+                : changes("photo_second", () -> PhotoSecond.find(photo.text, photo.chars, places, reads, shown), photo.text, PhotoRepair.chars(photo.chars), PhotoRepair.reads(reads), PhotoRepair.candidates(shown));
         shown.addAll(second);
-        List<PhotoFix.Candidate> shapes = PhotoShapes.find(photo.text, shown, cells(photo));   //times, measurements, half-width kana: also without Gemini Nano
+        List<List<String>> cells = cells(photo);
+        List<PhotoFix.Candidate> shapes = changes("photo_shapes", () -> PhotoShapes.find(photo.text, shown, cells), photo.text, PhotoRepair.candidates(shown), PhotoPage.writeCells(cells));   //times, measurements, half-width kana: also without Gemini Nano
         shown.addAll(shapes);
-        List<PhotoFix.Candidate> doubtful = PhotoFix.doubtful(photo.text, photo.chars, places, shown);   //also without Gemini Nano
+        List<PhotoFix.Candidate> doubtful = changes("photo_doubtful", () -> PhotoFix.doubtful(photo.text, photo.chars, places, shown), photo.text, PhotoRepair.chars(photo.chars), PhotoRepair.candidates(shown));   //also without Gemini Nano
         shown.addAll(doubtful);
         BitmapRegionDecoder decoder = null;
         for (PhotoFix.Candidate c : shown) {
@@ -139,10 +147,21 @@ final class PhotoFixSearch {
         return answered == 0 && !chunks.isEmpty() && offers.isEmpty() ? null : offers;
     }
 
+    /** the setting rustPhoto: the rules of the changes in Rust, by the mode of {@link MagiText} */
+    private boolean rust;
+
+    private String pick(String kind, MagiText.Rule java, String... fields) {
+        return rust ? MagiText.pick(kind, java, fields) : java.run();
+    }
+
+    private List<PhotoFix.Candidate> changes(String kind, java.util.function.Supplier<List<PhotoFix.Candidate>> java, String... fields) {
+        return rust ? PhotoRepair.readCandidates(MagiText.pick(kind, () -> PhotoRepair.candidates(java.get()), fields)) : java.get();
+    }
+
     /** the table the photo was read from: a room number of four digits is told from a time by its column */
-    private static List<List<String>> cells(PhotoReader.Photo photo) {
+    private List<List<String>> cells(PhotoReader.Photo photo) {
         try {
-            return photo.rows.isEmpty() ? null : PhotoOrder.cells(photo.rows);
+            return photo.rows.isEmpty() ? null : PhotoPage.readCells(pick("photo_cells", () -> PhotoPage.writeCells(PhotoOrder.cells(photo.rows)), PhotoPage.rows(photo.rows)));
         } catch (RuntimeException e) {
             Log.w("photo_fix", "table not looked at", e);
             return null;

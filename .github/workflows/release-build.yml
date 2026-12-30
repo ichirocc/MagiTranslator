@@ -260,6 +260,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGuide.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGrid.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPage.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoRepair.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoCards.java \
             app/src/main/java/nie/translator/rtranslator/jane/ReviewMarks.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFit.java \

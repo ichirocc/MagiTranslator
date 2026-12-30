@@ -1,7 +1,8 @@
 //! A photo's rows as the app hands them over and takes them back (PhotoPage.java): texts with separators, a float as the
 //! bits of its value.
+use super::fix::{self, Candidate};
 use super::grid::{Grid, Rule};
-use super::{lines, marks, order, Char, Line, Row};
+use super::{lines, marks, order, second, shapes, Char, Line, Row};
 use std::fmt::Write;
 
 /// between the fields of a row, the rows of a list, the parts of an answer
@@ -175,4 +176,109 @@ pub fn cells(rows: &str) -> Option<String> {
     Some(rows.map_or("-".to_string(), |r| {
         r.into_iter().map(line).collect::<Vec<_>>().join("\u{1e}")
     }))
+}
+
+fn write_candidates(of: &[Candidate]) -> String {
+    let one = |c: &Candidate| {
+        let texts = [&c.before, &c.after, &c.shown_before, &c.shown_after].map(String::as_str);
+        let texts = texts.join("\u{1f}");
+        format!(
+            "{}{FIELD}{texts}{FIELD}{}{FIELD}{}",
+            c.start,
+            i32::from(c.number),
+            c.head
+        )
+    };
+    of.iter().map(one).collect::<Vec<_>>().join("\u{1e}")
+}
+
+fn read_candidates(of: &str) -> Option<Vec<Candidate>> {
+    let one = |c: &str| {
+        let f: Vec<&str> = c.split(FIELD).collect();
+        let [start, before, after, shown_before, shown_after, number, head] = f[..] else {
+            return None;
+        };
+        Some(Candidate {
+            start: start.parse().ok()?,
+            before: before.to_string(),
+            after: after.to_string(),
+            shown_before: shown_before.to_string(),
+            shown_after: shown_after.to_string(),
+            number: number == "1",
+            head: head.parse().ok()?,
+        })
+    };
+    match of {
+        "" => Some(Vec::new()),
+        of => of.split(ROW).map(one).collect(),
+    }
+}
+
+/// The characters of a text: each its text, its row and how sure it is.
+fn read_chars(chars: &str) -> Option<Vec<(usize, Char)>> {
+    if chars.is_empty() {
+        return Some(Vec::new());
+    }
+    let one = |c: &str| {
+        let f: Vec<&str> = c.split(FIELD).collect();
+        let [text, row, sure] = f[..] else {
+            return None;
+        };
+        let c = Char {
+            text: text.to_string(),
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+            sure: float(sure.parse().ok()?),
+            struck: false,
+            maybe: false,
+        };
+        Some((row.parse().ok()?, c))
+    };
+    chars.split(ROW).map(one).collect()
+}
+
+/// The questions for Gemini Nano: "1" when they leave out the end of the text, then each {from, to, characters, text}.
+pub fn chunks(text: &str) -> String {
+    let (chunks, short) = fix::chunks(text);
+    let mut out = if short { "1" } else { "" }.to_string();
+    for c in chunks {
+        let _ = write!(
+            out,
+            "{ROW}{}{FIELD}{}{FIELD}{}{FIELD}{}",
+            c.from, c.to, c.chars, c.prompt
+        );
+    }
+    out
+}
+
+/// What its answer about the lines `from` to `to` changes.
+pub fn candidates(text: &str, from: &str, to: &str, answer: &str) -> Option<String> {
+    let (from, to) = (from.parse().ok()?, to.parse().ok()?);
+    Some(write_candidates(&fix::candidates(text, from, to, answer)?))
+}
+
+/// `reads`: the second reading of each row, "+" before it, "-" where there is none.
+pub fn second(text: &str, chars: &str, reads: &str, offered: &str) -> Option<String> {
+    let reads: Vec<Option<&str>> = reads.split(ROW).map(|r| r.strip_prefix('+')).collect();
+    let (chars, offered) = (read_chars(chars)?, read_candidates(offered)?);
+    Some(write_candidates(&second::find(
+        text, &chars, &reads, &offered,
+    )))
+}
+
+/// `cells`: the table as `cells` writes it, "-" none.
+pub fn shapes(text: &str, offered: &str, cells: &str) -> Option<String> {
+    let row = |r: &str| r.split(FIELD).map(str::to_string).collect();
+    let cells: Option<Vec<Vec<String>>> =
+        (cells != "-").then(|| cells.split(ROW).map(row).collect());
+    let found = shapes::find(text, &read_candidates(offered)?, cells.as_deref());
+    Some(write_candidates(&found))
+}
+
+pub fn doubtful(text: &str, chars: &str, offered: &str) -> Option<String> {
+    let chars: Vec<Char> = read_chars(chars)?.into_iter().map(|c| c.1).collect();
+    let found = fix::doubtful(text, &chars, &read_candidates(offered)?);
+    Some(write_candidates(&found))
 }

@@ -137,3 +137,63 @@ fn rows_are_read_as_written() {
     assert_eq!(back[0].line, rows[0].line);
     assert!(read_rows("3\u{1f}a").is_none());
 }
+
+/// What is offered for a text, as "place before>after".
+fn offers(found: &[fix::Candidate]) -> Vec<String> {
+    let one = |c: &fix::Candidate| format!("{} {}>{}", c.start, c.before, c.after);
+    found.iter().map(one).collect()
+}
+
+#[test]
+fn shapes_that_give_a_misreading_away() {
+    let found = |text: &str| offers(&shapes::find(text, &[], None));
+    assert_eq!(found("7:30\n13|15"), ["5 13|15>13:15"]);
+    assert_eq!(found("7:30\n0645"), ["5 0645>0645"]);
+    assert_eq!(found("SpO2 9336"), ["5 9336>9336"]);
+    assert_eq!(found("05mg"), ["0 05>0.5"]);
+    assert_eq!(found("触らなでください"), ["0 触らな>触らない"]);
+    assert_eq!(found("ひらがなでください"), Vec::<String>::new());
+    assert_eq!(found("血圧138/82 体温36.5"), Vec::<String>::new());
+    // a room number of a table is no time
+    let cells = [["時刻", "部屋"], ["7:30", "1012"]].map(|r| r.map(str::to_string).to_vec());
+    let text = "時刻\n部屋\n7:30\n1012";
+    assert_eq!(offers(&shapes::find(text, &[], Some(&cells))).len(), 0);
+    let refused = crate::check::jregex::refused();
+    assert!(refused.is_empty(), "{refused:?}");
+}
+
+#[test]
+fn an_answer_becomes_small_changes_and_no_new_wording() {
+    let text = "専問の先生に相談する\nお茶を飲まない";
+    let (chunks, short) = fix::chunks(text);
+    assert_eq!((chunks.len(), chunks[0].to, short), (1, 2, false));
+    let of = |answer: &str| offers(&fix::candidates(text, 0, 2, answer).expect("lines"));
+    assert_eq!(
+        of("1: 専門の先生に相談する\n2: お茶を飲まない"),
+        ["1 問>門"]
+    );
+    // a "not" is never left out, and a new wording is no misreading
+    assert!(of("2: お茶を飲ま\n1: 病院の人に聞いてみましょう").is_empty());
+    // numbered anew
+    assert_eq!(of("(5) 専門の先生に相談する"), ["1 問>門"]);
+    assert!(fix::candidates(text, 0, 3, "").is_none());
+}
+
+#[test]
+fn a_second_reading_is_offered_for_numbers_and_what_was_read_badly_is_shown() {
+    let r = row(1, "朝食後に15mg", 0, 0, 30);
+    let mut chars: Vec<(usize, Char)> = r.line.chars.iter().map(|c| (1, c.clone())).collect();
+    let text = &r.line.text;
+    let found = second::find(text, &chars, &[Some("朝食後に75mg")], &[]);
+    assert_eq!(offers(&found), ["4 1>7"]);
+    assert!(second::find(text, &chars, &[Some("朝食后に15mg")], &[]).is_empty());
+    chars[1].1.sure = 0.3;
+    let only: Vec<Char> = chars.into_iter().map(|c| c.1).collect();
+    assert_eq!(offers(&fix::doubtful(text, &only, &found)), ["1 食>食"]);
+}
+
+#[test]
+fn no_change_leaves_half_a_character() {
+    let found = fix::candidates("𠮷野さんは専問", 0, 1, "1: 𠮟野さんは専門").expect("lines");
+    assert_eq!(offers(&found), ["7 問>門"]);
+}

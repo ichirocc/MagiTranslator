@@ -295,6 +295,12 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         // PhotoPage: the rows of a photo as `photo::page` writes them
         "photo_page" => crate::photo::page::read(f(0)?, f(1)? == "1", f(2)?, f(3)?)?,
         "photo_cells" => crate::photo::page::cells(f(0)?)?,
+        // PhotoRepair: what is likely misread in its text
+        "photo_ask" => crate::photo::page::chunks(f(0)?),
+        "photo_answer" => crate::photo::page::candidates(f(0)?, f(1)?, f(2)?, f(3)?)?,
+        "photo_second" => crate::photo::page::second(f(0)?, f(1)?, f(2)?, f(3)?)?,
+        "photo_shapes" => crate::photo::page::shapes(f(0)?, f(1)?, f(2)?)?,
+        "photo_doubtful" => crate::photo::page::doubtful(f(0)?, f(1)?, f(2)?)?,
         _ => return None,
     })
 }

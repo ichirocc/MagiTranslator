@@ -69,8 +69,10 @@ the second tries and the choice between the answers. The app keeps the conversat
 `photo` is the phone's PhotoLines, PhotoMarks, PhotoOrder and PhotoGrid: from the rows of the recogniser to the lines to
 translate (tables row by row, vertical writing in its tiers, what was crossed out left out). PhotoPage.java is the one
 door: `photo_page` for a page, `photo_cells` for its table, and jane/RustPhoto.java for the ruled lines of the picture.
+`photo::fix`, `second` and `shapes` are PhotoFix, PhotoSecond and PhotoShapes: what is likely misread and offered to the
+user (`photo_ask`, `photo_answer`, `photo_second`, `photo_shapes`, `photo_doubtful`; PhotoRepair.java writes the fields).
 
 - The setting rustPhoto (a trial, off) uses it; what it cannot take goes the Java's way. With rustTextCompare both run and
-  differences are counted under `photo_page` and `photo_grid`.
-- A change to one of the four Java files needs the same here; `sh magi-text/tools/photo_parity.sh` runs made-up photos
+  differences are counted under these kinds and `photo_grid`.
+- A change to one of these Java files needs the same here; `sh magi-text/tools/photo_parity.sh` runs made-up photos
   through both. The Windows version has its own order (its recogniser gives other boxes) and does not use this module.

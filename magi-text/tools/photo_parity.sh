@@ -1,6 +1,6 @@
 #!/bin/sh
 # Made-up photos through PhotoPage in Java and through src/photo (tools/PhotoParity.java): the ruled lines, the order, what
-# the writer crossed out and the text must be the same. Fails on a difference. photo_parity.sh [pages] [first seed]
+# the writer crossed out, the text and what is offered as misread must be the same. Fails on a difference. photo_parity.sh [pages] [first seed]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 android=$(cd "$here/../.." && pwd)

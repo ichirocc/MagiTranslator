@@ -215,7 +215,7 @@ public final class PhotoParity {
         if (x >= 0 && y >= 0 && x < w && y < h) g[y * w + x] = grey;
     }
 
-    private static final int[] SEEN = new int[6];
+    private static final int[] SEEN = new int[8];
 
     private void page() {
         double size = 14 + r.nextInt(30), slope = r.nextInt(3) == 0 ? 0 : (r.nextDouble() - 0.5) * (r.nextInt(5) == 0 ? 0.3 : 0.08);
@@ -249,10 +249,83 @@ public final class PhotoParity {
         if (!PhotoPage.read(answer).write().equals(answer)) throw new IllegalStateException("not read back");
         List<PhotoMarks.Row> all = java[0].all;
         String cells = MagiText.pick("photo_cells", () -> PhotoPage.writeCells(PhotoOrder.cells(all)), PhotoPage.rows(all));
+        PhotoPage.Shown kept = java[0].kept;
+        //a change of half of 𠮷 is offered by the Java only: left out here
+        List<PhotoFix.Char> chars = new ArrayList<>();
+        for (PhotoFix.Char c : PhotoMarks.chars(kept.rows)) chars.add(new PhotoFix.Char(c.text.replace("𠮷", "吉"), c.line, 0, 0, 0, 0, c.sure));
+        repairs(kept.text.replace("𠮷", "吉"), chars, kept.rows.size(), PhotoPage.readCells(cells));
+        repairs(shapes(), new ArrayList<>(), 0, null);
         SEEN[0]++;
         if (java[0].reordered) SEEN[3]++;
         if (!java[0].kept.removed.isEmpty()) SEEN[4]++;
         if (!cells.equals("-")) SEEN[5]++;
+    }
+
+    // ===== what is likely misread =====
+
+    private static final String[] MISREAD = {"0645", "13|15", "13 15", "16F00", "217F45", "14F90", "12F10", "10:圓", "17:0口 入浴", "08:圓", "9.30", "13.15", "0.25 mg", "1265", "部屋", "居室番号", "No.", "7:30", "08:40",
+            "体温36C", "体温 395", "KT 3６.5", "体温37.2℃", "血圧124779 mmHg", "血圧 12/3 128/76", "血圧 12/3 28/76", "138/82mmHg", "血圧100", "SpO2 9336", "Sp02：98%", "脈拍 640回", "脈 72", "9pO2 97", "脈拍64回7分", "|3:15",
+            "138m1", "138し飲む", "200m [飲水", "5mq", "05mg", "05錠", "164.836円", "0.500円", "使わな", "置かなでください", "予約がなとできません", "洗わすに食べて", "見な", "平らなこと", "さかなでください", "行きませ", "できませ。", "痛みがなれば",
+            "食べていなこと", "分からな", "飲まなし、", "使いませho", "ｶﾞｰｾﾞ", "ﾐﾎﾝ", "デ一タ", "お茶", "を飲む", "ことです", "ません", "。", "、", " ", "\t", "\t", "\n", "\n", "\n"};
+    private static final String[] LIKE = {"待持", "末未", "士土", "はほ", "るろ", "ソン", "シツ", "ー一", "0O", "1l", "5S", "8B", "0８", "んな", "ない", "一二", ".:", ",.", "mｍ", "不入", "せん"};
+
+    private String shapes() {
+        StringBuilder b = new StringBuilder();
+        for (int n = 1 + r.nextInt(16); n > 0; n--) b.append(r.nextInt(5) == 0 ? word() : MISREAD[r.nextInt(MISREAD.length)]).append(r.nextInt(3) == 0 ? "\n" : "");
+        return b.toString().replace("𠮷", "吉");
+    }
+
+    /** the text with a few characters read as others, left out or added */
+    private String another(String s, int one) {
+        StringBuilder b = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            if (r.nextInt(one) > 0 || c == '\n') { b.append(c); continue; }
+            String like = LIKE[r.nextInt(LIKE.length)];
+            for (String l : LIKE) if (l.indexOf(c) >= 0) like = l;
+            int way = r.nextInt(4);
+            if (way > 0) b.append(like.charAt(r.nextInt(like.length())));
+            if (way > 1) b.append(way == 2 ? "" : c);
+        }
+        return b.toString();
+    }
+
+    private static List<PhotoFix.Candidate> pick(String kind, java.util.function.Supplier<List<PhotoFix.Candidate>> java, String... fields) {
+        String s = MagiText.pick(kind, () -> PhotoRepair.candidates(java.get()), fields);
+        SEEN[6]++;
+        List<PhotoFix.Candidate> out = PhotoRepair.readCandidates(s);
+        SEEN[7] += out.size();
+        return out;
+    }
+
+    private void repairs(String text, List<PhotoFix.Char> chars, int rows, List<List<String>> cells) {
+        if (r.nextInt(40) == 0) text = String.join(r.nextBoolean() ? "" : "。", java.util.Collections.nCopies(1 + r.nextInt(12), text.replace('\n', 'の')));
+        String all = text;
+        String asks = MagiText.pick("photo_ask", () -> { List<PhotoFix.Chunk> c = PhotoFix.chunks(all); return PhotoRepair.chunks(c, PhotoFix.cutShort(all, c)); }, all);
+        List<PhotoFix.Candidate> shown = new ArrayList<>();
+        for (PhotoFix.Chunk c : PhotoRepair.readChunks(asks)) {
+            StringBuilder answer = new StringBuilder();
+            int number = 0;
+            for (String line : another(c.prompt.substring(c.prompt.indexOf("文章:\n") + 4), 14).split("\n")) {
+                number++;
+                String own = line.replaceFirst("^[^ ]* ", "");
+                int way = r.nextInt(12);
+                if (way == 0) continue;
+                answer.append(way == 1 ? own : way == 2 ? "- **" + number + ":** " + own : way == 3 ? "(" + (number + 1) + ") " + own : way == 4 ? number + ". " + own : line).append(r.nextInt(9) == 0 ? "\n\n" : "\n");
+            }
+            shown.addAll(pick("photo_answer", () -> PhotoFix.candidates(all, c, answer.toString()), all, "" + c.from, "" + c.to, answer.toString()));
+        }
+        if (shown.size() > 12) shown = new ArrayList<>(shown.subList(0, 12));
+        List<PhotoFix.Candidate> offered = shown;
+        int[] places = PhotoFix.places(all, chars);
+        if (rows > 0) {
+            String[] reads = new String[rows];
+            StringBuilder[] of = new StringBuilder[rows];
+            for (PhotoFix.Char c : chars) (of[c.line - 1] == null ? of[c.line - 1] = new StringBuilder() : of[c.line - 1]).append(c.text);
+            for (int i = 0; i < rows; i++) if (of[i] != null && r.nextInt(8) > 0) reads[i] = another(of[i].toString(), 10);
+            offered.addAll(pick("photo_second", () -> PhotoSecond.find(all, chars, places, reads, offered), all, PhotoRepair.chars(chars), PhotoRepair.reads(reads), PhotoRepair.candidates(offered)));
+        }
+        offered.addAll(pick("photo_shapes", () -> PhotoShapes.find(all, offered, cells), all, PhotoRepair.candidates(offered), PhotoPage.writeCells(cells)));
+        pick("photo_doubtful", () -> PhotoFix.doubtful(all, chars, places, offered), all, PhotoRepair.chars(chars), PhotoRepair.candidates(offered));
     }
 
     public static void main(String[] a) {
@@ -269,7 +342,7 @@ public final class PhotoParity {
             now[0] = s;
             new PhotoParity(s).page();
         }
-        System.out.printf("%d pages: %d with a picture, %d of them a ruled table; %d put in order, %d with words crossed out, %d with a table to copy%n", SEEN[0], SEEN[1], SEEN[2], SEEN[3], SEEN[4], SEEN[5]);
+        System.out.printf("%d pages: %d with a picture, %d of them a ruled table; %d put in order, %d with words crossed out, %d with a table to copy; %d changes offered in %d answers%n", SEEN[0], SEEN[1], SEEN[2], SEEN[3], SEEN[4], SEEN[5], SEEN[7], SEEN[6]);
         System.out.println(MagiText.line());
         if (MagiText.differences() > 0 || !MagiText.line().contains("no_output=0")) System.exit(1);
     }
