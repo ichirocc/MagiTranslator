@@ -186,7 +186,12 @@ public final class UtteranceTimeline {
         Entry first = null;
         for (Entry e : matching(t)) {
             if (first == null) first = e;
-            else finish(e, now, "joined");
+            else {
+                //end_to_final counts from the last part's end: the speaker went on until then (device magi.642: 3 s too much)
+                if (e.end > first.end) first.end = e.end;
+                if (e.asr > first.asr) first.asr = e.asr;
+                finish(e, now, "joined");
+            }
         }
         if (first == null) first = add(TRANSLATING, now);
         first.state = TRANSLATING;

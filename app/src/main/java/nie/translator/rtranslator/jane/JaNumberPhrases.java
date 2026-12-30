@@ -45,6 +45,10 @@ public final class JaNumberPhrases {
             // both languages; the past (面会されました) is read right. Only at the sentence end, and not with a time ahead or a habit
             {RECORD + "([^。！!？?\\n]*?)(?<!癒)される(?=[。．]|$)", "$1されました"},
             {RECORD + "([^。！!？?\\n]*?)召し上がる(?=[。．]|$)", "$1召し上がりました"},
+            // なると as an item of a list of foods (なると、ラーメン、餃子。) was read as "then" (そうなると): なると巻き.
+            // Only as a whole item among bare nouns (no particle or verb ending), so 大人になると、… and なると、大変。 stay
+            {"^なると(?=(?:、[^、。！!？?はがをにでとてたすまもよねかる]{1,8}){2,}[。！!]?$)", "なると巻き"},
+            {"(?<=、)なると(?=(?:、[^、。！!？?はがをにでとてたすまもよねかる]{1,8})+[。！!]?$)", "なると巻き"},
             {RECORD + "([^。！!？?\\n]*?)(飲ま|読ま|休ま|入ら|戻ら|帰ら|行か|歩か|座ら|話さ|笑わ)れる(?=[。．]|$)", "$1$2れました"},
             // 野菜ジュースを飲まれました, 新聞を読まれました with nobody named: "you drank" (ne तपाईंले, vi Bạn); with ご本人が both read the
             // one in care (own sentences x ne/vi). Not with が/は/も, a person, a question, nor されました / 見られました (passives in talk)

@@ -808,6 +808,7 @@ public class Translator extends NeuralNetworkApi {
             final int asrStartedBefore = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.startedCount();
             plamoEngine.resetContended();   //magi.421: whether a call of this translation ran on fewer threads
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
+            pt.setUserNames(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, ""));   //magi.642: registered names as hints for PLaMo too
             //magi.185: the online race (Microsoft Translator, a key in the settings) is gone: owner, no service that needs
             //registration; nothing leaves the device for a translation
             nie.translator.rtranslator.jane.JaNeTranslator.Result r;

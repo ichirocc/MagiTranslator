@@ -99,6 +99,10 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public int threadsNow() { return threadsNow; }
     /** the threads of the last call that wrote a translation: threadsNow is also set by reading ahead and one-token calls after it */
     private volatile int genThreads;
+    /** the cap the native engine has now (setThreadCap, 0: none), and the lowest one while the last translation was
+     *  written: the engine computes on fewer threads than threadsNow under a cap, and the log said the larger count */
+    private static volatile int capNow, lowCap;
+    private static int under(int threads, int cap) { return cap > 0 ? Math.min(threads, cap) : threads; }
     public int genThreads() { return genThreads > 0 ? genThreads : threadsNow; }
     private volatile boolean contended = false;
     public boolean contended() { return contended; }
@@ -137,10 +141,12 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
         //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
         DraftBridge bridge = new DraftBridge(draft, cancel, sourceRepeats);
+        java.util.function.BooleanSupplier hearing = contention;
+        boolean busy = hearing != null && hearing.getAsBoolean();
         long t0 = System.nanoTime();
         byte[] out;
         try {
-            if (maxTokens > 1) setGenerating(true);
+            if (maxTokens > 1) { lowCap = capNow; setGenerating(true); }
             out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
         } finally {
             setGenerating(false);
@@ -151,13 +157,16 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             java.util.function.Consumer<String> log = callLog;
             if (st != null && st.length >= 5 && maxTokens > 1 && out != null && !handedOver) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
             if (st != null && st.length >= 5 && maxTokens > 1) {
-                genThreads = threadsNow;
+                genThreads = under(threadsNow, lowCap);
+                if (out != null && !measuring) pace.cpuTook((int) (st[0] - st[1]), busy, st[3] / 1000);
                 since[0]++; since[1] += st[0]; since[2] += st[1]; since[3] += st[2]; since[4] += st[3]; since[5] += st[4];
-                if (compareThreads && !measuring && !contended && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
+                //a cap below the full count makes the two counts the same one (thermalProfile: 4 and 3 threads both ran on 3)
+                if (compareThreads && !measuring && !contended && under(threads, lowCap) == threads && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
             }
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
+                    + (maxTokens > 1 && under(threadsNow, lowCap) < threadsNow ? " cap=" + lowCap : "")
                     + (maxTokens > 1 ? " slotReused=" + percent(slotReuse[slot]) + "%" : "")
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                     + (out != null ? "" : cancel != null && cancel.getAsBoolean() ? " stopped" : " failed"));
@@ -185,10 +194,15 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         boolean takes(String source);
         /** {@link #importPrefix}'s kv for these tokens; null: it could not, or {@code stop} said so between two chunks */
         float[][] read(int[] tokens, java.util.function.BooleanSupplier stop);
+        /** its reading was found alike in an earlier run of the app, with the same weights on the same system */
+        default boolean known() { return false; }
+        /** kept over restarts for {@link #known} */
+        default void known(boolean alike) { }
     }
 
     private volatile PromptReader reader;
     private final TpuRoute.Trust trust = new TpuRoute.Trust();
+    private final TpuRoute.Pace pace = new TpuRoute.Pace();
     private boolean handedOver;
     private String lastWhy;
 
@@ -209,11 +223,11 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         handedOver = false;
         PromptReader r = reader;
         if (r == null && !TpuRoute.wanted() || slot != nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY || maxTokens <= 1) return null;   //the conversations' slots keep their caches
-        if (trustAgain) { trustAgain = false; trust.again(); }
+        if (trustAgain) { trustAgain = false; trust.again(); if (r != null && r.known()) trust.known(); }
         java.util.function.BooleanSupplier hearing = contention;
         boolean busy = hearing != null && hearing.getAsBoolean();
         int total = 0, fresh = 0;
-        String why;
+        String why, estimate = null;   //before this read has changed the pace
         long t0 = System.nanoTime();
         float[][] compare = null;
         try {
@@ -224,26 +238,30 @@ public final class PlamoEngine implements TextCompletion, Closeable {
                 int[] ids = tokenize(prompt);
                 total = ids == null ? 0 : ids.length;
                 fresh = unread(slot, prompt);
-                if (!TpuRoute.toTpu(total, fresh, busy)) why = "slower";
+                if (!TpuRoute.toTpu(total, fresh, busy, pace)) why = "slower";
                 else {
                     int[] body = TpuRoute.body(ids);
+                    estimate = " cpuEst=" + pace.cpuMs(fresh, busy) + " tpuEst=" + pace.tpuMs(total, busy);
+                    long read = System.nanoTime();
                     float[][] kv = r.read(body, stop);
                     if (stop != null && stop.getAsBoolean()) why = "stopped";
                     else if (kv == null || !TpuRoute.finite(kv)) { trust.worked(false); why = "failed"; }
                     else if (!trust.compared()) { compare = kv; why = "compare"; }
                     else if (importPrefix(slot, body, kv)) { trust.worked(true); handedOver = true; why = "ok"; }
                     else { trust.worked(false); why = "import"; }
+                    if (compare != null || handedOver) pace.tpuTook(total, busy, (System.nanoTime() - read) / 1_000_000);
                 }
             }
         } catch (Exception | LinkageError | OutOfMemoryError e) {   //the phone's library fails in ways of its own
             trust.worked(false);
             why = "failed:" + e.getClass().getSimpleName();
         }
+        if (trust.off() && !"refused".equals(why) && r != null) r.known(false);
         TpuRoute.note(why);
         java.util.function.Consumer<String> log = callLog;
         //the reasons that say nothing about one sentence are written when they change, not with every sentence
-        if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu: total=" + total + " fresh=" + fresh + " busy=" + busy
-                + " cpuEst=" + TpuRoute.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + TpuRoute.tpuMs(total, busy)
+        if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu:" + (total == 0 ? " not counted" : " total=" + total + " fresh=" + fresh) + " busy=" + busy
+                + (total == 0 ? "" : estimate != null ? estimate : " cpuEst=" + pace.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + pace.tpuMs(total, busy) + " gainWanted=" + TpuRoute.GAIN_MS)
                 + " route=" + (handedOver ? "tpu" : "cpu") + " reason=" + why + " " + TpuRoute.line() + " ms=" + (System.nanoTime() - t0) / 1_000_000);
         lastWhy = why;
         return compare;
@@ -257,6 +275,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             if (ids != null) near = TpuRoute.likeness(exportPrefix(slot, ids.length - 1), other);
         } catch (Exception | LinkageError | OutOfMemoryError ignored) { }
         trust.compared(near);
+        PromptReader r = reader;
+        if (r != null && (trust.compared() || trust.off())) r.known(trust.compared() && !trust.off());
         java.util.function.Consumer<String> log = callLog;
         if (log != null) log.accept("plamo_tpu: likeness to the CPU's read " + near + (trust.off() ? ": not used" : trust.compared() ? ": used from now on" : ": compared again with the next one"));
     }
@@ -531,6 +551,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
      * Read by the engine before every forward pass, so a call already generating gives cores up to recognition at once.
      */
     public static void setThreadCap(int cap) {
+        capNow = Math.max(0, cap);
+        if (generating && cap > 0 && (lowCap == 0 || cap < lowCap)) lowCap = cap;
         if (!loadLibrary()) return;   // the C++ engine has no cap (UnsatisfiedLinkError below): call-start threads only
         try { nativeSetThreadCap(cap); } catch (UnsatisfiedLinkError ignored) { }
     }

@@ -77,6 +77,9 @@ public final class MemoryPlan {
         return false;
     }
 
+    /** whether PLaMo is among them */
+    static boolean translates(Set<String> held) { return held.contains(PLAMO); }
+
     /** the log line of the memory in use, some time after the last model came or went */
     static String settled(String held, int[] now) {
         return "in use " + held + ": " + now[0] + " MB (anonymous " + now[1] + ", files " + now[2] + ")";

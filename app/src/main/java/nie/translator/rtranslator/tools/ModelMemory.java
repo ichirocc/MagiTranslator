@@ -44,6 +44,8 @@ public final class ModelMemory {
 
     /** the models in memory, by the lines written; guarded by itself */
     private static final java.util.Set<String> HELD = new java.util.TreeSet<>();
+    /** whether PLaMo is loaded (any thread) */
+    public static boolean translates() { synchronized (HELD) { return MemoryPlan.translates(HELD); } }
     private static final long SETTLED_MS = 60_000L, LONG_MS = 600_000L;
     private static final android.os.Handler LATER = new android.os.Handler(android.os.Looper.getMainLooper());
     /** one and ten minutes after the last model came or went: what the app holds in use, and whether it grows */

@@ -474,9 +474,15 @@ final class ParakeetJa {
     /** the encoder on the TPU (Tensor G5, once its file is there); null: every part as before */
     @Nullable
     private volatile ParakeetTpu tpu;
+    /** whether a part of so many samples goes through the TPU's encoder in one window: hearing it costs the CPU little */
+    boolean encodesOnTpu(int samples) {
+        ParakeetTpu t = tpu;
+        return t != null && t.trusted() && samples / 160 + 1 <= TpuWindows.T;
+    }
     private boolean released;
 
-    private static final long TPU_AFTER_MS = 15_000;
+    /** the encoder for the TPU is opened when the translation model is in (seen twice in a row), and after this long in any case */
+    private static final long TPU_AFTER_MS = 15_000, TPU_LOOK_MS = 1_000;
 
     /** lets go of the CPU encoder's weights (load false, about 640 MB) or reads them now; a part for the CPU reads them by itself */
     private static native boolean nativeCpuEncoder(long handle, boolean load);
@@ -504,13 +510,17 @@ final class ParakeetJa {
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before: it stays
     }
 
-    /** opened some seconds after the loading: the parts before it is open are recognised as before */
+    /** opened after the translation model: the parts before it is open are recognised as before */
     void openTpu(Context app, boolean nepali) {
         if (!SpeakerTpu.chip() || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
         new Thread(() -> {
             //the translation model loads at the same moment and each asks for memory alone: this one asks when they are in
-            android.os.SystemClock.sleep(TPU_AFTER_MS);
-            synchronized (this) { if (released) return; }
+            long last = android.os.SystemClock.elapsedRealtime() + TPU_AFTER_MS;
+            for (int in = 0; in < 2 && android.os.SystemClock.elapsedRealtime() < last; ) {
+                android.os.SystemClock.sleep(TPU_LOOK_MS);
+                in = nie.translator.rtranslator.tools.ModelMemory.translates() && !nie.translator.rtranslator.plamo.TpuRoute.opening() ? in + 1 : 0;
+                synchronized (this) { if (released) return; }
+            }
             ParakeetTpu t = ParakeetTpu.open(app, nepali);
             if (t == null) return;
             synchronized (this) {

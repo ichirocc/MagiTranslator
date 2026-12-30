@@ -32,8 +32,12 @@ public final class PartVoice {
 
     private PartVoice() {}
 
-    /** the noise reducer took a sound for no voice; from this probability on it is heard all the same */
-    static final float SPEAKS = 0.5f;
+    /**
+     * From this on somebody speaks, although the noise reducer found no voice. Measured on 720 public noises and 3,180
+     * voices in noise (12-30): 0.3 and 0.5 let the same 3 noises be written as words; 0.3 saves 10 of the 12 voices
+     * the reducer took for none, 0.5 saves 8. The cost is hearing 36% of the loud noises instead of 24%.
+     */
+    static final float SPEAKS = 0.3f;
 
     /** the highest voice probability in this 16 kHz sound */
     static synchronized float highest(float[] pcm) throws IOException, OrtException {
