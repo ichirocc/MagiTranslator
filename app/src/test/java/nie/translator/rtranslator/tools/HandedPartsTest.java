@@ -12,7 +12,7 @@ public class HandedPartsTest {
 
     public static void main(String[] args) {
         HandedParts h = new HandedParts();
-        h.handed(1, -7, true); h.handed(2, -7, false); h.handed(3, 7, false);
+        h.handed(1, -7, true, false); h.handed(2, -7, false, false); h.handed(3, 7, false, false);
         yes(h.waits(-7) && h.waits(7) && !h.waits(8), "which recordings wait");
         HandedParts.Part p = h.answered(1);
         yes(p.recording == -7 && p.capCut && p.lost == 0, "the first");
@@ -23,12 +23,12 @@ public class HandedPartsTest {
         yes("lost 1, answered twice 1, unknown 2".equals(h.counts()), h.counts());
 
         h = new HandedParts();   // twice, while the next one waits
-        h.handed(1, 1, false); h.handed(2, 2, false);
+        h.handed(1, 1, false, false); h.handed(2, 2, false, false);
         h.answered(1);
         yes(h.answered(1) == null && h.answered(2).recording == 2, "a second answer does not take the next part's place");
 
         h = new HandedParts();   // no numbers: in order, as before
-        h.handed(0, 1, false); h.handed(0, 2, true);
+        h.handed(0, 1, false, false); h.handed(0, 2, true, false);
         yes(h.answered(0).recording == 1 && h.answered(0).capCut, "in order");
 
         Random r = new Random(445);   // answers missing and told twice at random: never another part's recording
@@ -38,7 +38,7 @@ public class HandedPartsTest {
             int next = 1;
             for (int step = 0; step < 40; step++) {
                 if (r.nextInt(2) == 0) {
-                    h.handed(next, 1000 + next, false);
+                    h.handed(next, 1000 + next, false, false);
                     if (r.nextInt(5) > 0) answers.add(next);
                     if (r.nextInt(8) == 0) answers.add(next);
                     next++;

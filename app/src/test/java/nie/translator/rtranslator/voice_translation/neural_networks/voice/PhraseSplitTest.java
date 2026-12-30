@@ -235,6 +235,12 @@ public class PhraseSplitTest {
                 "magi.395: a word followed by a whole word in the previous part is not a lead-in heard twice");
         yes(PhraseSplit.dropOverlap("ベッドに移乗してから食事をします", "ベッドにもどります").equals("ベッドにもどります"),
                 "words far from the end are not the lead-in");
+        yes(PhraseSplit.leadInSpoken(true, false, -1) && PhraseSplit.leadInSpoken(false, false, 300), "lead-in: speech in it at the cap and after a short pause");
+        yes(!PhraseSplit.leadInSpoken(false, false, 1530) && !PhraseSplit.leadInSpoken(false, false, 1022) && !PhraseSplit.leadInSpoken(false, true, 0)
+                && !PhraseSplit.leadInSpoken(false, false, -1), "lead-in: nothing heard twice after a pause, between two sentences, or unknown");
+        float[] led = new float[1];
+        PhraseSplit.putLeadSpoken(led);
+        yes(!PhraseSplit.takeLeadSpoken(new float[1]) && PhraseSplit.takeLeadSpoken(led) && !PhraseSplit.takeLeadSpoken(led), "lead-in: the mark is the part's own, once");
         yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
         yes(PhraseSplit.spoken(6, 6) && PhraseSplit.spoken(8, 4), "spoken: speech");
         yes(!PhraseSplit.spoken(3, 3) && !PhraseSplit.spoken(64, 3) && !PhraseSplit.spoken(20, 9) && !PhraseSplit.spoken(-1, -1) && !PhraseSplit.spoken(-1, 9), "spoken: short, noise or unknown");
