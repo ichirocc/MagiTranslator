@@ -424,9 +424,9 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.BigTrTest   # high-accuracy mode: the wire to the notebook (fake carrier, the shared vectors)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.ModeTest   # high-accuracy mode: when to send, stop sending, ask again, end
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.GuideTest   # high-accuracy mode: what its screen says in each situation
-          javac -encoding UTF-8 -d /tmp/jtkj app/src/main/java/nie/translator/rtranslator/bigtr/Json.java app/src/main/java/nie/translator/rtranslator/bigtr/KaggleJob.java app/src/main/java/nie/translator/rtranslator/bigtr/KaggleBatch.java app/src/test/java/nie/translator/rtranslator/bigtr/KaggleJobTest.java app/src/test/java/nie/translator/rtranslator/bigtr/KaggleBatchTest.java
-          java -Dstdout.encoding=UTF-8 -cp /tmp/jtkj nie.translator.rtranslator.bigtr.KaggleJobTest   # high-accuracy mode: the three steps of the Kaggle road against a fake Kaggle
+          javac -encoding UTF-8 -d /tmp/jtkj app/src/main/java/nie/translator/rtranslator/bigtr/Json.java app/src/main/java/nie/translator/rtranslator/bigtr/KaggleJob.java app/src/main/java/nie/translator/rtranslator/bigtr/KaggleBatch.java app/src/main/java/nie/translator/rtranslator/bigtr/Route.java app/src/test/java/nie/translator/rtranslator/bigtr/RouteTest.java app/src/test/java/nie/translator/rtranslator/bigtr/KaggleBatchTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtkj nie.translator.rtranslator.bigtr.KaggleBatchTest   # the batch on Kaggle: the body is the fixture's to the letter, waiting and fetching
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtkj nie.translator.rtranslator.bigtr.RouteTest   # where kept sentences are translated again: the fail-safe order, or one place only
           javac -encoding UTF-8 -d /tmp/jtfd app/src/test/java/nie/translator/rtranslator/settings/FlagDefaultsTest.java
           java -cp /tmp/jtfd nie.translator.rtranslator.settings.FlagDefaultsTest   # magi.378: every trial switch reset, kept or adopted; the config line
           javac -encoding UTF-8 -d /tmp/jtto app/src/main/java/nie/translator/rtranslator/settings/TrialOverlap.java app/src/test/java/nie/translator/rtranslator/settings/TrialOverlapTest.java

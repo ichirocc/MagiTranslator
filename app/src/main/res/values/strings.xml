@@ -426,8 +426,6 @@
     <string name="preference_title_speed_bench">Speed measurement</string>
     <string name="preference_title_gpu_encoder_bench">Measure recognition on the GPU</string>
     <string name="preference_description_gpu_encoder_bench">Speed, memory and heat of the speech encoder on the GPU against the CPU (downloads a 1.2 GB test file)</string>
-    <string name="preference_title_kaggle_trial">Try the Kaggle road</string>
-    <string name="preference_description_kaggle_trial">Four made-up sentences are put on your own Kaggle account, run without a GPU, and the answers fetched. Nothing you said is sent</string>
     <string name="preference_title_tpu_bench">TPU measurements</string>
     <string name="preference_description_tpu_bench">Hearing, translation, telling speakers apart and reading pages on the TPU against the CPU. Tap, then choose one; each says how much it downloads before it starts</string>
     <string name="preference_title_tpu_encoder_bench">Measure the speech encoder on the TPU</string>
@@ -876,6 +874,9 @@
     <string name="talk_history_empty">Nothing here yet</string>
     <string name="talk_history_back">Back to the conversation</string>
     <string name="talk_history_photo">Photo</string>
+    <string name="talk_history_better">Translate again</string>
+    <string name="talk_history_better_busy">Translating again</string>
+    <string name="talk_history_better_there">Translations are here</string>
     <string name="talk_history_older">Show older ones</string>
     <string name="talk_history_clear_title">Delete the whole history?</string>
     <string name="talk_history_clear_note">Every kept conversation and photo translation is deleted. This cannot be undone.</string>

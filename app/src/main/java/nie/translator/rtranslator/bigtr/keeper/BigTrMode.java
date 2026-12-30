@@ -395,7 +395,11 @@ public final class BigTrMode {
         }
     }
 
-    private static String complete(Context app, String src, String tgt, String text) {
+    /** the model the user started is ready: kept sentences can go there too, one by one */
+    static boolean usable() { return mode.maySend() && client() != null; }
+
+    /** null: nothing came back */
+    static String complete(Context app, String src, String tgt, String text) {
         long t0 = SystemClock.elapsedRealtime();
         lastHeard = t0;
         if (!mode.maySend()) {

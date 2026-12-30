@@ -431,8 +431,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             nie.translator.rtranslator.bigtr.keeper.BigTrMode.onChange(show);
             show.run();
         }
-        Preference kaggleTrial = findPreference("kaggleTrial");   //12-30: the batch road of the high-accuracy mode, tried without a GPU
-        if (kaggleTrial != null) kaggleTrial.setOnPreferenceClickListener(preference -> { KaggleTrial.open(this); return true; });
         Preference tpuBench = findPreference("tpuBench");   //12-29: hearing, translation, speakers and pictures, reading pages on the Tensor G5 TPU
         if (tpuBench != null) tpuBench.setOnPreferenceClickListener(preference -> { TpuSmallBench.choose(this); return true; });
         Preference plamoTpu = findPreference(nie.translator.rtranslator.plamo.TpuRoute.KEY);

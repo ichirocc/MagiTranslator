@@ -23,6 +23,8 @@ import java.util.Map;
 
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
+import nie.translator.rtranslator.bigtr.keeper.RetranslateActivity;
+import nie.translator.rtranslator.bigtr.keeper.Retranslate;
 import nie.translator.rtranslator.jane.ReviewMarks;
 import nie.translator.rtranslator.jane.ReviewReason;
 import nie.translator.rtranslator.tools.CustomLocale;
@@ -52,7 +54,7 @@ final class TalkHistoryDialog extends Dialog {
     private final RecyclerView list;
     private final View filtersScroll, clear, empty;
     private final TextView[] filters = new TextView[3];
-    private final TextView liveStatus, liveText;
+    private final TextView liveStatus, liveText, better;
     private int filter = ALL, wanted = FIRST, finished = -1;
     private boolean more = false, reading = false, again = false, opened = false;
     private List<TalkHistoryStore.Entry> all = new ArrayList<>();
@@ -76,6 +78,8 @@ final class TalkHistoryDialog extends Dialog {
         empty = root.findViewById(R.id.history_empty);
         clear = root.findViewById(R.id.history_clear);
         clear.setOnClickListener(v -> askClear());
+        better = root.findViewById(R.id.history_better);
+        better.setOnClickListener(v -> RetranslateActivity.open(activity));
         filtersScroll = root.findViewById(R.id.history_filters_scroll);
         LinearLayout bar = root.findViewById(R.id.history_filters);
         int[] names = {R.string.talk_filter_all, R.string.talk_filter_important, R.string.talk_filter_photos};
@@ -111,6 +115,7 @@ final class TalkHistoryDialog extends Dialog {
     void refresh() {
         List<GuiMessage> rows = host.rows();
         liveStatus.setText(host.status());
+        showBetter();
         GuiMessage last = rows.isEmpty() ? null : rows.get(rows.size() - 1);
         liveText.setVisibility(last == null ? View.GONE : View.VISIBLE);
         if (last != null) liveText.setText(TalkLook.waiting(last) && last.getMessage().getTextToTranslate() != null
@@ -121,6 +126,18 @@ final class TalkHistoryDialog extends Dialog {
             finished = done;
             read();
         }
+    }
+
+    private void showBetter() {
+        better.setText(Retranslate.busy() ? R.string.talk_history_better_busy
+                : Retranslate.stage() == Retranslate.Stage.DONE ? R.string.talk_history_better_there : R.string.talk_history_better);
+    }
+
+    /** back from the screen that translates again: its translations may have been taken */
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has && opened) read();
     }
 
     private void read() {
@@ -158,6 +175,8 @@ final class TalkHistoryDialog extends Dialog {
         adapter.notifyDataSetChanged();
         empty.setVisibility(all.isEmpty() ? View.VISIBLE : View.GONE);
         clear.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+        better.setVisibility(all.isEmpty() ? View.GONE : View.VISIBLE);
+        showBetter();
         if (atEnd && adapter.getItemCount() > 0) list.scrollToPosition(adapter.getItemCount() - 1);
     }
 

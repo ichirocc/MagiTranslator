@@ -28,6 +28,7 @@ import java.util.Map;
 
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.bigtr.Guide;
+import nie.translator.rtranslator.bigtr.Route;
 
 /**
  * The screen of the high-accuracy mode: the four steps, what is going on now, and one large button that goes on
@@ -40,7 +41,7 @@ public class BigTrDetailActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final TextView[] steps = new TextView[Guide.STEPS.length];
     private TextView title, text, after, idleTitle;
-    private Button go, choose, longer, end, page;
+    private Button go, choose, longer, end, page, route;
     private LinearLayout card, idleRow;
     private Guide.Act act = Guide.Act.NONE;
     private boolean asking;
@@ -115,7 +116,9 @@ public class BigTrDetailActivity extends Activity {
         root.addView(idleRow);
         page = button("ページを見る", this::openPage);
         root.addView(page, gap(4));
-        root.addView(button("会話をまとめて訳し直す（Kaggle）", () -> KaggleBatchActivity.open(this)), gap(12));
+        root.addView(button("会話をまとめて訳し直す", () -> RetranslateActivity.open(this)), gap(12));
+        route = button("", this::chooseRoute);
+        root.addView(route, gap(4));
         root.addView(button("記録を見る・共有する", () -> KeeperActivity.showLog(this)), gap(4));
         end = button("高精度の訳を終わる", this::askEnd);
         end.setTextColor(getColor(R.color.tz_error));
@@ -202,6 +205,7 @@ public class BigTrDetailActivity extends Activity {
         longer.setVisibility(more);
         idleTitle.setVisibility(more);
         idleRow.setVisibility(more);
+        put(route, "使う先: " + Retranslate.route(this).label);
         page.setVisibility(there || stopped != null ? View.VISIBLE : View.GONE);
         end.setVisibility(on ? View.VISIBLE : View.GONE);
     }
@@ -214,6 +218,15 @@ public class BigTrDetailActivity extends Activity {
     private void go() {
         switch (act) {
             case START:
+                if (Retranslate.mayRun(this)) {
+                    say("会話の訳し直しが動いています。終わってから始めてください");
+                    break;
+                }
+                if (Retranslate.route(this) == Route.KAGGLE) {
+                    new AlertDialog.Builder(this).setMessage("使う先が「Kaggle だけ」なので、会話中はスマホの中のモデルで訳します。Kaggle は会話のあとの訳し直しに使います。会話中も大きなモデルで訳すには、使う先を変えてください。")
+                            .setPositiveButton("使う先を変える", (d, w) -> chooseRoute()).setNegativeButton("戻る", null).show();
+                    break;
+                }
                 BigTrMode.switched(this, true);
                 if (BigTrMode.waitsForUser()) openPage();
                 else if (BigTrMode.chosen(this) == null) chooseModel();
@@ -234,6 +247,21 @@ public class BigTrDetailActivity extends Activity {
             default:
         }
         show();
+    }
+
+    /** the option: one place with the other as its fail-safe, or one only */
+    private void chooseRoute() {
+        if (BigTrMode.on() || Retranslate.busy()) { say("いまの訳が終わってから変えてください"); return; }
+        final Route[] all = Route.values();
+        CharSequence[] names = new CharSequence[all.length];
+        for (int i = 0; i < all.length; i++) names[i] = all[i].label;
+        new AlertDialog.Builder(this).setTitle("大きなモデルを使う先")
+                .setSingleChoiceItems(names, Retranslate.route(this).ordinal(), (d, i) -> {
+                    Retranslate.route(this, all[i]);
+                    d.dismiss();
+                    show();
+                })
+                .setNegativeButton("戻る", null).show();
     }
 
     private void openPage() {

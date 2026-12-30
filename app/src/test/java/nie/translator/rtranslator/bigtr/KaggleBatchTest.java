@@ -71,7 +71,7 @@ public class KaggleBatchTest {
         check(r.failure != null && r.failure.contains("別の回") && r.texts.isEmpty(), "only another run's files: " + r.failure);
         f = new Fake(); f.job = "{\"job\":\"j1\",\"stage\":\"failed\",\"why\":\"engine\"}"; f.file = "";
         r = fetch(f, new Time());
-        check(r.failure != null && r.failure.contains("engine"), "failed over there: " + r.failure);
+        check(r.failure != null && r.failure.contains("engine") && !r.later, "failed over there: " + r.failure);
         f = new Fake(); f.states = new String[]{"error"}; f.job = null;
         r = fetch(f, new Time());
         check(r.failure != null && r.failure.contains("ERROR"), "an error without files: " + r.failure);
@@ -79,7 +79,7 @@ public class KaggleBatchTest {
         check(fetch(f, new Time()).failure == null, "four breaks in the line are passed over");
         f = new Fake(); f.breaks = 5;
         r = fetch(f, new Time());
-        check(r.failure != null && r.failure.contains("つながりません"), "five end the wait: " + r.failure);
+        check(r.failure != null && r.failure.contains("つながりません") && r.later, "five end the wait: " + r.failure);
         f = new Fake(); f.states = new String[]{"running"};
         check(fetch(f, new Time()).failure.contains("終わりません"), "never ends");
         Time t = new Time(); t.giveUpAt = 2;
@@ -87,6 +87,7 @@ public class KaggleBatchTest {
         check(fetch(f, t).failure.contains("やめました"), "the user stops waiting");
         KaggleJob.Http refuses = (m, u, a, b) -> new KaggleJob.Reply(200, "{\"error\":\"Maximum weekly GPU quota reached\"}");
         check(KaggleBatch.put(refuses, "u", "k", "{}").contains("quota") && KaggleBatch.put((m, u, a, b) -> new KaggleJob.Reply(200, "{\"error\":\"\"}"), "u", "k", "{}") == null, "put");
+        check(KaggleJob.auth("u", "KGAT_x").equals("Bearer KGAT_x") && KaggleJob.auth("u", "k").equals("Basic dTpr"), "both forms of the key");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
         System.out.println("KaggleBatchTest: all passed");
     }

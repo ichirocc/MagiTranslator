@@ -36,6 +36,8 @@ public final class KaggleBatch {
         /** how far the script came, as it wrote itself (job.json); null: not read */
         public String stage;
         public long ms;
+        /** the run may still give its translations: fetch again */
+        public boolean later;
         /** null: it came to its end */
         public String failure;
     }
@@ -117,14 +119,14 @@ public final class KaggleBatch {
         try {
             while (true) {
                 long waited = r.ms = clock.now() - t0;
-                if (waited > waitMs) { r.failure = "待っても終わりませんでした（最後の状態 " + (last.isEmpty() ? "なし" : last) + "）"; return r; }
+                if (waited > waitMs) { r.later = true; r.failure = "待っても終わりませんでした（最後の状態 " + (last.isEmpty() ? "なし" : last) + "）"; return r; }
                 Map<?, ?> m;
                 KaggleJob.Reply own;
                 String st;
                 try {
                     m = map(ok(http.call("GET", KaggleJob.HOST + "/api/v1/kernels/status?userName=" + user + "&kernelSlug=" + KaggleJob.SLUG, auth, null)));
                     st = m == null || m.get("status") == null ? "" : String.valueOf(m.get("status")).toUpperCase(Locale.ROOT);
-                    if (!st.equals(last)) { last = st; say.step("状態: " + word(st)); }
+                    if (!st.equals(last)) { last = st; say.step(st); }
                     boolean broke = st.contains("ERROR") || st.contains("CANCEL");
                     if (broke || st.contains("COMPLETE")) {
                         Map<?, ?> state = map(ok(file(http, auth, user, "job.json")));
@@ -147,20 +149,14 @@ public final class KaggleBatch {
                 } catch (Exception e) {   // a break in the line is not the end: the run goes on over there
                     if (++lost >= 5) throw e;
                 }
-                if (!clock.sleep(KaggleJob.pollMs(waited))) { r.failure = "待つのをやめました（Kaggle の側は動き続けます。あとで受け取れます）"; return r; }
+                if (!clock.sleep(KaggleJob.pollMs(waited))) { r.later = true; r.failure = "待つのをやめました。あとで受け取れます"; return r; }
             }
         } catch (Exception e) {
+            r.later = true;
             r.failure = "つながりませんでした（" + e.getClass().getSimpleName() + "）。あとで受け取れます";
         }
         r.ms = clock.now() - t0;
         return r;
-    }
-
-    private static String word(String st) {
-        if (st.contains("QUEUED")) return "順番待ち";
-        if (st.contains("RUNNING")) return "動いています";
-        if (st.contains("COMPLETE")) return "終わりました";
-        return st.isEmpty() ? "まだ分かりません" : st;
     }
 
     private static String ok(KaggleJob.Reply r) { return r.code / 100 == 2 ? r.body : ""; }

@@ -196,7 +196,7 @@
             android:launchMode="singleTop"
             android:exported="false" />
         <activity
-            android:name=".bigtr.keeper.KaggleBatchActivity"
+            android:name=".bigtr.keeper.RetranslateActivity"
             android:theme="@android:style/Theme.DeviceDefault.DayNight"
             android:exported="false" />
         <activity
