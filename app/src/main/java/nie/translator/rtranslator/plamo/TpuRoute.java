@@ -43,9 +43,38 @@ public final class TpuRoute {
     }
 
     /** {@code total}: every token of the prompt; {@code fresh}: those the CPU's cache does not hold */
-    static boolean toTpu(int total, int fresh, boolean busy) {
-        return total > 1 && total - 1 <= MOST && fresh >= 0 && fresh <= total && cpuMs(fresh, busy) - tpuMs(total, busy) >= GAIN_MS;
+    static boolean toTpu(int total, int fresh, boolean busy, Pace pace) {
+        return total > 1 && total - 1 <= MOST && fresh >= 0 && fresh <= total && pace.cpuMs(fresh, busy) - pace.tpuMs(total, busy) >= GAIN_MS;
     }
+
+    /**
+     * How the phone runs now against the tables: a warm phone in a conversation took more than twice the table's time on
+     * the CPU, and the TPU half of it (device magi.642), so prompts stayed on the CPU that the TPU would have read
+     * 0.5 s sooner. Each side is a running mean of measured / table.
+     */
+    static final class Pace {
+        private static final int LEAST_FRESH = 14;   // under it the time is mostly the call itself
+        private float cpu = 1, tpu = 1;
+
+        int cpuMs(int fresh, boolean busy) { return Math.round(cpu * TpuRoute.cpuMs(fresh, busy)); }
+        int tpuMs(int total, boolean busy) { return Math.round(tpu * TpuRoute.tpuMs(total, busy)); }
+
+        void cpuTook(int fresh, boolean busy, long ms) {
+            if (fresh >= LEAST_FRESH && ms > 0) cpu += 0.25f * (ratio(ms, TpuRoute.cpuMs(fresh, busy)) - cpu);
+        }
+
+        /** measured only when it is used, so each time counts more; never so slow that it would not be tried again */
+        void tpuTook(int total, boolean busy, long ms) {
+            if (total > 1 && ms > 0) tpu += 0.5f * (Math.min(1.5f, ratio(ms, TpuRoute.tpuMs(total, busy))) - tpu);
+        }
+
+        private static float ratio(long ms, int table) { return Math.max(0.3f, Math.min(4f, ms / (float) table)); }
+    }
+
+    private static final java.util.regex.Pattern ASKED_BACK = java.util.regex.Pattern.compile("(?:じゃ|では)(?:ない|ありません)(?=(?:です|でしょう)?か)");
+
+    /** the sentence without the ない of 〜じゃないですか and 〜んじゃないかと, which denies nothing: for the check that keeps a "not" on the CPU */
+    public static String withoutAskedBack(String source) { return source == null ? null : ASKED_BACK.matcher(source).replaceAll(""); }
 
     /** the cosine of the least alike layer, NaN when the two cannot be compared */
     static float likeness(float[][] a, float[][] b) {
