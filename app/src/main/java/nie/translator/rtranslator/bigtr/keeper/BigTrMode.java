@@ -19,6 +19,7 @@ import nie.translator.rtranslator.bigtr.BigTr;
 import nie.translator.rtranslator.bigtr.Guide;
 import nie.translator.rtranslator.bigtr.Later;
 import nie.translator.rtranslator.bigtr.Mode;
+import nie.translator.rtranslator.bigtr.Said;
 import nie.translator.rtranslator.bigtr.Where;
 import nie.translator.rtranslator.jane.PlamoTranslator;
 
@@ -95,6 +96,7 @@ public final class BigTrMode {
             appContext = app;
             where = where(app);
             ahead.clear();
+            said.clear();
             PlamoTranslator.remote = (src, tgt, text, conversation) -> live(app, src, tgt, text);
             watch(app);
         } else {
@@ -458,6 +460,8 @@ public final class BigTrMode {
     private static volatile Where where = Where.SERVER;
     private static volatile Context appContext;
     private static final Ahead ahead = new Ahead();
+    /** what it translated of this conversation just before */
+    private static final Said said = new Said();
     /** the user's tap on the switch (wall clock), 0: what was said since is taken care of */
     private static volatile long tapped;
     /** sentences of the conversation being asked for now, and when the last one was */
@@ -470,7 +474,11 @@ public final class BigTrMode {
     /** a sentence of the conversation: kept ones wait for it */
     private static String asked(Context app, String src, String tgt, String text) {
         liveNow.incrementAndGet();
-        try { return complete(app, src, tgt, text); }
+        try {
+            String out = complete(app, src, tgt, text, said.rows(src, tgt, SystemClock.elapsedRealtime()));
+            if (out != null) said.add(src, tgt, text, out.trim(), SystemClock.elapsedRealtime());
+            return out;
+        }
         finally { lastLive = SystemClock.elapsedRealtime(); liveNow.decrementAndGet(); }
     }
     /** the sentence being translated goes there (set when its turn comes) */
@@ -517,8 +525,10 @@ public final class BigTrMode {
         return ahead.get(src, tgt, text, now, w == Where.BOTH ? WAIT_CLOGGED_MS : WAIT_MS, () -> asked(app, src, tgt, text));
     }
 
-    /** null: nothing came back */
-    static String complete(Context app, String src, String tgt, String text) {
+    /** a kept sentence, by itself; null: nothing came back */
+    static String complete(Context app, String src, String tgt, String text) { return complete(app, src, tgt, text, null); }
+
+    private static String complete(Context app, String src, String tgt, String text, java.util.List<Map<String, Object>> before) {
         long t0 = SystemClock.elapsedRealtime();
         lastHeard = t0;
         if (!mode.maySend()) {
@@ -532,11 +542,11 @@ public final class BigTrMode {
             return null;
         }
         if (c.health() == null) c.refresh();
-        BigTr.Outcome o = c.translate(BigTr.newId("u"), src, tgt, text, null, null, null);
+        BigTr.Outcome o = c.translate(BigTr.newId("u"), src, tgt, text, null, before, null);
         long t1 = SystemClock.elapsedRealtime();
         mode.sent(o.remote(), o.reason, t1);
         count(o.remote() ? null : o.reason, t1 - t0);
-        note(app, src + "→" + tgt + " " + BigTr.chars(text) + " 字 " + (o.remote() ? "" : "スマホの中で（" + o.reason + "）") + (t1 - t0) + " ms");
+        note(app, src + "→" + tgt + " " + BigTr.chars(text) + " 字 " + (o.remote() ? "" : "スマホの中で（" + o.reason + "）") + (t1 - t0) + " ms" + (o.used.contains("history") ? "、前の文つき" : ""));
         if (o.remote()) lastPing = t1;   //a translation counts as use on the other side
         Log.i(TAG, src + "->" + tgt + " " + BigTr.chars(text) + " chars: " + (o.remote() ? "remote model=" + o.model : "own (" + o.reason + ")")
                 + " in " + (t1 - t0) + " ms; " + c.counts());
