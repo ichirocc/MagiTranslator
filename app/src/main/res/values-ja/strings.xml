@@ -281,7 +281,7 @@
     <string name="preference_title_parakeet_ne_first_dual">ネパール語との聞き分けに新しいモデルを使う</string>
     <string name="preference_description_parakeet_ne_first_dual">日本語とネパール語で聞くとき、日本語とはっきり分からない声は、ネパール語のモデルも聞きます。はっきり聞き取れたほうの言葉にします</string>
     <string name="title_viet_asr">ベトナム語の音声認識</string>
-    <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）を、医療の会話で追加で学習したもの。試験の語の誤りは、読み上げ6.3%・医療の話し言葉11.8%・方言7.9%でした。句読点と大文字は書きません。ベトナム語はこのモデルで聞きます。消すと、ベトナム語の聞き取りは、端末のGeminiが使えるときだけになります。前のモデルが入っているスマホでは、くわしい設定の「ベトナム語の新しいモデルを使う」を切ると、前のモデルに戻ります。</string>
+    <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）を、医療の会話、人が字幕を書いた会話、1〜3語の短い返事で追加で学習したもの（v4）。試験の語の誤りは、読み上げ6.1%・医療の話し言葉11.8%・方言8.1%でした。句読点と大文字は書きません。ベトナム語はこのモデルで聞きます。消すと、ベトナム語の聞き取りは、端末のGeminiが使えるときだけになります。前のモデル（v3）が入っているスマホでは、くわしい設定の「ベトナム語のいちばん新しいモデルを使う」を切ると、前のモデルに戻ります。</string>
     <string name="preference_title_viet_asr_v2">ベトナム語の新しいモデルを使う</string>
     <string name="preference_description_viet_asr_v2">医療の会話で追加で学習したモデルで聞きます。切ると、前のモデルに戻ります（次の発話から。ダウンロードは要りません）</string>
     <string name="preference_title_viet_asr_v3">ベトナム語のいちばん新しいモデルを使う</string>
