@@ -4,7 +4,7 @@ use crate::flow::gate::Gate;
 use crate::flow::recorder::{Read, Recorder, Settings};
 use crate::flow::shadow::{line, with_book, Answer};
 use crate::flow::sound::{goes_on, high_pass, louder, periodicity};
-use jni::objects::{JClass, JDoubleArray, JFloatArray, JLongArray, JShortArray, JString};
+use jni::objects::{JCharArray, JClass, JDoubleArray, JFloatArray, JLongArray, JObjectArray, JShortArray, JString};
 use jni::sys::{jboolean, jdouble, jfloat, jint, jlong, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -282,4 +282,71 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
             Err(n) => 15 | (n.bit().trailing_zeros() as jint) << 17 | (matches!(n, Need::NepaliStart(ms) if ms < 8000) as jint) << 21,
         }
     }).unwrap_or(-1)
+}
+
+/// setting rustFlow: the held part of a conversation in Rust (flow::held) beside HeldPart.java
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_HeldPart_nativeNew(_: JNIEnv, _: JClass) -> jlong {
+    catch_unwind(|| crate::handles::insert(crate::flow::held::Holder::default())).unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_HeldPart_nativeFree(_: JNIEnv, _: JClass, holder: jlong) {
+    let _ = catch_unwind(|| crate::handles::remove(holder));
+}
+
+/// One event (`what`: HeldPart.HEARD, VOICE, DUE, FLUSH; `input`: see HeldPart.ask); `out`: see HeldPart.Out; the texts
+/// {alone, text, held}; null after a panic.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_HeldPart_nativeAsk<'a>(
+    mut env: JNIEnv<'a>, _: JClass<'a>, holder: jlong, what: jint, text: JCharArray<'a>, input: JLongArray<'a>, out: JLongArray<'a>,
+) -> JObjectArray<'a> {
+    use crate::flow::held::{End, Heard, Holder, Lang};
+    let null = || JObjectArray::from(jni::objects::JObject::null());
+    let mut i = [0i64; 6];
+    if env.get_long_array_region(&input, 0, &mut i).is_err() { return null(); }
+    let mut units = vec![0u16; if text.is_null() { 0 } else { env.get_array_length(&text).unwrap_or(0) as usize }];
+    if !units.is_empty() && env.get_char_array_region(&text, 0, &mut units).is_err() { return null(); }
+    let (now, selected, on) = (i[0], [i[1] as i32, i[2] as i32], |bit: i64| i[5] >> bit & 1 != 0);
+    let done = catch_unwind(AssertUnwindSafe(|| {
+        let h = crate::handles::get::<Holder>(holder).ok()?;
+        let mut h = crate::handles::lock(&h);
+        let split = |end: End| match end {
+            End::Translate(t) => (1, Some(t)),
+            End::Nothing(t) => (2, Some(t)),
+            End::OtherLanguage(t) => (3, Some(t)),
+            End::Wait => (4, None),
+        };
+        let mut o = [0i64; 9];
+        let mut texts = [None, None, None];
+        let before = match what {
+            0 => {
+                let lang = Lang { id: i[3] as i32, ja: on(0) };
+                let r = h.heard(Heard { text: units, lang, recording: i[4] as i32, cap_cut: on(1), lead_spoken: on(2), goes_on: on(3), cap_join: on(4), whole_now: on(5) }, selected, now);
+                (o[2], texts[1]) = split(r.end);
+                (o[3], o[4]) = (r.held as i64, r.dropped as i64);
+                r.before
+            }
+            1 => { h.voice(on(0), now); None }
+            2 => h.due(on(0), selected, now).unwrap_or_else(|look| { o[5] = look; None }),
+            _ => h.flush(selected),
+        };
+        if let Some((end, lang)) = before { (o[0], texts[0]) = split(end); o[1] = lang.id as i64; }
+        if let Some(held) = h.held() {
+            o[6] = h.at(now).unwrap_or(0);
+            (o[7], o[8]) = (held.since, held.lang.id as i64);
+            texts[2] = Some(held.text.clone());
+        }
+        Some((o, texts))
+    }));
+    let Ok(Some((o, texts))) = done else { return null() };
+    let made = (|| -> jni::errors::Result<JObjectArray<'a>> {
+        env.set_long_array_region(&out, 0, &o)?;
+        let all = env.new_object_array(3, "java/lang/String", jni::objects::JObject::null())?;
+        for (n, t) in texts.iter().enumerate() {
+            if let Some(t) = t { let s = env.new_string(crate::flow::held::string(t))?; env.set_object_array_element(&all, n as i32, s)?; }
+        }
+        Ok(all)
+    })();
+    made.unwrap_or_else(|_| null())
 }

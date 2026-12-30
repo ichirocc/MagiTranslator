@@ -7,7 +7,7 @@ package nie.translator.rtranslator.voice_translation.neural_networks.voice;
  * used, with this one beside it to count differences.
  */
 public final class CutRule {
-    static final String KEY = "rustFlow";
+    public static final String KEY = "rustFlow";
 
     /** the answers; the numbers are those of flow::cut::Choice */
     static final int GO_ON = 0, CAP = 1, SKIP_ALL = 2, END_AT_CAP = 3, PART_CAP = 4, AUTO_CAP = 5, SENTENCE = 6, STOPPED = 7,
@@ -124,7 +124,7 @@ public final class CutRule {
     /** the counts since the app started, for the log; null when never on */
     public static synchronized String line() {
         return failed != null ? "off after " + failed : asked == 0 ? null : "cuts asked=" + asked + " different=" + different
-                + ", hearings asked=" + hearAsked + " different=" + hearDifferent + ", quietest places asked=" + quietAsked + " different=" + quietDifferent + RustGate.line() + RustSound.line() + RustRecorder.line() + RustChoice.line();
+                + ", hearings asked=" + hearAsked + " different=" + hearDifferent + ", quietest places asked=" + quietAsked + " different=" + quietDifferent + RustGate.line() + RustSound.line() + RustRecorder.line() + RustChoice.line() + HeldPart.line();
     }
 
     /** -1 after a panic */
