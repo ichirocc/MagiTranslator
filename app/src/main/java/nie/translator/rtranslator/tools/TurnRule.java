@@ -17,6 +17,13 @@ public final class TurnRule {
 
     private RustTwin twin;
 
+    /** @param keep asked only when the sentence would be left out for being late (it reads the whole text): it must be translated however late */
+    public int turn(long waitedMs, int behind, String text, int flags, java.util.function.BooleanSupplier keep, boolean rust) {
+        String t = text == null ? "" : text;
+        boolean kept = java(waitedMs, behind, t, flags) == STALE && keep.getAsBoolean();
+        return turn(waitedMs, behind, t, kept ? flags | KEEP : flags, rust);
+    }
+
     public synchronized int turn(long waitedMs, int behind, String text, int flags, boolean rust) {
         int answer = java(waitedMs, behind, text, flags);
         if (rust && twin == null) twin = RustTwin.create(RustTwin.TURN);

@@ -54,6 +54,7 @@ import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
+import nie.translator.rtranslator.tools.TurnRule;
 import nie.translator.rtranslator.tools.gui.messages.Message;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ErrorCodes;
@@ -80,6 +81,7 @@ public class Translator extends NeuralNetworkApi {
     public static final String[] FOCUS_LANGUAGES = {"ja", "ne", "vi"};
     private int mode = -1;
     private Tokenizer tokenizer;
+    private final TurnRule turnRule = new TurnRule();
     private OrtEnvironment onnxEnv;
     private OrtSession encoderSession;
     private OrtSession decoderSession;
@@ -2173,12 +2175,18 @@ public class Translator extends NeuralNetworkApi {
                 toServer = nie.translator.rtranslator.bigtr.keeper.BigTrMode.turn(waitedMs, behind);
                 //magi.422 (setting voiceQueueDropStale): decided first, so a dropped sentence sets no PLaMo flags
                 //(no history / no examples) that the next sentence would inherit
-                final boolean stale = nie.translator.rtranslator.tools.StaleQueueDrop.drop(
-                        rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE, plan != null, waitedMs, behind,
-                        androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
-                                .getBoolean(nie.translator.rtranslator.tools.StaleQueueDrop.KEY, false))
-                        && !nie.translator.rtranslator.tools.StaleQueueDrop.keep(textToTranslate)
-                        && !saidUnseen && !screenOff();   //nobody saw it: it is read when the screen comes back
+                final android.content.SharedPreferences turnSettings = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);
+                final int turn = turnRule.turn(waitedMs, behind, textToTranslate,
+                        (rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE ? TurnRule.VOICE : 0) | (plan != null ? TurnRule.PLANNED : 0)
+                                | (turnSettings.getBoolean(nie.translator.rtranslator.tools.StaleQueueDrop.KEY, false) ? TurnRule.DROP_STALE : 0)
+                                | (turnSettings.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.LONG_HISTORY_KEY, false) ? TurnRule.LONG_KEEPS_HISTORY : 0)
+                                | (turnSettings.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_LAST_TURN_KEY, false) ? TurnRule.LAST_TURN_ON : 0)
+                                | (turnSettings.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_NO_EXAMPLES_KEY, false) ? TurnRule.NO_EXAMPLES_ON : 0),
+                        () -> nie.translator.rtranslator.tools.StaleQueueDrop.keep(textToTranslate)
+                                || saidUnseen || screenOff(),   //nobody saw it: it is read when the screen comes back
+                        turnSettings.getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRule.KEY, false)
+                                && nie.translator.rtranslator.tools.NativeLibs.available());
+                final boolean stale = turn == TurnRule.STALE;
                 //magi.317: busy or long: PLaMo translates this one without the conversation history
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null) pt.setTightJaCap(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
@@ -2236,17 +2244,10 @@ public class Translator extends NeuralNetworkApi {
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))
-                        && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate,
-                                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
-                                        .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.LONG_HISTORY_KEY, false))) {
-                    boolean last = nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(waitedMs, behind, textToTranslate)
-                            && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
-                                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_LAST_TURN_KEY, false);
+                        && (turn & TurnRule.NO_HISTORY) != 0) {
+                    boolean last = (turn & TurnRule.LAST_TURN) != 0;
                     if (last) pt.lastTurnNext(); else pt.noHistoryNext();
-                    //magi.422 (setting plamoBusyNoExamples): very busy: no phrase-book examples either
-                    boolean noEx = nie.translator.rtranslator.jane.PlamoTranslator.busyNoExamples(waitedMs, behind)
-                            && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
-                                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_NO_EXAMPLES_KEY, false);
+                    boolean noEx = (turn & TurnRule.NO_EXAMPLES) != 0;   //magi.422 (setting plamoBusyNoExamples): very busy
                     if (noEx) pt.noExamplesNext();
                     Log.i("plamo", "no history for this sentence (busy: waited " + waitedMs + "ms, " + behind + " behind, " + textToTranslate.length() + " chars)"
                             + (last ? ": the last turn only" : "") + (noEx ? ", no examples" : ""));
