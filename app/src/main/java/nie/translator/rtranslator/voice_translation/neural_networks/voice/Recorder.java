@@ -219,6 +219,7 @@ public class Recorder {
     private final boolean useBluetoothHeadset;
     /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
     private final NoiseGate noiseGate;
+    private final GateRelief gateRelief = new GateRelief();   //listening with a button: a voice under the gate over a sound that is not a voice
     /** magi.322: setting abCompareMic, null when off */
     private final MicAbGate micAb;
     /** magi.292: set when manual mode starts again, consumed on the audio thread */
@@ -1504,8 +1505,8 @@ public class Recorder {
             // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
             double level = gateLevel(buffer, begin, end);   //magi.375
             if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
-            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
-            boolean near = noiseGate.isNear(level);
+            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); gateRelief.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
+            boolean near = gateRelief.near(level, noiseGate);
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
             if (voiceHeard && !near) windowFarVoices++;
             if (near && !voiceHeard) windowNearNoises++;
@@ -1515,6 +1516,10 @@ public class Recorder {
             if (!isSystemSpeaking) {
                 noiseGate.observe(level, voiceHeard);
                 if (gateDenoised) rawRoom.observe(lastRawLevel, voiceHeard);   //magi.378: as the live gate (magi.292)
+                if (gateRelief.read(level, voiceHeard, near, noiseGate)) {
+                    Log.i(TAG, "gate relief " + (gateRelief.active() ? "on" : "off") + ": line " + Math.round(gateRelief.line(noiseGate))
+                            + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background()));
+                }
             }
             if (near && voiceHeard) {
                 long t = System.currentTimeMillis();
