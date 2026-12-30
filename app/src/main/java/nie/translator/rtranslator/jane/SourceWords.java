@@ -489,10 +489,8 @@ final class SourceWords {
             {Patterns.of("(?<=हात\\s{1,3})नधो[इई](?=\\s+न(?![\\u093E-\\u094D])" + LETTER + "{1,14}नु(?:होस्|होला|स्)" + END + ")"), "नधोईकन"},
             // जुत्ता नफुकाली भित्र नपस्नुहोस्: do not come in with them on; read as 靴の中を覗かないで, ज्वरो ननापी नुहाउन नदिनुहोस् as 熱がある時は, ढोका नढक्ढकाई नखोल्नुहोस् as バタンと開けないで (a larger model,
             // 5 of 14 made-up sentences, 2026-12-30); with कन both models read it right. Not बेल्ट नबाँधीकन (締め直さないで)
-            {Patterns.of(START + "(न(?:भन|सोध|फुकाल|माझ|नाप|गर|सुन|हेर|खोल|राख|पुछ|पर्ख|निकाल|जाँच)ी|(?<!(?:ब्रेक|जुत्ता)\\s)नलगाई|न(?:चपा|छो|उठा|लि|बता|जना|हल्ला|तता|सुका|ढक्ढका|ढकढका|ढकढक्या|अडा|टेका|बोला|बुझा|मिला|मिसा)ई)(?=" + THEN_BANNED + ")"), "$1कन"},
+            {Patterns.of(START + "(न(?:(?<!केही\\sन)भन|सोध|फुकाल|माझ|नाप|गर|सुन|हेर|खोल|राख|पुछ|पर्ख|निकाल|जाँच)ी|(?<!(?:ब्रेक|जुत्ता)\\s)नलगाई|न(?:चपा|छो|उठा|लि|बता|जना|हल्ला|तता|सुका|ढक्ढका|ढकढका|ढकढक्या|अडा|टेका|बोला|बुझा|मिला|मिसा)ई)(?=" + THEN_BANNED + ")"), "$1कन"},
             {Patterns.of(START + "नबाँधी(?:कन)?(?=" + THEN_BANNED + ")"), "बाँध्नुअघि"},
-            // सहारा नदिई नउठाउनुहोस्: read as サハラ川を渡らずに (a larger model, 2026-12-30); सहारा दिएर मात्र is read right
-            {Patterns.of(START + "सहारा\\s+नदि[इई](?:कन)?((?:\\s+(?!न)[^\\s।.!?,]+){0,3}\\s+)न(?=(?:उठाउनु|उभ्याउनु|हिँडाउनु|हिडाउनु|सार्नु|बसाल्नु|बसाउनु)(?:होस्|होला|स्)" + END + ")"), "सहारा दिएर मात्र$1"},
             // डाक्टर नआई खाना नदिनुहोस्: not before the doctor comes; read as 医者に食事を与えないで, परिवार नआई as 家族は彼を家に送り返さないで (a larger model, 2026-12-30)
             {Patterns.of("(?<=" + START + "(?:डाक्टर|परिवार|नर्स|आफन्त|एम्बुलेन्स|छोरा|छोरी|श्रीमान|श्रीमान्|श्रीमती|कर्मचारी|स्टाफ|मान्छे|मानिस|कोही|उहाँ|म|हामी)\\s)नआ[इई](?:कन)?(?=" + THEN_BANNED + ")"), "आउनुअघि"},
             // नसोधी औषधि दिएँ: without asking; read as "in silence"
@@ -614,7 +612,13 @@ final class SourceWords {
     private static final String STOOL = "(?:bị )?(?:đi ngoài|đi cầu|đi tiêu|đại tiện) (?:bị )?", BLOOD = "(?:(?:có|thấy|ra|bị|lẫn) ){0,2}máu" + W;
     private static final String HOUR = "một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười|mười một|mười hai|\\d{1,2}";
     private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
-    private static final String NOT_TOLD = "(?!(?:phải|đã|vừa|mới|mãi|rồi|thì|xong|hôm qua|tối qua|hôm nọ|không|chưa|chỉ|khi nào|bao giờ|bao lâu)" + W + ")", NOT_YET_DONE = "(?![^.!?\\n]*(?: rồi(?: ạ)?\\s*(?:[.!?,]|$)|\\?))";
+    private static final String FORMERLY = "(?:hồi (?:trước|đó|xưa|ấy|nãy)|trước đây|(?:lần|đợt|năm|tháng|tuần|ngày|hôm|bữa|lúc) trước|năm ngoái|(?:hôm|tối|đêm) qua|(?:hôm|bữa) (?:nọ|kia|hổm)|(?:lúc|khi) (?:đó|ấy)|ngày xưa)",
+            NOT_TOLD = "(?!(?:phải|đã|vừa|mới|mãi|rồi|thì|xong|không|chưa|chỉ|khi nào|bao giờ|bao lâu|" + FORMERLY + ")" + W + ")";
+    // "Mổ xong mới được hai ngày" is only two days since; "mới được biết", "mới được báo" is to have just heard
+    private static final String NOT_YET_DONE = "(?!(?:" + COUNT + "|nửa|khoảng|gần|hơn|chừng|độ|tầm|có|biết|nghe|báo|thông báo)" + W + ")(?![^.!?\\n]*(?: rồi(?: ạ)?\\s*(?:[.!?,]|$)|\\?| " + FORMERLY + W + "))", NOT_FORMERLY = "(?<!" + FORMERLY + "[^.!?\\n]{0,40})";
+    private static final String NAMED = "(?:(?-i: \\p{Lu}[\\p{L}\\p{M}]*){1,3})?";   // bác Lan
+    private static final String TODAY = "(?:(?:hôm nay|bữa nay|ngày mai|mai|sáng mai|trưa nay|chiều nay|tối nay|từ nay|bây giờ|giờ|lần này)(?: thì)?,? )?";
+    private static final String COMES = "(?:đến|tới|về|vào|qua|sang|khám|xem|kiểm tra|đồng ý|ký|cho phép|cho toa|duyệt|gọi|gọi lại|xác nhận|bảo|dặn|nói|quyết định)", GOES_ALONG = "(?:đi (?:cùng|kèm|theo|với)|đỡ|dìu|giúp|trông|coi|canh|ở (?:cạnh|bên|cùng|đó|đây)|bên cạnh|kèm|theo|giám sát|" + COMES + ")";
     private static final String BY_HIMSELF = "(?:há miệng|mở (?:miệng|mắt)|nhắm mắt|ngồi|đứng|nằm|đưa (?:tay|chân|cánh tay|bàn tay|lưng|vai|đầu)|giơ|duỗi|co|nhấc|nâng (?:tay|chân|người|mông|hông)|xoay|quay|nghiêng|cúi|ngẩng|ngửa|chờ|đợi|uống|ăn|nuốt|nhai|súc miệng|thở|hít|thả lỏng|dịch|nhích|bước|lùi|nắm|bám|vịn|giữ yên)";
     private static final String AT_ONCE = "(?:uống|ăn|đo|thay|tắm|gội|rửa|lau|dọn|đi|về|ra|vào|gọi|báo|làm|lấy|mang|đưa|giúp|khám|tiêm|chích|cân|mặc|cởi|tháo|mở|đóng|bật|tắt|khóa|khoá|đổi|chuyển|đỡ|dìu|đẩy|kiểm tra|hỏi|gửi|mua|giặt|hâm|nấu|pha|đút|ghi|trả|truyền)";
     private static final String NOT_HELD = "(?!(?:không|chưa|đừng|hết|quên|mất|bỏ|luôn|đã|rồi|cả|quá|đau|mệt|vẫn|cứ|cũng|ở|nghỉ|theo|sống|mà)" + W + ")";
@@ -667,28 +671,28 @@ final class SourceWords {
             {words(OPEN + "((?:ăn|uống|đo|khóa|khoá|gài|cài|rửa|thay|lau|tắm|kiểm tra|hỏi|bật|tắt|hạ|nâng|đeo|mang|đi|tiêm|chích|thử)(?: (?!xong|mới)\\p{L}+){0,5}) xong (?:rồi )?(?:thì )?mới (?:được )?(?=(?:cho|đỡ|đưa|dìu|bế|nâng|đẩy|tiêm|chích|đút|tắm|thay|di chuyển|chuyển)" + W + "(?![^.!?]* rồi\\s*(?:[.!?]|$)))"), "phải $1 xong rồi mới "},
             // Bác sĩ khám xong mới được về: not before the doctor has seen you; read as 医者の診察を受けてからやっと帰れた (a larger model), Có người đi cùng mới được ra ngoài as
             // 初めて外に出ました, Hai tiếng sau mới được ăn as やっと食べられた (2026-12-30)
-            {words("(" + OPEN + "(?:" + CALLED + "(?! sĩ" + W + ")(?: ấy)? )?)((?:" + NOT_TOLD + "\\p{L}+ ){1,7})xong (?:rồi )?(?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "$1phải $2xong rồi mới được "},
-            {words("(" + OPEN + "(?:" + CALLED + "(?! sĩ" + W + ")(?: ấy)? )?)((?:" + NOT_TOLD + "\\p{L}+ ){0,5}(?:hết (?:sốt|đau|ho|mệt|chóng mặt|buồn nôn)|hạ sốt|khỏi(?: bệnh| hẳn)?|lành(?: hẳn| lại)?|khô(?: hẳn)?|kh(?:ỏe|oẻ)(?: hẳn| lại)?|đỡ(?: hẳn| hơn)?|tỉnh(?: hẳn| lại| táo)?|ổn(?: định)?|bình thường)) (?:rồi )?(?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "$1phải $2 thì mới được "},
-            {words(OPEN + "((?:bác sĩ|y tá|điều dưỡng|hộ lý|nhân viên|gia đình|người nhà|người thân)(?: " + NOT_TOLD + "\\p{L}+){1,6}) (?:rồi )?(?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "phải đợi $1 rồi mới được "},
-            {words(OPEN + "(?:phải )?(có (?:người|ai|giấy|thẻ|đơn|toa|chỉ định|kết quả|y tá|bác sĩ|điều dưỡng|nhân viên|gia đình|người nhà)(?: " + NOT_TOLD + "\\p{L}+){0,6}) (?:rồi )?(?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "phải $1 thì mới được "},
-            {words(OPEN + "(?:phải )?(?:đợi |chờ )?(?:sau )?((?:" + COUNT + "|nửa) (?:tiếng|giờ|phút|ngày|tuần|tháng)(?: rưỡi)?)(?: nữa| sau)? (?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "phải đợi $1 mới được "},
+            {words("(" + OPEN + NOT_FORMERLY + TODAY + "(?:" + CALLED + "(?! sĩ" + W + ")" + NAMED + "(?: ấy)? )?)((?:" + NOT_TOLD + "\\p{L}+ ){1,7})xong (?:rồi )?(?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "$1phải $2xong rồi mới được "},
+            {words("(" + OPEN + NOT_FORMERLY + TODAY + "(?:" + CALLED + "(?! sĩ" + W + ")" + NAMED + "(?: ấy)? )?)((?:" + NOT_TOLD + "\\p{L}+ ){0,5}(?:hết (?:sốt|đau|ho|mệt|chóng mặt|buồn nôn)|hạ sốt|khỏi(?: bệnh| hẳn)?|lành(?: hẳn| lại)?|khô(?: hẳn)?|kh(?:ỏe|oẻ)(?: hẳn| lại)?|đỡ(?: hẳn| hơn)?|tỉnh(?: hẳn| lại| táo)?|ổn(?: định)?|bình thường)) (?:rồi )?(?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "$1phải $2 thì mới được "},
+            {words(OPEN + NOT_FORMERLY + "((?:bác sĩ|y tá|điều dưỡng|hộ lý|nhân viên|gia đình|người nhà|người thân)(?: " + NOT_TOLD + "\\p{L}+){0,3} " + COMES + "(?: " + NOT_TOLD + "\\p{L}+){0,3}) (?:rồi )?(?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "phải đợi $1 rồi mới được "},
+            {words(OPEN + NOT_FORMERLY + "(?:phải )?(có (?:(?:giấy|thẻ|đơn|toa|chỉ định|kết quả)|(?:người|ai|y tá|bác sĩ|điều dưỡng|nhân viên|gia đình|người nhà)(?: " + NOT_TOLD + "\\p{L}+){0,2} " + GOES_ALONG + ")(?: " + NOT_TOLD + "\\p{L}+){0,4}) (?:rồi )?(?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "phải $1 thì mới được "},
+            {words(OPEN + NOT_FORMERLY + "(?:phải )?(?:đợi |chờ )?(?:sau )?((?:" + COUNT + "|nửa) (?:tiếng|giờ|phút|ngày|tuần|tháng)(?: rưỡi)?)(?: nữa| sau)? (?:thì )?mới được (?=\\p{L})" + NOT_YET_DONE), "phải đợi $1 mới được "},
             // Bác uống thuốc luôn nhé: right away; read as 必ず飲んでくださいね, Cháu thay tã luôn cho bà nhé as いつも (both models), Ông không ăn mà uống thuốc luôn as 薬ばかり飲んでいる
             // (2026-12-30). luôn before the verb is "always", after không, hết, quên it only adds weight
-            {words("(" + OPEN + CALLED + " )không ((?:" + NOT_HELD + "\\p{L}+ ){1,4}?)mà ((?:" + NOT_HELD + "\\p{L}+ ){1,4}?)luôn" + CLOSE), "$1chưa $2mà đã $3ngay"},
+            {words("(" + OPEN + CALLED + NAMED + " )không ((?:" + NOT_HELD + "\\p{L}+ ){1,4}?)mà ((?:" + NOT_HELD + "\\p{L}+ ){1,4}?)luôn" + CLOSE), "$1chưa $2mà đã $3ngay"},
             {words("(" + OPEN + SELF + " )(" + AT_ONCE + "(?: " + NOT_HELD + "\\p{L}+){0,6}?) luôn(?= ạ" + CLOSE + ")"), "$1sẽ $2 ngay"},
             {words("(" + OPEN + "(?:" + NOT_HELD + "\\p{L}+ ){0,6}?" + AT_ONCE + "(?: " + NOT_HELD + "\\p{L}+){0,6}?) luôn(?=(?: (?:cho|giúp) (?:" + WHO + "|con|mình))?(?: (?:nhé|nha|nghe|ạ|đi|với))+" + CLOSE + ")"), "$1 ngay"},
             {words("(?<=" + B + "phải )(" + AT_ONCE + "(?: " + NOT_HELD + "\\p{L}+){0,6}?) luôn" + CLOSE), "$1 ngay"},
             // Đừng uống thuốc khi chưa ăn: read as 食事中に薬を飲まないで (the phone's model, 2026-12-30)
             {words(B + "khi chưa ăn(?=(?: (?:nhé|nha|ạ|đấy|đó))*" + CLOSE + ")"), "khi chưa ăn cơm"},
             // Ông há miệng ra giúp cháu: please, said to the one who does it himself; read as 彼は口をきいて助けてくれた, 手伝ってください (both models, 7 of 8 made-up sentences, 2026-12-30)
-            {words("(" + OPEN + "(?:" + OTHERS + "|em|cháu|con) (?:hãy )?(?:đưa|chìa|duỗi) (?:cánh |bàn )?(?:tay|chân)(?: (?:trái|phải|này|kia))?)(?= giúp (?:" + SELF + "|mình)(?: (?:với|nhé|nha|ạ|nào|đi))*" + CLOSE + ")"), "$1 ra"},
-            {words("(" + OPEN + "(?:" + OTHERS + "|em|cháu|con) )(?:hãy )?(" + BY_HIMSELF + "(?: " + NOT_HELD + "\\p{L}+){0,6}?) giúp (?:" + SELF + "|mình)((?: (?:một (?:chút|tí|lát)|chút|tí))?)(?: (?:với|nhé|nha|ạ|nào|đi))*" + CLOSE), "$1hãy $2$3 nhé"},
+            {words("(" + OPEN + "(?:" + OTHERS + "|em|cháu|con)" + NAMED + " (?:hãy )?(?:đưa|chìa|duỗi) (?:cánh |bàn )?(?:tay|chân)(?: (?:trái|phải|này|kia))?)(?= giúp (?:" + SELF + "|mình)(?: (?:với|nhé|nha|ạ|nào|đi))*" + CLOSE + ")"), "$1 ra"},
+            {words("(" + OPEN + "(?:" + OTHERS + "|em|cháu|con)" + NAMED + " )(?:hãy )?(" + BY_HIMSELF + "(?: " + NOT_HELD + "\\p{L}+){0,6}?) giúp (?:" + SELF + "|mình)((?: (?:một (?:chút|tí|lát)|chút|tí))?)(?: (?:với|nhé|nha|ạ|nào|đi))*" + CLOSE), "$1hãy $2$3 nhé"},
             // Bà nghỉ ở đây (luôn) nhé: have a rest here; read as ここに泊まってね, いつもここに休んでいますよ (2026-12-30)
-            {words("(" + OPEN + "(?:" + CALLED + " )?(?:cứ |hãy )?)nghỉ (?:luôn )?((?:ở )?đây|(?:ở )?chỗ này)(?: luôn| ngay)?(?=(?: (?:nhé|nha|ạ|đi))+" + CLOSE + ")"), "$1nghỉ ngơi $2"},
+            {words("(" + OPEN + "(?:" + CALLED + NAMED + " )?(?:cứ |hãy )?)nghỉ (?:luôn )?((?:ở )?đây|(?:ở )?chỗ này)(?: luôn| ngay)?(?=(?: (?:nhé|nha|ạ|đi))+" + CLOSE + ")"), "$1nghỉ ngơi $2"},
             // Gia đình chưa đến thì đừng cho bà về: do not send her home; read as お帰りにならないでください, 家族が来ていないので帰らないで (the phone's model, 2026-12-30)
             {words(OPEN + "((?:gia đình|người nhà|người thân|con (?:trai|gái))(?: (?:của )?" + ELDER + ")?) chưa (đến|tới)(?: thì|,) (?:đừng|không được|chưa được|chớ) cho (" + ELDER + ")(?: ấy)? về(?: nhà)?(?=(?: (?:nhé|nha|ạ))?" + CLOSE + ")"), "đừng cho $3 về nhà trước khi $1 $2"},
             // Bà nghiêng người qua bên này nhé: turn over to this side; read as 横向きにお座りください (the phone's model, 2026-12-30)
-            {words("(" + OPEN + "(?:" + CALLED + " )?(?:hãy |từ từ )?)nghiêng (?:người )?(?:qua|sang|về) (?=(?:bên|phía) (?:này|đây)" + W + ")"), "$1xoay người sang "},
+            {words("(" + OPEN + "(?:" + CALLED + NAMED + " )?(?:hãy |từ từ )?)nghiêng (?:người )?(?:qua|sang|về) (?=(?:bên|phía) (?:này|đây)" + W + ")"), "$1xoay người sang "},
             // Coi chừng cho uống thuốc hai lần: take care not to; read as "take care when you take it twice"
             {words("(?<!không )(?<!không được )" + B + "(?:cẩn thận|coi chừng)(?: là| kẻo)? (?=(?:cho (?:ông |bà |cụ )?(?:uống|ăn)|uống|tiêm|chích) [^.!?,]{0,24}(?:hai|2) lần" + W + ")"), "cẩn thận đừng "},
             {words("(?<=cẩn thận đừng [^.!?,]{4,40}(?:hai|2) lần) (?:đó|đấy)" + W), ""},
@@ -775,13 +779,11 @@ final class SourceWords {
             {words("((?:lại|đến) đây với " + WHO + ")(?: nào| nhé| nha)(?=\\s*[.!…])"), "$1"},
             {words("(?<=" + B + "(?:với|cạnh|bên|cùng) " + WHO + ") nào(?=\\s*[.!…])"), " nhé"},
             // Ông đưa tay đây cho cháu nào: hold out your hand; read as "which hand", この手をこちらへ持ってきてください (both models, 2026-12-30)
-            {words("(" + OPEN + "(?:" + CALLED + " )?)(?:hãy )?(đưa|giơ|chìa|duỗi) ((?:cánh |bàn |ngón )?(?:tay|chân)(?: (?:trái|phải|kia|này))?) (?:ra |lên |lại )?đây(?: cho (?:" + WHO + "|con|mình))?(?: (?:nào|nhé|nha|với|ạ|đi))*" + CLOSE), "$1hãy $2 $3 ra đây nhé"},
+            {words("(" + OPEN + "(?:" + CALLED + NAMED + " )?)(?:hãy )?(đưa|giơ|chìa|duỗi) ((?:cánh |bàn |ngón )?(?:tay|chân)(?: (?:trái|phải|kia|này))?) (?:ra |lên |lại )?đây(?: cho (?:" + WHO + "|con|mình))?(?: (?:nào|nhé|nha|với|ạ|đi))*" + CLOSE), "$1hãy $2 $3 ra đây nhé"},
             // May mà bà không sao: luckily; a larger model read the month (5月でも大丈夫, 2026-12-30)
             {words(B + "may (?:mà|sao)(?= \\p{L})"), "thật may là"}, {words(OPEN + "may là(?= \\p{L})"), "thật may là"}, {words(OPEN + "may quá" + W), "thật may quá"},
-            // Mẹ con bị sốt: somebody who says con of himself; read as 母娘は熱がある, Bố con đang nằm viện as 父と子は入院中 (2026-12-30)
-            {words("(" + OPEN + "(?:mẹ|má|bố|ba|cha)) con(?= (?:không|chưa|bị|đau|đang|đã|mới|vừa|hay|cần|muốn|thích|sốt|ho|ngã|té|mất|nằm|ngủ|dặn|năm nay|hôm nay|hôm qua|sáng nay|tối qua|vẫn|cứ|hết)" + W + ")(?![^.!?\\n]*" + B + "(?:với nhau|cùng nhau|cả hai|đều)" + W + ")"), "$1 tôi"},
             // Bà nằm xuống nào: come, lie down; read as 彼女は横になりました, Bác ngồi dậy nào as 起き上がりますか (2026-12-30). Never "which" after these
-            {words("(" + OPEN + "(?:" + ELDER + "|anh|chị|cô|chú|em|cháu|con)) ((?:(?!(?:không|chưa|đã|đang|sẽ|vừa|mới|muốn|cần|thích|phải|nên|được|bị|hãy|khi|lúc|có|thì|là)" + W + ")\\p{L}+ ){1,5}?(?:lên|xuống|dậy|ra|vào|lại|nữa|sang|qua)) nào" + CLOSE), "$1 hãy $2 nhé"},
+            {words("(" + OPEN + "(?:" + ELDER + "|anh|chị|cô|chú|em|cháu|con)" + NAMED + ") ((?:(?!(?:không|chưa|đã|đang|sẽ|vừa|mới|muốn|cần|thích|phải|nên|được|bị|hãy|khi|lúc|có|thì|là)" + W + ")\\p{L}+ ){1,5}?(?:lên|xuống|dậy|ra|vào|lại|nữa|sang|qua)) nào" + CLOSE), "$1 hãy $2 nhé"},
             // lấy cho bà ly nước: a glass of water; read as "pour the sake"
             {words("(?<=" + B + "(?:cho|giúp) (?:ông|bà|cụ|bác|cô|chú|anh|chị|em|tôi|mẹ|bố|cháu|con) )(?=(?:ly|cốc|chén|tô|bát|tách) (?:nước|trà|sữa|cháo|cà phê|cơm|canh|súp|phở)" + W + ")"), "một "},
             // sao vậy?: what is wrong; read as "how was it"
@@ -862,7 +864,7 @@ final class SourceWords {
             // Năm thứ ba em ở Nhật.: no verb "is"; read as 5年目
             {words("(?<=^|[.!?\\n]\\s?)năm thứ (" + COUNT + ") (?=(?:em|tôi|cháu|con|mình|anh|chị) (?:ở|làm|sống|học)(?: (?!rồi" + W + ")\\p{L}+){1,4}" + CLOSE + ")"), "đây là năm thứ $1 "},
             // mai mới về, tuần sau mới mở cửa: not before then; read as over already (ようやく帰ってきました). bác sĩ mới: a new doctor
-            {words(B + "((?:(?:ngày )?(?-i:mai)|ngày kia|ngày mốt|tuần (?:sau|tới)|tháng (?:sau|tới)|sang năm|năm sau|(?:lát|chút|tí) nữa) (?:(?:" + OTHERS + "|em|cháu|con|mình|tôi)(?: ấy)? )?)mới (?=(?:về|đến|tới|đi|có|mở|bắt đầu|làm|ăn|xong|biết|được|gọi|tắm|mổ|khám|xuất viện|ra viện|gặp|lấy|nhận|uống|trả|giao)" + W + ")"), "$1sẽ "},
+            {words(NOT_FORMERLY + B + "((?:(?:ngày )?(?-i:mai)|ngày kia|ngày mốt|tuần (?:sau|tới)|tháng (?:sau|tới)|sang năm|năm sau|(?:lát|chút|tí) nữa) (?:(?:" + OTHERS + "|em|cháu|con|mình|tôi)(?: ấy)? )?)mới (?=(?:về|đến|tới|đi|có|mở|bắt đầu|làm|ăn|xong|biết|được|gọi|tắm|mổ|khám|xuất viện|ra viện|gặp|lấy|nhận|uống|trả|giao)" + W + ")"), "$1sẽ "},
             // bao lâu rồi bà chưa tắm?: how long without; read as 久しぶりですか
             {words(OPEN + "(?:đã )?(bao lâu|mấy ngày|bao nhiêu ngày|mấy tuần|mấy tháng|mấy hôm)(?: nay)?(?: rồi)?(?: mà)? ((?:" + OTHERS + ")(?: ấy)?) (?:chưa|không) ((?:(?!(?:không|chưa|ạ|nhỉ)" + W + ")\\p{L}+ ?){1,4}?)( ạ| nhỉ)?(?=\\s*\\?)"), "$2 không $3 $1 rồi$4"},
             // mai em nghỉ: tomorrow; read as May (5月は休みです). Mai is a name as well: Mai đi đâu?
