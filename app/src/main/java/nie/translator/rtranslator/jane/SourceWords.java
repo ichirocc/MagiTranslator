@@ -670,7 +670,20 @@ final class SourceWords {
     private static final String CARES = "đo|thay|lấy|đút|tắm|rửa|lau|gội|cắt|chải|xoa|bóp|mặc|đắp|pha|rót|mở|đóng|tắt|bật|kiểm tra|gọi|báo|dọn|giặt|mang|đem|kê|trải|hâm|nấu|mua|tiêm|bôi|nhỏ|dán";
     // how a request begins that already says who is asked, or is no request
     private static final String ASKING = "bác|ông|bà|cụ|cô|chú|anh|chị|em|bạn|mọi|các|ai|con|cháu|tôi|tui|mình|ngoại|nội|có|làm ơn|xin|hãy|nhờ|cho|để|giúp|nếu|khi|vậy|thế|thì|hay|như|bây|giờ|hôm|mai|ngày|chiều|sáng|tối";
+    // Em ơi, em đưa bà vào phòng nhé; Lan ơi, em ...; Con đi lấy nước nhé con: em, con, cháu is then the one spoken to. HEARER, a mark no Vietnamese text has, keeps the rows for the speaker off that word
+    private static final String HEARER = "\u034F", SENIOR = "(?:ông|bà|bác|cụ|cô|chú|anh|chị|dì|cậu|mợ|thím|dượng|ngoại|nội|mẹ|bố|ba|má|cha|thầy|chồng|mình|sếp|bạn|người|nhà|tá|sĩ|dưỡng|trưởng|đốc|lý|san|trời|giời|chúa|phật)",
+            YOUNGER_CALLED = "(?<!(?<!\\p{L})" + SENIOR + " (?:\\p{L}{1,7} )?(?:\\p{L}{1,7} )?)(?<!\\p{L})(?!" + SENIOR + " ơi)\\p{L}{1,7} ơi";
+    // what one asks of him: em hãy đưa bà vào phòng nhé. Without hãy both forms were read as "I will take her" (the phone's own model, 9 of 9 made-up sentences, 2026-12-31)
+    private static final String ASKED_HIM = "(?=(?:" + CARES + "|đưa|đi|đẩy|đỡ|dìu|dắt|dẫn|bế|cõng|giúp|phụ|kêu|kể|nói|đọc|hát|cho|xem|coi|trông|canh|chờ|đợi|ngồi|nằm|đứng|ăn|uống|ngủ|nghỉ|về|vào|vô|ra|lên|xuống|qua|sang|làm|viết|hỏi|nhắc|để|đặt|kéo|nâng|giữ|nắm|cầm|bám|vịn)" + W
+            + "(?: (?!(?:rồi|chưa|xong|không|thì|hãy)" + W + ")[^ .!?\\n]+){0,16} (?:nhé|nha|nhá|nghen|đi|nào)",
+            // em lấy cho chị cái khăn: for the one who speaks
+            FOR_ME = "(?=(?:" + CARES + "|đưa|đỡ|giữ|cầm|tìm|để)(?: [^ .,!?\\n]+){0,3}? (?:cho|giúp|giùm|dùm|hộ) (?:chị|anh|cô|chú|bác|ông|bà|cụ|mẹ|bố|ba|má|tôi|mình)" + W + "(?![^.,!?\\n]* (?:rồi|chưa|không|thì|nhé|nha|nhá|nghen|đi|nào)" + W + ")[^.,!?\\n]{0,40}";
+    private static Object[] asked(String who) {
+        return new Object[]{words("(?<=(?<!(?<!\\p{L})" + SENIOR + " )(?<!\\p{L})" + who + "(?: (?!" + SENIOR + W + ")\\p{L}{1,7})? ơi[^\\n]{0,90}[^\\p{L}\\n])" + who + " (?:" + ASKED_HIM + "(?=\\s*(?:[.,!…]|$)))|" + FOR_ME + CLOSE + "))"), who + HEARER + " hãy "};
+    }
     private static final Object[][] VI = {
+            {words(OPEN + "(em|con|cháu) " + ASKED_HIM + " (?:em|con|cháu)(?: ơi)?" + CLOSE + ")"), "$1" + HEARER + " hãy "},
+            {words(OPEN + "(em|con|cháu)(?= [^.!?\\n]{1,80} (?:(?:nhé|nha|nhá|nghen)(?! (?:ạ|" + SENIOR + ")" + W + ") \\p{L}{1,7}|(?:nghe|đi|nào|đó|đấy) (?:em|con|cháu))(?: ơi)?" + CLOSE + ")"), "$1" + HEARER},
             // Ông không có mạch: no pulse; read as "he has no circuit", mất mạch as an ischemia (public model, 2026-12-29)
             {words("(?<!\\p{L})(không (?:hề )?có|không còn(?: có)?|chưa có|có) mạch(?=(?: (?:nữa|rồi|đâu|ạ|không|nhé|và|nhưng))?\\s*(?:[.,!?;]|$)| (?:và|nhưng|không thở))"), "$1 mạch đập"},
             {words("(?<!\\p{L})(?:bị )?mất mạch(?=(?: (?:rồi|ạ))?\\s*(?:[.,!?;]|$))"), "không còn mạch đập"},
@@ -967,6 +980,8 @@ final class SourceWords {
             {words("(?<=(?<!\\p{L})" + ELDER + " )((?:cảm )?thấy)(?= (?:thế nào|ra sao|sao)(?: rồi)?(?: ạ)?\\s*\\?)"), "$1 trong người"},
             // chị chỉ em cách làm với: show me how
             {words(OPEN + "(?:" + OTHERS + " )?(?:chỉ|dạy|hướng dẫn) (?:em|cháu|con|tôi|mình)((?: (?:cách|làm|dùng) [^.?!,]*?)?)(?: (?:với|nhé|nha|đi|ạ))+" + CLOSE), "hãy chỉ cho tôi$1"},
+            asked("em"), asked("con"), asked("cháu"),
+            {words("(?<=" + YOUNGER_CALLED + "[^\\n]{0,90}[^\\p{L}\\n])(em|con|cháu)" + W + "(?! ơi)" + NOT_ME), "$1" + HEARER},
             // bác vịn vào tay cháu nhé: cháu was read as the child
             {words("((?<!\\p{L})(?:" + ELDER + "|cô|chú)(?: hãy| cứ| nhớ)? (?:bám|vịn|nắm|tựa|dựa|ôm|khoác|quàng)(?: chặt| chắc)?(?: vào| lấy)?(?: tay| vai| người| cổ| cánh tay)? )(?:cháu|em|con)(?= (?:nhé|nha|nhá|ạ|này|nè|đi|cho|để|rồi|và)" + W + "|\\s*(?:[.,!]|$))"), "$1tôi"},
             {words("(?<=(?<!\\p{L})lại đây )(ông|bà|mẹ|bố|ba|má|cô|chú|bác|anh|chị) (?:bảo|biểu)" + CLOSE), ", $1 có chuyện muốn nói"},
@@ -1042,6 +1057,7 @@ final class SourceWords {
             {words("(" + OPEN + "(?:ông|bà|cụ|bác|cô|chú|ngoại|nội) (?:có )?(?:muốn|cần|nhờ)) (?:con|cháu|em) (?=(?:làm|giúp|mở|đóng|tắt|bật|lấy|đưa|đỡ|đút|gọi|xoa|bóp|đấm|cắt|rửa|tắm|thay|dìu|đẩy|kê|đắp|đọc|hát|pha|dọn|dắt|dẫn|ngồi|nói|kiểm tra|đo|viết|mua)" + W + ")"), "$1 tôi "},
             {words(OPEN + ME + " để ((?:\\p{L}+ ){1,5}?(?:ở|trên|trong|bên|cạnh|dưới) (?:\\p{L}+ ){0,3}?\\p{L}+) (?:nhé|nha|nhá)(?: (?:ạ|bà|ông|cụ|bác|cô|chú))?" + CLOSE), "tôi sẽ để $1 nhé"},
             {words("(?<=đến đây) , "), ", "},
+            {words(HEARER), ""},
     };
 
     static Pattern words(String regex) { return Patterns.of(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
