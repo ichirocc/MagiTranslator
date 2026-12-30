@@ -921,6 +921,13 @@ public final class PlamoTranslator {
         }
     }
 
+    /** magi.638 log: the turn just before at the head of {@code ex} is not an example; the name tells it apart */
+    static String retryLabel(int turns, int lastTurns) {
+        int examples = turns - Math.max(0, Math.min(lastTurns, turns));
+        String last = turns > examples ? "+last" : "";
+        return "plamo" + last + (examples > 0 ? "+examples" : "");
+    }
+
     private JaNeTranslator.Candidate retry(String src, String tgt, String text, List<Glossary.Term> terms, List<String> required,
                                            List<PlamoPrompt.Turn> ex, JaNeTranslator.Candidate first) throws Exception {
         JaNeTranslator.Candidate plain;
@@ -933,7 +940,7 @@ public final class PlamoTranslator {
         }
         try {
             try {
-                plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
+                plain = candidate(retryLabel(ex.size(), retryTurns), src, tgt, text, ex, terms, required);
             } catch (java.io.IOException tooLong) {
                 // examples can take the prompt over the context budget: then without them (a cancel is passed on)
                 String why = tooLong.getMessage();
