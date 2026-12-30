@@ -155,7 +155,7 @@ public final class KaggleBatch {
                             if (own.code / 100 == 2) texts(own.body, r.texts);
                             if (broke) r.failure = "途中で止まりました（" + st + "、段 " + r.stage + "）";
                             else if (!"done".equals(r.stage)) r.failure = "訳し終わりませんでした（段 " + r.stage + (state.get("why") == null ? "" : "、" + state.get("why")) + "）";
-                            else if (r.texts.isEmpty()) r.failure = "訳が 1 つも入っていません";
+                            else if (r.texts.isEmpty()) r.failure = none(own.body);
                             return r;
                         }
                         if (waited > OLD_MS) {
@@ -198,6 +198,18 @@ public final class KaggleBatch {
 
     private static KaggleJob.Reply file(KaggleJob.Http http, String auth, String user, String name) throws Exception {
         return http.call("GET", KaggleJob.HOST + "/api/v1/kernels/output/download/" + user + "/" + KaggleJob.SLUG + "/" + name, auth, null);
+    }
+
+    /** the script came to its end without a translation: only the lines say why */
+    private static String none(String file) {
+        boolean notReady = false;
+        for (String line : file.split("\n")) {
+            Map<?, ?> m = map(line);
+            Object e = m == null ? null : m.get("error");
+            if ("too_big".equals(e)) return "割り当てられた機械にモデルが入りませんでした。時間をおいて、もう一度押してください";
+            notReady |= "not_ready".equals(e);
+        }
+        return notReady ? "モデルが動き出しませんでした。時間をおいて、もう一度押してください" : "訳が 1 つも入っていません";
     }
 
     /** the lines of the answer file that hold a translation */

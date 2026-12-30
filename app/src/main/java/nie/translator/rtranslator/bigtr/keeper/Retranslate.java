@@ -156,6 +156,7 @@ public final class Retranslate {
             } catch (Exception e) {
                 reason = "続けられませんでした（" + e.getClass().getSimpleName() + "）";
             }
+            if (reason.isEmpty() && got.size() < items.size()) reason = (items.size() - got.size()) + " 文は訳が来なかったので、いまの訳のままにします";
             if (items.isEmpty()) reason = ready.isEmpty() ? NOT_READY : "";
             taken(app, rows, rules, got, ready, got.size() == items.size() && !items.isEmpty() ? "" : reason, later);
             if (!gaps) return;
