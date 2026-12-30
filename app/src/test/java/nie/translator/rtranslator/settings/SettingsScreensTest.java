@@ -125,9 +125,8 @@ public class SettingsScreensTest {
         int deps = 0;
         for (Map<String, String> f : files.values()) for (String r : f.values()) if (r.contains("android:dependency=")) deps++;
         check(lost.isEmpty() && deps >= 1, deps + " dependencies, each on a row of the same file" + (lost.isEmpty() ? "" : ": not there " + lost));
-        //12-25: parakeetFirstDual is always on and speculateStabilityLog held off, so speculateAsr depends on nothing shown
-        check(dep(files, "speculateAsr") == null && "instantRow".equals(dep(files, "instantRowText")),
-                "the chain instantRow > instantRowText is kept; speculateAsr has no parent left");
+        check("instantRow".equals(dep(files, "instantRowText")),
+                "the chain instantRow > instantRowText is kept");
         // the check itself: a dependency on a row of another file, or on a row that is gone, is found
         Map<String, Map<String, String>> two = new TreeMap<>();
         two.put("a", rows("<X android:key=\"parent\" />\n<X android:key=\"gone\" android:dependency=\"parakeetJa\" />"));
@@ -195,7 +194,7 @@ public class SettingsScreensTest {
         Matcher h = Pattern.compile("\\{\\s*\"([^\"]+)\"\\s*,\\s*(null|true|false)\\s*\\}").matcher(hb);
         while (h.find()) held.add(h.group(1));
         //12-25 settings review (owner's card): +14 always on, +8 held off, +4 rows taken off with their stored values
-        check(alwaysOn.size() == 32 && held.size() == 57, "AdoptedFlags holds 32 always-on and 25 retired keys: " + held.size());
+        check(alwaysOn.size() == 66 && held.size() == 98, "AdoptedFlags holds 66 always-on and 32 retired keys: " + held.size());
         List<String> shown = new ArrayList<>(), gone = new ArrayList<>();
         for (String k : held) if (where.containsKey(k)) shown.add(k);
         for (String k : MAGI_415) if (!where.containsKey(k) && !held.contains(k)) gone.add(k);
@@ -220,12 +219,15 @@ public class SettingsScreensTest {
         //12-25 settings review: the advanced screen keeps what is used day to day; the switches not measured yet are on
         //the trial screen, opened from the advanced one, next to the reset
         Map<String, String> trials = files.get("preferences_trials");
-        for (String k : new String[]{"showLog", "nanoJaNe", "geminiViAsr", "photoOrder", "photoOverlay", "openTrials", "resetFlags", "deleteAllData"})
+        for (String k : new String[]{"showLog", "nanoJaNe", "geminiViAsr", "photoGuide", "photoAutoShutter", "recordCards", "openTrials", "resetFlags", "deleteAllData"})
             check(adv.containsKey(k), k + " is on the advanced screen");
         check(adv.size() <= 14, "the advanced screen has " + adv.size() + " rows (14 at most)");
-        for (String k : new String[]{"micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "gateDenoised", "speakerSplit", "speakerColors", "speakerColor3", "speakerColor4", "speakerLanguage", "speculateAsr", "endAtSentence", "micSteadyCut", "latencyGuards", "dualGuard", "voiceQueueDropStale", "numberRepair", "plamoShortHistory", "cpuThreadBudget"})
-            check(trials.containsKey(k), k + " is on the trial screen");
-        check(trials.size() == 59 && !trials.containsKey("kaggleTrial") && trials.containsKey("photoSecond") && trials.containsKey("photoList") && trials.containsKey("clauseDraft") && trials.containsKey("plamoTpuRead") && trials.containsKey("recordCards") && trials.containsKey("reviewBox") && trials.containsKey("talkStage") && trials.containsKey("photoGuide") && trials.containsKey("photoAutoShutter") && !trials.containsKey("parakeetCtcCheck") && !trials.containsKey("capPartJoin") && !trials.containsKey("bigTr") && first.containsKey("openBigTr") && trials.containsKey("midSentenceCut") && trials.containsKey("partVoiceCheck") && !trials.containsKey("whisperOnDemand") && trials.containsKey("vietAsrScoreFloor") && trials.containsKey("viBothDoubtful") && !trials.containsKey("parakeetTpu") && trials.containsKey("safetyCheck") && trials.containsKey("speakerTpu") && trials.containsKey("asrDoubt") && trials.containsKey("modelSwap") && trials.containsKey("noiseGuard") && trials.containsKey("thermalProfile") && trials.containsKey("photoGrid") && trials.containsKey("plamoThreadsCompare") && trials.containsKey("plamoColdNoHistory") && trials.containsKey("plamoLongHistory") && trials.containsKey("capWholeNow") && trials.containsKey("rustFlowShadow") && trials.containsKey("plamoReadAhead") && trials.containsKey("tpuBench") && trials.containsKey("coordinator") && trials.containsKey("nanoCompare") && trials.containsKey("speedBench") && trials.containsKey("gpuEncoderBench") && trials.containsKey("rustText") && trials.containsKey("rustTextCompare"), "the trial screen has 33 switches and the four measurements: " + trials.size());
+        for (String k : new String[]{"talkStage", "reviewBox", "speakerSplit", "speakerColors", "speakerColor3", "speakerColor4"})
+            check(files.get("preferences_display").containsKey(k), k + " is on the conversation screen's own settings");
+        //12-30 settings review: measuring and the switches tried one at a time, nothing else
+        check(trials.keySet().equals(new LinkedHashSet<>(java.util.Arrays.asList("tpuBench", "speedBench", "nanoCompare", "gpuEncoderBench",
+                "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "plamoTpuRead", "speakerTpu", "photoSecond", "thermalProfile",
+                "rustTextCompare", "rustFlowShadow"))) && first.containsKey("openBigTr"), "the developer screen has its 14 rows: " + trials.keySet());
         check(sf.contains("openScreenOnClick(\"openTrials\", SCREEN_TRIALS)"), "the trial screen is opened from its row");
         String advXml = read(XML_DIR + "/preferences_advanced.xml");
         int g0 = advXml.indexOf("settings_section_gemini"), g1 = advXml.indexOf("settings_section_hearing");

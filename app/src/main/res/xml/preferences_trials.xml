@@ -16,8 +16,8 @@
     *-->
 
 
-<!-- 12-25 settings review (owner's card): the switches whose effect is not measured yet, with the values they had.
-     When a measurement decides one, it goes to AdoptedFlags (always on / held off) and its row leaves this file. -->
+<!-- 12-30 settings review: measuring, and the switches that are tried on a device one at a time. A switch that has done its
+     job goes to AdoptedFlags (always on / held off) and its row leaves this file. -->
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
 
         <androidx.preference.Preference
@@ -28,7 +28,7 @@
             app:iconSpaceReserved="false" />
 
     <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_tpu"
+        android:title="@string/settings_section_measure"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
         <androidx.preference.Preference
@@ -36,345 +36,6 @@
             android:title="@string/preference_title_tpu_bench"
             android:summary="@string/preference_description_tpu_bench"
             app:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_hearing"
-        android:layout="@layout/preference_category_magi"
-        app:iconSpaceReserved="false">
-        <androidx.preference.SwitchPreference
-            android:key="micBeamform"
-            android:defaultValue="false"
-            android:title="@string/preference_title_mic_beamform"
-            android:summary="@string/preference_description_mic_beamform"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="tvSkip"
-            android:defaultValue="false"
-            android:title="@string/preference_title_tv_skip"
-            android:summary="@string/preference_description_tv_skip"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="coordinator"
-            android:defaultValue="false"
-            android:title="@string/preference_title_coordinator"
-            android:summary="@string/preference_description_coordinator"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="noiseGuard"
-            android:defaultValue="false"
-            android:title="@string/preference_title_noise_guard"
-            android:summary="@string/preference_description_noise_guard"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="rustMic"
-            android:defaultValue="false"
-            android:title="@string/preference_title_rust_mic"
-            android:summary="@string/preference_description_rust_mic"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="rustFlowShadow"
-            android:defaultValue="false"
-            android:title="@string/preference_title_rust_flow_shadow"
-            android:summary="@string/preference_description_rust_flow_shadow"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="rustTextCompare"
-            android:defaultValue="false"
-            android:title="@string/preference_title_rust_text_compare"
-            android:summary="@string/preference_description_rust_text_compare"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="rustText"
-            android:defaultValue="false"
-            android:title="@string/preference_title_rust_text"
-            android:summary="@string/preference_description_rust_text"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="rustMicUnprocessed"
-            android:defaultValue="false"
-            android:title="@string/preference_title_rust_mic_unprocessed"
-            android:summary="@string/preference_description_rust_mic_unprocessed"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="gateDenoised"
-            android:defaultValue="false"
-            android:title="@string/preference_title_gate_denoised"
-            android:summary="@string/preference_description_gate_denoised"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="asrDoubt"
-            android:defaultValue="false"
-            android:title="@string/preference_title_asr_doubt"
-            android:summary="@string/preference_description_asr_doubt"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="ctcEndTrim"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ctc_end_trim"
-            android:summary="@string/preference_description_ctc_end_trim"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="countingFix"
-            android:defaultValue="false"
-            android:title="@string/preference_title_counting_fix"
-            android:summary="@string/preference_description_counting_fix"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetValidLength"
-            android:defaultValue="false"
-            android:title="@string/preference_title_parakeet_valid_length"
-            android:summary="@string/preference_description_parakeet_valid_length"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="capWholeNow"
-            android:defaultValue="false"
-            android:title="@string/preference_title_cap_whole_now"
-            android:summary="@string/preference_description_cap_whole_now"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="midSentenceCut"
-            android:defaultValue="false"
-            android:title="@string/preference_title_mid_sentence_cut"
-            android:summary="@string/preference_description_mid_sentence_cut"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="clauseDraft"
-            android:defaultValue="false"
-            android:title="@string/preference_title_clause_draft"
-            android:summary="@string/preference_description_clause_draft"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="speakerSplit"
-            android:defaultValue="false"
-            android:title="@string/preference_title_speaker_split"
-            android:summary="@string/preference_description_speaker_split"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="speakerTpu"
-            android:defaultValue="false"
-            android:dependency="speakerSplit"
-            android:title="@string/preference_title_speaker_tpu"
-            android:summary="@string/preference_description_speaker_tpu"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="speakerColors"
-            android:defaultValue="false"
-            android:title="@string/preference_title_speaker_colors"
-            android:summary="@string/preference_description_speaker_colors"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.ListPreference
-            android:key="speakerColor3"
-            android:defaultValue="auto"
-            android:dependency="speakerColors"
-            android:title="@string/preference_title_speaker_color_3"
-            android:entries="@array/speaker_color_entries"
-            android:entryValues="@array/speaker_color_values"
-            app:useSimpleSummaryProvider="true"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.ListPreference
-            android:key="speakerColor4"
-            android:defaultValue="auto"
-            android:dependency="speakerColors"
-            android:title="@string/preference_title_speaker_color_4"
-            android:entries="@array/speaker_color_entries"
-            android:entryValues="@array/speaker_color_values"
-            app:useSimpleSummaryProvider="true"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="speakerLanguage"
-            android:defaultValue="false"
-            android:title="@string/preference_title_speaker_language"
-            android:summary="@string/preference_description_speaker_language"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="speculateAsr"
-            android:defaultValue="false"
-            android:title="@string/preference_title_speculate_asr"
-            android:summary="@string/preference_description_speculate_asr"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="endAtSentence"
-            android:defaultValue="false"
-            android:dependency="speculateAsr"
-            android:title="@string/preference_title_end_at_sentence"
-            android:summary="@string/preference_description_end_at_sentence"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="micSteadyCut"
-            android:defaultValue="false"
-            android:title="@string/preference_title_mic_steady_cut"
-            android:summary="@string/preference_description_mic_steady_cut"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="latencyGuards"
-            android:defaultValue="false"
-            android:title="@string/preference_title_latency_guards"
-            android:summary="@string/preference_description_latency_guards"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="dualGuard"
-            android:defaultValue="false"
-            android:title="@string/preference_title_dual_guard"
-            android:summary="@string/preference_description_dual_guard"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="voiceQueueDropStale"
-            android:defaultValue="false"
-            android:title="@string/preference_title_voice_queue_drop_stale"
-            android:summary="@string/preference_description_voice_queue_drop_stale"
-            app:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_translation"
-        android:layout="@layout/preference_category_magi"
-        app:iconSpaceReserved="false">
-        <androidx.preference.SwitchPreference
-            android:key="safetyCheck"
-            android:defaultValue="false"
-            android:title="@string/preference_title_safety_check"
-            android:summary="@string/preference_description_safety_check"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="numberRepair"
-            android:defaultValue="false"
-            android:title="@string/preference_title_number_repair"
-            android:summary="@string/preference_description_number_repair"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="jaBelowZero"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ja_below_zero"
-            android:summary="@string/preference_description_ja_below_zero"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoBusyNoExamples"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_busy_no_examples"
-            android:summary="@string/preference_description_plamo_busy_no_examples"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoBusyLastTurn"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_busy_last_turn"
-            android:summary="@string/preference_description_plamo_busy_last_turn"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoShortHistory"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_short_history"
-            android:summary="@string/preference_description_plamo_short_history"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoReadAhead"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_read_ahead"
-            android:summary="@string/preference_description_plamo_read_ahead"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoColdNoHistory"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_cold_no_history"
-            android:summary="@string/preference_description_plamo_cold_no_history"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoLongHistory"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_long_history"
-            android:summary="@string/preference_description_plamo_long_history"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="partVoiceCheck"
-            android:defaultValue="false"
-            android:title="@string/preference_title_part_voice_check"
-            android:summary="@string/preference_description_part_voice_check"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="vietAsrScoreFloor"
-            android:defaultValue="false"
-            android:title="@string/preference_title_viet_asr_score_floor"
-            android:summary="@string/preference_description_viet_asr_score_floor"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="viBothDoubtful"
-            android:defaultValue="false"
-            android:title="@string/preference_title_vi_both_doubtful"
-            android:summary="@string/preference_description_vi_both_doubtful"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoThreadsCompare"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_threads_compare"
-            android:summary="@string/preference_description_plamo_threads_compare"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoTightJaCap"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_tight_ja_cap"
-            android:summary="@string/preference_description_plamo_tight_ja_cap"
-            app:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_photo"
-        android:layout="@layout/preference_category_magi"
-        app:iconSpaceReserved="false">
-        <androidx.preference.SwitchPreference
-            android:key="photoGrid"
-            android:defaultValue="false"
-            android:title="@string/preference_title_photo_grid"
-            android:summary="@string/preference_description_photo_grid"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="photoSecond"
-            android:defaultValue="false"
-            android:title="@string/preference_title_photo_second"
-            android:summary="@string/preference_description_photo_second"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="photoList"
-            android:defaultValue="false"
-            android:title="@string/preference_title_photo_list"
-            android:summary="@string/preference_description_photo_list"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="photoGuide"
-            android:defaultValue="false"
-            android:title="@string/preference_title_photo_guide"
-            android:summary="@string/preference_description_photo_guide"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="photoAutoShutter"
-            android:defaultValue="false"
-            android:dependency="photoGuide"
-            android:title="@string/preference_title_photo_auto_shutter"
-            android:summary="@string/preference_description_photo_auto_shutter"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="recordCards"
-            android:defaultValue="false"
-            android:title="@string/preference_title_record_cards"
-            android:summary="@string/preference_description_record_cards"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="reviewBox"
-            android:defaultValue="false"
-            android:title="@string/preference_title_review_box"
-            android:summary="@string/preference_description_review_box"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="talkStage"
-            android:defaultValue="false"
-            android:title="@string/preference_title_talk_stage"
-            android:summary="@string/preference_description_talk_stage"
-            app:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_cpu"
-        android:layout="@layout/preference_category_magi"
-        app:iconSpaceReserved="false">
         <androidx.preference.Preference
             android:key="speedBench"
             android:title="@string/preference_title_speed_bench"
@@ -390,6 +51,42 @@
             android:title="@string/preference_title_gpu_encoder_bench"
             android:summary="@string/preference_description_gpu_encoder_bench"
             app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_section_mic"
+        android:layout="@layout/preference_category_magi"
+        app:iconSpaceReserved="false">
+        <androidx.preference.SwitchPreference
+            android:key="micBeamform"
+            android:defaultValue="false"
+            android:title="@string/preference_title_mic_beamform"
+            android:summary="@string/preference_description_mic_beamform"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="tvSkip"
+            android:defaultValue="false"
+            android:title="@string/preference_title_tv_skip"
+            android:summary="@string/preference_description_tv_skip"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="rustMic"
+            android:defaultValue="false"
+            android:title="@string/preference_title_rust_mic"
+            android:summary="@string/preference_description_rust_mic"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="rustMicUnprocessed"
+            android:defaultValue="false"
+            android:title="@string/preference_title_rust_mic_unprocessed"
+            android:summary="@string/preference_description_rust_mic_unprocessed"
+            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_section_tpu"
+        android:layout="@layout/preference_category_magi"
+        app:iconSpaceReserved="false">
         <androidx.preference.SwitchPreference
             android:key="plamoTpuRead"
             android:defaultValue="false"
@@ -397,10 +94,16 @@
             android:summary="@string/preference_description_plamo_tpu_read"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
-            android:key="cpuThreadBudget"
+            android:key="speakerTpu"
             android:defaultValue="false"
-            android:title="@string/preference_title_cpu_thread_budget"
-            android:summary="@string/preference_description_cpu_thread_budget"
+            android:title="@string/preference_title_speaker_tpu"
+            android:summary="@string/preference_description_speaker_tpu"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="photoSecond"
+            android:defaultValue="false"
+            android:title="@string/preference_title_photo_second"
+            android:summary="@string/preference_description_photo_second"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="thermalProfile"
@@ -408,11 +111,23 @@
             android:title="@string/preference_title_thermal_profile"
             android:summary="@string/preference_description_thermal_profile"
             app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_section_compare"
+        android:layout="@layout/preference_category_magi"
+        app:iconSpaceReserved="false">
         <androidx.preference.SwitchPreference
-            android:key="modelSwap"
+            android:key="rustTextCompare"
             android:defaultValue="false"
-            android:title="@string/preference_title_model_swap"
-            android:summary="@string/preference_description_model_swap"
+            android:title="@string/preference_title_rust_text_compare"
+            android:summary="@string/preference_description_rust_text_compare"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="rustFlowShadow"
+            android:defaultValue="false"
+            android:title="@string/preference_title_rust_flow_shadow"
+            android:summary="@string/preference_description_rust_flow_shadow"
             app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 </androidx.preference.PreferenceScreen>

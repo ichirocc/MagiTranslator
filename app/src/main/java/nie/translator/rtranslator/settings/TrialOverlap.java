@@ -22,7 +22,6 @@ public final class TrialOverlap {
             {"rustMicUnprocessed", WITHOUT, "rustMic"},    // RustMic.open reads it
             {"rustMicUnprocessed", BESIDE, "micBeamform"},
             {"rustMicUnprocessed", BESIDE, "tvSkip"},
-            {"endAtSentence", WITHOUT, "speculateAsr"},
     };
 
     /** the other switch that keeps {@code key} from doing anything; null: it is off, or it works */

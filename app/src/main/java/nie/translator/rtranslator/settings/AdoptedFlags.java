@@ -58,6 +58,14 @@ public final class AdoptedFlags {
             "asrContextTerms",       // words of the talk so far favoured in the hearing
             "asrTopicTerms",         // the term table ordered by the topic of the last minutes
             "capPartJoin",           // a part cut at the length cap holds its last sentence for the next part
+            // 12-30 settings review (owner: "review the option screens"): on in every log of the owner's phone since they came,
+            // or on by default; the row taken off
+            "coordinator", "rustText", "gateDenoised", "asrDoubt", "ctcEndTrim", "countingFix", "parakeetValidLength",
+            "capWholeNow", "midSentenceCut", "clauseDraft", "speakerLanguage", "speculateAsr", "endAtSentence",
+            "micSteadyCut", "dualGuard", "voiceQueueDropStale", "safetyCheck", "numberRepair", "jaBelowZero",
+            "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory", "plamoReadAhead", "plamoColdNoHistory",
+            "partVoiceCheck", "plamoTightJaCap", "photoGrid", "photoList", "modelSwap", "photoOrder", "photoOverlay",
+            "vietAsrV2", "vietAsrV3", "userGlossary", "myWordsSound",
     };
 
     /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button, or a row
@@ -99,6 +107,14 @@ public final class AdoptedFlags {
             {"cpuThreads", null},
             {"cpuDecoderThreads", null},
             {"BeamSizeSetting", null},
+            // 12-30 settings review: never turned on by the owner, or their question is answered; held off
+            {"latencyGuards", false},
+            {"plamoLongHistory", false},
+            {"vietAsrScoreFloor", false},
+            {"viBothDoubtful", false},
+            {"plamoThreadsCompare", false},
+            {"cpuThreadBudget", false},
+            {"noiseGuard", false},
     };
 
     /**
@@ -129,9 +145,6 @@ public final class AdoptedFlags {
      * store of every phone, so each is turned on one time; a later choice in the settings screen stays
      */
     public static final String[] ON_ONCE = {
-            "photoOrder",          // 12-25: the order a photo is read in (magi.473 came with it off)
-            "photoOverlay",        // 12-26: the translation drawn back onto the photo (magi.482 came with it off)
-            "myWordsSound",        // 12-26: the user's words put right by their reading (magi.496 came with it off)
     };
     static final String ON_ONCE_DONE = "onOnce.";
 
@@ -154,7 +167,7 @@ public final class AdoptedFlags {
      * counts, which runs every other call one thread short (device magi.645: 4 threads 31.5 ms a token, 3 threads
      * 41.0: the question is answered). A later choice stays
      */
-    static final String[] OFF_ONCE_ALWAYS = {"micBeamform", "plamoThreadsCompare"};
+    static final String[] OFF_ONCE_ALWAYS = {"micBeamform"};
 
     /** at start, before any of these settings is read (Global.onCreate) */
     public static void apply(SharedPreferences sp) {
