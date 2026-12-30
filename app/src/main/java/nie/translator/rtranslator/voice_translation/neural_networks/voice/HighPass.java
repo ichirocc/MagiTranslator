@@ -41,4 +41,32 @@ public final class HighPass {
     public void reset() {
         x1 = x2 = y1 = y2 = 0;
     }
+
+    /** buffer[offset, offset + n) filtered where it is, and its 16-bit copy made gain times louder (clamped: a full-scale
+     *  sample must not become the opposite sign). With the setting rustFlow by Rust (flow::sound) */
+    void run(float[] buffer, short[] copy, int offset, int n, float gain) {
+        if (n <= 0) return;
+        if (!RustSound.on()) { filter(buffer, offset, copy, offset, n, gain); return; }
+        double[] state = {b0, b1, b2, a1, a2, x1, x2, y1, y2};
+        float[] sound = java.util.Arrays.copyOfRange(buffer, offset, offset + n);
+        short[] loud = new short[n];
+        filter(sound, 0, loud, 0, n, gain);
+        if (RustSound.highPass(state, buffer, copy, offset, n, gain)) {
+            boolean same = state[5] == x1 && state[6] == x2 && state[7] == y1 && state[8] == y2;
+            for (int i = 0; same && i < n; i++) same = sound[i] == buffer[offset + i] && loud[i] == copy[offset + i];
+            RustSound.count(same);
+            x1 = state[5]; x2 = state[6]; y1 = state[7]; y2 = state[8];
+        } else {
+            System.arraycopy(sound, 0, buffer, offset, n);
+            System.arraycopy(loud, 0, copy, offset, n);
+        }
+    }
+
+    private void filter(float[] buffer, int from, short[] copy, int to, int n, float gain) {
+        for (int i = 0; i < n; i++) {
+            float y = process(buffer[from + i]);
+            buffer[from + i] = y;
+            copy[to + i] = (short) Math.max(-32768, Math.min(32767, Math.round(y * 32768 * gain)));
+        }
+    }
 }
