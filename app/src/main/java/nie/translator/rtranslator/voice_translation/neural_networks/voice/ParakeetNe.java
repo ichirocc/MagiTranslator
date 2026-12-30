@@ -6,7 +6,6 @@ import androidx.annotation.Nullable;
 
 import java.io.File;
 
-import ai.onnxruntime.OrtEnvironment;
 
 /**
  * Nepali speech recognition with a model of the same file form as Parakeet ja (files/Parakeet_ne/), decoded by the same
@@ -67,8 +66,8 @@ final class ParakeetNe {
     static boolean fitsTpu(Context c) { return new File(dir(c), "encoder.int8.onnx").length() == 137_803_425L; }
 
     @Nullable
-    static ParakeetJa load(Context c, OrtEnvironment env) {
-        ParakeetJa p = ParakeetJa.loadNative(dir(c), TAG, env);
+    static ParakeetJa load(Context c) {
+        ParakeetJa p = ParakeetJa.loadNative(dir(c), TAG);
         if (p != null) p.openTpu(c.getApplicationContext(), true);
         return p;
     }

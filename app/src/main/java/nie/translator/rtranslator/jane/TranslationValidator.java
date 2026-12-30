@@ -29,7 +29,7 @@ import nie.translator.rtranslator.jane.ir.WhConcept;
 public final class TranslationValidator {
 
     /** ne -> ja: the Japanese says "no" without ない (だめ, 防ぐ, 〜な！, だけでなく, いいえ, まだです ...). */
-    static final java.util.regex.Pattern JA_NEG_MEANING = Patterns.of("ませんか|だめ|思わぬ|なけれ|苦手|よかったら|ないように|ううん|ダメ|駄目|いいえ|^いえ|[、。\\s]いえ[、。]|けっこう|結構|まだ(?:です|[。]|$)|嫌い|きらい|防[ぐぎ]|避け|づらい|にくい|違[いうっ]|おかしい|悪い|わるい|不在|無意識|残念|大丈夫|ゆっくりで|[るぐむぶつすくう]な[！!]|[るぐむぶつすく]なって|せず(?![っつ])|でなく|いやです|やめた方|久しぶり|不足|不勉強|拒否|席を外|予防|平気|禁食|滑り止め|洗い残し|抜けて|しか[^。！？]{0,12}?(?:ない|ません)|まだなん|遠慮しておきます|遠慮します|(?<!よう)に気をつけ");
+    static final java.util.regex.Pattern JA_NEG_MEANING = Patterns.of("ませんか|だめ|思わぬ|なけれ|苦手|よかったら|ないように|ううん|ダメ|駄目|いいえ|^いえ|[、。\\s]いえ[、。]|けっこう|結構|まだ(?:です|[。]|$)|嫌い|きらい|防[ぐぎ]|避け|づらい|にくい|違[いうっ]|おかしい|悪い|わるい|不在|無意識|残念|大丈夫|ゆっくりで|[るぐむぶつすくう]な[！!]|[るぐむぶつすく]なって|せず(?![っつ])|(?:(?<=[^あ絶敢]え)|(?<=[けげてねべめれ])|(?<=でき)|(?<=起き)|(?<=足り))ず(?=[一-龯])|でなく|いやです|やめた方|久しぶり|不足|不勉強|拒否|席を外|予防|平気|禁食|滑り止め|洗い残し|抜けて|しか[^。！？]{0,12}?(?:ない|ません)|まだなん|遠慮しておきます|遠慮します|(?<!よう)に気をつけ");
 
     /** magi.180: a "cannot" form in Japanese (potential + ない) and "difficult" in the Nepali say the same */
     static final java.util.regex.Pattern JA_POTENTIAL_NEG = Patterns.of("(?:られ|[えけげせねべめれ])(?:ない(?!で(?![すし]))|ません)|そうに(?:ない|ありません|もない)");
@@ -304,6 +304,7 @@ public final class TranslationValidator {
         String pieces = NePieces.lost(src.originalText, tgt.originalText);   //magi.506: two of a medicine became two days: a dose
         if (pieces != null) issues.add(new Issue(Kind.COUNTER_MISMATCH, true, pieces));
         if (Person.neThirdPersonAsFirst(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.PERSON_REVERSED, true, null));
+        if (Person.neToldAsRequest(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.PAST_LOST, true, null));
         if (Traps.alternativeLost(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.ALTERNATIVE_LOST, true, null));
         String unit = pieces != null || !SafetyCheck.enabled() ? null : UnitCheck.wrong(src.originalText, tgt.originalText);
         if (unit != null) issues.add(new Issue(Kind.COUNTER_MISMATCH, true, unit));

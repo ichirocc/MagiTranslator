@@ -182,6 +182,8 @@ final class JaSubject {
             + "|手すりに(?:つかまらずに|つかまらないで)歩いて(?:いました|いた|います)"
             + "|(?:転んだ|転倒した|倒れた|落ちた)瞬間(?=[はを]見て)"
             // a wish said again and again (ne reading, own sentences, 2026-12-30): 家に帰りたいと何度も言っています came out as "I keep saying"
+            // what staff must watch for (own sentences, 2026-12-30): 起き上がろうとしたら、声をかけてください came out as "if you get up, call me" in Vietnamese
+            + "|[^。、！!？?は]{1,16}(?<=[おこそとのほもよろごぞどぼぽ])うとしたら、?(?=(?:止めて|とめて|制止して|声をかけて|知らせて|教えて|呼んで)(?:ください|下さい|ね))"
             + "|[^。、！!？?はがを]{1,16}たい(?:と|って)(?:何度も|何回も|しきりに|繰り返し|ずっと)(?:言って|訴えて)(?:い|おられ)ます(?!か)"
             // how much of a meal was eaten (own sentences, 2026-12-29): おかゆ、八割食べました came out as "I ate" in 100 of 160 (Nepali)
             // and 140 of 160 (Vietnamese); with 利用者さんが right in both. A sentence that names who ate (私は…) does not start with the meal; no bare ご飯 (朝ごはん would be cut after 朝)

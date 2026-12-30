@@ -68,7 +68,7 @@ class Features:
 
 
 class Hotwords:
-    """mirror of ParakeetHotwords.java (magi.240): names favoured in the greedy decoding"""
+    """mirror of parakeet.rs Hotwords (magi.240): names favoured in the greedy decoding"""
     START, CONTINUE, MIN_CHARS = 1.0, 2.5, 2
 
     MAX_TERMS, MAX_ACTIVE = 800, 64

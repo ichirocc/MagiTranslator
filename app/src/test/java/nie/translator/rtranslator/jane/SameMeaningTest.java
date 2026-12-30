@@ -63,6 +63,10 @@ public class SameMeaningTest {
                 {"परिवर्तन छैन।", "特に変わりはありません。"},
                 {"शरीरको तापक्रम 36.5 डिग्री, असामान्य छैन।", "体温36.5度、異常なし。"},
                 {"राति खोकी पनि लागेन, सुत्नुभयो।", "夜間、咳もなく眠られました。"},
+                {"सहारा नलिई उठ्नुभयो।", "支えなしで立ち上がりました。"},
+                {"नसोधिकन भित्र आउनुभयो।", "断りなしに入ってきました。"},
+                {"शौचालय जान नपाउँदै पिसाब चुहियो।", "トイレに行けず漏らしてしまいました。"},
+                {"राति सुत्न नसकेर थाक्नुभयो।", "夜眠れず疲れています。"},
         };
         for (String[] t : none) check(false, t[0], t[1], null);
         String[][] noneWrong = {
@@ -73,6 +77,10 @@ public class SameMeaningTest {
                 {"ज्वरो छैन, दुखाइ छैन।", "熱はなく、痛みがあります。"},
                 {"ज्वरो छैन, औषधि नखानुहोस्।", "熱がなくなりました。"},
                 {"दुखाइ छैन, औषधि खानुभएन।", "痛みなく、薬を飲みました。"},
+                {"सहारा नलिई नउठ्नुहोस्।", "支えなしで立ち上がってください。"},
+                {"सहारा नलिई उठ्नुभयो।", "支えてもらって立ち上がりました。"},
+                {"औषधि नखाई सुत्नुभयो।", "とりあえず薬を飲んで寝ました。"},
+                {"औषधि नखाई सुत्नुभयो।", "絶えず薬を飲んで寝ました。"},
         };
         for (String[] t : noneWrong) check(false, t[0], t[1], TranslationValidator.Kind.NEGATION_LOST);
         // the phrase covers its own negation only
@@ -83,9 +91,12 @@ public class SameMeaningTest {
         check(true, "窓が開いてないですね。", "झ्याल खुला छ।", neg);
         check(true, "元気がないです。", "स्वस्थ हुनुहुन्छ।", neg);
         check(true, "ご飯を食べました。", "भात खान्छु।", TranslationValidator.Kind.PAST_LOST);
+        check(true, "食事はほとんど残していました。", "खाना धेरैजसो बाँकी रहेछ।", null);
         // magi.524: "must not" answers a request not to; a second negation and "he does not" do not
         check(true, "入浴しないでください。", "आज नुहाउनु हुँदैन।", null);
         check(true, "このボタンは押さないでください。", "यो बटन थिच्नु हुँदैन।", null);
+        check(true, "外に出ないでください。", "बाहिर निस्कनु हुँदैन।", null);
+        check(true, "ここで寝ないでください。", "यहाँ निदाउनु हुँदैन।", null);
         check(true, "窓を開けないでください。", "झ्याल नखोल्नु हुँदैन।", TranslationValidator.Kind.REQUEST_LOST);
         check(true, "窓を閉めないでください。", "झ्याल नबन्द गर्नु हुँदैन।", TranslationValidator.Kind.REQUEST_LOST);
         check(true, "入浴してください。", "नुहाउनु हुँदैन।", TranslationValidator.Kind.REQUEST_LOST);

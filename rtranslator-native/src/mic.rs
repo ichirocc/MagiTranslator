@@ -37,7 +37,7 @@ pub struct Ring {
     dropped: AtomicU64,
 }
 
-// One writer and one reader at a time (the AAudio callback and the recorder's thread): a slot is written only while it
+// SAFETY: one writer and one reader at a time (the AAudio callback and the recorder's thread): a slot is written only while it
 // is free and read only after its write was published, so no slot is touched by both at once.
 unsafe impl Sync for Ring {}
 
@@ -54,6 +54,7 @@ impl Ring {
         let t = self.tail.load(Ordering::Acquire);
         let n = x.len().min(self.buf.len() - h.wrapping_sub(t));
         for (i, &v) in x[..n].iter().enumerate() {
+            // SAFETY: this slot is free (h - t < size) and only this one writer writes; the store of `head` below publishes it
             unsafe { *self.buf[h.wrapping_add(i) & self.mask].get() = v; }
         }
         self.head.store(h.wrapping_add(n), Ordering::Release);
@@ -67,6 +68,7 @@ impl Ring {
         let h = self.head.load(Ordering::Acquire);
         let n = out.len().min(h.wrapping_sub(t));
         for (i, o) in out[..n].iter_mut().enumerate() {
+            // SAFETY: this slot was published (t < h, loaded with Acquire) and is not written again before `tail` moves past it
             *o = unsafe { *self.buf[t.wrapping_add(i) & self.mask].get() };
         }
         self.tail.store(t.wrapping_add(n), Ordering::Release);
@@ -157,8 +159,9 @@ mod aaudio {
 
 #[cfg(any(target_os = "android", aaudio_check))]
 extern "C" fn data_callback(_: *mut std::ffi::c_void, user: *mut std::ffi::c_void, data: *mut std::ffi::c_void, frames: i32) -> i32 {
-    // user is the Shared kept alive by the Mic that owns the stream; data holds `frames` mono floats
+    // SAFETY: user is the Shared kept alive by the Mic that owns the stream, which closes it before letting it go
     let shared = unsafe { &*(user as *const Shared) };
+    // SAFETY: data holds `frames` mono floats for the length of this call
     let x = unsafe { std::slice::from_raw_parts(data as *const f32, frames.max(0) as usize) };
     shared.ring.push(x);
     shared.frames.fetch_add(x.len() as u64, Ordering::Relaxed);
@@ -168,6 +171,7 @@ extern "C" fn data_callback(_: *mut std::ffi::c_void, user: *mut std::ffi::c_voi
 #[cfg(any(target_os = "android", aaudio_check))]
 extern "C" fn error_callback(_: *mut std::ffi::c_void, user: *mut std::ffi::c_void, error: i32) {
     // AAudio forbids stopping or closing the stream here: the reader sees the error and the recorder opens a new one
+    // SAFETY: as in data_callback
     let shared = unsafe { &*(user as *const Shared) };
     shared.error.store(error.min(-1), Ordering::Release);
 }
@@ -180,9 +184,10 @@ pub struct Mic {
     pub describe: String,
 }
 
-// The stream pointer is used only by open, stop and drop, which the handle registry serialises with the reader's Arc;
+// SAFETY: the stream pointer is used only by open, stop and drop, which the handle registry serialises with the reader's Arc;
 // AAudio's stream calls are thread-safe apart from the callbacks, which do not touch it.
 unsafe impl Send for Mic {}
+// SAFETY: as above
 unsafe impl Sync for Mic {}
 
 impl Mic {
@@ -192,6 +197,8 @@ impl Mic {
         use aaudio::*;
         let shared = Arc::new(Shared::new());
         let user = Arc::as_ptr(&shared) as *mut std::ffi::c_void;
+        // SAFETY: the builder and the stream are used only after their calls gave them without an error; `user` stays valid, as
+        // `shared` goes into the Mic, which closes the stream first
         unsafe {
             let mut b = std::ptr::null_mut();
             let r = AAudio_createStreamBuilder(&mut b);
@@ -228,12 +235,14 @@ impl Mic {
     pub fn stop(&self) {
         self.shared.stopped.store(true, Ordering::Release);
         #[cfg(any(target_os = "android", aaudio_check))]
+        // SAFETY: the stream is open until drop
         unsafe { aaudio::AAudioStream_requestStop(self.stream); }
     }
 
     /// Frames recorded, lost by a slow reader, and AAudio's own over-runs.
     pub fn stats(&self) -> String {
         #[cfg(any(target_os = "android", aaudio_check))]
+        // SAFETY: the stream is open until drop
         let xruns = unsafe { aaudio::AAudioStream_getXRunCount(self.stream) };
         #[cfg(not(any(target_os = "android", aaudio_check)))]
         let xruns = 0;
@@ -243,7 +252,7 @@ impl Mic {
 
 impl Drop for Mic {
     fn drop(&mut self) {
-        // close waits for a running callback to end, so `shared` (still held here) outlives every callback
+        // SAFETY: nobody else holds the Mic now; close waits for a running callback to end, so `shared` (still held here) outlives every callback
         #[cfg(any(target_os = "android", aaudio_check))]
         unsafe {
             aaudio::AAudioStream_requestStop(self.stream);

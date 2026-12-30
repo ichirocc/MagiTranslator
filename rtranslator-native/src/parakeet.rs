@@ -1,9 +1,7 @@
 //! magi.265: Parakeet TDT (dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue) recognition in one native call:
-//! features (ParakeetFeatures.java), the encoder, and the greedy TDT decoding with the hotwords
-//! (ParakeetHotwords.java). Java made one JNI round trip per prediction / joint run (hundreds per long part, each
-//! with tensor marshalling); here the whole loop stays in Rust. The joint runs one frame at a time: a run over
+//! features, the encoder, and the greedy TDT decoding with the hotwords. The joint runs one frame at a time: a run over
 //! several frames quantizes them together and differed by up to 1.9 (magi.264 windows, removed in magi.266).
-//! The algorithm is the Java one step for step (examples/parakeet_check.rs compares them on real audio).
+//! It was compared step for step with the Java loop it replaced (magi.265 to 662), which is gone.
 
 use crate::onnx::tensor::{Data, Tensor};
 use crate::onnx::Session;
@@ -575,7 +573,7 @@ mod ctc_sure_tests {
     }
 }
 
-/// in-place radix-2 complex FFT, as ParakeetFeatures.fft
+/// in-place radix-2 complex FFT
 pub fn fft(re: &mut [f64], im: &mut [f64]) {
     let n = re.len();
     let mut j = 0usize;
@@ -604,7 +602,7 @@ pub fn fft(re: &mut [f64], im: &mut [f64]) {
     }
 }
 
-/// ParakeetHotwords.java: names (START on the first piece, CONTINUE on the next) and care terms (CONTINUE only,
+/// Names (START on the first piece, CONTINUE on the next) and care terms (CONTINUE only,
 /// once the model began one)
 pub struct Hotwords {
     seqs: Vec<Vec<usize>>,
@@ -662,7 +660,7 @@ impl Hotwords {
     pub fn reset(&mut self) { self.progress.iter_mut().for_each(|p| *p = 0); self.active.clear(); }
 
     fn boost(&self, b: &mut [f32], n_tok: usize) {
-        // magi.266: one bonus per piece, the largest (ParakeetHotwords.boosted): names sharing a first piece or
+        // magi.266: one bonus per piece, the largest : names sharing a first piece or
         // active terms sharing the next one no longer add theirs on top of one another
         let mut add: Vec<(usize, f32)> = Vec::new();
         let mut put = |id: usize, a: f32| match add.iter_mut().find(|e| e.0 == id) { Some(e) => e.1 = e.1.max(a), None => add.push((id, a)) };
@@ -731,4 +729,73 @@ pub(crate) fn cut(text: &str, ids: &HashMap<&str, usize>, longest: usize) -> Opt
         i += l;
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod decoding_tests {
+    use super::{fft, Hotwords, CONTINUE, MAX_TERMS, START};
+
+    const VOCAB: [&str; 14] = ["<unk>", "\u{2581}", "り", "な", "ちゃん", "\u{2581}り", "は", "い", "古", "田", "古田", "褥", "瘡", "\u{2581}褥"];
+
+    fn table(names: &[&str], terms: &[&str]) -> Hotwords {
+        let own = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        Hotwords::new(&own(names), &own(terms), &own(&VOCAB))
+    }
+    fn boosted(h: &Hotwords) -> [f32; 15] {
+        let mut b = [0f32; 15];   // the blank last
+        h.boost(&mut b, 15);
+        b
+    }
+
+    #[test]
+    fn names_are_favoured_piece_by_piece() {
+        let mut h = table(&["りなちゃん", "古田", "は", "Zed"], &[]);
+        assert_eq!(h.names(), 2);   // one character and unknown pieces left out
+        let b = boosted(&h);
+        assert_eq!((b[2], b[5], b[10], b[8]), (START, START, START, 0.0));   // also the word-start form; the longest piece
+        h.emitted(5);
+        assert_eq!(boosted(&h)[3], CONTINUE);
+        h.emitted(6);   // broken off
+        assert_eq!((boosted(&h)[3], boosted(&h)[2]), (0.0, START));
+        for t in [2, 3, 4] { h.emitted(t); }   // complete
+        assert_eq!((boosted(&h)[4], boosted(&h)[2]), (0.0, START));
+        assert_eq!(boosted(&table(&["りな", "りい", "りは"], &[]))[2], START);   // once, not once per name
+    }
+
+    #[test]
+    fn terms_are_only_continued() {
+        let mut t = table(&[], &["褥瘡", "は", "古田"]);
+        assert_eq!(t.term_count, 1);
+        assert_eq!(boosted(&t), [0.0; 15]);
+        t.emitted(13);
+        assert_eq!(boosted(&t)[12], CONTINUE);
+        t.emitted(12);
+        assert_eq!(boosted(&t), [0.0; 15]);
+        t.emitted(11);
+        t.emitted(6);
+        assert_eq!(boosted(&t), [0.0; 15]);
+        let mut same = table(&[], &["褥瘡い", "褥瘡な", "褥瘡は"]);
+        same.emitted(11);
+        assert_eq!(boosted(&same)[12], CONTINUE);
+        // 1,022 different words of 褥 and 瘡
+        let many: Vec<String> = (2..10).flat_map(|n| (0..1u32 << n).map(move |k| (0..n).map(|i| if k >> i & 1 == 0 { "褥" } else { "瘡" }).collect())).collect();
+        assert_eq!(table(&[], &many.iter().map(|s| s.as_str()).collect::<Vec<_>>()).term_count, MAX_TERMS);
+    }
+
+    #[test]
+    fn the_fft_equals_the_dft() {
+        let n = 512;
+        let x: Vec<f64> = (0..n).map(|i| ((i * i * 7 + 3 * i) % 101) as f64 / 50.0 - 1.0).collect();
+        let (mut re, mut im) = (x.clone(), vec![0f64; n]);
+        fft(&mut re, &mut im);
+        for k in (0..n).step_by(37) {
+            let (mut sr, mut si) = (0.0, 0.0);
+            for (t, v) in x.iter().enumerate() {
+                let a = -2.0 * std::f64::consts::PI * (k * t) as f64 / n as f64;
+                sr += v * a.cos();
+                si += v * a.sin();
+            }
+            assert!((sr - re[k]).abs() < 1e-9 && (si - im[k]).abs() < 1e-9);
+        }
+    }
 }
