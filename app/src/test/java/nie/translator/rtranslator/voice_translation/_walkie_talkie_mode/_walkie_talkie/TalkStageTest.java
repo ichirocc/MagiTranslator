@@ -36,11 +36,10 @@ public class TalkStageTest {
         check(Arrays.equals(TalkWords.pick(new boolean[]{false, false, true}), new int[]{1, 0, 2}), "now, before, and what is heard");
         check(Arrays.equals(TalkWords.pick(new boolean[]{false, true, false}), new int[]{2, 0, -1}), "a heard row left behind is not what is heard now");
 
-        boolean[] group = {false, false, true, false, false, false, true};   //now 5, before 4
-        check(Arrays.equals(TalkWords.older(group, 4, 2), new int[]{1, 3}), "group: two more, oldest first, without the heard row left behind");
-        check(TalkWords.older(group, 4, 0).length == 0 && TalkWords.older(group, 0, 2).length == 0 && TalkWords.older(group, -1, 2).length == 0, "none for two people, at the start, with one row");
-        check(TalkWords.olderRoom(600, 1) == 2 && TalkWords.olderRoom(600, 1.75f) == 2, "a phone held upright has room for two, at the largest text as well");
-        check(TalkWords.olderRoom(300, 1) == 1 && TalkWords.olderRoom(250, 1.75f) == 0 && TalkWords.olderRoom(0, 1) == 0, "a low screen: fewer or none");
+        boolean[] rows = {false, false, true, false, false, false, true};   //now 5
+        check(Arrays.equals(TalkWords.past(rows, false), new int[]{0, 1, 3, 4}), "all before the one of now, oldest first, without the heard rows");
+        check(Arrays.equals(TalkWords.past(rows, true), new int[]{0, 1, 3, 4, 5}), "pulled back: the one of now is the last row");
+        check(TalkWords.past(new boolean[]{false}, false).length == 0 && TalkWords.past(new boolean[]{true}, true).length == 0 && TalkWords.past(new boolean[]{}, false).length == 0, "nothing before the first sentence");
 
         check(TalkWords.numbers("37.5度、150ml").size() == 2 && TalkWords.numbers("१५० ml").get(0)[1] == 3 && TalkWords.numbers(null).isEmpty(), "the numbers of a text");
         check(TalkWords.important("お茶を150ml飲みました", "") && TalkWords.important("三時に来ます", "") && TalkWords.important("頭が痛いです", ""), "a number, a number in kanji, a word about health");

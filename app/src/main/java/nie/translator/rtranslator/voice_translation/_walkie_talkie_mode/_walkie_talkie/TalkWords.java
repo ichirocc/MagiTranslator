@@ -65,19 +65,11 @@ final class TalkWords {
         return new int[]{now, before, heard};
     }
 
-    /** the rows in front of {@code before} that the group mode shows as well, oldest first; at most {@code most} */
-    static int[] older(boolean[] instant, int before, int most) {
-        int[] at = new int[Math.max(0, most)];
+    /** the sentences before the one of now, oldest first, without rows only being heard; {@code withNow}: that one, too */
+    static int[] past(boolean[] instant, boolean withNow) {
+        int[] at = new int[instant.length];
         int n = 0;
-        for (int i = before - 1; i >= 0 && n < at.length; i--) if (!instant[i]) at[n++] = i;
-        int[] rows = new int[n];
-        for (int i = 0; i < n; i++) rows[i] = at[n - 1 - i];
-        return rows;
-    }
-
-    /** how many of them have room: the sentences before take a third of the screen at most, the sentence of now the rest */
-    static int olderRoom(float heightDp, float scale) {
-        float last = Math.max(56, 12 + (13 + 16) * 1.4f * scale), row = Math.max(36, 8 + 16 * 1.4f * scale);
-        return (int) Math.max(0, Math.min(2, (heightDp / 3 - last) / row));
+        for (int i = 0; i < instant.length; i++) if (!instant[i]) at[n++] = i;
+        return java.util.Arrays.copyOf(at, withNow ? n : Math.max(0, n - 1));
     }
 }

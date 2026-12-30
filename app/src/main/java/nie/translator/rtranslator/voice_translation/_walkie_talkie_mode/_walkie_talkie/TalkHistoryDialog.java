@@ -16,7 +16,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,15 +24,12 @@ import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.bigtr.keeper.RetranslateActivity;
 import nie.translator.rtranslator.bigtr.keeper.Retranslate;
-import nie.translator.rtranslator.jane.ReviewMarks;
-import nie.translator.rtranslator.jane.ReviewReason;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ScreenOffStore;
 import nie.translator.rtranslator.tools.TalkHistory;
 import nie.translator.rtranslator.tools.TalkHistoryStore;
 import nie.translator.rtranslator.tools.gui.AlternativesSheet;
 import nie.translator.rtranslator.tools.gui.AppFontScale;
-import nie.translator.rtranslator.tools.gui.ReviewBox;
 import nie.translator.rtranslator.tools.gui.Sheets;
 import nie.translator.rtranslator.tools.gui.messages.GuiMessage;
 
@@ -210,20 +206,7 @@ final class TalkHistoryDialog extends Dialog {
 
     /** the title to check this row by, 0 for none */
     private int check(TalkHistoryStore.Entry e) {
-        return checks.computeIfAbsent(e, k -> {
-            if (k.photo) return ReviewMarks.isMarked(k.row.text) ? R.string.review_other : 0;
-            CustomLocale from = CustomLocale.getInstance(k.row.from), to = CustomLocale.getInstance(k.row.to);
-            ReviewReason r = ReviewReason.of(TalkLook.code(from), TalkLook.code(to), k.row.source, k.row.text);
-            return r != null ? ReviewBox.title(r) : ReviewMarks.isMarked(k.row.text) ? R.string.review_other : 0;
-        });
-    }
-
-    private static String when(long time) {
-        Calendar a = Calendar.getInstance(), today = Calendar.getInstance();
-        a.setTimeInMillis(time);
-        String clock = TalkLook.time(time);
-        boolean same = a.get(Calendar.YEAR) == today.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR);
-        return same ? clock : (a.get(Calendar.MONTH) + 1) + "/" + a.get(Calendar.DAY_OF_MONTH) + " " + clock;
+        return checks.computeIfAbsent(e, TalkLook::check);
     }
 
     private final class Rows extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -264,7 +247,7 @@ final class TalkHistoryDialog extends Dialog {
             badge.setVisibility(e.photo ? View.GONE : View.VISIBLE);
             v.findViewById(R.id.history_photo).setVisibility(e.photo ? View.VISIBLE : View.GONE);
             if (!e.photo) TalkLook.badge(badge, from, r.mine, GuiMessage.BY_LANGUAGE);
-            ((TextView) v.findViewById(R.id.history_time)).setText(when(r.time));
+            ((TextView) v.findViewById(R.id.history_time)).setText(TalkLook.when(r.time));
             int title = check(e);
             check.setVisibility(title == 0 ? View.GONE : View.VISIBLE);
             if (title != 0) check.setText(title);

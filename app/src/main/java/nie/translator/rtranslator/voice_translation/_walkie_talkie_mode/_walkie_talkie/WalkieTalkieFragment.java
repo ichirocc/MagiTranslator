@@ -904,7 +904,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private void showHistory() {
         if (stage == null || !isAdded() || activity.isFinishing() || history != null) return;
         final TalkHistoryDialog d = new TalkHistoryDialog(activity, global, talkHost);
-        d.setOnDismissListener(x -> { if (history == d) history = null; });
+        d.setOnDismissListener(x -> {
+            if (history == d) history = null;
+            if (stage != null) stage.historyChanged();
+        });
         history = d;
         d.show();
     }
