@@ -1233,7 +1233,13 @@ public class JaNeLibraryTest {
                     {"Tôi rất lo cho bà.", "私は彼女のことがとても心配です。", "私はおばあさんのことがとても心配です。"}, {"Cháu thương ông lắm.", "彼のことが大好きです。", "おじいさんのことが大好きです。"},
                     {"Tôi lo cho bác lắm.", "彼女のことが、とても心配です。", "とても心配です。"}, {"Con thương bà ấy lắm.", "彼女のことが大好きです。", "彼女のことが大好きです。"}, {"Con sẽ ở bên bà.", "私は彼女と一緒にいます。", "私は一緒にいます。"},
                     {"Cái này của bà.", "これは彼女のものです。", "これはおばあさんのものです。"}, {"Cái này của bác.", "これは彼女のものです。", "これは彼女のものです。"},
-                    {"Con muốn khỏe như bà.", "私は彼女のように元気になりたいです。", "私はおばあさんのように元気になりたいです。"}, {"Ông ơi.", "彼は。", "彼は。"}}) eq(p[2], JaUnsaidPerson.drop(p[0], p[1]), "vi, guessed 彼女 " + p[1]);
+                    {"Con muốn khỏe như bà.", "私は彼女のように元気になりたいです。", "私はおばあさんのように元気になりたいです。"}, {"Ông ơi.", "彼は。", "彼は。"},
+                    // the one a colleague is told about
+                    {"Chị ơi, hôm nay bà không khỏe.", "すみません、今日は体調が悪いんです。", "すみません、おばあさんは今日は体調が悪いんです。"}, {"Chị Tanaka ơi, ông té ở hành lang.", "田中さん、廊下で転びました。", "田中さん、おじいさんは廊下で転びました。"},
+                    {"Chị ơi, cụ bị sặc rồi.", "すみません、むせています。", "すみません、利用者さんはむせています。"}, {"Chị ơi, tay bà bị sưng.", "すみません、手が腫れています。", "すみません、おばあさんは手が腫れています。"},
+                    {"Chị ơi, bà không cho em đo huyết áp.", "すみません、血圧を測らせてくれません。", "すみません、おばあさんは血圧を測らせてくれません。"}, {"Chị ơi, ông đánh em.", "すみません、殴られました。", "すみません、殴られました。"},
+                    {"Chị ơi, bà Hoa bị ngã.", "すみません、転びました。", "すみません、転びました。"}, {"Chị ơi, con trai bà đến rồi.", "すみません、息子さんが来ました。", "すみません、息子さんが来ました。"},
+                    {"Chị ơi, em đo huyết áp cho bà rồi.", "すみません、血圧を測りました。", "すみません、血圧を測りました。"}, {"Bà ơi, bà uống thuốc chưa ạ?", "お薬はもう飲まれましたか。", "お薬はもう飲まれましたか。"}}) eq(p[2], JaUnsaidPerson.drop(p[0], p[1]), "vi, guessed 彼女 " + p[1]);
             // ne -> ja: a first person past report with no subject is retried with मैले when read as a request
             yes(PlamoTranslator.firstPersonPastWithoutSubject("ब्रेक लगाउन बिर्सें।"), "1sg past without subject");
             yes(!PlamoTranslator.firstPersonPastWithoutSubject("मैले राम्ररी बुझिनँ"), "subject written: no retry");

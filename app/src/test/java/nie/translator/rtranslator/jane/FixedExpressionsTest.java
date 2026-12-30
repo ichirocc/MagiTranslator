@@ -224,18 +224,18 @@ public class FixedExpressionsTest {
             eq(JaNumberPhrases.forNepali(p[0]), p[1], "ask first " + p[0]);
             eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "ask first, Vietnamese " + p[0]);
         }
-        eq(hints("vi", "ja", "Bệnh nhân nằm dưới sàn nhà."), "nằm dưới sàn nhà=床に倒れて", "a patient on the floor");
+        eq(hints("vi", "ja", "Bệnh nhân nằm dưới sàn nhà."), "nằm dưới sàn nhà=床の上に倒れて", "a patient on the floor");
         for (String[] p : new String[][]{
                 {"ne", "पातलो दिसा तीन पटक भयो।", "तीन पटक=3回 पातलो दिसा=下痢"}, {"ne", "दिसा पातलो छ।", "पातलो=ゆるい दिसा=便"}, {"ne", "डाक्टरलाई बोलाउँ?", "बोलाउँ=呼びましょうか"},
                 {"ne", "औषधि दिऊँ?", "दिऊँ=あげましょうか"}, {"ne", "पानी दिऊँ?", "दिऊँ=あげましょうか"}, {"vi", "Bà không cho đo nhiệt độ.", "không cho đo nhiệt độ=熱を測らせてくれません"}, {"ne", "बान्ता होला जस्तो छ।", "बान्ता होला जस्तो=吐きそう"}, {"ne", "बान्ता भयो।", ""},
                 {"vi", "Bà không cho thay tã.", "không cho thay tã=おむつを替えさせてくれません"}, {"vi", "Bà không cho đo huyết áp.", "không cho đo huyết áp=血圧を測らせてくれません"},
                 {"vi", "Huyết áp một trăm tám, có gọi bác sĩ không?", "một trăm tám=180"}, {"vi", "Huyết áp một trăm tám mươi.", ""},
                 {"ne", "यो औषधि पिसेर दिन हुन्छ?", "दिन हुन्छ=飲ませてもいいですか"}, {"ne", "यो औषधि पिसेर दिन हुँदैन।", ""}, {"ne", "एक्लै हिँड्न दिन हुन्छ?", "दिन हुन्छ=歩かせてもいいですか"},
-                {"ne", "उहाँलाई चिनी बार्नु भनेको छ।", "बार्नु=控える"}, {"ne", "खाएपछि जीउभरि बिबिरा आयो।", "बिबिरा=じんましん जीउभरि=体中に"},
+                {"ne", "उहाँलाई चिनी बार्नु भनेको छ।", "बार्नु=控える उहाँलाई=あの方"}, {"ne", "खाएपछि जीउभरि बिबिरा आयो।", "बिबिरा=じんましん जीउभरि=体中に"},
                 {"ne", "अक्सिजन बन्द नगर्नुस्।", "बन्द=止める"}, {"ne", "ढोका बन्द नगर्नुस्।", ""}, {"ne", "पट्टी फुकाल्न हुन्छ?", "पट्टी=包帯"},
                 {"vi", "Nghiền thuốc này cho bà uống được không?", "Nghiền thuốc này=薬を砕いて"}, {"vi", "Không được nghiền thuốc này.", ""},
                 {"vi", "Cho bà tự đi lại được không?", "tự đi lại=一人で歩かせる"}, {"vi", "Đừng để giường cao rồi bỏ đi.", "bỏ đi=そばを離れる"}, {"vi", "Cái này cũ rồi bỏ đi được không?", ""},
-                {"vi", "Đừng pha thuốc tẩy với nước rửa khác.", "thuốc tẩy=漂白剤 pha=混ぜる"}, {"vi", "Đừng pha trà với sữa.", ""}, {"vi", "Bà bị tiêu chảy, phải cách ly.", "phải cách ly=隔離しなければなりません"},
+                {"vi", "Đừng pha thuốc tẩy với nước rửa khác.", "thuốc tẩy=漂白剤 pha=混ぜる"}, {"vi", "Đừng pha trà với sữa.", ""}, {"vi", "Bà bị tiêu chảy, phải cách ly.", "phải cách ly=隔離しなければなりません Bà=おばあさん"},
         }) eq(hints(p[0], "ja", p[1]), p[2], "a report " + p[1]);
     }
 
@@ -258,9 +258,9 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][]{
                 {"ne", "इन्सुलिन लगाउन बिर्सेँ।", "लगाउन=注射するの"}, {"ne", "बिहानको इन्सुलिन लगाउन भुलेँ।", "लगाउन=注射するの"}, {"ne", "क्रिम लगाउन बिर्सेँ।", ""},
                 {"ne", "इन्सुलिन लगाएको छैन।", "लगाएको=注射"}, {"ne", "जुत्ता लगाएको छैन।", ""},
-                {"ne", "उहाँ लडिरहनुभएको थियो, मैले देखिनँ।", "लडिरहनुभएको=倒れていました"}, {"ne", "उहाँ भुइँमा लडिरहनुभएको छ।", "लडिरहनुभएको=倒れています"},
-                {"ne", "उहाँ छिमेकीसँग लडिरहनुभएको थियो।", ""}, {"ne", "उहाँ लड्दा म थिइनँ।", "लड्दा=転んだとき"}, {"ne", "युद्धमा लड्दा घाइते भए।", ""},
-                {"vi", "Lúc tôi vào thì bà đang nằm dưới sàn.", "nằm dưới sàn=床に倒れて"}, {"vi", "Con mèo nằm dưới đất.", ""}, {"vi", "Ông thích nằm dưới sàn ngủ.", ""},
+                {"ne", "उहाँ लडिरहनुभएको थियो, मैले देखिनँ।", "लडिरहनुभएको=倒れていました उहाँ=あの方"}, {"ne", "उहाँ भुइँमा लडिरहनुभएको छ।", "लडिरहनुभएको=倒れています उहाँ=あの方"},
+                {"ne", "उहाँ छिमेकीसँग लडिरहनुभएको थियो।", "उहाँ=あの方"}, {"ne", "उहाँ लड्दा म थिइनँ।", "लड्दा=転んだとき उहाँ=あの方"}, {"ne", "युद्धमा लड्दा घाइते भए।", ""},
+                {"vi", "Lúc tôi vào thì bà đang nằm dưới sàn.", "nằm dưới sàn=床の上に倒れて"}, {"vi", "Con mèo nằm dưới đất.", ""}, {"vi", "Ông thích nằm dưới sàn ngủ.", ""},
                 {"vi", "Đừng để bà nằm dưới đất.", ""}, {"vi", "Cho bà uống nước có pha chất làm đặc nhé.", "chất làm đặc=とろみ剤"},
         }) eq(hints(p[0], "ja", p[1]), p[2], "falls and doses " + p[1]);
         for (String[] p : new String[][]{
@@ -317,7 +317,7 @@ public class FixedExpressionsTest {
     private static void complaints() {
         for (String[] p : new String[][]{
                 {"ne", "ja", "मलाई दिसा लागेको छ।", "दिसा लागेको छ=便がしたい"}, {"ne", "ja", "मलाई पातलो दिसा लागेको छ।", "पातलो दिसा=下痢"}, {"ne", "ja", "मलाई दिसा लागेको छैन।", "दिसा=便"}, {"ne", "ja", "हिजोदेखि दिसा लागेको छ।", "दिसा लागेको=下痢をする"}, {"vi", "ja", "Tôi buồn đi cầu.", "buồn đi cầu=便がしたい"},
-                {"ne", "ja", "मेरो टाउको बेस्सरी दुखेको छ।", "बेस्सरी=ひどく"}, {"ne", "ja", "उहाँ बोलाउँदा बोल्नुहुन्न।", "बोलाउँदा बोल्नुहुन्न=呼びかけても返事がない"},
+                {"ne", "ja", "मेरो टाउको बेस्सरी दुखेको छ।", "बेस्सरी=ひどく"}, {"ne", "ja", "उहाँ बोलाउँदा बोल्नुहुन्न।", "बोलाउँदा बोल्नुहुन्न=呼びかけても返事がない उहाँ=あの方"},
                 {"ne", "ja", "मलाई जाडो लागिरहेको छ।", "जाडो लागिरहेको छ=寒い"},
                 {"vi", "ja", "Tôi buồn đi ngoài.", "buồn đi ngoài=便がしたい"}, {"vi", "ja", "Tôi buồn quá.", ""}, {"vi", "ja", "Bà ngừng thở rồi.", "ngừng thở=呼吸が止まった"},
                 {"vi", "ja", "Mau lên, bà không thở được.", "Mau lên=急いで"}, {"vi", "ja", "Bà gọi không trả lời.", "gọi không trả lời=呼んでも返事がない"},
@@ -349,7 +349,7 @@ public class FixedExpressionsTest {
                 {"ja", "vi", "そこに立たないでください。", ""}, {"ja", "vi", "目立たないでください。", ""},
                 {"ja", "vi", "薬は4時間以上あけて飲んでください。", "以上あけて=cách ít nhất"}, {"ja", "vi", "窓を開けてください。", ""},
                 {"ja", "ne", "右足に体重をかけないでください。", "体重をかけないでください=भर नदिनुहोस्"}, {"ja", "ne", "まだ体重をかけてはいけません。", "体重をかけては=भर दिनु"},
-                {"ne", "ja", "आमा लड्नुभएन।", "लड्नुभएन=転んでいません"}, {"ne", "ja", "उहाँ चुनाव लड्नुभएन।", ""},
+                {"ne", "ja", "आमा लड्नुभएन।", "लड्नुभएन=転んでいません"}, {"ne", "ja", "उहाँ चुनाव लड्नुभएन।", "उहाँ=あの方"},
                 {"vi", "ja", "Đừng đi mà không vịn tay vịn.", "vịn tay vịn=手すりにつかまる"}, {"vi", "ja", "Bác bám vào tay vịn nhé.", "bám vào tay vịn=手すりにつかまる"},
                 {"vi", "ja", "Đừng buông tay vịn ra.", ""}, {"vi", "ja", "Nắm tay vịn xe lăn nhé.", ""}
         }) eq(hints(p[0], p[1], p[2]), p[3], "bans " + p[0] + ">" + p[1] + " " + p[2]);
@@ -376,7 +376,7 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][]{
                 {"ja", "ne", "ご飯を喉に詰まらせました。", "喉に詰まらせ=घाँटीमा अड्कियो ご飯を喉に詰まらせ=घाँटीमा खाना अड्किने"}, {"ja", "ne", "ご飯を喉に詰まらせないように気をつけてください。", "ご飯を喉に詰まらせない=घाँटीमा खाना नअड्किने"},
                 {"ja", "ne", "喉に詰まらせないように気をつけてください。", "喉に詰まらせない=घाँटीमा नअड्किने"},
-                {"ja", "vi", "尿バッグを空にしないでください。", "空にしないで=đừng xả túi nước tiểu"}, {"ja", "vi", "尿バッグの中身を捨ててください。", "尿バッグの中身を捨て=đổ nước tiểu trong túi"},
+                {"ja", "vi", "尿バッグを空にしないでください。", "空にしないで=đừng xả túi nước tiểu 尿バッグ=túi nước tiểu"}, {"ja", "vi", "尿バッグの中身を捨ててください。", "尿バッグの中身を捨て=đổ nước tiểu trong túi"},
         }) eq(hints(p[0], p[1], p[2]), p[3], "choking and the urine bag " + p[2]);
         // magi.527: năm is the digit five in a number, a year after sinh and after a month
         for (String s : new String[]{"Số điện thoại là không chín năm một chín ba hai bốn sáu.", "Gọi năm một chín ba hai giúp tôi.", "Số điện thoại của con tôi là năm một chín ba hai.", "Không ba năm một chín bốn hai bảy tám."})
@@ -493,7 +493,7 @@ public class FixedExpressionsTest {
                 {"ja", "ne", "傷が化膿しています。", "化膿=पिप भरिएको"}, {"ja", "ne", "膝を立てないでください。", ""}, {"ja", "ne", "シーツにしわがあります。", "シーツにしわ=तन्ना मुजा परेको"},
                 {"ja", "ne", "禁食を守ってください。", "禁食=केही नखाने 禁食を守=केही नखाने नियम पालना"}, {"ja", "ne", "今日は禁食にしないでください。", "禁食にしないで=खाना बन्द नगर्नुहोस्"},
                 {"ja", "vi", "みぞおちが痛いです。", "みぞおち=vùng thượng vị"}, {"ja", "vi", "点滴が漏れています。", "点滴=dịch truyền"}, {"ja", "vi", "点滴をしています。", ""},
-                {"ja", "vi", "尿バッグを空にしてください。", "尿バッグを空に=đổ nước tiểu trong túi"}, {"ja", "vi", "尿バッグはまだ空にしないでください。", "まだ=lúc này 空にしないで=đừng xả túi nước tiểu"},
+                {"ja", "vi", "尿バッグを空にしてください。", "尿バッグを空に=đổ nước tiểu trong túi"}, {"ja", "vi", "尿バッグはまだ空にしないでください。", "まだ=lúc này 空にしないで=đừng xả túi nước tiểu 尿バッグ=túi nước tiểu"},
                 {"ja", "vi", "ゴミ箱を空にしないでください。", "ゴミ箱=thùng rác"}, {"ja", "vi", "膝を立ててください。", "膝を立て=co đầu gối lên"}, {"ja", "vi", "あごを引いてください。", "あごを引=thu cằm vào"},
         }) eq(hints(p[0], p[1], p[2]), p[3], "symptoms " + p[0] + ">" + p[1] + " " + p[2]);
     }
@@ -924,7 +924,7 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][]{
                 {"ja", "ne", "利用者さんが窒息しています。", "窒息=सास अड्किएको"}, {"ja", "ne", "窒息する危険があります。", "窒息=सास अड्कने"},
                 {"ja", "vi", "口に物を入れないでください。", "口に物=bất cứ thứ gì vào miệng"},
-                {"ne", "ja", "उहाँलाई नलीबाट खाना दिनुहोस्।", "नलीबाट खाना=管から栄養"}, {"ne", "ja", "उहाँको चिनीको मात्रा ४५ छ।", "चिनीको मात्रा=血糖値"},
+                {"ne", "ja", "उहाँलाई नलीबाट खाना दिनुहोस्।", "नलीबाट खाना=管から栄養 उहाँलाई=あの方"}, {"ne", "ja", "उहाँको चिनीको मात्रा ४५ छ।", "चिनीको मात्रा=血糖値"},
                 {"ne", "ja", "चियामा चिनीको मात्रा कम गर्नुहोस्।", ""}, {"ne", "ja", "पिसाबको नली निस्कियो।", "पिसाबको नली=尿の管"},
                 {"vi", "ja", "Môi bà bị tím.", "Môi bà bị tím=唇が紫色"}, {"vi", "ja", "Bà bị tím ở cánh tay.", ""},
                 {"vi", "ja", "Tôi dán miếng dán hạ sốt cho bé.", ""}})
@@ -1355,10 +1355,10 @@ public class FixedExpressionsTest {
             eq(ViNormalizer.forViJa(p[0]), p[p.length - 1], "staff report " + p[0]);
         for (String[] p : new String[][]{
                 {"ne", "लडेको कसैले देखेन।", "लडेको=転んだところ"}, {"ne", "म लडेको कसैले पनि देखेको छैन।", "लडेको=転んだところ"}, {"ne", "दुई जना झगडा गरेर लडेको कसैले देखेन।", ""},
-                {"ne", "फेरि लड्न सक्नुहुन्छ।", "लड्न सक्नुहुन्छ=転ぶかもしれません"}, {"ne", "उहाँलाई एक्लै नछोड्नुहोस्, फेरि लड्न सक्नुहुन्छ।", "लड्न सक्नुहुन्छ=転ぶかもしれません"},
-                {"ne", "उहाँ रोगसँग लड्न सक्नुहुन्छ।", ""}, {"ne", "उहाँ लड्न सक्नुहुन्छ।", "लड्न=転ぶ"},
-                {"ne", "भोलि अपरेशन छ।", "अपरेशन=手術"}, {"ne", "उहाँले नक्कली दाँत निल्नुभयो होला।", "निल्नुभयो=飲み込んだ"},
-                {"ne", "उहाँले औषधि निल्नुभयो।", ""}, {"ne", "बेडको रेलिङ राख्न बिर्सिएँ।", "रेलिङ राख्न=柵を上げるの"},
+                {"ne", "फेरि लड्न सक्नुहुन्छ।", "लड्न सक्नुहुन्छ=転ぶかもしれません"}, {"ne", "उहाँलाई एक्लै नछोड्नुहोस्, फेरि लड्न सक्नुहुन्छ।", "लड्न सक्नुहुन्छ=転ぶかもしれません उहाँलाई=あの方"},
+                {"ne", "उहाँ रोगसँग लड्न सक्नुहुन्छ।", "उहाँ=あの方"}, {"ne", "उहाँ लड्न सक्नुहुन्छ।", "लड्न=転ぶ उहाँ=あの方"},
+                {"ne", "भोलि अपरेशन छ।", "अपरेशन=手術"}, {"ne", "उहाँले नक्कली दाँत निल्नुभयो होला।", "निल्नुभयो=飲み込んだ उहाँले=あの方"},
+                {"ne", "उहाँले औषधि निल्नुभयो।", "उहाँले=あの方"}, {"ne", "बेडको रेलिङ राख्न बिर्सिएँ।", "रेलिङ राख्न=柵を上げるの"},
                 {"vi", "Bà bị xương cá mắc ở cổ.", "mắc ở cổ=のどに詰まる"}, {"vi", "Bà bị đau ở cổ.", ""},
                 {"vi", "Bà đang ở dưới sàn.", "ở dưới sàn=床の上にいる"}, {"vi", "Thuốc rơi ở dưới sàn.", ""}})
             eq(hints(p[0], "ja", p[1]), p[2], "staff report, hint " + p[1]);
@@ -1668,6 +1668,8 @@ public class FixedExpressionsTest {
             {"1 giờ kém 5 phút", "12 giờ 55"},
             {"Bà nặng 48 ký.", "Bà nặng 48 kg."},
             {"Ông sụt hai cân rưỡi.", "Ông sụt 2,5 kg."},
+            {"Ông uống ba viên rưỡi rồi.", "Ông uống 3,5 viên thuốc rồi."}, {"Mỗi lần uống viên rưỡi, ngày hai lần.", "Mỗi lần uống 1,5 viên thuốc, mỗi ngày hai lần."},
+            {"Bà uống một viên rưỡi thuốc ngủ.", "Bà uống 1,5 viên thuốc ngủ."}, {"Cho cháu một viên rưỡi kẹo.", "Cho cháu một viên rưỡi kẹo."}, {"Bác ăn một bát rưỡi cơm.", "Bác ăn một bát rưỡi cơm."},
             {"Bà lên cân.", "Bà lên cân."},
             {"Chờ nửa tiếng nhé.", "Chờ 30 phút nhé."},
             {"Bà sốt ba mươi tám độ hai.", "Bà sốt 38,2 độ."},
@@ -1969,13 +1971,13 @@ public class FixedExpressionsTest {
                 {"जुत्ता नफुकाली भित्र पस्नुभयो।", "जुत्ता नफुकाली भित्र पस्नुभयो।"}, {"नाम नसोधी औषधि दिनुभयो।", "नाम नसोधी औषधि दिनुभयो।"}, {"नदी किनारमा नजानुहोस्।", "नदी किनारमा नजानुहोस्।"}
         }) eq(SourceWords.ne(p[0]), p[1], "not now, without " + p[0]);
         for (String[] p : new String[][]{
-                {"निल्न सक्नुहुन्न।", "निल्न सक्नुहुन्न=飲み込めない"}, {"उहाँले औषधि निल्न सक्नुभएन।", "निल्न सक्नुभएन=飲み込めなかった"}, {"निल्न सक्नुहुन्छ।", ""},
-                {"दुख्यो भने सहेर नबस्नुहोस्।", "सहेर नबस्नुहोस्=我慢しないでください दुख्यो भने=痛かったら"}, {"उहाँ सहेर बस्नुभयो।", ""}, {"दुखे मलाई भन्नुहोस्।", "दुखे=痛かったら"},
-                {"मन दुख्यो भने माफ गर्नुहोस्।", "मन दुख्यो=気持ちが傷つく"}, {"उहाँलाई पानी नदिनुहोस्।", "पानी नदिनुहोस्=水をあげないでください"}, {"मलाई पानी नदिनुहोस्।", ""},
-                {"उहाँलाई अहिले औषधि नदिनुहोला।", "औषधि नदिनुहोला=薬を飲ませないでください"}, {"औषधि दिनुहोस्।", ""},
-                {"उहाँलाई खाना नदिनुहोस्।", "खाना नदिनुहोस्=ご飯をあげないでください"}, {"मलाई खाना नदिनुहोस्।", ""},
-                {"ढोका नढकढक्याई नखोल्नुहोस्।", "नढकढक्याई=ノックせずに"}, {"उहाँलाई नजनाई कोठामा नपस्नुहोस्।", "नजनाई=知らせずに"},
-                {"सहारा नदिई हिँड्नु हुँदैन।", "सहारा नदिई=支えずに"}, {"सहारा नदिई उहाँलाई नउठाउनुहोस्।", "सहारा नदिई=支えずに"}, {"उहाँ सहारा नलिई हिँड्नुभयो।", "सहारा नलिई=支えなしで"}, {"सहारा दिनुहोस्।", ""}
+                {"निल्न सक्नुहुन्न।", "निल्न सक्नुहुन्न=飲み込めない"}, {"उहाँले औषधि निल्न सक्नुभएन।", "निल्न सक्नुभएन=飲み込めなかった उहाँले=あの方"}, {"निल्न सक्नुहुन्छ।", ""},
+                {"दुख्यो भने सहेर नबस्नुहोस्।", "सहेर नबस्नुहोस्=我慢しないでください दुख्यो भने=痛かったら"}, {"उहाँ सहेर बस्नुभयो।", "उहाँ=あの方"}, {"दुखे मलाई भन्नुहोस्।", "दुखे=痛かったら"},
+                {"मन दुख्यो भने माफ गर्नुहोस्।", "मन दुख्यो=気持ちが傷つく"}, {"उहाँलाई पानी नदिनुहोस्।", "पानी नदिनुहोस्=水をあげないでください उहाँलाई=あの方"}, {"मलाई पानी नदिनुहोस्।", ""},
+                {"उहाँलाई अहिले औषधि नदिनुहोला।", "औषधि नदिनुहोला=薬を飲ませないでください उहाँलाई=あの方"}, {"औषधि दिनुहोस्।", ""},
+                {"उहाँलाई खाना नदिनुहोस्।", "खाना नदिनुहोस्=ご飯をあげないでください उहाँलाई=あの方"}, {"मलाई खाना नदिनुहोस्।", ""},
+                {"ढोका नढकढक्याई नखोल्नुहोस्।", "नढकढक्याई=ノックせずに"}, {"उहाँलाई नजनाई कोठामा नपस्नुहोस्।", "नजनाई=知らせずに उहाँलाई=あの方"},
+                {"सहारा नदिई हिँड्नु हुँदैन।", "सहारा नदिई=支えずに"}, {"सहारा नदिई उहाँलाई नउठाउनुहोस्।", "सहारा नदिई=支えずに उहाँलाई=あの方"}, {"उहाँ सहारा नलिई हिँड्नुभयो।", "सहारा नलिई=支えなしで उहाँ=あの方"}, {"सहारा दिनुहोस्।", ""}
         }) eq(hints("ne", "ja", p[0]), p[1], "swallowing, enduring " + p[0]);
         // mẹ con: my mother, or yours when the staff call her child con; not mother and child
         for (String[] p : new String[][]{
@@ -1985,7 +1987,7 @@ public class FixedExpressionsTest {
         }) eq(hints("vi", "ja", p[0]), p[1], "whose mother, do not send home " + p[0]);
         // the call bell, not the clock; the bell of a door or a bus is a bell
         for (String[] p : new String[][]{
-                {"उहाँले घण्टी थिच्नुभयो।", "घण्टी=ナースコール"}, {"घण्टी कहाँ छ?", "घण्टी=ベル"}, {"ढोकाको घण्टी थिच्नुहोस्।", ""}, {"उहाँ घण्टी नथिची उठ्नुहुन्छ।", "घण्टी=ベル"}
+                {"उहाँले घण्टी थिच्नुभयो।", "घण्टी=ナースコール उहाँले=あの方"}, {"घण्टी कहाँ छ?", "घण्टी=ベル"}, {"ढोकाको घण्टी थिच्नुहोस्।", ""}, {"उहाँ घण्टी नथिची उठ्नुहुन्छ।", "उहाँ=あの方 घण्टी=ベル"}
         }) eq(hints("ne", "ja", p[0]), p[1], "call bell " + p[0]);
         eq(hints("ja", "ne", "この薬は食間に飲みます。"), "食間=दुई छाक खानाको बीचमा", "between meals");
         eq(hints("ja", "ne", "薬を飲み込まずに口にためています。"), "飲み込まずに=ननिली", "without swallowing");
@@ -2030,7 +2032,7 @@ public class FixedExpressionsTest {
                 {"Té bây giờ!", "Sẽ ngã đấy!"}, {"Bà ngã bây giờ!", "Bà sẽ ngã đấy!"}, {"Đừng chạy nữa, té giờ.", "Đừng chạy nữa, kẻo ngã."}, {"Không uống là bị sốt bây giờ.", "Không uống là bị sốt đấy."},
                 {"Bà có đau bây giờ không?", "Bây giờ bà có đau không?"}, {"Bà té bao giờ?", "Bà ngã bao giờ?"}, {"Hết giờ rồi.", "Hết giờ rồi."}, {"Bây giờ bà bị sốt.", "Bây giờ bà bị sốt."},
                 {"Bà uống thuốc bây giờ nhé.", "Bà uống thuốc bây giờ nhé."}, {"Trễ giờ rồi.", "Trễ giờ rồi."}, {"Bà uống thuốc nha.", "Bà uống thuốc nhé."},
-                {"Bà nhớ mang kính nha bà.", "Bà nhớ mang kính nhé."}, {"Bà uống thuốc nhá.", "Bà uống thuốc nhé."}, {"Mình đi tắm ha.", "Chúng ta đi tắm nhé."}, {"Bà ngủ ngon hen.", "Bà ngủ ngon nhé."},
+                {"Bà nhớ mang kính nha bà.", "Bà đừng quên mang kính nhé."}, {"Bà uống thuốc nhá.", "Bà uống thuốc nhé."}, {"Mình đi tắm ha.", "Chúng ta đi tắm nhé."}, {"Bà ngủ ngon hen.", "Bà ngủ ngon nhé."},
                 {"Bà nằm yên nghe.", "Bà hãy nằm yên nhé."}, {"Bà uống nước nè.", "Bà uống nước nhé."}, {"Bà bị hen.", "Bà bị hen."}, {"Ông lên cơn hen.", "Ông lên cơn hen."},
                 {"Món này là mạch nha.", "Món này là mạch nha."}, {"Nha sĩ khám răng cho bà.", "Nha sĩ khám răng cho bà."}, {"Con kể cho bà nghe.", "Tôi sẽ kể cho bà nghe nhé."},
                 {"Bà nằm nghe nhạc.", "Bà nằm nghe nhạc."}, {"Phòng này rộng 2 ha.", "Phòng này rộng 2 ha."}, {"Bà ở đây nè.", "Bà ở đây nè."}, {"Bà gọi con nhé.", "Bà hãy gọi tôi nhé."},
@@ -2049,7 +2051,7 @@ public class FixedExpressionsTest {
                 {"Giúp tôi được không?", "Giúp tôi được không?"}, {"Cho tôi xem được không?", "Tôi xem thử được không ạ?"}, {"Lấy nước cho con được không?", "Lấy nước cho con được không?"},
                 {"Bà thở bằng mũi nhé.", "Bà hãy thở bằng mũi nhé."}, {"Bà co chân lại nha.", "Bà hãy co chân lại nhé."}, {"Ông ho mạnh lên nhé.", "Ông hãy ho mạnh lên nhé."},
                 {"Bà đánh răng nha bà.", "Bà hãy đánh răng nhé."}, {"Bà nằm yên nhé.", "Bà hãy nằm yên nhé."}, {"Bà thở được rồi nhé.", "Bà thở được rồi nhé."}, {"Bà uống thuốc nhé.", "Bà uống thuốc nhé."},
-                {"Bà nắm tay con nhé.", "Bà hãy nắm tay tôi nhé."}, {"Bà uống viên rưỡi nhé.", "Bà uống một viên thuốc rưỡi nhé."}, {"Mỗi lần uống một viên rưỡi.", "Mỗi lần uống 1 viên thuốc rưỡi."},
+                {"Bà nắm tay con nhé.", "Bà hãy nắm tay tôi nhé."}, {"Bà uống viên rưỡi nhé.", "Bà uống 1,5 viên thuốc nhé."}, {"Mỗi lần uống một viên rưỡi.", "Mỗi lần uống 1,5 viên thuốc."},
                 {"Ngủ được tiếng rưỡi.", "Ngủ được một tiếng rưỡi."}, {"Liều gấp rưỡi.", "Liều gấp 1,5 lần."}, {"Đợi tiếng rưỡi rồi.", "Đã đợi một tiếng rưỡi rồi."},
                 {"Đợi một tiếng rồi mới được khám.", "Đợi một tiếng rồi mới được khám."}, {"Bây giờ là ba giờ rưỡi.", "Bây giờ là ba giờ rưỡi."}, {"Hai triệu rưỡi.", "Hai triệu rưỡi."},
                 {"Bà đau ở đâu?", "Bà bị đau ở chỗ nào?"}, {"Bà nói đau ở đâu?", "Bà nói đau ở đâu?"}, {"Đàm của ông màu vàng.", "Đờm của ông màu vàng."},
@@ -2073,7 +2075,7 @@ public class FixedExpressionsTest {
                 {"Bà ở đây với con nhé.", "Bà hãy ở đây với tôi nhé."}, {"Em ở đây với anh.", "Em ở đây với anh."}, {"Tối nay con ở lại đây với bà nhé.", "Tối nay con sẽ ở bên bà."},
                 {"Để con đẩy bà ra ngoài cho mát nhé.", "Em sẽ đẩy xe lăn đưa bà ra ngoài cho mát nhé."}, {"Tôi đẩy ông về phòng nhé.", "Tôi sẽ đẩy xe lăn đưa ông về phòng nhé."},
                 {"Em đẩy bác đi dạo nhé.", "Tôi sẽ đẩy xe lăn đưa bác đi dạo nhé."}, {"Chị đẩy bà vào phòng ăn giúp em với.", "Chị hãy đẩy xe lăn đưa bà vào phòng ăn."}, {"Đừng đẩy bà.", "Đừng đẩy bà."},
-                {"Ai đẩy bà ngã vậy?", "Ai đẩy bà ngã vậy?"}, {"Đẩy bà ra hành lang giúp tôi nhé.", "Hãy đẩy xe lăn đưa bà ra hành lang nhé."}, {"Con đẩy xe cho bà nhé.", "Con sẽ đẩy xe cho bà nhé."},
+                {"Ai đẩy bà ngã vậy?", "Ai đẩy bà ngã vậy?"}, {"Đẩy bà ra hành lang giúp tôi nhé.", "Hãy đẩy xe lăn đưa bà ra hành lang nhé."}, {"Con đẩy xe cho bà nhé.", "Con sẽ đẩy xe lăn cho bà nhé."},
                 {"Hãy giúp tôi tắm cho bà nhé.", "Hãy giúp tôi tắm cho bà nhé."}, {"Giúp em đỡ bà dậy với.", "Hãy giúp em đỡ bà dậy."}, {"Giúp con với.", "Hãy giúp con."}, {"Bà rặn đi.", "Bà hãy rặn đi."},
                 {"Bà nằm sấp nhé.", "Bà hãy nằm sấp nhé."}, {"Ông nằm nghiêng sang trái nhé.", "Ông hãy nằm nghiêng sang trái nhé."}, {"Tôi rất lo cho bà.", "Tôi rất lo cho bà."},
                 {"Bà rặn mạnh đi.", "Bà hãy rặn mạnh đi."}, {"Bà nằm nghiêng sang trái nhé.", "Bà hãy nằm nghiêng sang trái nhé."}, {"Ông nằm thẳng đi.", "Ông hãy nằm thẳng đi."},
@@ -2096,22 +2098,22 @@ public class FixedExpressionsTest {
                 {"Bà há miệng ra cho con xem nhé.", "Bà hãy há miệng ra để tôi xem nhé."}, {"Bà ơi, bà ngồi lên cho con chải tóc nhé.", "Bà ơi, bà hãy ngồi lên, tôi sẽ chải tóc nhé."},
                 {"Em ơi, em đưa bà vào phòng nhé.", "Em ơi, em hãy đưa bà vào phòng nhé."}, {"Em ơi, bác gọi em kìa, em đi lấy nước cho bác nhé.", "Em ơi, bác gọi em kìa, em hãy đi lấy nước cho bác nhé."},
                 {"Con ơi, bà nhìn con nè.", "Con ơi, bà nhìn con nè."}, {"Con ơi, bà ngồi đây nhé.", "Con ơi, bà ngồi đây nhé."},
-                {"Cháu ơi, ông nằm nghỉ một chút nhé.", "Cháu ơi, ông nằm nghỉ một chút nhé."}, {"Em ơi, chị ngủ trước nhé.", "Em ơi, chị ngủ trước nhé."},
-                {"Con ơi, mẹ đợi ở đây nhé.", "Con ơi, mẹ đợi ở đây nhé."}, {"Em ơi, anh đưa bà ra vườn nhé.", "Em ơi, anh đưa bà ra vườn nhé."},
+                {"Cháu ơi, ông nằm nghỉ một chút nhé.", "Cháu ơi, ông nằm nghỉ một chút nhé."}, {"Em ơi, chị ngủ trước nhé.", "Em ơi, tôi sẽ ngủ trước nhé."},
+                {"Con ơi, mẹ đợi ở đây nhé.", "Con ơi, mẹ đợi ở đây nhé."}, {"Em ơi, anh đưa bà ra vườn nhé.", "Em ơi, tôi sẽ đưa bà ra vườn nhé."},
                 {"Em ơi, em đẩy bà ra vườn nhé.", "Em ơi, em hãy đẩy xe lăn đưa bà ra vườn nhé."}, {"Bà ơi, con đi lấy nước cho bà nhé.", "Bà ơi, tôi sẽ đi lấy nước cho bà nhé."},
                 {"Chị Lan ơi, em sẽ đưa bà vào phòng nhé.", "Chị Lan ơi, em sẽ đưa bà vào phòng nhé."}, {"Em đưa bà vào phòng nhé em.", "Em hãy đưa bà vào phòng nhé."},
                 {"Con đi lấy nước cho bà nhé con.", "Con hãy đi lấy nước cho bà nhé."}, {"Cháu ơi! Cháu đỡ ông dậy nhé.", "Cháu ơi! Cháu hãy đỡ ông dậy nhé."},
-                {"Em ơi, giúp chị được không?", "Em ơi, giúp chị được không?"}, {"Con ơi, con lấy giùm mẹ cái áo nhé.", "Con ơi, con hãy lấy giúp mẹ cái áo nhé."},
+                {"Em ơi, giúp chị được không?", "Em ơi, giúp tôi được không?"}, {"Con ơi, con lấy giùm mẹ cái áo nhé.", "Con ơi, con hãy lấy giúp mẹ cái áo nhé."},
                 {"Bác ơi, bác nhìn em nè.", "Bác ơi, bác hãy nhìn tôi nè."}, {"Em ơi, bà đừng đánh em.", "Em ơi, bà đừng đánh em."}, {"Cháu ơi, bà đang đợi cháu đó.", "Cháu ơi, bà đang đợi cháu đó."},
-                {"Em ơi, mở cửa giúp chị được không?", "Em ơi, mở cửa giúp chị được không?"}, {"Con ơi, coi chừng té bây giờ!", "Con ơi, cẩn thận kẻo ngã!"},
-                {"Em ơi, em uống thuốc chưa?", "Em ơi, em đã uống thuốc chưa?"}, {"Lan ơi, em đưa bà vào phòng nhé.", "Lan ơi, em sẽ đưa bà vào phòng nhé."},
-                {"lan ơi, em đẩy bà ra vườn nhé.", "Lan ơi, em sẽ đẩy xe lăn đưa bà ra vườn nhé."}, {"Em Lan ơi, em đi lấy nước cho bác nhé.", "Em Lan ơi, em hãy đi lấy nước cho bác nhé."},
+                {"Em ơi, mở cửa giúp chị được không?", "Em ơi, hãy mở cửa giúp tôi nhé."}, {"Con ơi, coi chừng té bây giờ!", "Con ơi, cẩn thận kẻo ngã!"},
+                {"Em ơi, em uống thuốc chưa?", "Em ơi, em đã uống thuốc chưa?"}, {"Lan ơi, em đưa bà vào phòng nhé.", "Lan ơi, em hãy đưa bà vào phòng nhé."},
+                {"lan ơi, em đẩy bà ra vườn nhé.", "Lan ơi, em hãy đẩy xe lăn đưa bà ra vườn nhé."}, {"Em Lan ơi, em đi lấy nước cho bác nhé.", "Em Lan ơi, em hãy đi lấy nước cho bác nhé."},
                 {"Bà Hoa ơi, con đẩy bà ra vườn nhé.", "Bà Hoa ơi, tôi sẽ đẩy xe lăn đưa bà ra vườn nhé."}, {"Bác Nguyễn Văn Nam ơi, con đi lấy nước nhé.", "Bác Nguyễn Văn Nam ơi, tôi sẽ đi lấy nước nhé."},
                 {"Tanaka san ơi, con đo huyết áp cho bà nhé.", "Tanaka san ơi, con sẽ đo huyết áp cho bà nhé."}, {"Em đưa bà vào phòng nhé Lan.", "Em đưa bà vào phòng nhé Lan."},
                 {"Con đi lấy nước cho bà nhé ạ.", "Tôi sẽ đi lấy nước cho bà nhé ạ."}, {"Trời ơi, con thương bà quá.", "Trời ơi, tôi thương bà quá."},
                 {"Mẹ ơi, con đi lấy nước cho mẹ nhé.", "Mẹ ơi, tôi sẽ đi lấy nước cho mẹ nhé."}, {"Y tá ơi, bà gọi con nhé.", "Y tá ơi, bà hãy gọi tôi nhé."},
                 {"Cả nhà ơi, em đi lấy nước nhé.", "Cả nhà ơi, tôi sẽ đi lấy nước nhé."}, {"Em ơi, con gái bà Hoa đến rồi.", "Em ơi, con gái bà Hoa đến rồi."},
-                {"Bác ơi, em ơi đến đây.", "Bác ơi, em ơi đến đây."}, {"Em ơi, để mai em làm nhé.", "Em ơi, ngày mai tôi sẽ làm nhé."}, {"Em ơi, bà cần em giúp không?", "Em ơi, bà cần em giúp không?"},
+                {"Bác ơi, em ơi đến đây.", "Bác ơi, em ơi đến đây."}, {"Em ơi, để mai em làm nhé.", "Em ơi, ngày mai em hãy làm nhé."}, {"Em ơi, bà cần em giúp không?", "Em ơi, bà cần em giúp không?"},
                 {"Bà ơi, bà cần con giúp không?", "Bà ơi, bà cần tôi giúp gì không?"}, {"Dạ con nghe đây ạ.", "Dạ con nghe đây ạ."}, {"Hoa ơi, bà gọi con kìa.", "Hoa ơi, bà gọi con kìa."},
                 {"Con đưa bà đi chơi nhé bà.", "Tôi sẽ đưa bà đi chơi nhé."}, {"Em ơi, em làm xong chưa?", "Em ơi, em đã làm xong chưa?"}, {"Em đưa bà vào phòng nhé em ơi.", "Em hãy đưa bà vào phòng nhé."},
                 {"Em uống thuốc chưa em?", "Em đã uống thuốc chưa?"}, {"Con ngồi xuống đi con.", "Con hãy ngồi xuống đi con."}, {"Con lấy cho bà ly nước đi con.", "Con hãy lấy cho bà một ly nước đi con."},
@@ -2121,16 +2123,16 @@ public class FixedExpressionsTest {
                 {"Bà con ơi, con đi lấy nước nhé.", "Bà con ơi, tôi sẽ đi lấy nước nhé."}, {"Yamada xăng ơi, con đo huyết áp cho bà nhé.", "Yamada xăng ơi, con sẽ đo huyết áp cho bà nhé."},
                 {"Em ơi, con đi học nhé.", "Em ơi, con đi học nhé."}, {"Em ơi, em ăn xong thì dọn bàn nhé.", "Em ơi, em ăn xong thì dọn bàn nhé."}, {"Em ơi, em ăn rồi nhé.", "Em ơi, em ăn rồi nhé."},
                 {"Em ơi, em bé ngủ rồi, nhẹ nhàng nhé.", "Em ơi, em bé ngủ rồi, nhẹ nhàng nhé."}, {"Em ơi, em đo lại sau 5 phút nhé.", "Em ơi, em hãy đo lại sau 5 phút nhé."},
-                {"Em ơi, em đỡ bà dậy, rồi thay áo cho bà nhé.", "Em ơi, em đỡ bà dậy, rồi thay áo cho bà nhé."}, {"Em ơi, em lấy cho chị cái khăn.", "Em ơi, em hãy lấy cho chị cái khăn."},
+                {"Em ơi, em đỡ bà dậy, rồi thay áo cho bà nhé.", "Em ơi, em đỡ bà dậy, rồi thay áo cho bà nhé."}, {"Em ơi, em lấy cho chị cái khăn.", "Em ơi, em hãy lấy cho tôi cái khăn."},
                 {"Các em ơi, các em ngồi xuống nhé.", "Các em ơi, các em hãy ngồi xuống nhé."}, {"Em ơi, em đi đâu đấy?", "Em ơi, em đi đâu đấy?"},
-                {"Em gái ơi, em giúp chị nhé.", "Em gái ơi, em hãy giúp chị nhé."}, {"Con ơi, con ngủ ngon nhé.", "Con ơi, con hãy ngủ ngon nhé."},
+                {"Em gái ơi, em giúp chị nhé.", "Em gái ơi, em hãy giúp tôi nhé."}, {"Con ơi, con ngủ ngon nhé.", "Con ơi, con hãy ngủ ngon nhé."},
                 {"Em ơi, em sẽ khỏe lại nhé.", "Em ơi, em sẽ khỏe lại nhé."}, {"Em ơi, em đừng khóc nhé.", "Em ơi, em đừng khóc nhé."},
-                {"Em ơi, em về trước nhé, chị làm nốt.", "Em ơi, em hãy về trước nhé, chị làm nốt."}, {"Chị ơi, em về trước nhé.", "Chị ơi, em về trước nhé."},
+                {"Em ơi, em về trước nhé, chị làm nốt.", "Em ơi, em hãy về trước nhé, tôi làm nốt."}, {"Chị ơi, em về trước nhé.", "Chị ơi, em về trước nhé."},
                 {"Con cho bà uống thuốc nhé con.", "Con hãy cho bà uống thuốc nhé."}, {"Dạ, em lấy ngay ạ.", "Dạ, em lấy ngay ạ."},
-                {"Con ơi, con lấy cho bà ly nước.", "Con ơi, con hãy lấy cho bà một ly nước."}, {"Em ơi, em lấy cho chị cái khăn rồi.", "Em ơi, em lấy cho chị cái khăn rồi."},
-                {"Em ơi, em mở cửa giúp anh.", "Em ơi, em hãy mở cửa giúp anh."}, {"Em ơi, em lấy giùm chị cái ghế.", "Em ơi, em hãy lấy giúp chị cái ghế."},
+                {"Con ơi, con lấy cho bà ly nước.", "Con ơi, con hãy lấy cho bà một ly nước."}, {"Em ơi, em lấy cho chị cái khăn rồi.", "Em ơi, em lấy cho tôi cái khăn rồi."},
+                {"Em ơi, em mở cửa giúp anh.", "Em ơi, em hãy mở cửa giúp tôi."}, {"Em ơi, em lấy giùm chị cái ghế.", "Em ơi, em hãy lấy giúp tôi cái ghế."},
                 {"Em ơi, em thay tã cho bà chưa?", "Em ơi, em đã thay tã cho bà chưa?"}, {"Em ơi, em thay tã cho bà rồi.", "Em ơi, em thay tã cho bà rồi."},
-                {"Em ơi, em lấy cho chị cái khăn được không?", "Em ơi, em lấy cho chị cái khăn được không?"}, {"Bà ơi, con lấy cho bà ly nước.", "Bà ơi, con lấy cho bà một ly nước."},
+                {"Em ơi, em lấy cho chị cái khăn được không?", "Em ơi, em lấy cho tôi cái khăn được không?"}, {"Bà ơi, con lấy cho bà ly nước.", "Bà ơi, con lấy cho bà một ly nước."},
                 {"Bà nắm chặt tay lại nhé.", "Bà hãy nắm chặt tay lại nhé."}, {"Bà há miệng to nhé.", "Bà hãy há miệng to nhé."}, {"Bà hít vào nhé.", "Bà hãy hít vào nhé."},
                 {"Gãi lưng giúp tôi được không?", "Hãy gãi lưng giúp tôi nhé."}
         }) eq(ViNormalizer.forViJa(p[0]), p[1], "everyday " + p[0]);
@@ -2149,27 +2151,27 @@ public class FixedExpressionsTest {
                 {"vi", "Bà hãy rặn đi.", "rặn=いきむ"}, {"vi", "Bà hãy rặn mạnh đi.", "rặn=いきむ"}, {"vi", "Bà hãy ho mạnh lên đi.", "ho=咳"}, {"vi", "Bà ho cả đêm rồi đi khám.", "ho=咳"},
                 {"vi", "Bà rặn đi nào.", "rặn=いきむ"}, {"vi", "Ông hãy ở lại đây với tôi một lát nhé.", "ở lại đây với tôi=ここに一緒にいて"}, {"vi", "Ông hãy ngồi dậy, tôi sẽ thay áo nhé.", "ngồi dậy=起き上がる"},
                 {"vi", "Bà hãy mở mắt ra, tôi sẽ nhỏ thuốc nhé.", "nhỏ thuốc=薬をさす"}, {"vi", "Bác hãy nằm im, tôi sẽ đo huyết áp ạ.", "nằm im=じっとしている"},
-                {"vi", "Bà hãy há miệng ra để tôi xem nhé.", "há miệng ra=口を開ける"}, {"vi", "Em ơi, em hãy đưa bà vào phòng nhé.", "Em ơi=ねえ"},
+                {"vi", "Bà hãy há miệng ra để tôi xem nhé.", "há miệng ra=口を開ける"}, {"vi", "Em ơi, em hãy đưa bà vào phòng nhé.", "Em ơi=ねえ bà=おばあさん"},
                 {"vi", "Em ơi, bác gọi em kìa, em hãy đi lấy nước cho bác nhé.", "Em ơi=ねえ"}, {"vi", "Con ơi, bà nhìn con nè.", "Con ơi=ねえ"}, {"vi", "Con ơi, bà ngồi đây nhé.", "Con ơi=ねえ"},
                 {"vi", "Cháu ơi, ông nằm nghỉ một chút nhé.", "Cháu ơi=ねえ"}, {"vi", "Em ơi, chị ngủ trước nhé.", "Em ơi=ねえ"}, {"vi", "Con ơi, mẹ đợi ở đây nhé.", "Con ơi=ねえ"},
-                {"vi", "Em ơi, anh đưa bà ra vườn nhé.", "Em ơi=ねえ"}, {"vi", "Em ơi, em hãy đẩy xe lăn đưa bà ra vườn nhé.", "Em ơi=ねえ"}, {"vi", "Chị Lan ơi, em sẽ đưa bà vào phòng nhé.", "Chị Lan=ランさん"},
+                {"vi", "Em ơi, anh đưa bà ra vườn nhé.", "Em ơi=ねえ bà=おばあさん"}, {"vi", "Em ơi, em hãy đẩy xe lăn đưa bà ra vườn nhé.", "Em ơi=ねえ bà=おばあさん"}, {"vi", "Chị Lan ơi, em sẽ đưa bà vào phòng nhé.", "bà=おばあさん Chị Lan=ランさん"},
                 {"vi", "Cháu ơi! Cháu hãy đỡ ông dậy nhé.", "Cháu ơi=ねえ đỡ ông dậy=おじいさんを起こす"}, {"vi", "Em ơi, giúp chị được không?", "Em ơi=ねえ"},
-                {"vi", "Con ơi, con hãy lấy giúp mẹ cái áo nhé.", "Con ơi=ねえ"}, {"vi", "Bác ơi, bác hãy nhìn tôi nè.", "Bác ơi=すみません"}, {"vi", "Em ơi, bà đừng đánh em.", "Em ơi=ねえ"},
+                {"vi", "Con ơi, con hãy lấy giúp mẹ cái áo nhé.", "Con ơi=ねえ"}, {"vi", "Bác ơi, bác hãy nhìn tôi nè.", "Bác ơi=すみません"}, {"vi", "Em ơi, bà đừng đánh em.", "Em ơi=ねえ bà=おばあさん"},
                 {"vi", "Cháu ơi, bà đang đợi cháu đó.", "Cháu ơi=ねえ"}, {"vi", "Em ơi, mở cửa giúp chị được không?", "Em ơi=ねえ"}, {"vi", "Con ơi, cẩn thận kẻo ngã!", "Con ơi=ねえ"},
                 {"vi", "Em ơi, em đã uống thuốc chưa?", "Em ơi=ねえ"}, {"vi", "Lan ơi, em sẽ đưa bà vào phòng nhé.", "Lan=ランさん"}, {"vi", "Lan ơi, em sẽ đẩy xe lăn đưa bà ra vườn nhé.", "Lan=ランさん"},
                 {"vi", "Em Lan ơi, em hãy đi lấy nước cho bác nhé.", "Em Lan=ランさん"}, {"vi", "Bà Hoa ơi, tôi sẽ đẩy xe lăn đưa bà ra vườn nhé.", "Bà Hoa=ホアさん"},
                 {"vi", "Bác Nguyễn Văn Nam ơi, tôi sẽ đi lấy nước nhé.", "Nam=ナムさん"}, {"vi", "Em ơi, con gái bà Hoa đến rồi.", "Em ơi=ねえ bà Hoa=ホアさん"},
-                {"vi", "Bác ơi, em ơi đến đây.", "Bác ơi=すみません em ơi=ねえ"}, {"vi", "Em ơi, ngày mai tôi sẽ làm nhé.", "Em ơi=ねえ"}, {"vi", "Em ơi, bà cần em giúp không?", "Em ơi=ねえ"},
+                {"vi", "Bác ơi, em ơi đến đây.", "Bác ơi=すみません em ơi=ねえ"}, {"vi", "Em ơi, ngày mai tôi sẽ làm nhé.", "Em ơi=ねえ"}, {"vi", "Em ơi, bà cần em giúp không?", "Em ơi=ねえ bà=おばあさん"},
                 {"vi", "Hoa ơi, bà gọi con kìa.", "Hoa=ホアさん"}, {"vi", "Em ơi, em đã làm xong chưa?", "Em ơi=ねえ"}, {"vi", "Con ơi, con hãy bám vào tay bà nhé.", "Con ơi=ねえ bám vào=つかまる"},
                 {"vi", "Bà ơi, bà hãy bám vào tay tôi nhé.", "bám vào=つかまる"}, {"vi", "Em ơi, con đi học nhé.", "Em ơi=ねえ"}, {"vi", "Em ơi, em ăn xong thì dọn bàn nhé.", "Em ơi=ねえ"},
                 {"vi", "Em ơi, em ăn rồi nhé.", "Em ơi=ねえ"}, {"vi", "Em ơi, em bé ngủ rồi, nhẹ nhàng nhé.", "Em ơi=ねえ"}, {"vi", "Em ơi, em hãy đo lại sau 5 phút nhé.", "Em ơi=ねえ"},
-                {"vi", "Em ơi, em đỡ bà dậy, rồi thay áo cho bà nhé.", "Em ơi=ねえ đỡ bà dậy=おばあさんを起こす"}, {"vi", "Em ơi, em hãy lấy cho chị cái khăn.", "Em ơi=ねえ"}, {"vi", "Em ơi, em đi đâu đấy?", "Em ơi=ねえ"},
+                {"vi", "Em ơi, em đỡ bà dậy, rồi thay áo cho bà nhé.", "Em ơi=ねえ đỡ bà dậy=おばあさんを起こす bà=おばあさん"}, {"vi", "Em ơi, em hãy lấy cho chị cái khăn.", "Em ơi=ねえ"}, {"vi", "Em ơi, em đi đâu đấy?", "Em ơi=ねえ"},
                 {"vi", "Con ơi, con hãy ngủ ngon nhé.", "Con ơi=ねえ"}, {"vi", "Em ơi, em sẽ khỏe lại nhé.", "Em ơi=ねえ"}, {"vi", "Em ơi, em đừng khóc nhé.", "Em ơi=ねえ"},
                 {"vi", "Em ơi, em hãy về trước nhé, chị làm nốt.", "Em ơi=ねえ"}, {"vi", "Chị ơi, em về trước nhé.", "Chị ơi=すみません về trước=お先に失礼します"},
                 {"vi", "Con ơi, con hãy lấy cho bà một ly nước.", "Con ơi=ねえ"}, {"vi", "Em ơi, em lấy cho chị cái khăn rồi.", "Em ơi=ねえ"}, {"vi", "Em ơi, em hãy mở cửa giúp anh.", "Em ơi=ねえ"},
-                {"vi", "Em ơi, em hãy lấy giúp chị cái ghế.", "Em ơi=ねえ"}, {"vi", "Em ơi, em đã thay tã cho bà chưa?", "Em ơi=ねえ"}, {"vi", "Em ơi, em thay tã cho bà rồi.", "Em ơi=ねえ"},
+                {"vi", "Em ơi, em hãy lấy giúp chị cái ghế.", "Em ơi=ねえ"}, {"vi", "Em ơi, em đã thay tã cho bà chưa?", "Em ơi=ねえ bà=おばあさん"}, {"vi", "Em ơi, em thay tã cho bà rồi.", "Em ơi=ねえ bà=おばあさん"},
                 {"vi", "Em ơi, em lấy cho chị cái khăn được không?", "Em ơi=ねえ"}, {"ne", "भात गिलो भयो।", "गिलो भयो=べちゃべちゃになった"}, {"ne", "भात अलि गिलो भयो।", "गिलो भयो=べちゃべちゃになった"},
-                {"ne", "भात धेरै गिलो भयो, अर्को पटक पानी कम हाल्नुहोस्।", "गिलो भयो=べちゃべちゃになった"}, {"ne", "उहाँलाई गिलो भात खुवाउनुहोस्।", "गिलो=やわらかい खुवाउनुहोस्=食べさせてください"},
+                {"ne", "भात धेरै गिलो भयो, अर्को पटक पानी कम हाल्नुहोस्।", "गिलो भयो=べちゃべちゃになった"}, {"ne", "उहाँलाई गिलो भात खुवाउनुहोस्।", "गिलो=やわらかい खुवाउनुहोस्=食べさせてください उहाँलाई=あの方"},
                 {"ne", "भात गिलो पकाउनुहोस्।", "गिलो=やわらかい"}, {"ne", "आजको भात गिलो छ।", "गिलो=やわらかい"}, {"ne", "यहाँ बस्नुहोस्।", "बस्नुहोस्=座ってください"}, {"ne", "कुर्सीमा बस्नुहोस्।", "बस्नुहोस्=座ってください"},
                 {"ne", "यो दाँत थुत्नुपर्छ।", "थुत्नुपर्छ=抜かなければならない"}, {"ne", "नली थुत्नुपर्छ।", "नली=管 थुत्नुपर्छ=抜かなければならない"}, {"ne", "भोलि क्याथेटर थुत्नुपर्ने छ।", "थुत्नुपर्ने=抜かなければならない"},
                 {"ne", "दाँत थुत्नुपर्छ कि पर्दैन?", "थुत्नुपर्छ=抜かなければならない"}, {"ne", "दाँत थुत्नुपर्दैन।", "थुत्नुपर्दैन=抜く必要はない"}, {"ne", "दाँत पनि थुत्नुपर्छ भन्नुभयो।", "थुत्नुपर्छ=抜かなければならない"},
@@ -2178,13 +2180,13 @@ public class FixedExpressionsTest {
                 {"ne", "दायाँ फर्किनुहोस्।", "दायाँ फर्किनुहोस्=右を向いてください"}, {"ne", "चोकबाट दायाँ फर्किनुहोस्।", ""}, {"ne", "बायाँतिर फर्किनुहोस्।", "बायाँतिर फर्किनुहोस्=左を向いてください"},
                 {"ne", "मतिर फर्किनुहोस्।", "मतिर फर्किनुहोस्=こちらを向いてください"}, {"ne", "आज भात गिलो भयो।", "गिलो भयो=べちゃべちゃになった"}, {"ne", "गिलो भात दिनुहोस्।", "गिलो=やわらかい"}, {"ne", "भुइँ गिलो छ।", ""},
                 {"ne", "कृपया नरिसाउनुहोस्।", "नरिसाउनुहोस्=怒らないでください"}, {"ne", "पेट फुलेर खान सक्नुभएन।", "पेट फुलेर=お腹が張って"}, {"ne", "पेट फुलेको छैन।", "पेट फुलेको छैन=お腹は張っていません"},
-                {"ne", "पेट फुलेको छ।", "पेट फुलेको=お腹が張っている"}, {"ne", "उहाँलाई घुमाउन लैजान्छु।", "घुमाउन लैजान्छु=散歩に連れて行く"}, {"ne", "ह्वीलचेयर घुमाउन लाने हो?", ""}, {"ne", "बस कति बजे छुट्छ?", "बस=バス"},
+                {"ne", "पेट फुलेको छ।", "पेट फुलेको=お腹が張っている"}, {"ne", "उहाँलाई घुमाउन लैजान्छु।", "घुमाउन लैजान्छु=散歩に連れて行く उहाँलाई=あの方"}, {"ne", "ह्वीलचेयर घुमाउन लाने हो?", ""}, {"ne", "बस कति बजे छुट्छ?", "बस=バス"},
                 {"ne", "बस, अब पुग्यो।", ""}, {"ne", "भात खुवाउनुहोस्।", "खुवाउनुहोस्=食べさせてください"}, {"ne", "यो दिनुहोस्।", "यो दिनुहोस्=これをください"},
-                {"ne", "पानी पर्न लाग्यो, लुगा उठाउनुहोस्।", "लुगा उठाउनुहोस्=洗濯物を取り込んでください पानी पर्न लाग्यो=雨が降ってきた"}, {"ne", "उहाँले मलाई हिर्काउनुभयो।", "हिर्काउनुभयो=叩く"},
-                {"ne", "उहाँले मलाई हिर्काउन खोज्नुभयो।", "हिर्काउन खोज्नुभयो=叩こうとする"}, {"ne", "भित्तामा काँटी हिर्काउनुहोस्।", "काँटी=釘"}, {"ne", "उहाँले नली तान्नुभयो।", "नली=管"},
-                {"ne", "उहाँले आफैँ नली थुत्नुभयो।", "नली=管 थुत्नुभयो=抜いた"}, {"ne", "उहाँले नली थुत्नुभएन।", "नली=管 थुत्नुभएन=抜かなかった"}, {"ne", "नली नथुत्नुहोस्।", "नली=管 नथुत्नुहोस्=抜かないでください"},
-                {"ne", "प्लग थुत्नुहोस्।", "थुत्नुहोस्=抜く"}, {"ne", "उहाँले डायपर थुत्नुभयो।", ""}, {"ne", "उहाँले नली निकाल्नुभयो।", "नली=管 निकाल्नुभयो=抜く"},
-                {"ne", "उहाँले मलाई टोक्नुभयो।", "टोक्नुभयो=噛む"}, {"ne", "मलाई लामखुट्टेले टोक्यो।", ""}, {"ne", "उहाँको अनुहार फुस्रो छ।", "अनुहार फुस्रो=顔色が悪い"}, {"ne", "आज दम बढेको छ।", "दम=喘息"},
+                {"ne", "पानी पर्न लाग्यो, लुगा उठाउनुहोस्।", "लुगा उठाउनुहोस्=洗濯物を取り込んでください पानी पर्न लाग्यो=雨が降ってきた"}, {"ne", "उहाँले मलाई हिर्काउनुभयो।", "हिर्काउनुभयो=叩く उहाँले=あの方"},
+                {"ne", "उहाँले मलाई हिर्काउन खोज्नुभयो।", "हिर्काउन खोज्नुभयो=叩こうとする उहाँले=あの方"}, {"ne", "भित्तामा काँटी हिर्काउनुहोस्।", "काँटी=釘"}, {"ne", "उहाँले नली तान्नुभयो।", "नली=管 उहाँले=あの方"},
+                {"ne", "उहाँले आफैँ नली थुत्नुभयो।", "नली=管 थुत्नुभयो=抜いた उहाँले=あの方"}, {"ne", "उहाँले नली थुत्नुभएन।", "नली=管 थुत्नुभएन=抜かなかった उहाँले=あの方"}, {"ne", "नली नथुत्नुहोस्।", "नली=管 नथुत्नुहोस्=抜かないでください"},
+                {"ne", "प्लग थुत्नुहोस्।", "थुत्नुहोस्=抜く"}, {"ne", "उहाँले डायपर थुत्नुभयो।", "उहाँले=あの方 थुत्नुभयो=引きはがした"}, {"ne", "उहाँले नली निकाल्नुभयो।", "नली=管 निकाल्नुभयो=抜く उहाँले=あの方"},
+                {"ne", "उहाँले मलाई टोक्नुभयो।", "टोक्नुभयो=噛む उहाँले=あの方"}, {"ne", "मलाई लामखुट्टेले टोक्यो।", ""}, {"ne", "उहाँको अनुहार फुस्रो छ।", "अनुहार फुस्रो=顔色が悪い"}, {"ne", "आज दम बढेको छ।", "दम=喘息"},
                 {"ne", "जुत्ता लगाइदिनुहोस्।", "लगाइदिनुहोस्=履かせてください"}, {"ne", "म फर्कुन्जेल यहाँ बस्नुहोस्।", "बस्नुहोस्=座ってください"},
                 {"vi", "Pha nước cho bà đặc lại nhé.", "Pha nước cho bà đặc lại=とろみをつける"}, {"vi", "Bà uống nước đặc nhé.", "nước đặc=とろみのついた水"}, {"vi", "Bà uống trà đặc.", ""},
                 {"vi", "Cho bột làm đặc vào nước.", "bột làm đặc=とろみ剤"}, {"vi", "Bà ăn đi kẻo nguội.", "nguội=冷める"}, {"vi", "Đừng để đó kẻo rơi.", "rơi=落ちる"}, {"vi", "Bà đừng với tay.", "với tay=手を伸ばす"},
@@ -2234,7 +2236,179 @@ public class FixedExpressionsTest {
         }
     }
 
+    /** staff talk and care equipment read on PLaMo 8B and on the phone's own model (2026-12-31): who does what (Em ơi, chị ...; Chị ơi, chị ..., em ...), who a colleague is told about, the names of things */
+    private static void staffTalk1231() {
+        for (String[] p : new String[][]{
+                {"Em ơi, để mai em làm nhé.", "Em ơi, ngày mai em hãy làm nhé."}, {"Em ơi, để mai em làm cũng được nhé.", "Em ơi, ngày mai em làm cũng được nhé."},
+                {"Em ơi, mai em làm cũng được nhé.", "Em ơi, ngày mai em làm cũng được nhé."}, {"Em ơi, lấy cho chị cái khăn.", "Em ơi, lấy cho tôi cái khăn."},
+                {"Em ơi, lấy cho chị cái khăn nhé.", "Em ơi, lấy cho tôi cái khăn nhé."}, {"Em ơi, anh đưa bà ra vườn nhé.", "Em ơi, tôi sẽ đưa bà ra vườn nhé."},
+                {"Em ơi, chị đi lấy thuốc cho bà nhé.", "Em ơi, tôi sẽ đi lấy thuốc cho bà nhé."}, {"Em ơi, chị nhờ em chút.", "Em ơi, tôi nhờ em chút."},
+                {"Em ơi, chị nhờ em trông bà một lát nhé.", "Em ơi, tôi nhờ em trông bà một lát nhé."}, {"Em ơi, chị bận quá, em làm giúp chị nhé.", "Em ơi, tôi bận quá, em hãy làm giúp tôi nhé."},
+                {"Em ơi, chị đang bận, em ra xem bà thế nào nhé.", "Em ơi, tôi đang bận, em hãy ra xem bà thế nào nhé."}, {"Em ơi, chị về trước đây.", "Em ơi, tôi về trước đây."},
+                {"Em ơi, chị không hiểu, em nói lại đi.", "Em ơi, tôi không hiểu, em hãy nói lại đi."}, {"Em ơi, chị không nâng được bà, giúp chị với.", "Em ơi, tôi không nâng được bà, hãy giúp tôi."},
+                {"Em ơi, em gọi chị Lan giúp chị nhé.", "Em ơi, em hãy gọi chị Lan giúp tôi nhé."}, {"Chị ơi, chị nghỉ đi, để em làm cho.", "Chị ơi, chị hãy nghỉ nhé. Tôi sẽ làm."},
+                {"Con đẩy xe cho bà nhé.", "Con sẽ đẩy xe lăn cho bà nhé."}, {"Tôi xin lỗi bà.", "Tôi xin lỗi ạ."}, {"Con xin lỗi bà ạ.", "Tôi xin lỗi ạ."},
+                {"Bà ăn xong rồi mình đi nhé.", "Bà hãy ăn xong rồi chúng ta đi nhé."}, {"Lan ơi, em đưa bà vào phòng nhé.", "Lan ơi, em hãy đưa bà vào phòng nhé."},
+                {"Chị ơi, chị qua xem bà giúp em với.", "Chị ơi, chị hãy đến xem bà thế nào nhé."}, {"Chị ơi, chị giữ bà, em lấy xe lăn.", "Chị ơi, chị hãy giữ bà nhé. Tôi sẽ đi lấy xe lăn."},
+                {"Chị ơi, chị qua xem bà một chút được không ạ?", "Chị ơi, chị hãy đến xem bà thế nào nhé."}, {"Bà ăn xong rồi chúng ta cùng đi nhé.", "Bà hãy ăn xong rồi chúng ta cùng đi nhé."},
+                {"Em ơi, chị đi lấy thuốc cho bà.", "Em ơi, tôi đi lấy thuốc cho bà."}, {"Em ơi, chị đi lấy thuốc cho bà đây.", "Em ơi, tôi đi lấy thuốc cho bà đây."},
+                {"Em ơi, chị thay tã cho bà nhé.", "Em ơi, tôi sẽ thay tã cho bà nhé."}, {"Em ơi, chị ra ngoài một lát nhé.", "Em ơi, tôi sẽ ra ngoài một lát nhé."},
+                {"Em ơi, chị đi ăn trưa nhé.", "Em ơi, tôi sẽ đi ăn trưa nhé."}, {"Em ơi, chị đi trước nhé.", "Em ơi, tôi sẽ đi trước nhé."}, {"Em ơi, chị về đây.", "Em ơi, tôi về đây."},
+                {"Em ơi, để chị làm cho.", "Em ơi, tôi sẽ làm cho."}, {"Em ơi, để chị đưa bà đi vệ sinh.", "Em ơi, tôi sẽ đưa bà đi vệ sinh."}, {"Em ơi, để đó chị làm.", "Em ơi, để đó tôi làm."},
+                {"Em ơi, đợi chị một chút.", "Em ơi, đợi tôi một chút."}, {"Em ơi, chờ chị với.", "Em ơi, hãy chờ tôi."}, {"Em ơi, đưa chị cái kéo.", "Em ơi, đưa tôi cái kéo."},
+                {"Em ơi, đưa cho chị cái kéo nhé.", "Em ơi, đưa cho tôi cái kéo nhé."}, {"Em ơi, nói cho chị biết nhé.", "Em ơi, nói cho tôi biết nhé."},
+                {"Em ơi, xong thì gọi chị nhé.", "Em ơi, xong thì gọi tôi nhé."}, {"Em ơi, có gì thì báo chị nhé.", "Em ơi, có gì thì báo tôi nhé."}, {"Em ơi, đi với chị.", "Em ơi, đi với tôi."},
+                {"Em ơi, ra đây với chị một chút.", "Em ơi, ra đây với tôi một chút."}, {"Em ơi, lại đây giúp chị nâng bà lên.", "Em ơi, hãy đến đây giúp tôi nâng bà lên."},
+                {"Em ơi, chị cần em giúp.", "Em ơi, tôi cần em giúp."}, {"Em ơi, chị chỉ cho em cách đo huyết áp nhé.", "Em ơi, tôi chỉ cho em cách đo huyết áp nhé."},
+                {"Em ơi, chị làm trước, em xem nhé.", "Em ơi, tôi làm trước, em hãy xem nhé."}, {"Em ơi, chị đo huyết áp, em ghi lại nhé.", "Em ơi, tôi đo huyết áp, em hãy ghi lại nhé."},
+                {"Em ơi, chị đỡ bên này, em đỡ bên kia nhé.", "Em ơi, tôi đỡ bên này, em hãy đỡ bên kia nhé."},
+                {"Em ơi, chị bị đau lưng, em nâng giúp chị nhé.", "Em ơi, tôi bị đau lưng, em hãy nâng giúp tôi nhé."}, {"Em ơi, chị gọi bác sĩ rồi.", "Em ơi, tôi đã gọi bác sĩ rồi."},
+                {"Em ơi, chị cho bà uống thuốc rồi nhé.", "Em ơi, tôi đã cho bà uống thuốc rồi nhé."}, {"Em ơi, chị chưa cho bà uống thuốc.", "Em ơi, tôi vẫn chưa cho bà uống thuốc."},
+                {"Em ơi, chị xin lỗi nhé.", "Em ơi, tôi xin lỗi nhé."}, {"Em ơi, chị cảm ơn em nhiều.", "Em ơi, tôi cảm ơn em nhiều."},
+                {"Em ơi, chị hỏi em cái này được không?", "Em ơi, tôi hỏi em cái này được không?"}, {"Em ơi, anh lấy xe lăn nhé.", "Em ơi, tôi sẽ đi lấy xe lăn nhé."},
+                {"Em ơi, anh trông ông cho, em đi ăn đi.", "Em ơi, tôi trông ông cho, em hãy đi ăn đi."}, {"Em ơi, chị y tá đến chưa?", "Em ơi, chị y tá đến chưa?"},
+                {"Em ơi, chị trực đêm nay, em về nghỉ đi.", "Em ơi, tôi trực đêm nay, em hãy về nghỉ đi."}, {"Em ơi, tối nay chị trực thay em nhé.", "Em ơi, tối nay tôi trực thay em nhé."},
+                {"Em ơi, mai chị nghỉ, em làm thay chị nhé.", "Em ơi, ngày mai tôi nghỉ, em hãy làm thay tôi nhé."}, {"Em ơi, sáng mai chị đưa bà đi khám nhé.", "Em ơi, sáng mai tôi sẽ đưa bà đi khám nhé."},
+                {"Lan ơi, chị đi lấy thuốc nhé.", "Lan ơi, tôi sẽ đi lấy thuốc nhé."}, {"Lan ơi, để chị làm cho.", "Lan ơi, tôi sẽ làm cho."}, {"Lan ơi, chờ chị một chút.", "Lan ơi, chờ tôi một chút."},
+                {"Chị ơi, chị giúp em thay ga giường nhé.", "Chị ơi, chị hãy giúp em thay ga giường nhé."}, {"Chị phụ em đẩy xe lăn lên xe nhé.", "Chị hãy giúp em đẩy xe lăn lên xe nhé."},
+                {"Chị ơi, chị ra xem ông giúp em với.", "Chị ơi, chị hãy đến xem ông thế nào nhé."},
+                {"Chị ơi, chị trông bà giúp em, em đi gọi bác sĩ.", "Chị ơi, chị hãy trông bà giúp em nhé. Tôi sẽ đi gọi bác sĩ."},
+                {"Chị ơi, chị giữ tay bà, em tiêm nhé.", "Chị ơi, chị hãy giữ tay bà nhé. Tôi sẽ tiêm."},
+                {"Chị ơi, chị đẩy ông vào phòng tắm trước, em chuẩn bị quần áo.", "Chị ơi, chị hãy đẩy xe lăn đưa ông vào phòng tắm trước nhé. Tôi sẽ chuẩn bị quần áo."},
+                {"Bà mặc áo xong rồi mình ra vườn nhé.", "Bà hãy mặc áo xong rồi chúng ta ra vườn nhé."}, {"Ông uống thuốc xong rồi mình đi ngủ nhé.", "Ông hãy uống thuốc xong rồi chúng ta đi ngủ nhé."},
+                {"Mình đi thôi bà.", "Chúng ta đi thôi."}, {"Nhớ uống thuốc nhé.", "Đừng quên uống thuốc nhé."}, {"Bà nhớ uống thuốc nhé.", "Bà đừng quên uống thuốc nhé."},
+                {"Em nhớ khóa cửa nhé.", "Em đừng quên khóa cửa nhé."}, {"Nhớ rửa tay trước khi ăn nhé.", "Đừng quên rửa tay trước khi ăn nhé."}, {"Chị nhớ ghi lại nhé.", "Chị đừng quên ghi lại nhé."},
+                {"Nhớ gọi cho tôi nhé.", "Đừng quên gọi cho tôi nhé."}, {"Em nhớ đo huyết áp cho bà nhé.", "Em đừng quên đo huyết áp cho bà nhé."},
+                {"Nhớ lấy thuốc cho ông nhé.", "Đừng quên lấy thuốc cho ông nhé."}, {"Em nhớ lấy nước tiểu của ông nhé.", "Em đừng quên lấy nước tiểu của ông nhé."},
+                {"Em nhớ đến sớm nhé.", "Em đừng quên đến sớm nhé."}, {"Để con đẩy xe cho ông.", "Em sẽ đẩy xe lăn cho ông."},
+                {"Chị ơi, chị đo huyết áp, em ghi lại nhé.", "Chị ơi, chị hãy đo huyết áp nhé. Tôi sẽ ghi lại."},
+                {"Chị ơi, chị lau người cho bà, em thay ga giường nhé.", "Chị ơi, chị hãy lau người cho bà nhé. Tôi sẽ thay ga giường."},
+                {"Chị ơi, chị cho ông ăn, em chuẩn bị thuốc.", "Chị ơi, chị hãy cho ông ăn nhé. Tôi sẽ chuẩn bị thuốc."},
+                {"Chị ơi, chị nâng bên trái, em nâng bên phải nhé.", "Chị ơi, chị hãy nâng bên trái nhé. Tôi sẽ nâng bên phải."},
+                {"Anh ơi, anh bế phần trên, em bế phần dưới.", "Anh ơi, anh hãy bế phần trên nhé. Tôi sẽ bế phần dưới."},
+                {"Chị ơi, chị nghỉ trước đi, em làm cho.", "Chị ơi, chị hãy nghỉ trước nhé. Tôi sẽ làm."}, {"Đưa em cái bấm móng tay.", "Hãy đưa cho tôi cái bấm móng tay."},
+                {"Nhớ khóa xe lăn lại nhé.", "Đừng quên khóa xe lăn lại nhé."}, {"Bà nhớ chống gậy nhé.", "Bà đừng quên chống gậy nhé."}, {"Bà nhớ đeo kính nhé.", "Bà đừng quên đeo kính nhé."},
+                {"Em nhớ khóa xe lăn nhé.", "Em đừng quên khóa xe lăn nhé."}, {"Em ơi, em tháo tã cho bà nhé.", "Em ơi, em hãy tháo tã cho bà nhé."},
+                {"Em ơi, chị đổ bô rồi nhé.", "Em ơi, tôi đã đổ bô rồi nhé."}, {"Em ơi, em treo túi nước tiểu thấp xuống nhé.", "Em ơi, em hãy treo túi nước tiểu thấp xuống nhé."},
+                {"Con tháo tã cho bà rồi ạ.", "Con đã tháo tã cho bà rồi ạ."}, {"Bà ngồi yên cho con cởi áo nhé.", "Bà hãy ngồi yên, tôi sẽ cởi áo nhé."},
+                {"Em khóa xe lăn rồi ạ.", "Em đã khóa xe lăn rồi ạ."}, {"Em ơi, chị khóa cửa rồi.", "Em ơi, tôi đã khóa cửa rồi."}, {"Đưa em cái khăn.", "Hãy đưa cho tôi cái khăn."},
+                {"Đưa tôi cái kéo.", "Hãy đưa cho tôi cái kéo."}, {"Đưa cho em cái ghế.", "Hãy đưa cho tôi cái ghế."}, {"Đưa em hộp găng tay.", "Hãy đưa cho tôi hộp găng tay."},
+                {"Em đổ túi nước tiểu rồi ạ.", "Em đã đổ túi nước tiểu rồi ạ."}, {"Đưa tôi hộp găng tay.", "Hãy đưa cho tôi hộp găng tay."}, {"Đưa em cái ly.", "Hãy đưa cho tôi cái ly."},
+                {"Đưa em cốc nước.", "Hãy đưa cho tôi một cốc nước."}, {"Đưa cho em cái điều khiển.", "Hãy đưa cho tôi cái điều khiển."}, {"Đưa con cái khăn.", "Hãy đưa cho tôi cái khăn."},
+                {"Đưa em cốc nước với.", "Hãy đưa cho tôi một cốc nước với."}, {"Đưa em cái khăn được không?", "Hãy đưa cho tôi cái khăn ạ."}, {"Cho con cái khăn.", "Cho tôi cái khăn."},
+                {"Đưa em đôi găng tay nhé.", "Hãy đưa cho tôi đôi găng tay nhé."}, {"Đưa em cái khăn được không ạ?", "Hãy đưa cho tôi cái khăn ạ."},
+                {"Đưa tôi hộp thuốc được không?", "Hãy đưa cho tôi hộp thuốc ạ."}, {"Cho cháu cái ghế.", "Cho tôi cái ghế."}, {"Đưa em cái ghế đó được không?", "Hãy đưa cho tôi cái ghế đó ạ."},
+                {"Cho con cái này.", "Cho tôi cái này."}
+        }) eq(ViNormalizer.forViJa(p[0]), p[1], "staff talk " + p[0]);
+        for (String[] p : new String[][]{
+                {"vi", "ja", "Chị ơi, ông vừa ngã trong nhà vệ sinh.", "Chị ơi=すみません ông=おじいさん"}, {"vi", "ja", "Chị ơi, bà bảo là đau bụng từ sáng.", "Chị ơi=すみません bà=おばあさん"},
+                {"vi", "ja", "Chị ơi, bà ăn được nửa bát cơm.", "Chị ơi=すみません bà=おばあさん"}, {"vi", "ja", "Chị ơi, ông cứ đòi về nhà.", "Chị ơi=すみません ông=おじいさん đòi về nhà=家に帰りたがる"},
+                {"vi", "ja", "Anh ơi, ông gọi anh đó.", "Anh ơi=すみません ông=おじいさん"}, {"vi", "ja", "Chị ơi, ông tự rút ống ra rồi.", "Chị ơi=すみません ông=おじいさん ống=チューブ"},
+                {"vi", "ja", "Chị ơi, ông ấy ngã rồi.", "Chị ơi=すみません ông ấy=おじいさん"}, {"vi", "ja", "Chị ơi, cụ bị sặc rồi.", "Chị ơi=すみません cụ=利用者さん"},
+                {"vi", "ja", "Chị ơi, ông vừa mới đi ngoài.", "Chị ơi=すみません đi ngoài=便が出る ông=おじいさん"}, {"vi", "ja", "Chị ơi, bà tiểu ra giường rồi.", "Chị ơi=すみません tiểu ra giường=ベッドでおしっこをする bà=おばあさん"},
+                {"vi", "ja", "Chị ơi, bà không cho em đo huyết áp.", "Chị ơi=すみません không cho em đo huyết áp=血圧を測らせてくれません bà=おばあさん"},
+                {"vi", "ja", "Chị ơi, ông ấy tự rút ống truyền rồi.", "Chị ơi=すみません ông ấy=おじいさん ống=チューブ"}, {"vi", "ja", "Chị ơi, con trai bà đến rồi ạ.", "Chị ơi=すみません con trai bà=息子さん bà=おばあさん"},
+                {"vi", "ja", "Em ơi, bà đã ngủ chưa?", "Em ơi=ねえ bà=おばあさん"}, {"vi", "ja", "Chị ơi, bà cụ phòng 203 gọi.", "Chị ơi=すみません bà cụ=おばあさん"}, {"ne", "ja", "उहाँ शौचालयमा लड्नुभयो।", "उहाँ=あの方"},
+                {"ne", "ja", "उहाँलाई ज्वरो आयो।", "उहाँलाई=あの方 ज्वरो=熱"}, {"ne", "ja", "उहाँले राति सुत्नुभएन।", "उहाँले=あの方"}, {"ne", "ja", "उहाँको हात सुन्निएको छ।", "उहाँको=あの方の"},
+                {"ne", "ja", "उहाँको रक्तचाप धेरै छ।", "उहाँको=あの方の"}, {"ne", "ja", "हजुरबुबाले औषधि खानुभएको छैन।", "खानुभएको छैन=まだ飲んでいない"}, {"ne", "ja", "आमैलाई सास फेर्न गाह्रो भयो।", "आमैलाई=おばあさん"},
+                {"ne", "ja", "उहाँले औषधि खानुभएको छैन।", "उहाँले=あの方 खानुभएको छैन=まだ飲んでいない"}, {"ne", "ja", "आमै लड्नुभयो।", "आमै=おばあさん"}, {"ne", "ja", "उहाँहरू लड्नुभयो।", "उहाँहरू=あの方たち"},
+                {"vi", "ja", "Em ơi, tôi sẽ đưa bà ra vườn nhé.", "Em ơi=ねえ bà=おばあさん"}, {"vi", "ja", "Chị ơi, chị hãy đỡ bà dậy nhé.", "Chị ơi=すみません đỡ bà dậy=おばあさんを起こす bà=おばあさん"},
+                {"vi", "ja", "Chị ơi, ông không cho em thay tã.", "Chị ơi=すみません không cho em thay tã=おむつを替えさせてくれません ông=おじいさん"},
+                {"vi", "ja", "Chị ơi, ông cụ vừa ngã trong nhà vệ sinh.", "Chị ơi=すみません ông cụ=おじいさん"}, {"vi", "ja", "Chị ơi, cụ ông vừa bị ngã trong nhà vệ sinh.", "Chị ơi=すみません cụ ông=おじいさん"},
+                {"vi", "ja", "Em ơi, tôi trông ông cho, em hãy đi ăn đi.", "Em ơi=ねえ ông=おじいさん"}, {"vi", "ja", "Em ơi, sáng mai tôi sẽ đưa bà đi khám nhé.", "Em ơi=ねえ bà=おばあさん sáng mai=明日の朝"},
+                {"vi", "ja", "Chị ơi, sáng mai bà đi khám ạ.", "Chị ơi=すみません bà=おばあさん sáng mai=明日の朝"}, {"vi", "ja", "Em ơi, sáng mai em đến sớm nhé.", "Em ơi=ねえ sáng mai=明日の朝"},
+                {"vi", "ja", "Chị ơi, hãy giúp em tắm cho ông.", "Chị ơi=すみません tắm cho=お風呂に入れる ông=おじいさん"}, {"vi", "ja", "Bà uống hết nước rồi ạ.", ""},
+                {"ne", "ja", "उहाँले दारी काट्नुभयो।", "दारी=ひげ उहाँले=あの方"}, {"ne", "ja", "उहाँ होसमा हुनुहुन्न।", "होस=意識 उहाँ=あの方"},
+                {"ne", "ja", "उहाँलाई होस छैन, एम्बुलेन्स बोलाउनुहोस्।", "होस=意識 उहाँलाई=あの方"}, {"ne", "ja", "उहाँले आफैँ नली थुत्नुभयो।", "नली=管 थुत्नुभयो=抜いた उहाँले=あの方"},
+                {"ne", "ja", "उहाँले मलाई टोक्नुभयो।", "टोक्नुभयो=噛む उहाँले=あの方"}, {"ne", "ja", "कृपया उहाँलाई खाना नदिनुहोस्।", "खाना नदिनुहोस्=ご飯をあげないでください उहाँलाई=あの方"},
+                {"ne", "ja", "उहाँलाई पानी नदिनुहोस्, निल्न गाह्रो छ।", "निल्न गाह्रो=飲み込みにくい पानी नदिनुहोस्=水をあげないでください उहाँलाई=あの方"}, {"ne", "ja", "पिसाबको थैली खाली गर्नुहोस्।", "पिसाबको थैली=尿バッグ"},
+                {"ne", "ja", "पिसाबको थैली भरियो।", "पिसाबको थैली=尿バッグ"}, {"ne", "ja", "पिसाबको थैलीमा संक्रमण भएको छ।", "पिसाबको थैली=膀胱"},
+                {"ne", "ja", "उहाँले डायपर थुत्नुभयो।", "उहाँले=あの方 थुत्नुभयो=引きはがした"}, {"ne", "ja", "उहाँले डायपर थुतेर फाल्नुभयो।", "उहाँले=あの方 थुतेर=引きはがして"},
+                {"ne", "ja", "उहाँले मलाई टोक्न खोज्नुभयो।", "टोक्न खोज्नुभयो=噛みつこうとした उहाँले=あの方"}, {"ne", "ja", "हजुरबाले डायपर थुत्नुभयो।", "थुत्नुभयो=引きはがした हजुरबा=おじいさん"},
+                {"ne", "ja", "बाले डायपर आफैँ थुत्नुहुन्छ।", "थुत्नुहुन्छ=引きはがす बाले=おじいさん"}, {"ne", "ja", "पिसाबको थैली खाली हुँदैन।", "पिसाबको थैली=膀胱"}, {"ne", "ja", "बाले खाना खानुभयो।", "बाले=おじいさん"},
+                {"ne", "ja", "बालाई ज्वरो आयो।", "बालाई=おじいさん ज्वरो=熱"}, {"ne", "ja", "बाको खुट्टा सुन्निएको छ।", "बाको=おじいさんの"},
+                {"ne", "ja", "उहाँले पट्टी थुत्नुभयो।", "उहाँले=あの方 थुत्नुभयो=引きはがした पट्टी=包帯"}, {"ne", "ja", "उहाँले डायपर थुत्न खोज्नुभयो।", "उहाँले=あの方 थुत्न खोज्नुभयो=引きはがそうとする"},
+                {"vi", "ja", "Hãy đổ túi nước tiểu.", "đổ túi nước tiểu=尿バッグの中身を捨てる"}, {"vi", "ja", "Túi nước tiểu đầy rồi.", "Túi nước tiểu=尿バッグ"},
+                {"vi", "ja", "Em sẽ treo túi nước tiểu thấp xuống nhé.", "túi nước tiểu=尿バッグ"}, {"ja", "ne", "尿バッグを空にしてください。", "尿バッグ=पिसाबको ब्याग"}, {"ja", "ne", "蓄尿バッグがいっぱいです。", "蓄尿バッグ=पिसाबको ब्याग"},
+                {"ja", "vi", "蓄尿バッグがいっぱいです。", "蓄尿バッグ=túi nước tiểu"}, {"ja", "vi", "ウロバッグを交換してください。", "ウロバッグ=túi nước tiểu"}, {"ja", "vi", "尿バッグは膀胱より低い位置につるしてください。", "尿バッグ=túi nước tiểu 膀胱=bàng quang"},
+                {"ja", "ne", "尿バッグを床に置かないでください。", "尿バッグ=पिसाबको ब्याग 置かないでください=नराख्नुहोस्"}, {"ne", "ja", "सलाइनको सुई फुस्कियो।", "फुस्कियो=抜けた सलाइन=点滴"},
+                {"ne", "ja", "नेबुलाइजर लगाउने समय भयो।", "नेबुलाइजर=吸入器"}, {"ne", "ja", "सक्सन मेसिन ल्याउनुहोस्।", "सक्सन मेसिन=吸引器"}, {"ne", "ja", "कफ सक्सन गरिदिनुहोस्।", "कफ=痰 सक्सन=吸引"},
+                {"ne", "ja", "हावा भर्ने गद्दा बिग्रियो।", "हावा भर्ने गद्दा=エアマット"}, {"ne", "ja", "बेडप्यान ल्याइदिनुहोस्।", "बेडप्यान=差し込み便器"}, {"ne", "ja", "कोपरा ल्याउनुहोस्।", "कोपरा=差し込み便器"},
+                {"ne", "ja", "थाली उठाउनुहोस्।", "उठाउनुहोस्=下げてください थाली=お皿"}, {"ne", "ja", "लिफ्टले सार्नुहोस्।", "लिफ्ट=リフト"}, {"ne", "ja", "नेलकटर दिनुहोस्।", "नेलकटर दिनुहोस्=爪切りを渡してください"},
+                {"ne", "ja", "रेजर कहाँ छ?", "रेजर=かみそり"}, {"ne", "ja", "पेटको नलीबाट खाना दिनुहोस्।", "नलीबाट खाना=管から栄養 पेटको नली=胃ろう"}, {"ne", "ja", "नाकको नली फुस्कियो।", "नली=管 फुस्कियो=抜けた"},
+                {"ne", "ja", "एसी कम गर्नुहोस्।", "एसी कम गर्नुहोस्=エアコンを弱くしてください"}, {"ne", "ja", "सेन्सर म्याट बिछ्याउनुहोस्।", "सेन्सर म्याट=センサーマット"},
+                {"vi", "ja", "Chai truyền sắp hết rồi.", "Chai truyền=点滴"}, {"vi", "ja", "Kim truyền bị tuột rồi.", "Kim truyền=点滴の針"}, {"vi", "ja", "Bấm chuông nhé.", "chuông=ナースコール"},
+                {"vi", "ja", "Để chuông gọi vào tay bà nhé.", "chuông gọi=ナースコール vào tay=手元に"}, {"vi", "ja", "Ông chống gậy đi nhé.", "chống gậy đi=杖をついて歩いてください chống gậy đi=杖をついて歩く"},
+                {"vi", "ja", "Để ghế bô cạnh giường.", "ghế bô=ポータブルトイレ"}, {"vi", "ja", "Hãy lấy bô cho bà.", "bô=便器"}, {"vi", "ja", "Kẹp ngón tay đo oxy nhé.", "Kẹp ngón tay=指にはさんで"},
+                {"vi", "ja", "Dao cạo ở đâu?", "Dao cạo=かみそり"}, {"vi", "ja", "Cho ăn qua ống thông dạ dày.", "Cho ăn qua ống thông=管から栄養を入れる"}, {"vi", "ja", "Đẩy xe thuốc lại đây.", "xe thuốc=薬のカート"},
+                {"vi", "ja", "Hãy thay miếng lót đi.", "miếng lót=パッド"}, {"vi", "ja", "Khóa bánh xe lăn lại.", "Khóa bánh xe lăn lại=車椅子のブレーキをかける"},
+                {"ja", "ne", "酸素ボンベが空になりました。", "酸素ボンベ=अक्सिजनको सिलिन्डर"}, {"ja", "vi", "酸素ボンベが空になりました。", "酸素ボンベ=bình oxy"}, {"ja", "ne", "貼り薬を貼り替えてください。", "貼り替えて=फेर्नु"},
+                {"ja", "vi", "貼り薬を貼り替えてください。", "貼り薬=miếng dán thuốc"}, {"ja", "ne", "お膳を片付けてください。", "お膳を片付けて=खानाको ट्रे उठाउनु"}, {"ja", "vi", "お膳を片付けてください。", "お膳=khay cơm"},
+                {"ja", "vi", "ひげそりはどこですか。", "ひげそりはどこ=dao cạo râu ở đâu"}, {"ja", "vi", "エアコンを弱くしてください。", "エアコンを弱くして=giảm điều hòa xuống"}, {"ne", "ja", "नेबुलाइजर ल्याउनुहोस्।", "नेबुलाइजर=吸入器"},
+                {"ne", "ja", "दिनको दुई पटक नेबुलाइजर लगाउनुहोस्।", "दुई पटक=2回 नेबुलाइजर=吸入器"}, {"ne", "ja", "हावा भर्ने गद्दामा हावा छैन।", "हावा भर्ने गद्दा=エアマット"},
+                {"ne", "ja", "थाली कहाँ राखूँ?", "थाली=お皿"}, {"ne", "ja", "रेजरले दारी काट्नुहोस्।", "दारी=ひげ रेजर=かみそり"}, {"ne", "ja", "सेन्सर म्याट बिग्रियो।", "सेन्सर म्याट=センサーマット"},
+                {"ne", "ja", "पिसाबको थैलीमा पत्थरी भयो।", "पिसाबको थैली=膀胱 पत्थरी=結石"}, {"ne", "ja", "उहाँले ब्यान्डेज थुत्नुभयो।", "उहाँले=あの方 थुत्नुभयो=引きはがした"},
+                {"ne", "ja", "डायपर नथुत्नुहोस्।", "नथुत्नुहोस्=引きはがさないでください"}, {"ne", "ja", "उहाँ जहिले पनि डायपर थुत्नुहुन्छ।", "उहाँ=あの方 थुत्नुहुन्छ=引きはがす"},
+                {"ne", "ja", "उहाँले पट्टी थुतेर फाल्नुभयो।", "उहाँले=あの方 थुतेर=引きはがして पट्टी=包帯"}, {"ne", "ja", "ट्युब फुस्कियो।", "फुस्कियो=抜けた"},
+                {"ne", "ja", "नली फुस्किएको छैन।", "नली=管 फुस्किएको छैन=抜けていない"}, {"ne", "ja", "नली फुस्किन सक्छ, ध्यान दिनुहोस्।", "नली=管 फुस्किन=抜ける"},
+                {"ne", "ja", "हिटर अलि कम गर्नुहोस्।", "हिटर अलि कम गर्नुहोस्=暖房を弱くしてください"}, {"ne", "ja", "पंखा कम गर्नुहोस्।", "पंखा कम गर्नुहोस्=扇風機を弱くしてください"},
+                {"ne", "ja", "लिफ्टले उहाँलाई सार्नुहोस्।", "उहाँलाई=あの方 लिफ्ट=リフト"}, {"ne", "ja", "पेटको नली सफा गर्नुहोस्।", "पेटको नली=胃ろう"}, {"ne", "ja", "मेरो बा बिरामी हुनुहुन्छ।", "बा=父"},
+                {"ne", "ja", "बा बिरामी भएकोले मलाई छुट्टी चाहिन्छ।", "बा=父"}, {"ne", "ja", "बाको प्रेसर नाप्नुहोस्।", "प्रेसर=血圧 बाको=おじいさんの"}, {"ne", "ja", "तपाईंको बा कहाँ बस्नुहुन्छ?", "बा=お父さん"},
+                {"ne", "ja", "उहाँ सधैं मलाई टोक्न खोज्नुहुन्छ।", "टोक्न खोज्नुहुन्छ=噛みつこうとする उहाँ=あの方"}, {"vi", "ja", "Chai truyền còn bao nhiêu?", "Chai truyền=点滴"},
+                {"vi", "ja", "Kim truyền bị lệch rồi.", "Kim truyền=点滴の針"}, {"vi", "ja", "Có gì thì bà bấm chuông nhé.", "chuông=ナースコール"},
+                {"vi", "ja", "Bà bấm chuông nãy giờ rồi.", "nãy giờ=さっきからずっと chuông=ナースコール"}, {"vi", "ja", "Bà không với tới chuông gọi.", "chuông gọi=ナースコール không với tới=手が届かない"},
+                {"vi", "ja", "Bà chống gậy vào.", "chống gậy vào=杖をついてください"}, {"vi", "ja", "Ông không chống gậy nên bị ngã.", "chống gậy=杖をつく"}, {"vi", "ja", "Ông quên chống gậy.", "chống gậy=杖をつく"},
+                {"vi", "ja", "Đỡ bà ngồi lên ghế bô nhé.", "ghế bô=ポータブルトイレ"}, {"vi", "ja", "Hãy đổ bô.", "bô=便器"}, {"vi", "ja", "Bà muốn đi bô.", "đi bô=ポータブルトイレを使う"},
+                {"vi", "ja", "Miếng lót ướt rồi.", "Miếng lót=パッド ướt=濡れる"}, {"vi", "ja", "Thay miếng lót cho bà nhé.", "miếng lót=パッド"}, {"vi", "ja", "Dao cạo để ở phòng tắm.", "Dao cạo=かみそり"},
+                {"vi", "ja", "Đẩy xe thuốc sang phòng 205.", "xe thuốc=薬のカート"}, {"vi", "ja", "Đừng quên khóa xe lăn lại nhé.", "khóa xe lăn lại=車椅子のブレーキをかける"},
+                {"vi", "ja", "Kẹp ngón tay để đo oxy nhé.", "Kẹp ngón tay=指にはさんで"}, {"vi", "ja", "Đổ túi nước tiểu rồi.", "Đổ túi nước tiểu=尿バッグの中身を捨てた"},
+                {"vi", "ja", "Đừng để túi nước tiểu dưới sàn.", "dưới sàn=床に túi nước tiểu=尿バッグ"}, {"vi", "ja", "Cửa kẹp ngón tay, đau quá.", "Cửa kẹp ngón tay=ドアに指をはさんだ"},
+                {"ja", "ne", "酸素ボンベの残りを確認してください。", "酸素ボンベ=अक्सिजनको सिलिन्डर"}, {"ja", "vi", "酸素ボンベの残りを確認してください。", "酸素ボンベ=bình oxy"}, {"ja", "ne", "お膳を運んでください。", "お膳=खानाको ट्रे"},
+                {"ja", "vi", "お膳を運んでください。", "お膳=khay cơm"}, {"ja", "ne", "お膳を片付けてください。", "お膳を片付けて=खानाको ट्रे उठाउनु"}, {"ja", "vi", "貼り薬を胸に貼ってください。", "貼り薬=miếng dán thuốc"},
+                {"ja", "ne", "湿布を貼り替えてください。", "湿布=दुखाइ कम गर्ने प्याच 貼り替えて=फेर्नु"}, {"ja", "vi", "暖房を少し弱くしてください。", "暖房を少し弱くして=giảm máy sưởi xuống"},
+                {"ja", "vi", "扇風機を弱くしてください。", "扇風機を弱くして=vặn nhỏ quạt lại"}, {"ne", "ja", "पट्टी नथुत्नुहोस्।", "नथुत्नुहोस्=引きはがさないでください पट्टी=包帯"},
+                {"ne", "ja", "डायपर आफैँ नथुत्नुहोस्।", "नथुत्नुहोस्=引きはがさないでください"}, {"ne", "ja", "लुगा फुस्कियो।", "फुस्कियो=脱げた"}, {"ne", "ja", "जुत्ता फुस्कियो।", "फुस्कियो=脱げた"},
+                {"ne", "ja", "मेरो बाको खुट्टा दुख्छ।", "बाको=父の"}, {"ne", "ja", "तपाईंको बालाई भेट्न चाहन्छु।", "बालाई=お父さん"}, {"ne", "ja", "आमा र बा दुवै आउनुभयो।", "आमा र बा=両親"},
+                {"ne", "ja", "बाले मलाई टोक्न खोज्नुभयो।", "टोक्न खोज्नुभयो=噛みつこうとした बाले=おじいさん"}, {"ne", "ja", "उहाँले नर्सलाई टोक्न खोज्यो।", "टोक्न खोज्यो=噛みつこうとした उहाँले=あの方"},
+                {"vi", "ja", "Bà với không tới cái cốc.", "với không tới=手が届かない"}, {"vi", "ja", "Bà đi bô xong rồi.", "đi bô=ポータブルトイレを使う"}, {"vi", "ja", "Bà ngã dưới sàn.", "dưới sàn=床に"},
+                {"vi", "ja", "Nước đổ dưới sàn.", "dưới sàn=床に"}, {"vi", "ja", "Bà nằm dưới sàn nhà.", "nằm dưới sàn nhà=床の上に倒れて"}, {"vi", "ja", "Ông bị cửa kẹp tay.", "cửa kẹp tay=ドアに指をはさんだ"},
+                {"vi", "ja", "Cẩn thận cửa kẹp tay.", "cửa kẹp tay=ドアに指をはさまないように"}, {"ja", "ne", "エアコンをもう少し弱くしてください。", "もう少し弱くして=अझ अलि कम गर्नु"},
+                {"ja", "vi", "エアコンをもう少し弱くしてください。", "エアコンをもう少し弱くして=giảm điều hòa xuống"}, {"ja", "vi", "ストーブを弱くしてください。", "ストーブを弱くして=giảm máy sưởi xuống"},
+                {"ne", "ja", "एसी अलि कम गरिदिनुहोस्।", "एसी अलि कम गरिदिनुहोस्=エアコンを弱くしてください"}, {"ne", "ja", "खाना सकियो, ट्रे उठाउनुहोस्।", "उठाउनुहोस्=下げてください"},
+                {"ne", "ja", "भाँडा उठाउनुहोस्।", "उठाउनुहोस्=下げてください"}, {"ne", "ja", "मेरो आमाबा नेपालमा हुनुहुन्छ।", "आमाबा=両親"},
+                {"vi", "ja", "Ông chống gậy mà đi nhé.", "chống gậy mà đi=杖をついて歩いてください chống gậy mà đi=杖をついて歩く"}, {"vi", "ja", "Bà chống gậy vào nhé.", "chống gậy vào=杖をついてください"},
+                {"vi", "ja", "Cẩn thận kẻo cửa kẹp tay.", "cửa kẹp tay=ドアに指をはさまないように"}, {"vi", "ja", "Đặt chuông vào tay bà nhé.", "vào tay=手元に"}, {"ja", "vi", "ひげそりを貸してください。", "ひげそり=dao cạo râu"},
+                {"ja", "ne", "暖房をもう少し弱くしてください。", "もう少し弱くして=अझ अलि कम गर्नु"}, {"ja", "vi", "くしを渡してください。", "くしを=lược"}, {"ja", "ne", "体重計を渡してください。", "体重計=तौल नाप्ने मेसिन"},
+                {"ja", "vi", "体重計を渡してください。", "体重計=cái cân"}, {"vi", "ja", "Ông chống gậy đi từ từ nhé.", "chống gậy đi=杖をついて歩いてください chống gậy đi=杖をついて歩く"},
+                {"vi", "ja", "Em ơi, tôi đã đổ bô rồi nhé.", "Em ơi=ねえ bô=便器"}, {"vi", "ja", "Em ơi, em hãy treo túi nước tiểu thấp xuống nhé.", "Em ơi=ねえ túi nước tiểu=尿バッグ"},
+                {"vi", "ja", "Chị ơi, chị cởi áo cho ông nhé.", "Chị ơi=すみません ông=おじいさん cởi áo cho=服を脱がせる"}, {"ja", "vi", "ほうきを渡してください。", "ほうき=cây chổi"},
+                {"ja", "ne", "体重計に乗ってください。", "体重計に乗って=तौल नाप्ने मेसिनमा उभिनु"}, {"ja", "vi", "体重計に乗ってください。", "体重計=cái cân"}, {"ja", "ne", "体重計はどこですか。", "体重計=तौल नाप्ने मेसिन"},
+                {"ja", "vi", "くしで髪をとかしてください。", "くしで=lược"}, {"ja", "vi", "尿バッグを空にしないでください。", "空にしないで=đừng xả túi nước tiểu 尿バッグ=túi nước tiểu"},
+                {"ja", "vi", "今は尿バッグは空にしないでください。", "空にしないで=đừng xả túi nước tiểu 尿バッグ=túi nước tiểu"}, {"ja", "ne", "尿バッグはまだ空にしないでください。", "まだ=अहिले 尿バッグ=पिसाबको ब्याग"},
+                {"vi", "ja", "Bà nằm dưới sàn.", "nằm dưới sàn=床の上に倒れて"}, {"vi", "ja", "Chị ơi, bà nằm dưới sàn.", "Chị ơi=すみません nằm dưới sàn=床の上に倒れて bà=おばあさん"}, {"ne", "ja", "सक्सन गर्नुपर्छ।", "सक्सन=吸引"},
+                {"ne", "ja", "नेलकटर कहाँ छ?", "नेलकटर=爪切り"}, {"ne", "ja", "उहाँको कफ धेरै छ।", "कफ=痰"}, {"ne", "ja", "कफ निस्कियो।", "कफ=痰"}, {"ne", "ja", "कफ थुक्नुहोस्।", "कफ=痰 थुक्नुहोस्=吐き出してください"},
+                {"ne", "ja", "सुरुवाल फुस्कियो।", "फुस्कियो=脱げた सुरुवाल=ズボン"}, {"ne", "ja", "डायपर फुस्कियो।", "फुस्कियो=外れた"}, {"ne", "ja", "पट्टी फुस्कियो।", "पट्टी=包帯 फुस्कियो=外れた"},
+                {"ne", "ja", "जुत्ता फुस्किएर लड्नुभयो।", "फुस्किएर=脱げて"}, {"ne", "ja", "ह्वीलचियरको चक्का फुस्कियो।", "फुस्कियो=外れた चक्का=車輪"},
+                {"ne", "ja", "जुत्ता फुस्किन्छ, बाँध्नुहोस्।", "फुस्किन्छ=脱げる"}, {"ne", "ja", "कम्बल फुस्कियो।", "फुस्कियो=ずり落ちた"}, {"ne", "ja", "डायपर फुस्काउनुहोस्।", "फुस्काउनुहोस्=外してください"},
+                {"ne", "ja", "बेल्ट फुस्काउनुहोस्।", "फुस्काउनुहोस्=外してください"}, {"ne", "ja", "जुत्ता फुस्किएर लड्न सक्नुहुन्छ।", "फुस्किएर=脱げて"}, {"ne", "ja", "मास्क फुस्किएको छैन।", "फुस्किएको छैन=外れていない"},
+                {"ne", "ja", "चक्का फुस्किन सक्छ।", "फुस्किन=外れる चक्का=車輪"}, {"ne", "ja", "मास्क फुस्किएर सास फेर्न गाह्रो भयो।", "फुस्किएर=外れて"},
+                {"ne", "ja", "कम्बल फुस्किएको छ, मिलाइदिनुहोस्।", "फुस्किएको छ=ずり落ちた"}, {"ne", "ja", "नक्कली दाँत फुस्किन्छ।", "फुस्किन्छ=外れる"},
+                {"vi", "ja", "Đổ túi nước tiểu cho ông rồi.", "Đổ túi nước tiểu=尿バッグの中身を捨てた"}, {"vi", "ja", "Đổ túi nước tiểu chưa?", "Đổ túi nước tiểu=尿バッグの中身を捨てる"},
+                {"vi", "ja", "Cho ăn qua ống thông mũi.", "Cho ăn qua ống thông=管から栄養を入れる"}, {"vi", "ja", "Hãy thoa thuốc cho ông.", "thoa thuốc=薬を塗る"},
+                {"vi", "ja", "Hãy mặc áo cho ông.", "mặc áo cho=服を着せる"}, {"vi", "ja", "Thoa thuốc cho bà.", "Thoa thuốc=薬を塗る"}, {"vi", "ja", "Mặc áo cho ông nhé.", "Mặc áo cho=服を着せる"},
+                {"vi", "ja", "Cởi áo cho ông nhé.", "Cởi áo cho=服を脱がせる"}, {"vi", "ja", "Đeo tất cho bà nhé.", "Đeo tất cho=靴下を履かせる"}, {"vi", "ja", "Mang tất cho bà nhé.", "Mang tất cho=靴下を履かせる"},
+                {"vi", "ja", "Đi giày cho ông nhé.", "Đi giày cho=靴を履かせる"}, {"vi", "ja", "Đi giày cho ông giúp em.", "Đi giày cho=靴を履かせる"}, {"vi", "ja", "Hãy đưa cho tôi cái điều khiển.", "điều khiển=リモコン"},
+                {"ne", "ja", "चक्का फुस्कियो।", "फुस्कियो=外れた चक्का=車輪"}, {"vi", "ja", "Đi dép cho bà nhé.", "Đi dép cho=スリッパを履かせる"},
+                {"vi", "ja", "Chị đổ túi nước tiểu cho bà Hoa rồi.", "đổ túi nước tiểu=尿バッグの中身を捨てた bà Hoa=ホアさん"}, {"ne", "ja", "नेलकटर ल्याउनुहोस्।", "नेलकटर=爪切り"},
+                {"vi", "ja", "Cái điều khiển tivi đâu rồi?", "điều khiển=リモコン"}, {"vi", "ja", "Bà uống bằng ống hút nhé.", "ống hút=ストロー"}, {"ne", "ja", "पिसाबको थैली सुन्निएको छ।", "पिसाबको थैली=膀胱"},
+                {"ne", "ja", "एसीको तापक्रम कम गर्नुहोस्।", ""}, {"ne", "ja", "लिफ्टबाट तल जानुहोस्।", ""}, {"ne", "ja", "अहो बा, कति राम्रो!", ""}, {"vi", "ja", "Cụ ấy là một bô lão trong làng.", ""},
+                {"vi", "ja", "Mua miếng lót giày.", ""}, {"ja", "vi", "体が弱くなりました。", ""}, {"ja", "ne", "お膳立てをお願いします。", ""}, {"vi", "ja", "Đây là nét đẹp hòa bình truyền thống.", ""},
+                {"vi", "ja", "Cái chai truyền thống này đẹp quá.", ""}, {"vi", "ja", "Nút gọi thang máy ở đâu?", ""}, {"vi", "ja", "Có tiếng chuông gọi cửa.", ""}
+        }) eq(hints(p[0], p[1], p[2]), p[3], "staff talk hints, " + p[0] + ">" + p[1] + " " + p[2]);
+    }
+
     public static void main(String[] args) throws Exception {
+        staffTalk1231();
         everydayCare1230();
         needNotAndSoftRequests();
         readBack1229();
@@ -2282,6 +2456,12 @@ public class FixedExpressionsTest {
             {"11日おきに", "11日おきに"},
             {"隔日でリハビリをします。", "2日ごとにリハビリをします。"},
             {"再来週の月曜日", "2週間後の月曜日"},
+            // half a tablet and one and a half (2026-12-31)
+            {"1回半錠、1日2回です。", "1回に半錠、1日2回です。"}, {"この薬は一日半錠です。", "この薬は一日に半錠です。"}, {"毎食後半錠飲んでください。", "毎食後に半錠飲んでください。"},
+            {"夜半錠だけ飲ませてください。", "夜に半錠だけ飲ませてください。"}, {"3日間半錠にします。", "3日間は半錠にします。"}, {"8時半錠剤を飲みました。", "8時半錠剤を飲みました。"},
+            {"1日半包帯を巻いていました。", "1日半包帯を巻いていました。"}, {"今日から半錠に減らします。", "今日から半錠に減らします。"},
+            {"粉薬を1包半飲みました。", "粉薬を1.5包飲みました。"}, {"お茶を一杯と半分飲みました。", "お茶を1.5杯飲みました。"}, {"薬を二錠半飲みました。", "薬を2.5錠飲みました。"},
+            {"薬を1錠半飲みました。", "薬を1錠半飲みました。"}, {"パンを2枚半額で買いました。", "パンを2枚半額で買いました。"}, {"体重が1キロ半減りました。", "体重が1.5キロ減りました。"},
             {"先々週から", "2週間前から"},
             {"おととし", "2年前"},
             {"再来年", "2年後"},
@@ -2298,6 +2478,13 @@ public class FixedExpressionsTest {
             {"", ""},
         };
         for (String[] p : ja) eq(JaNumberPhrases.apply(p[0]), p[1], "ja " + p[0]);
+        for (String[] p : new String[][]{   // only Nepali read these wrong: 1時間半 as an hour and three minutes, 3錠半 as three pieces and a tablet
+                {"1時間半眠りました。", "1.5時間眠りました。"}, {"薬を3錠半飲みました。", "薬を3.5錠飲みました。"}, {"1か月半入院しました。", "1.5か月入院しました。"},
+                {"1分半かかりました。", "1分30秒かかりました。"}, {"明日半休です。", "明日半休です。"}, {"今日は1日半日勤務です。", "今日は1日半日勤務です。"}, {"3年半ばに来ました。", "3年半ばに来ました。"},
+                {"1時間半面会しました。", "1.5時間面会しました。"}, {"4時間半透析を受けました。", "4.5時間透析を受けました。"}, {"2年半生活しています。", "2.5年生活しています。"}, {"1時間半休憩しました。", "1.5時間休憩しました。"},
+                {"1週間半身浴をしました。", "1週間半身浴をしました。"}, {"2日半熟卵を食べました。", "2日半熟卵を食べました。"}, {"3年半世紀前", "3年半世紀前"}}) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[1], "half ne " + p[0]); eq(JaNumberPhrases.apply(p[0]), p[0], "half " + p[0]);
+        }
         String[][] jaAsk = {
             {"窓を開けてもらっていい？", "窓を開けてもらえますか？"},
             {"車椅子を押してもらってもいいですか。", "車椅子を押してもらえますか。"},
@@ -2306,6 +2493,11 @@ public class FixedExpressionsTest {
             {"救急車を呼んでほしいんだけど。", "救急車を呼んでください。"},
             {"触らないでほしいんですけど。", "触らないでください。"},
             {"タオルを取ってください。", "タオルを渡してください。"},
+            {"ひげそりを取ってください。", "ひげそりを渡してください。"},
+            {"尿器を取ってください。", "尿器を渡してください。"},
+            {"ゴミ袋を取ってください。", "ゴミ袋を渡してください。"},
+            {"薬箱を取ってください。", "薬箱を渡してください。"},
+            {"湿布を取ってください。", "湿布を取ってください。"},   // take it off
             {"リモコン取って。", "リモコンを渡して。"},
             {"お茶を取ってもらっていいですか？", "お茶を渡してもらえますか？"},
             {"窓を開けてもらってもよろしいでしょうか？", "窓を開けていただけますか？"},
@@ -2410,7 +2602,7 @@ public class FixedExpressionsTest {
             {"ne", "ja", "जीउ उठाइदिन्छु है।", "जीउ उठाइदिन्छु=体を起こす"},
             {"ne", "ja", "गीत गाएर स्वर बस्यो।", "स्वर बस्यो=声がかれる"},
             {"ne", "ja", "लडेर नाडी मर्कियो।", "मर्कियो=捻挫"},
-            {"ne", "ja", "उहाँलाई मर्का पर्यो।", ""},
+            {"ne", "ja", "उहाँलाई मर्का पर्यो।", "उहाँलाई=あの方"},
             {"vi", "ja", "Ăn xong tôi bị nấc cụt.", "nấc cụt=しゃっくり"},
             {"vi", "ja", "Cháu khóc nấc lên.", ""},
             {"vi", "ja", "Trong đờm có lẫn máu.", "đờm=痰"},
@@ -2430,7 +2622,7 @@ public class FixedExpressionsTest {
             {"ja", "ne", "テレビがついたままです。", "ついたまま=चलिरहेको"},
             {"ja", "ne", "窓が開いたままです。", "開いたまま=खुलै"},
             {"ja", "ne", "猫にひっかかれました。", "ひっかかれました=चिथोर्यो"},
-            {"ne", "ja", "उहाँले ओकल्नुभयो।", "ओकल्नुभयो=吐く"},
+            {"ne", "ja", "उहाँले ओकल्नुभयो।", "ओकल्नुभयो=吐く उहाँले=あの方"},
             {"ne", "ja", "ओके, हुन्छ।", ""},
             {"ne", "ja", "मलाई सघाउनुहोस्।", "सघाउनुहोस्=手伝う"},
             {"ne", "ja", "घाउको पट्टी फेर्नुहोस्।", "पट्टी=包帯"},
@@ -2502,7 +2694,7 @@ public class FixedExpressionsTest {
             {"ne", "ja", "ढक्कन सारो छ।", "सारो=固い"},
             {"ne", "ja", "सारो दुख्यो।", ""},
             {"ne", "ja", "पिसाब लाग्यो।", "पिसाब लाग्यो=おしっこがしたい"},
-            {"ne", "ja", "उहाँलाई दम छ।", "दम=喘息"},
+            {"ne", "ja", "उहाँलाई दम छ।", "दम=喘息 उहाँलाई=あの方"},
             {"ne", "ja", "दम भए आइज।", ""},
             {"ne", "ja", "किन हाई आइरहेको?", "हाई=あくび"},
             {"ne", "ja", "हाई स्कूल पढ्छु।", ""},
@@ -2521,7 +2713,7 @@ public class FixedExpressionsTest {
             {"ne", "ja", "राति कराउनुभयो।", "कराउनुभयो=大声を出す"},
             {"ne", "ja", "कुकुर करायो।", ""},
             {"ne", "ja", "औषधि थुकिदिनुभयो।", "थुकिदिनुभयो=吐き出す"},
-            {"ne", "ja", "उहाँले जहाँतहीँ थुक्नुहुन्छ।", "थुक्नुहुन्छ=つばを吐く"},
+            {"ne", "ja", "उहाँले जहाँतहीँ थुक्नुहुन्छ।", "थुक्नुहुन्छ=つばを吐く उहाँले=あの方"},
             {"ne", "ja", "भुइँमा नथुक्नुहोस्।", "नथुक्नुहोस्=つばを吐かないでください"},
             {"ne", "ja", "आज मन दुखी छ।", ""},
             {"ne", "ja", "चप्पल खुस्कियो।", ""},
@@ -2570,7 +2762,7 @@ public class FixedExpressionsTest {
             {"vi", "ja", "Bà gãi chảy máu.", "gãi=かきむしる"},
             {"vi", "ja", "Đừng gãi, xước da đấy.", ""},
             {"vi", "ja", "Thay ga giường cho bà.", "ga giường=シーツ"},
-            {"ne", "ja", "उहाँले मास्क लगाउन बिर्सनुभएन।", "मास्क लगाउन=マスクを着ける"}, {"ne", "ja", "उहाँले मास्क लगाउन बिर्सनुभयो।", ""},
+            {"ne", "ja", "उहाँले मास्क लगाउन बिर्सनुभएन।", "मास्क लगाउन=マスクを着ける उहाँले=あの方"}, {"ne", "ja", "उहाँले मास्क लगाउन बिर्सनुभयो।", "उहाँले=あの方"},
             {"ne", "ja", "ग्यासको गन्ध आयो।", "ग्यासको गन्ध=ガスのにおい"}, {"ne", "ja", "हात चिलाएको छैन।", "चिलाएको छैन=かゆくない"},
             {"vi", "ja", "Có mùi ga.", "mùi ga=ガスのにおい"}, {"vi", "ja", "Tuần sau nữa tôi về nước.", "Tuần sau nữa=再来週"}, {"vi", "ja", "Thứ Hai tuần sau nữa em nghỉ.", "tuần sau nữa=再来週"},
             {"vi", "ja", "Tuần sau nữa là đủ một tháng.", ""}, {"vi", "ja", "Hai tuần sau nữa mới có.", ""}, {"vi", "ja", "Tuần trước nữa ông bị sốt.", "Tuần trước nữa=先々週"},
@@ -2631,12 +2823,12 @@ public class FixedExpressionsTest {
             {"ja", "ne", "遠いとこからありがとう。", ""},
             // "pressure" and "sugar" are the blood's, but not at work or in the tea
             {"ne", "ja", "प्रेसरको औषधि खानुभयो?", "प्रेसरको औषधि=血圧の薬"},
-            {"ne", "ja", "उहाँलाई हाई प्रेसर छ।", "हाई प्रेसर=高血圧"},
+            {"ne", "ja", "उहाँलाई हाई प्रेसर छ।", "हाई प्रेसर=高血圧 उहाँलाई=あの方"},
             {"ne", "ja", "प्रेसर घट्यो।", "प्रेसर=血圧"},
             {"ne", "ja", "कामको प्रेसर धेरै छ।", ""},
             {"ne", "ja", "मलाई प्रेसर नदिनुहोस्।", ""},
             {"ne", "ja", "सुगर कति छ?", "सुगर=血糖値"},
-            {"ne", "ja", "उहाँलाई सुगर लागेको छ।", "सुगर लागेको=糖尿病"},
+            {"ne", "ja", "उहाँलाई सुगर लागेको छ।", "सुगर लागेको=糖尿病 उहाँलाई=あの方"},
             {"ne", "ja", "चियामा सुगर हाल्नुहोस्।", ""},
             {"ne", "ja", "सुगरको बिरामी हुनुहुन्छ।", "सुगर=糖尿病"},
             {"ne", "ja", "आफूखुसी औषधि बन्द नगर्नुहोस्।", "आफूखुसी=勝手に"},
@@ -3109,12 +3301,12 @@ public class FixedExpressionsTest {
                 {"बिरामीको होस आयो", "बिरामीको होस आयो।"}, {"जे होस् गर्नुहोस्", "जे होस् गर्नुहोस्।"}, {"राम्ररी विचार गरेर भन्नुहोस्", "राम्ररी विचार गरेर भन्नुहोस्।"}, {"केही नखाई सुत्नुभयो", "केही नखाई सुत्नुभयो।"}})
             eq(SourceWords.ne(PlamoTranslator.written(p[0])), p[1], "careful " + p[0]);
         for (String[] p : new String[][]{
-                {"ध्यान दिनुहोस्। लड्नुहोला।", "लड्नुहोला=転びますよ"}, {"भुइँ चिप्लो छ। लड्नुहुन्छ।", "लड्नुहुन्छ=転びますよ"}, {"म हिजो लडेँ।", "लडेँ=転んだ"}, {"बुबा लड्न सक्नुहुन्छ।", "लड्न=転ぶ"}, {"उहाँलाई लड्न नदिनुहोस्।", "लड्न=転ぶ"}, {"लड्ने खतरा छ।", "लड्ने=転ぶ"},
-                {"नलड्नुहोस् है।", "नलड्नुहोस्=転ばないで"}, {"उहाँ रोगसँग लड्नुहुन्छ।", ""}, {"हामी सँगै लड्छौं।", ""}, {"दुई देश लडे।", ""}, {"निद्रा नलागेमा भन्नुहोस्।", "निद्रा नलागेमा=眠れない"}, {"औषधि खाएपछि निद्रा लाग्दैन।", ""},
+                {"ध्यान दिनुहोस्। लड्नुहोला।", "लड्नुहोला=転びますよ"}, {"भुइँ चिप्लो छ। लड्नुहुन्छ।", "लड्नुहुन्छ=転びますよ"}, {"म हिजो लडेँ।", "लडेँ=転んだ"}, {"बुबा लड्न सक्नुहुन्छ।", "लड्न=転ぶ"}, {"उहाँलाई लड्न नदिनुहोस्।", "लड्न=転ぶ उहाँलाई=あの方"}, {"लड्ने खतरा छ।", "लड्ने=転ぶ"},
+                {"नलड्नुहोस् है।", "नलड्नुहोस्=転ばないで"}, {"उहाँ रोगसँग लड्नुहुन्छ।", "उहाँ=あの方"}, {"हामी सँगै लड्छौं।", ""}, {"दुई देश लडे।", ""}, {"निद्रा नलागेमा भन्नुहोस्।", "निद्रा नलागेमा=眠れない"}, {"औषधि खाएपछि निद्रा लाग्दैन।", ""},
                 {"निद्रा लाग्ने औषधि दिनुहोस्।", "निद्रा लाग्ने औषधि=睡眠薬"}, {"अगाडि खुड्किलो छ।", "खुड्किलो=段差"}, {"यो सफलताको खुड्किलो हो।", ""}, {"छाती पोल्छ।", "छाती पोल्छ=胸やけがする"}, {"खान भ्याइनँ।", "भ्याइनँ=時間がなかった"}, {"शौचालय पुग्न भ्याइनँ।", "भ्याइनँ=間に合わなかった"}, {"नत्र भ्याइँदैन।", "भ्याइँदैन=間に合わない"}, {"खुड्किलो भर्याङ प्रयोग गर्नुहोस्।", "खुड्किलो भर्याङ=脚立"}, {"तातो पानीले छाला पोल्यो।", "पोल्यो=やけどする"}, {"घाउ नभिजाउनुहोस्।", "नभिजाउनुहोस्=濡らさないでください"},
                 {"मेरो कुरा मान्नुहुन्न।", "कुरा मान्नुहुन्न=言うことを聞かない"}, {"खाना खान मान्नुहुन्न।", "मान्नुहुन्न=嫌がる"}, {"औषधि खान मान्नुभएन।", "मान्नुभएन=嫌がった"}, {"दुई जना बिरामी लडे।", "लडे=転んだ"}, {"दुई जना लडे।", ""}, {"नलडी हिँड्नुहोस्।", "नलडी=転ばないように"}, {"पोल्ने चिया नदिनुहोस्।", "पोल्ने=やけどするほど熱い"}, {"मैले दुखाएँ कि?", "मैले दुखाएँ=痛くした"}, {"चाँडै सन्चो होस्।", "सन्चो=元気"},
-                {"मैले झन्डै लडेँ।", "झन्डै लडेँ=転びそうになった"}, {"उहाँ झण्डै लड्नुभएको थियो।", "झण्डै लड्नुभएको=転びそうになった"}, {"बिरामी भुइँमा लडेको देखेँ।", ""}, {"बिरामी कोठामा लडेको भेटियो।", ""}, {"बिरामी भुइँमा लडेको वा बसेको देख्नुभयो भने बोलाउनुहोस्।", ""},
-                {"कोठा गुम्म छ।", "गुम्म=蒸し暑い"}, {"गुम्म भएर निद्रा लागेन।", "निद्रा लागेन=眠れなかった गुम्म=蒸し暑い"}, {"उहाँ गुम्म बस्नुभयो।", ""}})
+                {"मैले झन्डै लडेँ।", "झन्डै लडेँ=転びそうになった"}, {"उहाँ झण्डै लड्नुभएको थियो।", "झण्डै लड्नुभएको=転びそうになった उहाँ=あの方"}, {"बिरामी भुइँमा लडेको देखेँ।", ""}, {"बिरामी कोठामा लडेको भेटियो।", ""}, {"बिरामी भुइँमा लडेको वा बसेको देख्नुभयो भने बोलाउनुहोस्।", ""},
+                {"कोठा गुम्म छ।", "गुम्म=蒸し暑い"}, {"गुम्म भएर निद्रा लागेन।", "निद्रा लागेन=眠れなかった गुम्म=蒸し暑い"}, {"उहाँ गुम्म बस्नुभयो।", "उहाँ=あの方"}})
             eq(hints("ne", "ja", p[0]), p[1], "falls, sleep, comfort " + p[0]);
         // who: a question, and को goes to the head, where it is not read as "of"
         for (String[] p : new String[][]{{"आज को आउनुभएको छ दिदी", "को आज आउनुभएको छ?"}, {"राति को बस्छ", "को राति बस्छ?"}, {"भोलि ड्युटीमा को छ", "भोलि ड्युटीमा को छ?"}, {"को लड्नुभयो", "को लड्नुभयो?"}, {"आज राति को सुत्नुहुन्न", "को आज राति सुत्नुहुन्न?"},
@@ -3155,7 +3347,7 @@ public class FixedExpressionsTest {
             {"Cẩn thận trượt.", "Cẩn thận kẻo trượt."}, {"Coi chừng té nghe bác.", "Cẩn thận kẻo ngã nhé."}, {"Coi chừng bà ngã.", "Cẩn thận kẻo bà ngã."}, {"Bà ăn từ từ thôi.", "Bà hãy ăn từ từ thôi."}, {"Bà ra khỏi giường đi ạ.", "Bà hãy ra khỏi giường ạ."}, {"Cẩn thận kẹt tay.", "Cẩn thận kẻo kẹp tay."}, {"Coi chừng nóng.", "Cẩn thận, nóng đấy."}, {"Trà nóng lắm, cẩn thận nhé.", "Trà nóng lắm, cẩn thận kẻo bỏng nhé."},
             {"Bác cẩn thận trượt chân nhé.", "Bác cẩn thận kẻo trượt chân nhé."}, {"Em không cẩn thận trượt chân.", "Em không cẩn thận trượt chân."}, {"Cẩn thận chó dữ.", "Cẩn thận chó dữ."}, {"Để ý bậc nhé.", "Chú ý bậc nhé."}, {"Bác đi từ từ thôi.", "Bác hãy đi chậm thôi."},
             {"Khỏi uống thuốc này.", "Không cần uống thuốc này."}, {"Thôi khỏi đi, chị làm rồi.", "Không cần đâu, chị làm rồi."}, {"Hôm nay bà khỏi tắm nhé.", "Hôm nay bà không cần tắm nhé."}, {"Thôi khỏi.", "Không cần đâu."}, {"Khỏi bệnh rồi.", "Khỏi bệnh rồi."}, {"Đi ra khỏi phòng.", "Đi ra khỏi phòng."}, {"Bác mau khỏi nhé.", "Bác mau khỏe lại nhé."},
-            {"Vết thương mau khỏi nhé.", "Vết thương mau khỏi nhé."}, {"Bác hết muốn ăn cơm rồi.", "Bác không muốn ăn cơm nữa."}, {"Bác hết đau chưa?", "Bác đã hết đau chưa?"}, {"Em lỡ tay làm rơi.", "Em lỡ làm rơi."}, {"Mai em nghỉ.", "Ngày mai em nghỉ."}, {"Mai ơi, giúp chị với.", "Mai ơi, giúp chị với."},
+            {"Vết thương mau khỏi nhé.", "Vết thương mau khỏi nhé."}, {"Bác hết muốn ăn cơm rồi.", "Bác không muốn ăn cơm nữa."}, {"Bác hết đau chưa?", "Bác đã hết đau chưa?"}, {"Em lỡ tay làm rơi.", "Em lỡ làm rơi."}, {"Mai em nghỉ.", "Ngày mai em nghỉ."}, {"Mai ơi, giúp chị với.", "Mai ơi, giúp tôi với."},
             {"Mai đi đâu rồi?", "Mai đi đâu rồi?"}, {"Để mai em làm.", "Ngày mai tôi sẽ làm."}, {"Con mời bà ăn cơm.", "Bà hãy ăn cơm."}, {"Mời bác ngồi.", "Mời bác ngồi."}, {"Tôi mời anh ăn cơm.", "Tôi mời anh ăn cơm."}})
             eq(SourceWords.vi(p[0]), p[1], "careful, wishes " + p[0]);
         for (String[] p : new String[][]{
@@ -3191,15 +3383,15 @@ public class FixedExpressionsTest {
         // a carer's report: who gave the medicine, who did it (measured 2026-12-24)
         for (String[] p : new String[][]{
             {"दिउँसोको औषधि मैले खुवाएँ।", "खुवाएँ=飲ませる"}, {"औषधि अझै खुवाएको छैन।", "खुवाएको=飲ませる"}, {"औषधि खुवाइयो?", "खुवाइयो=飲ませる"},
-            {"औषधि र भात खुवाएँ।", ""}, {"औषधि खाएपछि उहाँलाई खाना पनि खुवाएँ।", ""}, {"खाना खाएपछि औषधि खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
-            {"औषधि पानीमा घोलेर खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाएर दूध खुवाएँ।", ""}, {"अर्को बिरामीको नाम के हो?", ""}, {"म अर्को कोठामा सरेको छु।", ""}, {"उहाँलाई खाना खुवाएँ।", ""}, {"अहिले औषधि नखुवाउनुहोस्।", ""}, {"उहाँलाई पानी मैले पिलाएँ।", "पिलाएँ=飲ませる"},
+            {"औषधि र भात खुवाएँ।", ""}, {"औषधि खाएपछि उहाँलाई खाना पनि खुवाएँ।", "उहाँलाई=あの方"}, {"खाना खाएपछि औषधि खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
+            {"औषधि पानीमा घोलेर खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाएर दूध खुवाएँ।", ""}, {"अर्को बिरामीको नाम के हो?", ""}, {"म अर्को कोठामा सरेको छु।", ""}, {"उहाँलाई खाना खुवाएँ।", "उहाँलाई=あの方"}, {"अहिले औषधि नखुवाउनुहोस्।", ""}, {"उहाँलाई पानी मैले पिलाएँ।", "पिलाएँ=飲ませる उहाँलाई=あの方"},
             {"औषधि खाना अघि खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खानासँग खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
             {"बेलुकाको औषधि खाना खाएपछि खुवाएँ।", "खुवाएँ=飲ませる"}, {"औषधि खाना खानुअघि खुवाउनुभयो?", "खुवाउनुभयो=飲ませる"}, {"औषधि पछि भात खुवाउनुहोस्।", "खुवाउनुहोस्=食べさせてください"}, {"औषधि दिएर खाना खुवाएँ।", ""},
             {"औषधि दिएपछि खाना अघि फलफूल खुवाउनुहोस्।", "खुवाउनुहोस्=食べさせてください"}, {"औषधि दिनुहोस् र खाना सँग फलफूल खुवाउनुहोस्।", "खुवाउनुहोस्=食べさせてください"}, {"औषधि र खानासँग रोटी खुवाउनुहोस्।", ""}, {"औषधिपछि खाना अघि सुप खुवाउनुहोस्।", "खुवाउनुहोस्=食べさせてください"}, {"औषधि र खाना सँगै खुवाउनुहोस्।", ""}, {"औषधि अनि खाना पछि खुवाएँ।", ""}, {"औषधि र दूध खाना पछि खुवाउनुहोस्।", ""}, {"औषधि र फलफूल खुवाएँ।", ""},
-            {"औषधि खानामा मिसाएर खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि मैले उहाँलाई खुवाएँ।", "खुवाएँ=飲ませる"},
+            {"औषधि खानामा मिसाएर खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि मैले उहाँलाई खुवाएँ।", "खुवाएँ=飲ませる उहाँलाई=あの方"},
             {"औषधि खाना पछि पानीसँग खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि मनतातो पानीसँग खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि सधैं खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
             {"खाना पछि पानीसँग खुवाउनुहोस्।", ""}, {"औषधि खाना पछि पानी खुवाउनुहोस्।", ""}, {"औषधि खाना पछि पानीसँग रोटी खुवाउनुहोस्।", ""}, {"औषधि र खाना पछि पानीसँग खुवाउनुहोस्।", ""},
-            {"औषधि खाना पछि केरा खुवाउनुहोस्।", ""}, {"औषधि खाना पछि खिचडी खुवाउनुहोस्।", ""}, {"औषधि तथा खाना पछि खुवाउनुहोस्।", ""}, {"औषधि नदिई खाना पछि उहाँलाई खुवाउनुहोस्।", ""}, {"औषधि बन्द गरेर खाना पछि खुवाउनुहोस्।", ""}, {"औषधि नर्सले खाना पछि खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
+            {"औषधि खाना पछि केरा खुवाउनुहोस्।", ""}, {"औषधि खाना पछि खिचडी खुवाउनुहोस्।", ""}, {"औषधि तथा खाना पछि खुवाउनुहोस्।", ""}, {"औषधि नदिई खाना पछि उहाँलाई खुवाउनुहोस्।", "उहाँलाई=あの方"}, {"औषधि बन्द गरेर खाना पछि खुवाउनुहोस्।", ""}, {"औषधि नर्सले खाना पछि खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
             {"औषधि खाना खानुभन्दा पहिले खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पहिले खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना भन्दा पहिले खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि बिस्तारै खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
             {"मलाई पनि सर्यो।", "सर्यो=うつる"}, {"म नयाँ घरमा सरेँ।", ""}, {"घर सर्यो।", ""}, {"अर्को बिरामीको औषधि दिएँ।", "अर्को=別の"}, {"अर्को बिरामी बोलाउनुहोस्।", ""}})
             eq(hints("ne", "ja", p[0]), p[1], "gave " + p[0]);

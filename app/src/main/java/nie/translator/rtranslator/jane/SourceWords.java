@@ -600,6 +600,7 @@ final class SourceWords {
             {Patterns.of("(?<=" + START + "सँगै\\s)(?:लाँदिनँ|लाँदिन|लान्न[ँं]?)" + END), "लैजाँदिनँ"},   // I will not take him along
             {Patterns.of(START + "यिनी(?=\\s+को\\s+हुन्" + END + ")"), "उनी"},
             {Patterns.of(START + "मैन\\s+बत्ती"), "मैनबत्ती"},
+            {Patterns.of(START + "पोका"), "प्याकेट"},   // एक पोका औषधि: one packet; read as a suppository, as a box
             {Patterns.of("(?<=" + START + "(?:तपाईंको|तपाईंकी|उसको|उसकी|उनको|उनकी|उहाँको|उहाँकी|दाइको|दाइकी|भाइको|भाइकी|छोराको|छोराकी)\\s)बुढी(?!\\s+(?:आमा|हजुरआमा|सासू|काकी|फुपू|दिदी|छिमेकी|मान्छे|महिला|आइमाई|भइ|भए|हुँ|र\\s+बुढा))" + END), "श्रीमती"},   // his wife; बुढी is also an old woman
             {Patterns.of(START + "सिद्धि(?=यो|एको|एका|एछ|एर|एपछि|सक्|न\\s+(?:लाग|आँट))"), "सकि"},
             {Patterns.of("(?<=" + START + SWELLS + "\\s(?:धेरै\\s|अलि\\s|अलिअलि\\s|निकै\\s|पनि\\s|दुवै\\s|किन\\s|एकदम\\s|फेरि\\s|झन्\\s|अझै\\s|बिहानै\\s|आज\\s)?)सुनि(?=यो|एको|एका|एछ|न्छ|एर)"), "सुन्नि"},
@@ -667,21 +668,55 @@ final class SourceWords {
             NOT_ME = "(?! (?:của|trai|gái|dâu|rể|ruột|nuôi|cái|cháu|con|em|út|cả|lớn|nhỏ|bé|đầu|(?:một|hai|ba)(?! (?:chút|lát|tí|xíu|tẹo|phút|giây|tiếng|giờ|ngày|bước)" + W + ")|bà|ông|cụ|bác|cô|chú|tôi|mình|anh|chị|họ|nó|người|này|đó|kia|ấy|nào|thứ|bú|chó|mèo)" + W + ")",
             OF_ME = "(?:nghe lời|nhìn(?: vào(?: mắt)?| theo)?|xem|coi|đợi|chờ|gọi|kêu|theo|đi (?:theo|với|cùng)|(?:ngồi|nằm) (?:với|cạnh|gần)|(?:làm|tập|hát|đọc|nói|thở|đếm) (?:theo|với|cùng)|(?:chơi|nói chuyện|ăn) với|tin|ôm|bảo|báo(?: cho)?|nhắc|hỏi|trả lời|(?:đưa|chìa) (?:tay|chân|cánh tay|bàn tay) cho|đưa cho)",
             ASKED_OF = "(?:(?: (?!(?:không|chưa|rồi|đã|đang|kìa|hả|à)" + W + ")\\p{L}+){0,4}? (?:nhé|nha|nhá|nghe|nghen|nè|đi|nào|với)(?: (?:ạ|bà|ông|cụ|bác|cô|chú))?" + CLOSE + "|,[^.!?\\n]{1,40} (?:nhé|nha|nhá|đi|nào)(?: ạ)?" + CLOSE + ")";
-    private static final String CARES = "đo|thay|lấy|đút|tắm|rửa|lau|gội|cắt|chải|xoa|bóp|mặc|đắp|pha|rót|mở|đóng|tắt|bật|kiểm tra|gọi|báo|dọn|giặt|mang|đem|kê|trải|hâm|nấu|mua|tiêm|bôi|nhỏ|dán";
+    private static final String CARES = "đo|thay|lấy|đút|tắm|rửa|lau|gội|cắt|chải|xoa|bóp|mặc|đắp|pha|rót|mở|đóng|tắt|bật|kiểm tra|gọi|báo|dọn|giặt|mang|đem|kê|trải|hâm|nấu|mua|tiêm|bôi|nhỏ|dán|đeo|tháo|cởi|khóa|khoá|đổ|treo|cạo|xịt|cất";
     // how a request begins that already says who is asked, or is no request
     private static final String ASKING = "bác|ông|bà|cụ|cô|chú|anh|chị|em|bạn|mọi|các|ai|con|cháu|tôi|tui|mình|ngoại|nội|có|làm ơn|xin|hãy|nhờ|cho|để|giúp|nếu|khi|vậy|thế|thì|hay|như|bây|giờ|hôm|mai|ngày|chiều|sáng|tối";
     // Em ơi, em đưa bà vào phòng nhé; Lan ơi, em ...; Con đi lấy nước nhé con: em, con, cháu is then the one spoken to. HEARER, a mark no Vietnamese text has, keeps the rows for the speaker off that word
     private static final String HEARER = "\u034F", SENIOR = "(?:ông|bà|bác|cụ|cô|chú|anh|chị|dì|cậu|mợ|thím|dượng|ngoại|nội|mẹ|bố|ba|má|cha|thầy|chồng|mình|sếp|bạn|người|nhà|tá|sĩ|dưỡng|trưởng|đốc|lý|san|trời|giời|chúa|phật)",
             YOUNGER_CALLED = "(?<!(?<!\\p{L})" + SENIOR + " (?:\\p{L}{1,7} )?(?:\\p{L}{1,7} )?)(?<!\\p{L})(?!" + SENIOR + " ơi)\\p{L}{1,7} ơi";
     // what one asks of him: em hãy đưa bà vào phòng nhé. Without hãy both forms were read as "I will take her" (the phone's own model, 9 of 9 made-up sentences, 2026-12-31)
-    private static final String ASKED_HIM = "(?=(?:" + CARES + "|đưa|đi|đẩy|đỡ|dìu|dắt|dẫn|bế|cõng|giúp|phụ|kêu|kể|nói|đọc|hát|cho|xem|coi|trông|canh|chờ|đợi|ngồi|nằm|đứng|ăn|uống|ngủ|nghỉ|về|vào|vô|ra|lên|xuống|qua|sang|làm|viết|hỏi|nhắc|để|đặt|kéo|nâng|giữ|nắm|cầm|bám|vịn)" + W
+    private static final String ACTS = CARES + "|đưa|đi|đẩy|đỡ|dìu|dắt|dẫn|bế|cõng|giúp|phụ|kêu|kể|nói|đọc|hát|cho|xem|coi|trông|canh|chờ|đợi|ngồi|nằm|đứng|ăn|uống|ngủ|nghỉ|về|vào|vô|ra|lên|xuống|qua|sang|làm|viết|ghi|hỏi|nhắc|để|đặt|kéo|nâng|giữ|nắm|cầm|bám|vịn|chống|dùng|tập",
+            ASKED_HIM = "(?=(?:" + ACTS + ")" + W
             + "(?: (?!(?:rồi|chưa|xong|không|thì|hãy)" + W + ")[^ .!?\\n]+){0,16} (?:nhé|nha|nhá|nghen|đi|nào)",
             // em lấy cho chị cái khăn: for the one who speaks
             FOR_ME = "(?=(?:" + CARES + "|đưa|đỡ|giữ|cầm|tìm|để)(?: [^ .,!?\\n]+){0,3}? (?:cho|giúp|giùm|dùm|hộ) (?:chị|anh|cô|chú|bác|ông|bà|cụ|mẹ|bố|ba|má|tôi|mình)" + W + "(?![^.,!?\\n]* (?:rồi|chưa|không|thì|nhé|nha|nhá|nghen|đi|nào)" + W + ")[^.,!?\\n]{0,40}";
+    // what one asks to be handed: em, con is the one who speaks. con cái alone is "the children"
+    private static final String THING = "(?:khăn|kéo|ghế|gậy|ly|cốc|chén|bát|muỗng|thìa|gối|chăn|mền|áo|quần|mũ|nón|kính|túi|hộp|chậu|xô|điều khiển|bấm móng|bô|máy|bút|đèn|này|đó|kia)",
+            TO_ME = "(?:(?:em|tôi)(?= (?:cái|chiếc|hộp|chai|lọ|ly|cốc|tờ|cuốn|quyển|bộ|đôi|gói|túi|cây|cuộn|tấm|miếng|bình|khăn|kéo|thuốc)" + W + ")|(?:con|cháu)(?= cái " + THING + W + "))";
+    // Em ơi, Lan ơi (the given names of person_names.tsv; not Yamada xăng ơi, a misheard san)
+    private static final String YOUNGER = "(?:(?<!(?<!\\p{L})" + SENIOR + " )(?<!\\p{L})em(?: (?!" + SENIOR + W + ")\\p{L}{1,7})?|(?<!(?<!\\p{L})" + SENIOR + " (?:\\p{L}{1,7} )?(?:\\p{L}{1,7} )?)(?<!\\p{L})(?:An|Ánh|Bảo|Bích|Bình|Cường|Châu|Chiến|Chung|Cúc|Công|Danh|Diễm|Diệp|Diệu|Duy|Dũng|Dung|Dương|Đạt|Điệp|Đông|Đức|Giang|Hà|Hải|Hạnh|Hằng|Hân|Hậu|Hiền|Hiệp|Hiếu|Hoa|Hoà|Hòa|Hoài|Hoàng|Hồng|Huệ|Hùng|Hưng|Huy|Huyền|Hương|Hường|Khánh|Khang|Khoa|Kiên|Kiều|Kim|Lan|Lâm|Linh|Loan|Long|Lộc|Ly|Mai|Mạnh|Minh|My|Mỹ|Nam|Nga|Ngân|Nghĩa|Ngọc|Nguyệt|Nhàn|Nhi|Nhung|Như|Oanh|Phong|Phú|Phúc|Phương|Phượng|Quân|Quang|Quốc|Quyên|Quỳnh|Sơn|Tài|Tâm|Tân|Tú|Tuấn|Tuyết|Tùng|Thái|Thành|Thanh|Thảo|Thắng|Thắm|Thịnh|Thoa|Thơ|Thu|Thuận|Thúy|Thuý|Thủy|Thuỷ|Thùy|Thư|Thương|Tiến|Tiên|Toàn|Trang|Trâm|Trí|Trinh|Trung|Trường|Uyên|Vân|Vi|Việt|Vinh|Vũ|Vy|Xuân|Yến)) ơi",
+            // Em ơi, chị đi lấy thuốc nhé: who calls the younger one speaks of herself. Not chị Lan, chị ấy, hai chị, tiếng Anh
+            HERSELF = "(?<!(?<!\\p{L})(?:hai|ba|bốn|các|mấy|những|một|cả|bà|ông|vợ|chồng|tiếng|nước|người|anh|chị) )(?:chị|anh)(?=\\s*(?:[.,!?;…]|$)| (?:" + ACTS + "|đang|đã|sẽ|vừa|mới|không|chưa|cũng|còn|phải|cần|muốn|bị|được|sắp|tự|hơi|rất|cứ|chỉ|thấy|nghĩ|biết|quên|hiểu|nhờ|xin|cảm ơn|cám ơn|bận|mệt|đau|trực|đến|tới|tìm|dạy|lo|sợ|xong|chuẩn bị|ở|nhé|nha|nhá|nghen|với|một|chút|tí|xíu|lát|cái|con|chiếc|tờ|hộp|ly|cốc|bát|chén|khi|nếu|hôm|sáng|chiều|tối|rồi|luôn|ngay|trước)" + W + ")";
+    // the words of one thing somebody does: đẩy ông vào phòng tắm trước. With one of UNDONE it is told, asked or a condition
+    private static final String UNDONE = "(?:rồi|đã|chưa|không|đang|vừa|mới|(?<!chuẩn )bị|được|thì|mà|nếu|khi|xong|hay|đừng|sẽ)" + W, DOES = "(?=(?:" + ACTS + "|chuẩn bị|ở lại|đi)" + W + ")((?!" + UNDONE + ")[^ ,.!?\\n]+(?: (?!" + UNDONE + ")[^ ,.!?\\n]+){0,9}?)",
+            ELDER_CALLED = "(?<=(?<!\\p{L})(?:chị|anh|cô|chú|bác)(?: \\p{L}{1,7})?(?: \\p{L}{1,7})? ơi,? )", SO = "(?: (?:nhé|nha|nhá|nghen|cho|với|ạ|đi))*";
     private static Object[] asked(String who) {
-        return new Object[]{words("(?<=(?<!(?<!\\p{L})" + SENIOR + " )(?<!\\p{L})" + who + "(?: (?!" + SENIOR + W + ")\\p{L}{1,7})? ơi[^\\n]{0,90}[^\\p{L}\\n])" + who + " (?:" + ASKED_HIM + "(?=\\s*(?:[.,!…]|$)))|" + FOR_ME + CLOSE + "))"), who + HEARER + " hãy "};
+        return new Object[]{words("(?<=" + (who.equals("em") ? YOUNGER : "(?<!(?<!\\p{L})" + SENIOR + " )(?<!\\p{L})" + who + "(?: (?!" + SENIOR + W + ")\\p{L}{1,7})? ơi") + "[^\\n]{0,90}[^\\p{L}\\n])(?<!(?<!\\p{L})(?:nhờ|muốn|cần|để|cho|bảo|giúp|với|và|của|mời|đợi|chờ|gọi|hỏi|thay|đưa|dạy|chỉ) )" + who + " (?![^.!?\\n]* cũng được)(?:" + ASKED_HIM + "(?=\\s*(?:[.,!…]|$)))|" + FOR_ME + CLOSE + "))"), who + HEARER + " hãy "};
     }
     private static final Object[][] VI = {
+            // Em ơi, chị ra ngoài một lát nhé: read as ちょっと外に出てください, để chị làm cho as お願いします, chị cho bà uống thuốc rồi nhé as 飲ませてあげますね (the phone's own model, 13 of 46 made-up sentences, with tôi 1, 2026-12-31)
+            {words("(?<=" + YOUNGER + "[^\\n]{0,90}[^\\p{L}\\n])" + HERSELF + " (?=(?:" + ACTS + ")" + W + "(?: (?!" + UNDONE + ")[^ ,.!?\\n]+){0,9} nhé" + CLOSE + ")"), "tôi sẽ "},
+            {words("(?<=" + YOUNGER + "[^\\n]{0,90}[^\\p{L}\\n])" + HERSELF), "tôi"},
+            {words("(?<=" + YOUNGER + ",? )để (?:ngày )?mai em (?=[^.!?\\n]{1,60} (?:nhé|nha|nhá|nghen|đi)" + CLOSE + ")(?![^.!?\\n]* cũng được)"), "ngày mai em" + HEARER + " hãy "}, {words("(?<=" + YOUNGER + ",? )để (?:ngày )?mai em "), "ngày mai em" + HEARER + " "},
+            {words("(?<=" + YOUNGER + ",? )để (lát nữa|tí nữa|chút nữa|lát|chiều nay|tối nay) em (?=[^.!?\\n]{1,60} (?:nhé|nha|nhá|nghen|đi)" + CLOSE + ")"), "$1 em" + HEARER + " hãy "},
+            // Chị ơi, chị giữ tay bà, em tiêm nhé: who does which was lost (おばあさんの手を押さえておきます。注射しますね; the phone's own model, 6 of 9 made-up sentences, as two sentences 0 of 14)
+            {words(ELDER_CALLED + "(chị|anh|cô|chú|bác) (?:hãy |cứ )?" + DOES + SO + ", (?:để |còn )?(?:em|con|cháu|tôi) " + DOES + SO + CLOSE), "$1 hãy $2 nhé. Tôi sẽ $3"},
+            {words(ELDER_CALLED + "(?:em|con|cháu|tôi) " + DOES + SO + ", (?:còn )?(chị|anh|cô|chú|bác) (?:hãy |cứ )?" + DOES + SO + CLOSE), "tôi sẽ $1. $2 hãy $3 nhé"},
+            // Chị ơi, chị qua xem bà giúp em với: read as 手伝ってくれるので見てきます
+            {words(OPEN + "(" + OTHERS + ") (?:hãy )?(?:đi )?(?:qua|sang|đến|tới|lại|ra|vào|vô|lên|xuống) (?:xem|coi|ngó) (ông|bà|cụ|bác) (?:giúp|giùm|dùm|hộ) (?:em|con|cháu|tôi|mình)(?: (?:với|nhé|nha|nhá|ạ|(?:(?:một|1) )?(?:chút|lát|tí|xíu)))*" + CLOSE), "$1 hãy đến xem $2 thế nào nhé"},
+            {words(OPEN + "(" + OTHERS + ") (?:có thể )?(?:đi )?(?:qua|sang|đến|tới|lại|ra|vào|vô|lên|xuống) (?:xem|coi|ngó) (ông|bà|cụ|bác)(?: (?:giúp|giùm|dùm|hộ|em|con|cháu|tôi|mình|(?:(?:một|1) )?(?:chút|lát|tí|xíu)))* (?:(?:có )?được )?không(?: ạ)?\\s*\\?"), "$1 hãy đến xem $2 thế nào nhé."},
+            {words(OPEN + "(chị|anh|cô|chú|bác) (?=(?:giúp|phụ) (?:em|con|cháu|tôi|mình)" + W + "(?: (?!" + UNDONE + ")[^ ,.!?\\n]+){1,9} (?:nhé|nha|nhá|nghen|với)" + CLOSE + ")"), "$1 hãy "},
+            // Con đẩy xe cho bà nhé: the wheelchair, not a car; em lấy xe lăn: fetch it, not 車椅子で行きます
+            {words(B + "đẩy xe(?= cho (?:ông|bà|cụ|bác|cô|chú)" + W + ")"), "đẩy xe lăn"}, {words("(?<!\\p{L})(?<!(?:đi|đến|tới|qua|sang|ra|vào|chạy) )lấy (?=xe lăn" + W + ")"), "đi lấy "},
+            // Đưa em hộp găng tay: hand it to me; read as お持ちします, あげましょう (one model each), Đưa con cái khăn as "to the children" (con cái), ... được không? as 取ってもいいですか
+            {words("(?<=^|[.!?\\n]\\s?)đưa (?:cho )?" + TO_ME + "(?![^.!?\\n]* (?:rồi|chưa|không|được)" + W + ")"), "hãy đưa cho tôi"},
+            {words("(?<=^|[.!?\\n]\\s?)đưa (?:cho )?" + TO_ME + "((?: (?!" + UNDONE + ")[^ ,.!?\\n]+){1,6}?) được không(?: ạ)?(?:\\?|$)"), "hãy đưa cho tôi$1 ạ."},
+            {words("(?<=^|[.!?\\n]\\s?)cho (?:con|cháu)(?= cái " + THING + W + "(?![^.!?\\n]* (?:rồi|chưa|không|được)" + W + "))"), "cho tôi"},
+            // Bà ăn xong rồi mình đi nhé: read as おばあさんはご飯を食べてから私が行きます; mình đi thôi as 行きます
+            {words(OPEN + "(" + ELDER + "|cô|chú) (?:hãy )?((?:ăn|uống|mặc|đánh răng|rửa|tắm|gội|thay|đi vệ sinh|nghỉ|ngủ|tập|khám|súc miệng|cắt)" + W + "(?: (?!" + UNDONE + ")[^ ,.!?\\n]+){0,5}?) xong (?:rồi|thì) (?:mình|chúng ta|chúng mình) (?=(?:" + ACTS + "|đi|tập|chơi|cùng|bắt đầu)" + W + "[^,.!?\\n]{0,40} ?(?:nhé|nha|nhá|nào)" + CLOSE + ")"), "$1 hãy $2 xong rồi chúng ta "},
+            {words(OPEN + "mình (?=(?:đi|về|bắt đầu|ăn|làm|tập|ra|vào|vô|nghỉ|ngủ|tắm|uống)" + W + "[^,.!?\\n]{0,30} ?thôi(?: (?:ạ|nào|nhé|nha|" + ELDER + "|cô|chú|anh|chị|em))*" + CLOSE + ")"), "chúng ta "},
+            // Con xin lỗi bà ạ: read as 奥様にお詫び申し上げます (PLaMo 8B)
+            {words(OPEN + "(?:tôi|con|cháu|em) (?:rất |thành thật )?xin lỗi (?:" + ELDER + "|cô|chú|anh|chị|ngoại|nội)(?: (?:nhé|nha|ạ|nhiều|lắm))*" + CLOSE), "tôi xin lỗi ạ"},
             {words(OPEN + "(em|con|cháu) " + ASKED_HIM + " (?:em|con|cháu)(?: ơi)?" + CLOSE + ")"), "$1" + HEARER + " hãy "},
             {words(OPEN + "(em|con|cháu)(?= [^.!?\\n]{1,80} (?:(?:nhé|nha|nhá|nghen)(?! (?:ạ|" + SENIOR + ")" + W + ") \\p{L}{1,7}|(?:nghe|đi|nào|đó|đấy) (?:em|con|cháu))(?: ơi)?" + CLOSE + ")"), "$1" + HEARER},
             // Ông không có mạch: no pulse; read as "he has no circuit", mất mạch as an ischemia (public model, 2026-12-29)
@@ -906,8 +941,6 @@ final class SourceWords {
             {words("(?<!\\p{L}|(?:tháng|năm|tuần|ngày|trăm|nghìn|ngàn|triệu) )(" + HOUR + ") rưỡi (?=(?:sáng|trưa|chiều|tối|đêm)" + W + ")"), "$1 giờ rưỡi "},
             // uống viên rưỡi: one and a half; read as half a tablet, ngủ được tiếng rưỡi as half asleep (PLaMo 8B, 2026-12-30)
             {words("(?<!\\p{L}|\\d|\\d |(?:một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín|mười|mươi|mốt|lăm|mấy|vài|nửa|trăm|nghìn|ngàn|triệu|bây) )(" + HALF_OF + ") rưỡi" + W), "một $1 rưỡi"},
-            // một viên rưỡi came out as 1杯半 (the phone's own model)
-            {words("(?<!\\p{L})viên rưỡi" + W), "viên thuốc rưỡi"},
             // Liều gấp rưỡi: 1.5 times; read as twice, Uống gấp rưỡi liều as 半量を急いで (the phone's own model)
             {words("(?<!\\p{L})gấp rưỡi" + W), "gấp 1,5 lần"},
             // hôm kìa: three days ago; read as あさって even with the hint. mấy hôm kìa: the other day
@@ -973,7 +1006,7 @@ final class SourceWords {
             // what time does it end?: a clock time was read into it
             {words(OPEN + "mấy giờ (?!(?:thì|rồi|là|cũng|nhỉ|vậy|thế|sáng|trưa|chiều|tối|đêm|ạ|được|hả|nữa|và|hay|hoặc|kém|rưỡi|nào|đâu|đó|đấy)" + W + ")(?=\\p{L}[^.!?]*\\?)"), "mấy giờ thì "},
             // bác ngủ chưa?: has he gone to sleep, not "is he still asleep"; em Mai ...: a name
-            {words(OPEN + "(" + OTHERS + "(?: ấy)?|em) (?!(?-i:\\p{Lu})|(?:ấy|ơi|đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
+            {words(OPEN + "(" + OTHERS + "(?: ấy)?|em) (?!(?-i:\\p{Lu})|(?:ấy|ơi|đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn|y tá|điều dưỡng|hộ lý|trưởng|quản lý)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
             // may I ... now? With ạ the speaker is the younger one; "em ăn được chưa?" asks the younger one
             {words(OPEN + "(?:em|cháu|con) ((?:\\p{L}+\\s+){1,6}?)được chưa(?= ạ" + W + ")"), "tôi $1được chưa"},
             {words("(?<=(?<!\\p{L})" + OTHERS + " )có (?=muốn [^.?!,]*(?<!\\p{L})không(?: ạ)?\\s*\\?)"), ""},
@@ -1056,6 +1089,8 @@ final class SourceWords {
             // Bà muốn con làm gì?: what shall I do
             {words("(" + OPEN + "(?:ông|bà|cụ|bác|cô|chú|ngoại|nội) (?:có )?(?:muốn|cần|nhờ)) (?:con|cháu|em) (?=(?:làm|giúp|mở|đóng|tắt|bật|lấy|đưa|đỡ|đút|gọi|xoa|bóp|đấm|cắt|rửa|tắm|thay|dìu|đẩy|kê|đắp|đọc|hát|pha|dọn|dắt|dẫn|ngồi|nói|kiểm tra|đo|viết|mua)" + W + ")"), "$1 tôi "},
             {words(OPEN + ME + " để ((?:\\p{L}+ ){1,5}?(?:ở|trên|trong|bên|cạnh|dưới) (?:\\p{L}+ ){0,3}?\\p{L}+) (?:nhé|nha|nhá)(?: (?:ạ|bà|ông|cụ|bác|cô|chú))?" + CLOSE), "tôi sẽ để $1 nhé"},
+            // Bà nhớ uống thuốc nhé: read as お薬を飲むのを忘れましたね, Em nhớ khóa cửa nhé as 鍵、忘れちゃった (the phone's own model, 6 of 14 made-up sentences, with đừng quên none, 2026-12-31)
+            {words("(?:(?<=(?<!\\p{L})(?:" + OTHERS + "|em|con|cháu) )|" + OPEN + ")nhớ (?:là )?(?:phải )?(?=(?:" + ACTS + "|đến|tới|khóa|khoá|đeo|đánh răng|chuẩn bị|tìm|dặn|ngậm|súc miệng|tập)" + W + "[^.!?\\n]{0,60} ?(?:nhé|nha|nhá|nghen|đấy|đó|nghe)(?: (?:ạ|" + OTHERS + "|em|con|cháu))?" + CLOSE + ")"), "đừng quên "},
             {words("(?<=đến đây) , "), ", "},
             {words(HEARER), ""},
     };
