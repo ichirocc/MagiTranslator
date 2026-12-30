@@ -21,7 +21,9 @@ import java.util.Locale;
 public final class CrashLog {
     private static final String FILE = "last_crash.txt";
     /** This app's log kept in memory (ring of the newest lines, noisy tags left out), filled by a logcat reader. */
-    private static final LogRing RING = new LogRing(2000);
+    private static final LogRing RING = new LogRing(8000);
+    /** the newest lines shown and copied (the clipboard takes no more); a file gets all of them */
+    private static final int SHOWN = 2000;
     private static volatile boolean ringRunning;
 
     private CrashLog() {}
@@ -67,7 +69,7 @@ public final class CrashLog {
                         + "  version " + version + "  thread " + thread.getName() + "\n";
                 out.write((head + sw).getBytes(StandardCharsets.UTF_8));
                 // what led to the crash: the ring's last lines (before the process ends)
-                String ring = RING.dump();
+                String ring = RING.dump(SHOWN);
                 if (!ring.isEmpty()) out.write(("\n--- log before the crash ---\n" + tail(ring, 300)).getBytes(StandardCharsets.UTF_8));
             } catch (Throwable ignored) {
                 // never fail inside the crash handler
@@ -107,7 +109,12 @@ public final class CrashLog {
     }
 
     /** The last crash (or a note that there was none) and this app's latest log lines. */
-    public static String read(Context context) {
+    public static String read(Context context) { return read(context, SHOWN); }
+
+    /** as {@link #read(Context)}, with every line kept */
+    public static String readAll(Context context) { return read(context, Integer.MAX_VALUE); }
+
+    private static String read(Context context, int lines) {
         StringBuilder sb = new StringBuilder();
         sb.append("MagiTranslator ").append(version(context)).append("  Android ").append(android.os.Build.VERSION.RELEASE)
                 .append("  ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append("\n\n");
@@ -131,7 +138,7 @@ public final class CrashLog {
         if (!speed.isEmpty()) sb.append("\n=== 速さの測定（新しい順） ===\n").append(speed);
         sb.append("\n=== 最近のログ ===\n");
         if (RING.size() > 0) {
-            sb.append(RING.dump());
+            sb.append(RING.dump(lines));
             if (!ringRunning) sb.append("(log reader stopped)\n");
             appendConversation(sb);
             return sb.toString();

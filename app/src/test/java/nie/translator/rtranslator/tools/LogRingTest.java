@@ -16,6 +16,8 @@ public class LogRingTest {
         check(r.size() == 3, "ring keeps the newest 3");
         String d = r.dump();
         check(d.contains("older lines dropped: 2") && d.contains("IN: 4ms") && !d.contains("IN: 1ms"), "oldest dropped, newest kept: " + d);
+        String one = r.dump(1);
+        check(one.contains("older lines dropped: 4") && one.contains("IN: 4ms") && !one.contains("IN: 3ms"), "the newest line only: " + one);
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }

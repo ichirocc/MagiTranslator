@@ -47,10 +47,14 @@ public final class LogRing {
     public synchronized void clear() { lines.clear(); }
 
     /** The kept lines, oldest first, preceded by a note when older lines were dropped. */
-    public synchronized String dump() {
+    public synchronized String dump() { return dump(capacity); }
+
+    /** as {@link #dump()}, the newest {@code last} lines only */
+    public synchronized String dump(int last) {
         StringBuilder sb = new StringBuilder();
-        if (dropped > 0) sb.append("(older lines dropped: ").append(dropped).append(")\n");
-        for (String l : lines) sb.append(l).append('\n');
+        int skip = Math.max(0, lines.size() - last);
+        if (dropped + skip > 0) sb.append("(older lines dropped: ").append(dropped + skip).append(")\n");
+        for (String l : lines) if (skip-- <= 0) sb.append(l).append('\n');
         return sb.toString();
     }
 }

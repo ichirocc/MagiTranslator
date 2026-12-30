@@ -858,36 +858,8 @@ public class Recognizer extends NeuralNetworkApi {
                 + " letters=" + letters(r.text) + " doubtful=" + doubtful);
     }
 
-    private boolean recognizeWithParakeetNow(DataContainer data) {
-        //a translation generating on the same cores: waited for (magi.224); magi.264: not when parallel
-        final boolean overlap = nie.translator.rtranslator.plamo.PlamoEngine.generating;
-        if (overlap && ParakeetJa.parallel(global)) android.util.Log.i("queue", "recognition beside the translation generating (parallel)");
-        if (overlap && !ParakeetJa.parallel(global)) {
-            active = false;
-            long w0 = SystemClock.elapsedRealtime();
-            while (nie.translator.rtranslator.plamo.PlamoEngine.generating && SystemClock.elapsedRealtime() - w0 < TRANSLATION_WAIT_MS
-                    && data.gen == generation.get()) {
-                try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
-            }
-            active = true; started++;
-            android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
-        }
-        long t0 = SystemClock.elapsedRealtime();
-        //conversation mode: heard already while the recorder waited, and nobody spoke after it
-        long token = PhraseSplit.speculationToken(data.data);
-        ParakeetJa.Result ahead = aheadResult;
-        aheadResult = null;
-        ParakeetJa.Result r;
-        //nothing written ahead: the whole part is heard, nobody waits for a text that is not there
-        if (ahead != null && !ahead.text.isEmpty() && token != 0 && token == aheadToken && aheadGen == data.gen) {
-            r = ahead;
-            android.util.Log.i("speculate", PhraseSplit.isMidToken(token) ? "mid-speech: the text heard is used; " + PhraseSplit.countMid(2, token, 0, 0) : "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
-        } else {
-            if (PhraseSplit.isMidToken(token)) android.util.Log.i("speculate", "mid-speech: heard again; " + PhraseSplit.countMid(3, token, 0, 0));
-            else if (ahead != null) android.util.Log.i("speculate", "conversation: heard again; " + PhraseSplit.countAhead(2));
-            r = transcribeJapanesePart(data.data);
-        }
-        if (r == null) return false;   //logged
+    /** the transducer's Japanese text corrected by the CTC head's, both hearings of one part */
+    private ParakeetJa.Result ctcChecked(ParakeetJa.Result r, DataContainer data) {
         //magi.365 (setting parakeetCtcCheck): the CTC head's opinion. A second sentence the transducer stopped before is
         //added from it; numbers that differ between the two heads are logged (the text keeps the transducer's).
         //When the transducer wrote nothing, a CTC text long enough is the result (CtcCheck.whole); a shorter one goes the
@@ -953,6 +925,43 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         }
+        return r;
+    }
+
+    private boolean recognizeWithParakeetNow(DataContainer data) {
+        //a translation generating on the same cores: waited for (magi.224); magi.264: not when parallel
+        final boolean overlap = nie.translator.rtranslator.plamo.PlamoEngine.generating;
+        if (overlap && ParakeetJa.parallel(global)) android.util.Log.i("queue", "recognition beside the translation generating (parallel)");
+        if (overlap && !ParakeetJa.parallel(global)) {
+            active = false;
+            long w0 = SystemClock.elapsedRealtime();
+            while (nie.translator.rtranslator.plamo.PlamoEngine.generating && SystemClock.elapsedRealtime() - w0 < TRANSLATION_WAIT_MS
+                    && data.gen == generation.get()) {
+                try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            }
+            active = true; started++;
+            android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
+        }
+        long t0 = SystemClock.elapsedRealtime();
+        //conversation mode: heard already while the recorder waited, and nobody spoke after it
+        long token = PhraseSplit.speculationToken(data.data);
+        //a hearing ahead that began after the one mid-speech does not take its place: the part cut there was heard again, without
+        //what follows, and the end was made up (device magi.652)
+        boolean mid = midResult != null && token != 0 && token == midResultToken && midResultGen == data.gen;
+        ParakeetJa.Result ahead = mid ? midResult : aheadResult;
+        if (mid) midResult = null; else aheadResult = null;
+        ParakeetJa.Result r;
+        //nothing written ahead: the whole part is heard, nobody waits for a text that is not there
+        if (ahead != null && !ahead.text.isEmpty() && (mid || token != 0 && token == aheadToken && aheadGen == data.gen)) {
+            r = ahead;
+            android.util.Log.i("speculate", PhraseSplit.isMidToken(token) ? "mid-speech: the text heard is used; " + PhraseSplit.countMid(2, token, 0, 0) : "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
+        } else {
+            if (PhraseSplit.isMidToken(token)) android.util.Log.i("speculate", "mid-speech: heard again; " + PhraseSplit.countMid(3, token, 0, 0));
+            else if (ahead != null) android.util.Log.i("speculate", "conversation: heard again; " + PhraseSplit.countAhead(2));
+            r = transcribeJapanesePart(data.data);
+        }
+        if (r == null) return false;   //logged
+        r = ctcChecked(r, data);
         //magi.293: the padded / unpadded comparison (parakeet_tail, magi.259-290) removed: the padding was measured, the
         //second encoder run only cost CPU
         if (madeUpAnyEngine("parakeet", r.text, data.data)) {   //magi.299
@@ -1611,6 +1620,7 @@ public class Recognizer extends NeuralNetworkApi {
                 if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
                 ParakeetJa.Result r;
                 try {
+                    ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
                     r = parakeet.transcribeTail(data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
                 } finally {
                     if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
@@ -1654,6 +1664,10 @@ public class Recognizer extends NeuralNetworkApi {
     private ParakeetJa.Result aheadResult;
     private long aheadToken;
     private int aheadGen;
+    /** the same for the first sentence of the part heard mid-speech */
+    private ParakeetJa.Result midResult;
+    private long midResultToken;
+    private int midResultGen;
 
     /**
      * Whether a warm phone may still hear ahead: at the first level of warmth, a part whose encoder runs on the TPU.
@@ -1768,9 +1782,9 @@ public class Recognizer extends NeuralNetworkApi {
                         ParakeetJa.Result first = r.withText(r.text.substring(0, r.cutChars).trim());
                         first.ctcText = null; first.ctcTail = ""; first.lastFrame = -1; first.tailFrame = -1;   //those belong to the whole audio
                         first.cutMillis = -1; first.cutChars = -1;
-                        aheadResult = first;
-                        aheadToken = token;
-                        aheadGen = gen;
+                        midResult = first;
+                        midResultToken = token;
+                        midResultGen = gen;
                         cut = r.cutMillis;
                         counts = PhraseSplit.countMid(1, token, 0, 0);
                     }
@@ -1888,6 +1902,7 @@ public class Recognizer extends NeuralNetworkApi {
         } else {
             if (spec != null) android.util.Log.i("speculate", "miss: " + (token == speculatedToken ? "stopped meanwhile" : "voice came after it") + ", heard again");
             try {
+                ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
                 r = parakeet.transcribeTail(d.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
             } finally {
                 if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
@@ -1957,6 +1972,8 @@ public class Recognizer extends NeuralNetworkApi {
         if (d.gen != generation.get()) return false;   //stopped meanwhile: answered empty by hear()
         dumpAudio(d);
         android.util.Log.i("parakeet_ja", "first (two languages): Japanese taken");
+        d.parakeetFirst = r = ctcChecked(r, d);
+        p = r.text;
         weighDoubt(r);
         rememberJa(JaCareAsrFix.fix(p));
         boolean first = "ja".equals(bareLanguage(d.languageCode));
