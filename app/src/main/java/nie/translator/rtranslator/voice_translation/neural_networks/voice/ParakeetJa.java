@@ -157,7 +157,8 @@ final class ParakeetJa {
     @Nullable
     Result transcribeTail(float[] pcm, boolean pad, boolean valid) {
         if (noiseReduced != null) {
-            pcm = NoiseReducer.heard(noiseReduced, pcm);
+            float[] reduced = NoiseReducer.heard(noiseReduced, pcm);
+            if (reduced != null || !speaksAnyway(pcm)) pcm = reduced;   //otherwise the sound as it came
             if (pcm == null) {   //nobody speaks
                 Result nobody = new Result("", 0, 0, 0, 0, 0, 0);
                 nobody.noVoice = true;
@@ -172,6 +173,22 @@ final class ParakeetJa {
             r.tailAgain = again == null ? "" : again.text;
         }
         return r;
+    }
+
+    /**
+     * Asked only when the noise reducer found no voice: device log magi.638, in a car two parts of 8 and 9 s with 7 and 33
+     * voiced reads (0.76 here) were dropped on its word alone. False when it cannot be checked.
+     */
+    static boolean speaksAnyway(float[] pcm) {
+        try {
+            float p = PartVoice.highest(pcm);
+            android.util.Log.i("part_voice", "the noise reducer found no voice, highest voice " + Math.round(p * 100) / 100.0
+                    + (p >= PartVoice.SPEAKS ? ": heard as it came" : ": noise"));
+            return p >= PartVoice.SPEAKS;
+        } catch (java.io.IOException | ai.onnxruntime.OrtException | RuntimeException | LinkageError e) {
+            android.util.Log.w("part_voice", "not checked: " + e);
+            return false;
+        }
     }
 
     /** pcm followed by millis of silence (16 kHz) */

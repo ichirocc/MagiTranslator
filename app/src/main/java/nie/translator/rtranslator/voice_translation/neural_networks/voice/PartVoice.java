@@ -32,6 +32,9 @@ public final class PartVoice {
 
     private PartVoice() {}
 
+    /** the noise reducer took a sound for no voice; from this probability on it is heard all the same */
+    static final float SPEAKS = 0.5f;
+
     /** the highest voice probability in this 16 kHz sound */
     static synchronized float highest(float[] pcm) throws IOException, OrtException {
         OrtEnvironment env = OrtEnvironment.getEnvironment();
