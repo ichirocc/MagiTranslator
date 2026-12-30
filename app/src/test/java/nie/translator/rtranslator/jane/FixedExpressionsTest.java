@@ -1391,6 +1391,10 @@ public class FixedExpressionsTest {
     // spoken reports of the one in care (2026-12-29): 〜ちゃって, ムセ, 振戦, ご飯のとき, うんち 3日, 酸素 2リットル流してます, 二、三回, サチュ, 上が九十切って, 錠ずつ, もう一か月
     // own sentences run on Kaggle (2026-12-29): meal amounts read as "I ate", 薬をつぶさないで, 八時十分前 in kanji for Vietnamese; 水1200 read as Wednesday
     private static void ownBatch1229() {
+        // なると as an item of a list of foods was read as "then": なると巻き; not a clause (そうなると, なると、大変。)
+        for (String[] p : new String[][] {{"なると、ラーメン、餃子。", "なると巻き、ラーメン、餃子。"}, {"ちくわ、なると、ラーメン。", "ちくわ、なると巻き、ラーメン。"},
+                {"なると、大変。"}, {"なると、困る、大変。"}, {"そうなると、ラーメン、餃子。"}, {"大人になると、驚きます。"}})
+            eq(JaNumberPhrases.apply(p[0]), p[p.length - 1], "なると in a list " + p[0]);
         // 30000000円 came out as 300,000,000 येन in Nepali; with thousands commas it is read right. Amounts only, not a phone number or a year
         for (String[] p : new String[][] {{"30000000円かかりました。", "30,000,000円かかりました。"}, {"2500000円です。", "2,500,000円です。"}, {"4500円です。", "4,500円です。"},
                 {"電話番号は09012345678です。"}, {"2026年です。"}, {"12,000円です。"}, {"10万5000円です。"}})
