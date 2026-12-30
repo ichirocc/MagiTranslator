@@ -192,6 +192,9 @@ public class Recorder {
     private static final long SO_FAR_QUIET_MILLIS = 3000;
     /** when it was last (audio thread only) */
     private long soFarMillis = 0;
+    /** the samples left out of it at the start of the part that began at soFarPart, from soFarStart (audio thread only) */
+    private int soFarSkip = 0, soFarStart = -1;
+    private long soFarPart = 0;
     private long speculatedVoice = 0;
     /** setting endAtSentence (off by default, with speculateAsr): the recording ends as soon as the text heard ahead is a
      *  whole sentence (jane.SentenceEnd) and no voice came after it, instead of after the usual quiet */
@@ -969,7 +972,7 @@ public class Recorder {
                         if (isRecording && spokeAt <= now && now - spokeAt < SO_FAR_QUIET_MILLIS
                                 && now - soFarMillis >= NoiseReducer.FEED_EVERY_MS && NoiseReducer.enabled(global)) {
                             soFarMillis = now;
-                            mCallback.onSoFar(copyVoice(startVoiceIndex, tailIndex));
+                            mCallback.onSoFar(soFarVoice(now));
                         }
                     }
                 }
@@ -1120,6 +1123,23 @@ public class Recorder {
     }
 
     /** The audio between begin and end (circular). Audio thread only. */
+    /**
+     * The recording so far for the noise reduction. In conversation mode the recognition hears a part from 1.5 s before its
+     * speech (PhraseSplit.trimLead), but the part keeps up to 5 s of the silence before it: handed over whole, that came
+     * first, and the reducer was still behind when the part was heard (device log magi.652: the first part after a quiet
+     * spell, every time). It starts a little before the trimmed start, the same for the whole part. Audio thread only.
+     */
+    private float[] soFarVoice(long now) {
+        if (!isManualMode || partSpeechStartMillis <= 0) return copyVoice(startVoiceIndex, tailIndex);
+        int size = getMBufferRangeSize(startVoiceIndex, tailIndex);
+        if (soFarPart != partSpeechStartMillis || soFarStart != startVoiceIndex) {
+            soFarSkip = PhraseSplit.soFarSkip(size, sampleRate, now - partSpeechStartMillis);
+            soFarPart = partSpeechStartMillis;
+            soFarStart = startVoiceIndex;
+        }
+        return copyVoice((startVoiceIndex + Math.min(soFarSkip, size)) % mBuffer.length, tailIndex);
+    }
+
     private float[] copyVoice(int begin, int end) {
         final int length = getMBufferRangeSize(begin, end);
         final float[] data = new float[length];
