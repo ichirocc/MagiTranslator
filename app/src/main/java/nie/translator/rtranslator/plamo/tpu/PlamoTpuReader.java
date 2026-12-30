@@ -47,7 +47,11 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
     private static final java.util.Set<PlamoTpuReader> OPEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** closed for a while, or switched on with the translation model already loaded: see {@link #again} */
     private static final java.util.concurrent.atomic.AtomicBoolean AGAIN = new java.util.concurrent.atomic.AtomicBoolean();
+    /** the files, adapter and system whose reading was like the CPU's */
+    private static final String KEY_ALIKE = "plamoTpuReadAlike";
     private volatile boolean ready, closed;
+    private android.content.SharedPreferences prefs;
+    private String weights = "";
 
     private final File dir;
     private final String dispatchDir;
@@ -112,6 +116,8 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
             return null;
         }
         PlamoTpuReader r = new PlamoTpuReader(c);
+        r.prefs = sp;
+        r.weights = RELEASE + " " + (adapter == null ? "none" : adapter.length() + ":" + adapter.lastModified()) + " " + Integer.toHexString(android.os.Build.FINGERPRINT.hashCode());
         OPEN.add(r);
         TpuRoute.state("opening");
         new Thread(() -> {
@@ -155,6 +161,16 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
      *  came out otherwise, one with a word that is none beside a temperature (device magi.625, 12-30) */
     @Override
     public boolean takes(String source) { return !nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutAskedBack(source)); }
+
+    @Override
+    public boolean known() { return prefs != null && weights.equals(prefs.getString(KEY_ALIKE, null)); }
+
+    @Override
+    public void known(boolean alike) {
+        if (prefs == null) return;
+        if (alike) prefs.edit().putString(KEY_ALIKE, weights).apply();
+        else prefs.edit().remove(KEY_ALIKE).apply();
+    }
 
     @Override
     public boolean ready() { return ready && !closed; }
