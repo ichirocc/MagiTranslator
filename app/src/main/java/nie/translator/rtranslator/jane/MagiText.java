@@ -116,14 +116,12 @@ public final class MagiText {
 
     public interface Rule { String run(); }
 
+    /** Sets the mode (OFF, COMPARE, ON), after the jane.* properties: any rule switched off keeps everything in Java. */
+    public static void configure(int m) { configure(m, null); }
+
     /** as {@link #configure(int)}; {@code rest}: why the comparison the setting asks for is left out of {@code m} now */
     public static void configure(int m, String rest) {
         resting = rest;
-        configure(m);
-    }
-
-    /** Sets the mode (OFF, COMPARE, ON), after the jane.* properties: any rule switched off keeps everything in Java. */
-    public static void configure(int m) {
         String off = null;
         for (String k : System.getProperties().stringPropertyNames())
             if (k.startsWith("jane.") && "false".equals(System.getProperty(k))) off = k;
