@@ -62,6 +62,8 @@ final class SameMeaning {
             {Patterns.of("सर्केको[ \\u00a0]*(?:छैन|थिएन)|सर्केन|नसर्की"),
                     Patterns.of("むせ(?:込み|こみ)?(?:[はがも]?(?:なく(?![なてし])|なし(?!で)))")},
             {Patterns.of("सकेन"), Patterns.of("ご無沙汰|ごぶさた")},
+            // सहारा नलिई उठ्नुभयो = 支えなしで: "without" said with なしで, only for the word that says "without"; not 異常なしです
+            {Patterns.of("(?<![\\u0900-\\u0963])न[\\u0900-\\u0963]+(?:(?:ी|ई)(?:कन)?|(?:ि|इ)कन)(?![\\u0900-\\u0963])"), Patterns.of("なし(?:で(?![すし])|に)")},
     };
 
     /** {a past Japanese, the Nepali that says it without a past the check knows} */
@@ -69,6 +71,7 @@ final class SameMeaning {
             {Patterns.of("(?:迷惑|心配|不安|手数|面倒)[^。]{0,4}おかけ(?:いた)?しました|お騒がせ(?:いた)?しました"), Patterns.of("माफ|क्षमा")},
             {Patterns.of("畏まりました"), Patterns.of("हस|हुन्छ")},
             {Patterns.of("した"), Patterns.of("सक्यौ(?![\\u0900-\\u0963])")},
+            {Patterns.of("[しいっ]た|かった"), Patterns.of("रहेछ(?:न्|ौ)?(?![\\u0900-\\u0963])")},   // 残していました = बाँकी रहेछ (so it turned out)
     };
 
     /** {a request in Japanese, the Nepali that says it as a statement} */
@@ -77,7 +80,7 @@ final class SameMeaning {
             {Patterns.of("あとは?お願いします"), Patterns.of("छोडे[ँं]|जिम्मा")},
             {Patterns.of("聞いてください"), Patterns.of("सोध्नुभए\\s*पनि\\s*हुन्छ|सोध्दा\\s*(?:पनि\\s*)?हुन्छ")},
             // magi.524: 入浴しないでください -> नुहाउनु हुँदैन, "you must not". Not नखोल्नु हुँदैन ("must open"), nor गर्नुहुन्न in one word ("he does not do")
-            {Patterns.of("ないで(?:ください|下さい|くださいね|ね|よ)"), Patterns.of("(?<![\\u0900-\\u0963])(?<!नबन्द )(?!न(?!ुहा|ाच|िका|िल))[\\u0900-\\u0963]+नु\\s+(?:हुँदैन|हुदैन|हुन्न)")},
+            {Patterns.of("ないで(?:ください|下さい|くださいね|ね|よ)"), Patterns.of("(?<![\\u0900-\\u0963])(?<!नबन्द )(?!न(?!ुहा|ाच|ाप|ाघ|िका|िको|िचो|िल|िस्क|िदा|िभा|िहु))[\\u0900-\\u0963]+नु\\s+(?:हुँदैन|हुदैन|हुन्न)")},
     };
 
     /** {@code ja} without the negative phrases that {@code ne} says in another way */
