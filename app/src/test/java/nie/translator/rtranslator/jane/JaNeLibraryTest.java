@@ -1052,6 +1052,11 @@ public class JaNeLibraryTest {
         eq(nie.translator.rtranslator.jane.ir.Tense.PAST, ij2.tense, "IR ja: past");
         yes(ij2.modalities.contains(nie.translator.rtranslator.jane.ir.Modality.OBLIGATION), "IR ja: obligation");
         yes(!ij2.negated, "IR ja: obligation is not negation");
+        // なきゃ before a negative past is a condition (had I not gone, I could not have), not "must"
+        for (String c : new String[]{"あの日、駅に行かなきゃ友達に会えなかった。", "練習しなくちゃ上手にならなかった。", "あの本を読まなきゃわからなかった。"})
+            yes(!nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze(c).modalities.contains(nie.translator.rtranslator.jane.ir.Modality.OBLIGATION), "IR ja: condition, not obligation: " + c);
+        for (String o : new String[]{"明日は駅に行かなきゃ。", "早くやらなきゃいけない。", "昨日は駅に行かなきゃいけなかった。", "薬を飲まなくちゃ。", "行かなきゃだめだった。"})
+            yes(nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze(o).modalities.contains(nie.translator.rtranslator.jane.ir.Modality.OBLIGATION), "IR ja: obligation kept: " + o);
         yes(!nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze("必ず。").negated, "IR ja: 必ず (always) is not negation");
         yes(!nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze("死ぬ。").negated, "IR ja: 死ぬ (to die) is not negation");
         yes(nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze("知らず。").negated, "IR ja: sentence-final -zu is still negation");
