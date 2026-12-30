@@ -200,6 +200,14 @@ public final class BigTrMode {
         refused = null;
         askedAt = SystemClock.elapsedRealtime();
         note(app, "モデル " + id + " の準備を頼む");
+        if (preparing()) {   //another one is on its way: given up first (what it is doing now is finished there, then this one starts)
+            note(app, "進んでいる準備をやめる");
+            command("cancel", null, true, r -> ask(app, id));
+        } else ask(app, id);
+        changed();
+    }
+
+    private static void ask(final Context app, String id) {
         Map<String, Object> args = new LinkedHashMap<>();
         args.put("model", id);
         command("prepare", args, true, r -> {
