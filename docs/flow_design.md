@@ -144,7 +144,10 @@ Java は、文の途中で切れた部分の文字を持っておき、同じ録
 同じ設定で、先に聞く・話の途中で聞く合図（`CutRule.hear`、`flow::cut::hear`）と、上限で一番静かな所を探す計算
 （`PhraseSplit.quietestCut`、`flow::cut::quietest_cut`）も Rust の答えになる。
 音量の線（`NoiseGate`＋`GateRelief` ＝ `flow::gate`、`RustGate`）も同じ設定。録音の部品を作った時の設定に従う
-（でたらめな部屋 1,500 通り・180 万回で違い 0）。まだ Java にある物：声の検出、音の輪。
+（でたらめな部屋 1,500 通り・180 万回で違い 0）。
+声らしさ（`Voicing`）、終わりがまだ声か（`AutoCut.goesOn`）、小さい音を大きくする計算（`MissedVoice.louder`）は
+`flow::sound`、`RustSound`（12,000 回で違い 0。2 秒より長い音は二重に計算せず Rust だけが答える）。
+まだ Java にある物：低い音の除去、音の輪、録音の進行。
 
 ### 3.4 画面が消えている間
 

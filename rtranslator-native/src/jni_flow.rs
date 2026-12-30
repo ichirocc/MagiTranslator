@@ -2,7 +2,8 @@
 
 use crate::flow::gate::Gate;
 use crate::flow::shadow::{line, with_book, Answer};
-use jni::objects::{JClass, JString};
+use crate::flow::sound::{goes_on, louder, periodicity};
+use jni::objects::{JClass, JFloatArray, JShortArray, JString};
 use jni::sys::{jboolean, jdouble, jint, jlong, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -77,11 +78,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 /// setting rustFlow: where a part at the length cap is cut (flow::cut::quietest_cut); -1: the audio could not be read
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_CutRule_nativeQuietest(
-    env: JNIEnv, _: JClass, part: jni::objects::JFloatArray, sample_rate: jint,
+    env: JNIEnv, _: JClass, part: JFloatArray, sample_rate: jint,
 ) -> jint {
-    let Ok(n) = env.get_array_length(&part) else { return -1 };
-    let mut a = vec![0f32; n as usize];
-    if env.get_float_array_region(&part, 0, &mut a).is_err() { return -1; }
+    let Some(a) = floats(&env, &part) else { return -1 };
     catch_unwind(|| crate::flow::cut::quietest_cut(&a, sample_rate.max(0) as usize) as jint).unwrap_or(-1)
 }
 
@@ -134,4 +133,54 @@ pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation
 #[no_mangle]
 pub unsafe extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustGate_nativeReset(_: JNIEnv, _: JClass, gate: jlong) {
     (*(gate as *mut Gate)).reset();
+}
+
+fn shorts(env: &JNIEnv, a: &JShortArray, from: usize, to: usize) -> Option<Vec<i16>> {
+    let mut v = vec![0i16; to.checked_sub(from)?];
+    env.get_short_array_region(a, from as i32, &mut v).ok()?;
+    Some(v)
+}
+
+fn floats(env: &JNIEnv, a: &JFloatArray) -> Option<Vec<f32>> {
+    let mut v = vec![0f32; env.get_array_length(a).ok()? as usize];
+    env.get_float_array_region(a, 0, &mut v).ok()?;
+    Some(v)
+}
+
+/// setting rustFlow: the most periodic 32 ms (flow::sound::periodicity); below 0: the sound could not be read
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustSound_nativePeriodicity(
+    env: JNIEnv, _: JClass, audio: JFloatArray, sample_rate: jint,
+) -> jdouble {
+    let Some(a) = floats(&env, &audio) else { return -1.0 };
+    catch_unwind(|| periodicity(&a, sample_rate.max(0) as usize, 1e-8_f64.next_down())).unwrap_or(-1.0)
+}
+
+/// as nativePeriodicity, for buffer[begin, end)
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustSound_nativePeriodicityShort(
+    env: JNIEnv, _: JClass, buffer: JShortArray, begin: jint, end: jint, sample_rate: jint,
+) -> jdouble {
+    let Some(a) = shorts(&env, &buffer, begin.max(0) as usize, end.max(0) as usize) else { return -1.0 };
+    catch_unwind(|| periodicity(&a, sample_rate.max(0) as usize, 0.0)).unwrap_or(-1.0)
+}
+
+/// setting rustFlow: whether the end of the part is still a voice (flow::sound::goes_on): 1, 0, or -1 when not known
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustSound_nativeGoesOn(
+    env: JNIEnv, _: JClass, part: JFloatArray, voices: JFloatArray, sample_rate: jint,
+) -> jint {
+    let (Some(p), Some(v)) = (floats(&env, &part), floats(&env, &voices)) else { return -1 };
+    catch_unwind(|| goes_on(&p, &v, sample_rate.max(0) as usize) as jint).unwrap_or(-1)
+}
+
+/// setting rustFlow: makes the window louder where it is (flow::sound::louder); false: left as it was
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustSound_nativeLouder(
+    env: JNIEnv, _: JClass, window: JShortArray,
+) -> jboolean {
+    let Ok(n) = env.get_array_length(&window) else { return 0 };
+    let Some(w) = shorts(&env, &window, 0, n as usize) else { return 0 };
+    let Ok(l) = catch_unwind(|| louder(&w)) else { return 0 };
+    env.set_short_array_region(&window, 0, &l).is_ok() as jboolean
 }

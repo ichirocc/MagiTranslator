@@ -229,9 +229,11 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRule.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustSound.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustGate.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRuleTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustGateTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustSoundTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContextTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TwoLanguageRule.java \
@@ -354,7 +356,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtir nie.translator.rtranslator.tools.UtteranceTimelineTest   # one log line per utterance (magi.414)
           java -cp /tmp/jtir nie.translator.rtranslator.tools.DraftThrottleTest   # ja<->vi drafts: one per 100 ms, none after a cancel (magi.414)
           mkdir -p /tmp/jtwq && cp -r app/src/main/resources/. /tmp/jtwq/
-          javac -encoding UTF-8 -d /tmp/jtwq app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirks.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirksTest.java
+          javac -encoding UTF-8 -d /tmp/jtwq app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirks.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustSound.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirksTest.java
           java -cp /tmp/jtwq nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperQuirksTest   # texts made up on noise (magi.296)
           javac -encoding UTF-8 -d /tmp/jtab app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AiCoreBackoff.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GeminiAudioPrep.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AiCoreBackoffTest.java
           java -cp /tmp/jtab nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreBackoffTest   # AICore limit pauses, Gemini audio (magi.227)
@@ -366,6 +368,7 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRuleTest   # where the recorder cuts (the rule that is in Rust too)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.RustGateTest   # near speech or not (the gate that is in Rust with rustFlow); with the native library: equal answers
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.RustSoundTest   # voiced or not, a voice at the end of a part (in Rust with rustFlow)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PromptContextTest   # which texts are kept as context
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.TwoLanguageRuleTest   # which of two languages a part is in
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHintsTest   # names (古田さん) given to Whisper
@@ -427,7 +430,7 @@ jobs:
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViNamesTest   # registered names for Nano ja<->vi
           javac -cp /tmp/jtnv -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViTerms.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViTermsTest.java
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViTermsTest   # words given to Nano ja<->vi
-          javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiterTest.java
+          javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustSound.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiterTest.java
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrArbiterTest   # Gemini vs Whisper pick
           javac -d /tmp/jthp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPass.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPassTest.java
           java -cp /tmp/jthp nie.translator.rtranslator.voice_translation.neural_networks.voice.HighPassTest   # 80 Hz high-pass on the microphone audio (magi.187)

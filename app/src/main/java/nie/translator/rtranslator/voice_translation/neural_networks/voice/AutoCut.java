@@ -62,6 +62,13 @@ public final class AutoCut {
      * @param voices PartVoice.voices of the last TAIL_HEARD_MILLIS
      */
     static boolean goesOn(float[] part, float[] voices, int sampleRate) {
+        boolean java = stillVoice(part, voices, sampleRate);
+        int rust = RustSound.on() ? RustSound.goesOn(part, voices, sampleRate) : -1;
+        if (rust >= 0) RustSound.count(rust > 0 == java);
+        return rust >= 0 ? rust > 0 : java;
+    }
+
+    private static boolean stillVoice(float[] part, float[] voices, int sampleRate) {
         int tail = TAIL_MILLIS * sampleRate / 1000, frame = sampleRate / 50, n = frame == 0 ? 0 : part.length / frame;
         if (part.length < 2 * tail || n == 0) return false;
         boolean voice = false;

@@ -21,6 +21,7 @@ pub mod cut;
 pub mod gate;
 pub mod run;
 pub mod shadow;
+pub mod sound;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
