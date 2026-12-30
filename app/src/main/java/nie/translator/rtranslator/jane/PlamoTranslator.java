@@ -141,6 +141,16 @@ public final class PlamoTranslator {
         return n;
     }
 
+    /** what the retry slot would read of its turn before the glossary and input (0 when it has none or cannot say):
+     *  device magi.638 11:01, a hot phone: 86 tokens unread in the conversation's slot, 163 read in the retry slot
+     *  with the turn before it (llama.cpp's server picks the slot by the longest common prefix the same way) */
+    private int retryUnread(String src, String tgt, boolean lastOnly) {
+        if (!lastOnly || !recentTurn(System.currentTimeMillis(), lastTurnAt)) return 0;
+        List<PlamoPrompt.Turn> h = history(src);
+        if (h.isEmpty()) return 0;
+        return Math.max(0, model.unread(SLOT_RETRY, PlamoPrompt.prefix(src, tgt, h.subList(h.size() - 1, h.size()))));
+    }
+
     /** magi.363 (pending item B): the setting for a shorter conversation history, off by default. Device logs put
      *  2.6-3.1 s of each plamo+history call in reading the prompt; with it on the history keeps the last turn, is cut
      *  back after 2 turns and holds at most 200 characters (off: 3 / 6 / 500). Measured on the device first:
@@ -354,10 +364,11 @@ public final class PlamoTranslator {
         coldSkip = false;
         if (coldNoHistory && !skipConversation) {   //counted as a use: read ahead again from here
             int unread = unread(src);
-            if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX) {   //-1: not known, by the busy ones before it
+            boolean lastOnly = text.length() < LONG_CHARS;   //with nothing before it "has the medicine been taken?" became "forgotten?" (tools/plamo_cold)
+            if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX && unread > retryUnread(src, tgt, lastOnly)) {   //-1: not known, by the busy ones before it
                 skipConversation = true;
                 coldSkip = true;
-                lastTurnOnly = text.length() < LONG_CHARS;   //with nothing before it "has the medicine been taken?" became "forgotten?" (tools/plamo_cold)
+                lastTurnOnly = lastOnly;
                 historyUnread = Math.max(0, unread);
             }
         }

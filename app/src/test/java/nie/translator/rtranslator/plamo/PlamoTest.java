@@ -34,7 +34,8 @@ public class PlamoTest {
         final List<String> outputs = new ArrayList<>(), prompts = new ArrayList<>();
         final List<Integer> slots = new ArrayList<>();
         int unread = -1;   //what the cache lacks of the conversation, as the engine would say
-        @Override public int unread(int slot, String prefix) { return unread; }
+        int retryUnread = 0;   //what the retry slot lacks of the turn before the sentence
+        @Override public int unread(int slot, String prefix) { return slot == PlamoTranslator.SLOT_RETRY ? retryUnread : unread; }
         Fake(String... out) { outputs.addAll(Arrays.asList(out)); }
         @Override public String complete(String prompt, int maxTokens, String... stops) { return complete(-1, prompt, maxTokens, stops); }
         @Override public String complete(int slot, String prompt, int maxTokens, String... stops) {
@@ -335,6 +336,14 @@ public class PlamoTest {
         String p65 = warm.prompts.get(warm.prompts.size() - 1);
         check(p65.contains("少しだけ残っている") && !p65.contains("短い文です。") && warm.slots.get(warm.slots.size() - 1) == PlamoTranslator.SLOT_RETRY && tw.historyUnread == PlamoTranslator.UNREAD_MAX + 1,
                 "more not read yet: translated with the turn before it only, the conversation's slot kept, the count for the log");
+        // the retry slot would read more of the turn before it than the conversation's slot lacks: the conversation is used
+        warm.retryUnread = PlamoTranslator.UNREAD_MAX + 2;
+        warm.outputs.add("सस्तो।");
+        tw.translate("前の文を読むほうが高いときの文です。", "ja", "ne");
+        String pCheap = warm.prompts.get(warm.prompts.size() - 1);
+        check(pCheap.contains("少しだけ残っている") && warm.slots.get(warm.slots.size() - 1) == PlamoTranslator.SLOT_JA_NE && tw.historyUnread == -1,
+                "the retry slot would read more: the conversation's slot with the conversation");
+        warm.retryUnread = 0;
         warm.outputs.add("लामो।");
         tw.translate("とても長い文なので、前の文は付けません。車椅子のブレーキをかけてから、ゆっくり立ち上がるのを手伝ってください。", "ja", "ne");
         check(!warm.prompts.get(warm.prompts.size() - 1).contains("たくさん残っているとき"), "a long one goes without any turn");
