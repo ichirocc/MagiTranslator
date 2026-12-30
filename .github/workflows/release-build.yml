@@ -218,6 +218,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrReplacements.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrReplacementsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFixTest.java \
+            app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContextTest.java \
