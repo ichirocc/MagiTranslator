@@ -60,6 +60,15 @@ public class TpuRouteTest {
         t.again();
         check(!t.compared() && !t.off(), "another adapter: compared again");
 
+        // the report's line: nothing with the setting off, else where the model is and every reason given
+        check(TpuRoute.line() == null && !TpuRoute.wanted(), "setting off");
+        TpuRoute.state("closed_by_measurement");
+        check("model=closed_by_measurement prompts=none".equals(TpuRoute.line()) && TpuRoute.wanted(), "no prompt yet");
+        TpuRoute.note("not_ready"); TpuRoute.note("kept"); TpuRoute.note("not_ready");
+        check("model=closed_by_measurement prompts={kept=1, not_ready=2}".equals(TpuRoute.line()), "counted: " + TpuRoute.line());
+        TpuRoute.state(null);
+        check(TpuRoute.line() == null, "switched off");
+
         if (failures > 0) { System.out.println(failures + " failures"); System.exit(1); }
         System.out.println("TpuRouteTest ok");
     }

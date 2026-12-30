@@ -21,6 +21,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 
+import nie.translator.rtranslator.plamo.TpuRoute;
+
 /**
  * Reads a prompt on the Pixel's TPU (the prefill of the model set that settings' TpuPlamoBench measures) and returns
  * the cache in {@link nie.translator.rtranslator.plamo.PlamoEngine#importPrefix}'s form. It only reads: whether a prompt goes to the TPU, and the
@@ -43,6 +45,8 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
     /** set while the model is being opened: found set later, the opening ended the app, and the switch goes off */
     static final String KEY_OPENING = "plamoTpuReadOpening";
     private static final java.util.Set<PlamoTpuReader> OPEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** closed for a while, or switched on with the translation model already loaded: see {@link #again} */
+    private static final java.util.concurrent.atomic.AtomicBoolean AGAIN = new java.util.concurrent.atomic.AtomicBoolean();
     private volatile boolean ready, closed;
 
     private final File dir;
@@ -88,23 +92,28 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
     @Nullable
     public static PlamoTpuReader start(Context c, @Nullable File adapter) {
         android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c);
-        if (!sp.getBoolean(nie.translator.rtranslator.plamo.TpuRoute.KEY, false)) return null;
+        AGAIN.set(false);
+        if (!sp.getBoolean(TpuRoute.KEY, false)) { TpuRoute.state(null); return null; }
         if (sp.getBoolean(KEY_OPENING, false)) {
             Log.w(TAG, "the app ended while the TPU model was being opened: the switch is set back to off");
-            sp.edit().putBoolean(nie.translator.rtranslator.plamo.TpuRoute.KEY, false).putBoolean(KEY_OPENING, false).commit();
+            TpuRoute.state("opening_ended_the_app");
+            sp.edit().putBoolean(TpuRoute.KEY, false).putBoolean(KEY_OPENING, false).commit();
             return null;
         }
         if (!checked(c)) {
+            TpuRoute.state("no_files");
             Log.i(TAG, "switched on, but the checked files are not there (the translation measurement downloads them): prompts stay on the CPU");
             return null;
         }
         File d = dir(c);
         if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(c, new File(d, MODEL).length() + new File(d, EMBEDDER).length() + new File(d, AUX).length())) {
+            TpuRoute.state("no_memory");
             Log.w(TAG, "not enough free memory for the TPU model: prompts stay on the CPU");
             return null;
         }
         PlamoTpuReader r = new PlamoTpuReader(c);
         OPEN.add(r);
+        TpuRoute.state("opening");
         new Thread(() -> {
             sp.edit().putBoolean(KEY_OPENING, true).commit();
             try {
@@ -113,19 +122,34 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
                 // the first run is several times slower, and one that ends the app must do so while the mark is set
                 ok = ok && r.read(new int[]{1}, 0, null) != null;
                 r.ready = ok && !r.closed;
+                if (r.ready) TpuRoute.state("open");
                 if (!ok) Log.w(TAG, "not opened, or not all of the model on the TPU: prompts stay on the CPU");
             } catch (Throwable e) {   // the NPU library fails in ways of its own; also an adapter of another shape
                 Log.w(TAG, "not used: prompts stay on the CPU", e);
             } finally {
                 sp.edit().putBoolean(KEY_OPENING, false).commit();
-                if (!r.ready) r.close();
+                if (!r.ready) {
+                    if (!r.closed) TpuRoute.state("not_opened");
+                    r.close();
+                }
             }
         }, "plamoTpuOpen").start();
         return r;
     }
 
-    /** the switch set to off, or the measurement needs the model: closed (a read in progress is waited for) */
-    public static void closeAll() { for (PlamoTpuReader r : OPEN) r.close(); }
+    /** the switch set to off (null), or the measurement needs the model: closed (a read in progress is waited for) */
+    public static void closeAll(@Nullable String why) {
+        if (why == null || !OPEN.isEmpty()) TpuRoute.state(why);
+        for (PlamoTpuReader r : OPEN) r.close();
+    }
+
+    /** the measurement has ended, or the switch was set to on: the next translation opens the model, not only the next loading of the translation model */
+    public static void openAgain() { AGAIN.set(true); }
+
+    /** whether {@link #start} is due although the translation model stays loaded */
+    public static boolean again(Context c) {
+        return AGAIN.get() && androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(TpuRoute.KEY, false) && AGAIN.getAndSet(false);
+    }
 
     /** A number, a medicine, a "not" or an emergency is read by the CPU: read here with the same weights, 6 of 16 translations
      *  came out otherwise, one with a word that is none beside a temperature (device magi.625, 12-30) */
