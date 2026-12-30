@@ -2598,6 +2598,16 @@ public class Translator extends NeuralNetworkApi {
                 finalResult = unsaid;
             }
         }
+        //ne -> ja: उहाँ, the one a colleague is told about, is said when the Japanese names nobody, whichever engine wrote it
+        if (!chosenWhole && !viDoubtNote && finalResult != null && textToTranslate != null
+                && "ne".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode())) {
+            String about = nie.translator.rtranslator.jane.JaAboutPerson.say(textToTranslate, finalResult);
+            if (!about.equals(finalResult)) {
+                Log.i("ne_about", "ne->ja: the one told about said");
+                if (nie.translator.rtranslator.jane.ReviewMarks.isMarked(finalResult)) nie.translator.rtranslator.jane.ReviewMarks.record(about, true);
+                finalResult = about;
+            }
+        }
         //the tone of the Nepali / Vietnamese (है, nhé -> ね; said to a close person -> plain Japanese), whichever engine wrote it;
         //before viAnswer.asked and the bubble, so what is shown, read aloud and remembered is the same text. Setting jaTone.
         //A whole sentence of the user's word table (chosenWhole) stays as it was chosen
