@@ -840,12 +840,12 @@ public class Recorder {
                         notifyVolumeLevel(mBuffer, oldTailIndex, tailIndex);
                         //we do the rest of voice processing
                         final long now = System.currentTimeMillis();
-                        boolean heard = isHearingVoice(mBufferShort, oldTailIndex, tailIndex);
-                        if (holdForVoice(heard, now)) {
+                        boolean voice = isHearingVoice(mBufferShort, oldTailIndex, tailIndex);
+                        if (holdForVoice(voice, now)) {
                             if (isManualMode) manualLastSpeechMillis = now;
-                            heard = true;
+                            voice = true;
                         }
-                        if (heard) {
+                        if (voice) {
                             if (mLastVoiceHeardMillis == Long.MAX_VALUE) {    // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
                                 mVoiceStartedMillis = now;
                                 isRecording = true;
