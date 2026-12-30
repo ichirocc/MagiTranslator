@@ -240,6 +240,15 @@ final class JaRequests {
     private static final String PLACE = "(?:会社|職場|事務所|家|自宅|実家|病院|部屋|居室|寮|車|店|食堂|トイレ|お?風呂場?|浴室|脱衣所|ロッカー|更衣室|休憩室|玄関|駅|バス|電車|タクシー|施設|学校|デイ|デイサービス|どこか)",
             THING = "(?!(?:お?歌|漢字|お?名前|言葉|顔|道|住所|場所|約束|番号|暗証番号|予定|時間|話|連絡|報告|予約|返事|相談|申請|申し送り)を)[\\p{IsHan}ァ-ヶーA-Za-z]{1,8}";
     private static final Object[][] WORDS = {
+            // The toilet: 失敗 is wetting or soiling oneself; "no failure", "I made a mistake" on both models (own sentences, 2026-12-31).
+            // 夜勤者から came out as "from the children of the night shift"
+            {Patterns.of("トイレの失敗は(?=ありませんでした|なかった|ありません)"), "トイレで服を汚すことは"},
+            {Patterns.of("(トイレ[^。！!？?]{0,14})失敗は(ありませんでした|なかった|ありません)"), "$1服を汚すことは$2"},
+            {Patterns.of("トイレの失敗(?=が)"), "便や尿を漏らすこと"},
+            {Patterns.of("(トイレに間に合わ(?:ず|なくて)、?)失敗(?=し)"), "$1漏ら"},
+            {Patterns.of("(?<=[夜日])勤者(?=[はがもにかの、])"), "勤の職員"},
+            // 水分は1日1500ミリリットルまでです: "a day" was lost before a second sentence (the phone's own model, 2026-12-31)
+            {Patterns.of("(水分|お?水|塩分)は1日に?([0-9]{1,5}(?:\\.[0-9])?(?:ml|mL|cc|ミリリットル|リットル|グラム|g))(?=まで)"), "1日の$1は$2"},
             // 水を200ml飲ませてください: "drink", said to the staff (Issue 195)
             {Patterns.of("(水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を([0-9０-９.]{1,6}(?:ml|mL|ｍｌ|cc|ミリリットル|ミリ))(?=飲ませて(?:あげて)?(?:ください|下さい))"), "$2の$1を"},
             // 10ccを注入してください: "10 centimetres" (the phone's own model), 2吸入してください "breathe twice", 今日から3錠に増えました "3 tablets more"

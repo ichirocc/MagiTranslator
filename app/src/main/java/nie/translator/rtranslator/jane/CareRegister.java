@@ -67,6 +67,9 @@ public final class CareRegister {
             // 12: मानसिक सिद्धान्त -> मानसिक सोच; अभ्यास (practice / drill) for 現場 -> कार्यस्थल
             new Rule("精神論", null, "मानसिक\\s+सिद्धान्त", "मानसिक सोच"),
             new Rule("現場", "練習|実習|訓練|演習|研修", "(?<![" + NE + "])अभ्यास(?=(को|का|की|मा|मै|बाट)?(?![" + NE + "]))", "कार्यस्थल"),
+            // 杖 without its glossary hint (a second try after a loop, an input over the budget) came out as the male organ or a word like it
+            // (own sentences, both models, 2026-12-31). The word also means gender: not where the Japanese speaks of that or of the body part
+            new Rule("(?<!松葉)杖|(?<![ぁ-ん])つえ|ステッキ", "性|陰|男|女|泌尿|尿道|カテーテル|導尿|ペニス|おちん|亀頭|包皮|睾丸|股|松葉", "(?<![" + NE + "])लि(?:ङ्|ं)ग(?:डोरी|्रा|्रो|ा|ो)?(?=(?:ले|लाई|को|का|की|मा|बाट|सँग|हरू|हरु|सहित)*(?![" + NE + "]))", "लौरो"),
             // 2: पाउने मान्छे (colloquial) -> हेरचाह पाउने व्यक्ति, the one wording of the table (सेवा पाउने मान्छे too:
             // it had become सेवा हेरचाह पाउने व्यक्ति)
             new Rule("(ケア|介護|介助|支援)を受ける(人|方)", null, "((?<![" + NE + "])(?:हेरचाह|सेवा)\\s+)?पाउने\\s+मान्छे", "हेरचाह पाउने व्यक्ति"),

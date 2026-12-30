@@ -46,6 +46,17 @@ public class CareRegisterTest {
         eq("सन्देश पठाउँला", CareRegister.fix("メッセージを送るつもりです", "सन्देश पठाउँला"), "6 पठाउँला: no rule, kept");
         eq("नुहाउन अनिच्छुक हुनुहुन्छ", CareRegister.fix("お風呂を嫌がっています", "नुहाउन अनिच्छुक हुनुहुन्छ"), "7 हुनुहुन्छ is not नमान्नुहुन्छ");
         eq("हेरचाह पाउने व्यक्ति", CareRegister.fix("介護を受ける人", "सेवा पाउने मान्छे"), "2 सेवा पाउने मान्छे is not सेवा हेरचाह ...");
+        eq("लौरो, चस्मा, डेन्चर", CareRegister.fix("杖、眼鏡、入れ歯", "लिङ्ग, चस्मा, डेन्चर"), "cane: list");
+        eq("लौरो", CareRegister.fix("杖", "लिङ्ग्रा"), "cane: alone");
+        eq("लौरोले हिँड्ने", CareRegister.fix("杖歩行", "लिङ्गले हिँड्ने"), "cane: case ending kept");
+        eq("लौरो प्रयोग गरेर हिँडिरहेको छु।", CareRegister.fix("杖を使って歩いています。", "लिङ्ग्रो प्रयोग गरेर हिँडिरहेको छु।"), "cane: made-up word");
+        eq("लौरो, चस्मा", CareRegister.fix("杖、眼鏡、入れ歯", "लिङ्गडोरी, चस्मा"), "cane: made-up word 2");
+        eq("छडी प्रवेशद्वारमा छ।", CareRegister.fix("杖は玄関にあります。", "छडी प्रवेशद्वारमा छ।"), "cane: another right word stays");
+        eq("लिङ्ग धोएर लौरो दिनुहोस्।", CareRegister.fix("陰部を洗ってから、杖を渡してください。", "लिङ्ग धोएर लौरो दिनुहोस्।"), "cane: the body part stays");
+        eq("लिङ्ग लेख्नुहोस्।", CareRegister.fix("性別を書いてください。", "लिङ्ग लेख्नुहोस्।"), "cane: gender stays");
+        eq("लिङ्गीय", CareRegister.fix("杖が必要です。", "लिङ्गीय"), "cane: a longer word stays");
+        eq("लिङ्गमा क्याथेटर हाल्ने भएकाले लौरो छेउमा राख्नुहोस्।", CareRegister.fix("尿道カテーテルを入れるので、杖は横に置いてください。", "लिङ्गमा क्याथेटर हाल्ने भएकाले लौरो छेउमा राख्नुहोस्।"), "cane: medical talk of the body part stays");
+        eq("लिङ्गको टुप्पो रातो भएको छ।", CareRegister.fix("亀頭が赤くなっています。", "लिङ्गको टुप्पो रातो भएको छ।"), "cane: medical talk of the body part stays");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
