@@ -433,7 +433,7 @@
     <string name="preference_title_tpu_encoder_bench">Measure the speech encoder on the TPU</string>
     <string name="tpu_encoder_bench_in_use">Hearing holds the same model. It is closed for the measurement; hearing runs on the CPU from here and uses the TPU again once the app is opened again.</string>
     <string name="preference_title_plamo_tpu_read">Read for the translation on the TPU (trial)</string>
-    <string name="preference_description_plamo_tpu_read">Of the sentences translated without the conversation, those the TPU is expected to read faster are read there (Pixel 10 only). Short sentences, and the writing, stay on the CPU. Uses the files that \"TPU measurements\", translation, downloaded, and about 1.5 GB more memory. On works after the app is opened again; off works at once</string>
+    <string name="preference_description_plamo_tpu_read">Sentences the TPU is expected to read faster are read there, with the conversation too (Pixel 10 only); the wording of a translation may differ. Short sentences, numbers, medicines, denials, emergencies, and the writing, stay on the CPU. Uses the files that \"TPU measurements\", translation, downloaded, and about 1.5 GB more memory. On works from the next translation; off works at once</string>
     <string name="plamo_tpu_no_file">The files for the TPU are not there yet. Open \"TPU measurements\" and run the translation once first. Until then translating works as before</string>
     <string name="preference_title_tpu_ocr_bench">Read pages on the TPU and compare</string>
     <string name="preference_title_tpu_small_bench">Measure speech and picture models on the TPU</string>
