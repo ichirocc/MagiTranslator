@@ -56,7 +56,6 @@ import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.tools.Tools;
-import nie.translator.rtranslator.tools.gui.AutoScrollTextView;
 import nie.translator.rtranslator.tools.gui.ButtonMic;
 import nie.translator.rtranslator.tools.gui.ButtonSound;
 import nie.translator.rtranslator.tools.gui.DeactivableButton;
@@ -79,8 +78,6 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     protected ButtonMic microphone;
     private ButtonMic leftMicrophone;
     private ButtonMic rightMicrophone;
-    private AutoScrollTextView leftMicLanguage;
-    private AutoScrollTextView rightMicLanguage;
     private ConstraintLayout constraintLayout;
     //magi.417: the panel shown while the microphone is not allowed, and whether this start asked for the service
     @Nullable
@@ -93,7 +90,6 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private boolean started = false;
     private MaterialButton firstLanguageSelector;
     private MaterialButton secondLanguageSelector;
-    private AppCompatImageButton invertLanguagesButton;   //magi.418: ⇄ between the chips
     private AppCompatImageButton settingsButton;
     private ButtonSound sound;
     private long lastPressedLeftMic = -1;
@@ -132,7 +128,6 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         container = view.findViewById(R.id.walkie_talkie_main_container);
         firstLanguageSelector = view.findViewById(R.id.first_lang_selector);
         secondLanguageSelector = view.findViewById(R.id.second_lang_selector);
-        invertLanguagesButton = view.findViewById(R.id.invertLanguages);
         sound = view.findViewById(R.id.soundButton);
         //magi.289: reading aloud is off (res tts_enabled=false): its button is not shown
         if (!nie.translator.rtranslator.tools.TTS.enabled(view.getContext())) sound.setVisibility(View.GONE);
@@ -142,8 +137,6 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         leftMicrophone.initialize(null, view.findViewById(R.id.leftLineL), view.findViewById(R.id.centerLineL), view.findViewById(R.id.rightLineL));
         rightMicrophone = view.findViewById(R.id.buttonMicSecond);
         rightMicrophone.initialize(null, view.findViewById(R.id.leftLineR), view.findViewById(R.id.centerLineR), view.findViewById(R.id.rightLineR));
-        leftMicLanguage = view.findViewById(R.id.textButton1);
-        rightMicLanguage = view.findViewById(R.id.textButton2);
         //magi.415: a language keeps one colour everywhere (header chip, row badge, microphone, label): the first
         //language's microphone is in colour A, the second's in colour B. Idle = a tint, open = the solid colour.
         //Set before the first state (deactivateInputs below), so no state is drawn with the shared colours.
@@ -308,6 +301,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             @Override
             public void onClick(View view) {
                 if (microphone.getState() == ButtonMic.STATE_NORMAL) {
+                    pulse(microphone, !isMicAutomatic || microphone.isMute());
                     if(isMicAutomatic) {
                         if (microphone.isMute()) {
                             startMicrophone(true);
@@ -342,6 +336,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                             if(isMicAutomatic) {
                                 switchMicMode(false);
                             }
+                            pulse(leftMicrophone, !leftMicrophone.isListening());
                             if(!leftMicrophone.isListening()){
                                 walkieTalkieServiceCommunicator.startRecognizingFirstLanguage();
                                 //leftMicrophone.onVoiceStarted();
@@ -396,6 +391,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                             if(isMicAutomatic) {
                                 switchMicMode(false);
                             }
+                            pulse(rightMicrophone, !rightMicrophone.isListening());
                             if(!rightMicrophone.isListening()){
                                 //rightMicrophone.onVoiceStarted();
                                 walkieTalkieServiceCommunicator.startRecognizingSecondLanguage();
@@ -627,10 +623,9 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private void bindLanguageSelectors() {
         firstLanguageSelector.setOnClickListener(v -> showLanguageListDialog(Global.LanguageNumber.FIRST));
         secondLanguageSelector.setOnClickListener(v -> showLanguageListDialog(Global.LanguageNumber.SECOND));
-        invertLanguagesButton.setOnClickListener(v -> swapLanguages());
     }
 
-    /** magi.418: ⇄ swaps the two conversation languages. The same path as two picks in the language sheet (the
+    /** a pick of the language the other side has swaps the two. The same path as two picks in the language sheet (the
      *  service is told each new language, which drops a listening row of the old pair; the pair is stored), but the
      *  pair is stored and its resources loaded once (Global.switchLanguages), not through an intermediate pair. */
     private void swapLanguages() {
@@ -1078,6 +1073,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id, CustomLocale item) {
                 if (item != null && languages.contains(item)) {
+                    if (item.equals(languageNumber == Global.LanguageNumber.FIRST ? global.getSecondLanguage(true) : global.getFirstLanguage(true))) {
+                        swapLanguages();
+                        return;
+                    }
                     switch (languageNumber) {
                         case FIRST: {
                             setFirstLanguage(item);
@@ -1138,7 +1137,6 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         mHandler.removeCallbacksAndMessages(null);
         firstLanguageSelector.setOnClickListener(null);
         secondLanguageSelector.setOnClickListener(null);
-        invertLanguagesButton.setOnClickListener(null);
         activity.disconnectFromWalkieTalkieService(walkieTalkieServiceCommunicator);
     }
 
@@ -1152,8 +1150,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
 
     /** the first language on the screen: chip, microphone label, empty hint, screen-reader label */
     private void showFirstLanguage(CustomLocale language) {
-        firstLanguageSelector.setText(language.getDisplayNameWithoutTTS());
-        leftMicLanguage.setText(nativeName(language));   //magi.415: in its own language (the selector above keeps the app's)
+        firstLanguageSelector.setText(nativeName(language));   //in its own language: the other person reads it too
+        firstLanguageSelector.setContentDescription(getString(R.string.language_chip_description, language.getDisplayNameWithoutTTS()));
         if (emptyHintFirst != null) emptyHintFirst.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS(), hintMicName(language)));
         leftMicrophone.setLanguageLabel(language.getDisplayNameWithoutTTS());   // screen readers: which mic is which
     }
@@ -1167,10 +1165,15 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     }
 
     private void showSecondLanguage(CustomLocale language) {
-        secondLanguageSelector.setText(language.getDisplayNameWithoutTTS());
-        rightMicLanguage.setText(nativeName(language));
+        secondLanguageSelector.setText(nativeName(language));
+        secondLanguageSelector.setContentDescription(getString(R.string.language_chip_description, language.getDisplayNameWithoutTTS()));
         if (emptyHintSecond != null) emptyHintSecond.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS(), hintMicName(language)));
         rightMicrophone.setLanguageLabel(language.getDisplayNameWithoutTTS());
+    }
+
+    /** felt in the hand, so that the eyes can stay on the other person: one kind when a microphone opens, another when it closes */
+    private static void pulse(View mic, boolean opens) {
+        mic.performHapticFeedback(opens ? android.view.HapticFeedbackConstants.CONTEXT_CLICK : android.view.HapticFeedbackConstants.CONFIRM);
     }
 
     private void setManualMicClickListenerForAccessibility(ButtonMic buttonMic, Global.LanguageNumber languageNumber){

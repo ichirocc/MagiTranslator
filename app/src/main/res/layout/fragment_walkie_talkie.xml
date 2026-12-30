@@ -19,9 +19,9 @@
 <!-- magi.415 ("つづき"): the conversation screen. A notice strip that has no height when nothing is shown, the list
      (fragment_voice_translation) and the microphone dock. Everything sits on one background, separated by hairlines:
      no elevated card, no timer, no tabs. Every id WalkieTalkieFragment looks up is kept with the same view class.
-     magi.417: the header has two rows of 48dp. Row 1: the place switch (会話 / テキスト), the mode chip (ふたり ▾ /
-     グループ ▾, opens a sheet), the text size (Aa, opens a sheet) and the one gear. Row 2: the language pair, full
-     width. The back arrow is gone (system Back leaves the app and stops listening). Under the notices, a panel that
+     The header is one row of 48dp: the place switch (会話 / テキスト), the mode chip (ふたり ▾ /
+     グループ ▾, opens a sheet), the text size (Aa, opens a sheet) and the one gear. The languages are chosen under their microphones, where the thumb is
+     (12-30, the owner). The back arrow is gone (system Back leaves the app and stops listening). Under the notices, a panel that
      is shown only while the microphone is not allowed. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -115,51 +115,6 @@
         app:layout_constraintStart_toEndOf="@+id/placeSwitch"
         app:layout_constraintTop_toTopOf="@+id/toolbarWalkieTalkie" />
 
-    <!-- the language pair: each chip is in its language's colour (the same colour as its badge, its microphone and its
-         label); a tap opens the language list. magi.417: a row of its own under the first one, full width. -->
-    <LinearLayout
-        android:id="@+id/langRow"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="10dp"
-        android:layout_marginEnd="10dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        app:layout_constraintTop_toBottomOf="@+id/toolbarWalkieTalkie"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <nie.translator.rtranslator.tools.gui.AutoScrollMaterialButton
-            android:id="@+id/first_lang_selector"
-            style="@style/Widget.RTranslator.LangChip.A"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:text="@string/loading"
-            tools:text="日本語" />
-
-        <!-- magi.418: the same ⇄ button as テキスト's invertLanguages: a tap swaps the two conversation languages
-             (WalkieTalkieFragment, the same path as a pick in the language sheet) -->
-        <androidx.appcompat.widget.AppCompatImageButton
-            android:id="@+id/invertLanguages"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:scaleType="center"
-            android:tint="?attr/colorTextLevel3"
-            android:contentDescription="@string/description_switch_languages"
-            app:srcCompat="@drawable/invert_arrows" />
-
-        <nie.translator.rtranslator.tools.gui.AutoScrollMaterialButton
-            android:id="@+id/second_lang_selector"
-            style="@style/Widget.RTranslator.LangChip.B"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:text="@string/loading"
-            tools:text="नेपाली" />
-    </LinearLayout>
-
     <!-- reading aloud is off; WalkieTalkieFragment still looks this button up and sets its listeners -->
     <nie.translator.rtranslator.tools.gui.ButtonSound
         android:id="@+id/soundButton"
@@ -182,7 +137,7 @@
         android:importantForAccessibility="no"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/langRow" />
+        app:layout_constraintTop_toBottomOf="@+id/toolbarWalkieTalkie" />
 
     <!-- notices: power save, models still loading. Both are gone most of the time and the strip then has no height. -->
     <LinearLayout
@@ -343,14 +298,14 @@
 
             <LinearLayout
                 android:id="@+id/leftMic"
-                android:layout_width="104dp"
+                android:layout_width="108dp"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintVertical_bias="0.55"
+                app:layout_constraintVertical_bias="0"
                 app:layout_constraintHorizontal_bias="0.04">
 
                 <androidx.constraintlayout.widget.ConstraintLayout
@@ -412,49 +367,31 @@
                         app:layout_constraintHorizontal_bias="0.0"
                         app:layout_constraintStart_toEndOf="@+id/centerLineL"
                         app:layout_constraintTop_toTopOf="@+id/buttonMicFirst" />
-                </androidx.constraintlayout.widget.ConstraintLayout>
 
-                <!-- the label says whose microphone it is, in that language's own name and colour; the dot shows
-                     while this microphone records (the spacer keeps the label centred) -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
+                    <!-- shown while this microphone records -->
                     <View
                         android:id="@+id/liveDotFirst"
-                        android:layout_width="8dp"
-                        android:layout_height="8dp"
-                        android:layout_marginEnd="4dp"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
                         android:background="@drawable/dot_live"
                         android:visibility="invisible"
-                        android:importantForAccessibility="no" />
+                        android:importantForAccessibility="no"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+                </androidx.constraintlayout.widget.ConstraintLayout>
 
-                    <nie.translator.rtranslator.tools.gui.AutoScrollTextView
-                        android:id="@+id/textButton1"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:maxWidth="80dp"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-medium"
-                        android:gravity="center"
-                        android:lines="1"
-                        android:scrollHorizontally="true"
-                        android:text="@string/loading"
-                        android:textColor="?attr/magiSpeakerAText"
-                        android:textSize="13sp"
-                        android:visibility="visible"
-                        tools:text="日本語"
-                        android:importantForAccessibility="no"/>
-
-                    <View
-                        android:layout_width="12dp"
-                        android:layout_height="8dp"
-                        android:importantForAccessibility="no" />
-                </LinearLayout>
+                <!-- whose microphone it is, in that language's own name and colour; a tap opens the language list -->
+                <nie.translator.rtranslator.tools.gui.AutoScrollMaterialButton
+                    android:id="@+id/first_lang_selector"
+                    style="@style/Widget.RTranslator.LangChip.A"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="4dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/loading"
+                    android:textSize="14sp"
+                    tools:text="日本語" />
             </LinearLayout>
 
             <LinearLayout
@@ -466,7 +403,7 @@
                 app:layout_constraintEnd_toStartOf="@+id/rightMic"
                 app:layout_constraintStart_toEndOf="@+id/leftMic"
                 app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintVertical_bias="0.55">
+                app:layout_constraintVertical_bias="0">
 
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:layout_width="wrap_content"
@@ -533,10 +470,10 @@
                      (聞き取り中… / 翻訳中…) instead -->
                 <nie.translator.rtranslator.tools.gui.AutoScrollTextView
                     android:id="@+id/textButton3"
-                    android:layout_width="140dp"
+                    android:layout_width="124dp"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="14dp"
                     android:background="@drawable/status_chip"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
@@ -556,14 +493,14 @@
 
             <LinearLayout
                 android:id="@+id/rightMic"
-                android:layout_width="104dp"
+                android:layout_width="108dp"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintVertical_bias="0.55"
+                app:layout_constraintVertical_bias="0"
                 app:layout_constraintHorizontal_bias="0.96">
 
                 <androidx.constraintlayout.widget.ConstraintLayout
@@ -625,49 +562,31 @@
                         app:layout_constraintHorizontal_bias="0.0"
                         app:layout_constraintStart_toEndOf="@+id/centerLineR"
                         app:layout_constraintTop_toTopOf="@+id/buttonMicSecond" />
-                </androidx.constraintlayout.widget.ConstraintLayout>
 
-                <!-- the label says whose microphone it is, in that language's own name and colour; the dot shows
-                     while this microphone records (the spacer keeps the label centred) -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
+                    <!-- shown while this microphone records -->
                     <View
                         android:id="@+id/liveDotSecond"
-                        android:layout_width="8dp"
-                        android:layout_height="8dp"
-                        android:layout_marginEnd="4dp"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp"
                         android:background="@drawable/dot_live"
                         android:visibility="invisible"
-                        android:importantForAccessibility="no" />
+                        android:importantForAccessibility="no"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+                </androidx.constraintlayout.widget.ConstraintLayout>
 
-                    <nie.translator.rtranslator.tools.gui.AutoScrollTextView
-                        android:id="@+id/textButton2"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:maxWidth="80dp"
-                        android:ellipsize="end"
-                        android:fontFamily="sans-serif-medium"
-                        android:gravity="center"
-                        android:lines="1"
-                        android:scrollHorizontally="true"
-                        android:text="@string/loading"
-                        android:textColor="?attr/magiSpeakerBText"
-                        android:textSize="13sp"
-                        android:visibility="visible"
-                        tools:text="नेपाली"
-                        android:importantForAccessibility="no"/>
-
-                    <View
-                        android:layout_width="12dp"
-                        android:layout_height="8dp"
-                        android:importantForAccessibility="no" />
-                </LinearLayout>
+                <!-- whose microphone it is, in that language's own name and colour; a tap opens the language list -->
+                <nie.translator.rtranslator.tools.gui.AutoScrollMaterialButton
+                    android:id="@+id/second_lang_selector"
+                    style="@style/Widget.RTranslator.LangChip.B"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="4dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/loading"
+                    android:textSize="14sp"
+                    tools:text="नेपाली" />
             </LinearLayout>
 
         </androidx.constraintlayout.widget.ConstraintLayout>

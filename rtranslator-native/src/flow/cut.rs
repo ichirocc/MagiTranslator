@@ -15,6 +15,8 @@ pub const END_PAUSE_MS: i64 = 1500;
 /// a part is heard mid-speech from this length on, and again every [`MID_STEP_MS`]
 pub const MID_MIN_PART_MS: i64 = 4000;
 pub const MID_STEP_MS: i64 = 3000;
+/// nor this soon after the part so far was handed on to be heard ahead
+pub const MID_AFTER_AHEAD_MS: i64 = 800;
 /// tokens that must follow a sentence end before the part is cut there (the end of a part is the least sure text)
 pub const MID_TOKENS_AFTER: usize = 3;
 
@@ -38,8 +40,94 @@ pub fn cut_at_sentence(ahead_at: i64, sentence_for: i64, last_speech: i64) -> bo
 
 /// Whether the part so far is heard mid-speech now: long enough, a step since the last time, and the last hearing
 /// has returned (they never queue up).
-pub fn hear_mid_speech(now: i64, part_start: i64, last_mid: i64, busy: bool) -> bool {
-    !busy && part_start != 0 && now - part_start >= MID_MIN_PART_MS && (last_mid < part_start || now - last_mid >= MID_STEP_MS)
+pub fn hear_mid_speech(now: i64, part_start: i64, last_mid: i64, busy: bool, last_ahead: i64) -> bool {
+    !busy && now - last_ahead >= MID_AFTER_AHEAD_MS && part_start != 0 && now - part_start >= MID_MIN_PART_MS && (last_mid < part_start || now - last_mid >= MID_STEP_MS)
+}
+
+/// A recording ends at this length; in conversation mode a part is cut there (CutRule.MAX_SPEECH_LENGTH_MILLIS)
+pub const MAX_SPEECH_MS: i64 = 29_000;
+pub const PART_CAP_MS: i64 = 15_000;
+pub const AUTO_PART_CAP_MS: i64 = 10_000;
+pub const PAUSE_MS: i64 = 1000;
+pub const MIN_PART_MS: i64 = 4000;
+pub const SILENCE_KEEP_MS: i64 = 5000;
+pub const IDLE_MS: i64 = 10 * 60 * 1000;
+
+/// What the recorder does with the recording at one read of the microphone; the numbers are those of CutRule (Java).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Choice { GoOn = 0, Cap, SkipAll, EndAtCap, PartCap, AutoCap, Sentence, Stopped, IdleEnd, SkipSilence, QuietEnd, Pause }
+
+/// Which way of recording is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Automatic { latency_guards: bool },
+    /// a button, one utterance; `splitting`: parts are cut at pauses
+    Manual { splitting: bool },
+    /// a button, listening goes on after each part
+    Conversation { end_at_sentence: bool },
+}
+
+impl Mode {
+    /// the bits of CutRule: 1 manual, 2 splitting, 4 keep listening, 8 latency guards, 16 end at a sentence
+    pub fn from_bits(b: i32) -> Mode {
+        let on = |bit| b & bit != 0;
+        match (on(1), on(2), on(4)) {
+            (false, _, _) => Mode::Automatic { latency_guards: on(8) },
+            (true, true, true) => Mode::Conversation { end_at_sentence: on(16) },
+            (true, splitting, _) => Mode::Manual { splitting },
+        }
+    }
+}
+
+/// The recording at one read: times in ms on one clock, 0 = never.
+#[derive(Clone, Copy, Debug)]
+pub struct State {
+    pub mode: Mode,
+    pub samples: i64,
+    pub sample_rate: i64,
+    pub now: i64,
+    pub voice_start: i64,
+    pub pre_roll: i64,
+    pub speech_timeout: i64,
+    pub last_speech: i64,
+    pub last_cut: i64,
+    pub last_recognised: i64,
+    pub session_start: i64,
+    pub ahead_at: i64,
+    pub sentence_for: i64,
+    pub part_speech_start: i64,
+}
+
+/// Cut a part, drop silence, end, or go on: the same answers as `CutRule.choose` (Java).
+pub fn choose(s: &State) -> Choice {
+    let longer = |ms: i64| s.samples * 1000 > ms * s.sample_rate;
+    let spoke = s.last_speech != 0;
+    let said = said_since_cut(s.last_speech, s.last_cut);
+    let quiet = s.now - s.last_speech;
+    let idle = s.now - s.last_recognised.max(s.session_start) > IDLE_MS;
+    let splitting = matches!(s.mode, Mode::Conversation { .. } | Mode::Manual { splitting: true });
+    let conversation = matches!(s.mode, Mode::Conversation { .. });
+    if s.now - (s.voice_start - s.pre_roll) > MAX_SPEECH_MS || longer(MAX_SPEECH_MS) {
+        return if splitting && spoke && said { Choice::Cap } else if conversation && !idle { Choice::SkipAll } else { Choice::EndAtCap };
+    }
+    if splitting && spoke && said && s.sample_rate > 0 && longer(PART_CAP_MS) { return Choice::PartCap; }
+    let much_silence = s.samples > SILENCE_KEEP_MS * s.sample_rate.max(0) / 1000;
+    let stopped = spoke && quiet > s.speech_timeout.max(END_PAUSE_MS);
+    match s.mode {
+        Mode::Automatic { latency_guards } => return if latency_guards && longer(AUTO_PART_CAP_MS) { Choice::AutoCap } else { Choice::GoOn },
+        Mode::Conversation { end_at_sentence: true } if said && cut_at_sentence(s.ahead_at, s.sentence_for, s.last_speech) => return Choice::Sentence,
+        Mode::Conversation { .. } if stopped => {
+            return if said { Choice::Stopped } else if idle { Choice::IdleEnd } else if much_silence { Choice::SkipSilence } else { Choice::GoOn };
+        }
+        Mode::Conversation { .. } if !spoke && much_silence => return Choice::SkipSilence,
+        Mode::Manual { .. } if stopped => return Choice::QuietEnd,
+        _ => {}
+    }
+    let pause = spoke && s.last_speech > s.last_cut && s.sample_rate > 0 && quiet > PAUSE_MS && quiet <= END_PAUSE_MS
+        && s.samples * 1000 >= MIN_PART_MS * s.sample_rate
+        && (s.part_speech_start <= 0 || s.now - s.part_speech_start >= MIN_PART_MS);
+    if splitting && pause { Choice::Pause } else { Choice::GoOn }
 }
 
 /// A cut between two sentences of a part heard mid-speech.
@@ -115,11 +203,30 @@ mod tests {
 
     #[test]
     fn mid_speech_hearing_steps() {
-        assert!(!hear_mid_speech(4_900, 1_000, 0, false) && hear_mid_speech(5_000, 1_000, 0, false));
-        assert!(!hear_mid_speech(7_900, 1_000, 5_000, false) && hear_mid_speech(8_000, 1_000, 5_000, false));
-        assert!(!hear_mid_speech(9_000, 1_000, 5_000, true), "never while the last one has not returned");
-        assert!(hear_mid_speech(10_000, 6_000, 5_000, false), "a hearing before this part does not count");
-        assert!(!hear_mid_speech(10_000, 0, 0, false));
+        assert!(!hear_mid_speech(4_900, 1_000, 0, false, 0) && hear_mid_speech(5_000, 1_000, 0, false, 0));
+        assert!(!hear_mid_speech(7_900, 1_000, 5_000, false, 0) && hear_mid_speech(8_000, 1_000, 5_000, false, 0));
+        assert!(!hear_mid_speech(9_000, 1_000, 5_000, true, 0), "never while the last one has not returned");
+        assert!(hear_mid_speech(10_000, 6_000, 5_000, false, 0), "a hearing before this part does not count");
+        assert!(!hear_mid_speech(10_000, 0, 0, false, 0));
+        assert!(!hear_mid_speech(8_000, 1_000, 0, false, 7_300) && hear_mid_speech(8_000, 1_000, 0, false, 7_200));
+    }
+
+    #[test]
+    fn what_a_conversation_does() {
+        let s = State { mode: Mode::from_bits(1 | 2 | 4 | 16), samples: 6 * 16_000, sample_rate: 16_000, now: 100_000, voice_start: 94_000, pre_roll: 0,
+            speech_timeout: 1300, last_speech: 99_900, last_cut: 90_000, last_recognised: 90_000, session_start: 1, ahead_at: 0, sentence_for: 0, part_speech_start: 94_500 };
+        assert_eq!(choose(&s), Choice::GoOn);
+        assert_eq!(choose(&State { last_speech: 98_900, ..s }), Choice::Pause);
+        assert_eq!(choose(&State { last_speech: 98_900, part_speech_start: 97_000, ..s }), Choice::GoOn, "too short a part");
+        assert_eq!(choose(&State { last_speech: 98_400, ..s }), Choice::Stopped);
+        assert_eq!(choose(&State { last_speech: 99_600, ahead_at: 99_900, sentence_for: 99_900, ..s }), Choice::Sentence);
+        assert_eq!(choose(&State { samples: 15 * 16_000 + 1, ..s }), Choice::PartCap);
+        assert_eq!(choose(&State { samples: 30 * 16_000, ..s }), Choice::Cap);
+        assert_eq!(choose(&State { last_speech: 80_000, ..s }), Choice::SkipSilence, "nothing said since the cut");
+        assert_eq!(choose(&State { last_speech: 80_000, now: 90_000 + IDLE_MS + 1, voice_start: 90_000 + IDLE_MS, ..s }), Choice::IdleEnd);
+        assert_eq!(choose(&State { mode: Mode::from_bits(1), last_speech: 98_400, ..s }), Choice::QuietEnd);
+        assert_eq!(choose(&State { mode: Mode::from_bits(8), samples: 11 * 16_000, ..s }), Choice::AutoCap);
+        assert_eq!(choose(&State { mode: Mode::from_bits(0), samples: 11 * 16_000, ..s }), Choice::GoOn);
     }
 
     #[test]

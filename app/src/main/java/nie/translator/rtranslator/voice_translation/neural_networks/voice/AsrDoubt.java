@@ -16,7 +16,7 @@ import java.util.Map;
  * Measured at the desk (FLEURS Japanese cut to 2-4.5 s, clean and with voices or noise; weight, line and length chosen on 75
  * sentences, tried on 125 others): of the misheard texts that scored -0.3 and up 50 of 78 were found, 26 by the score alone
  * with about as many right ones marked (12 against 11 of 614). Pieces of 0.5-1.6 s: 8 of 179 right ones marked, so texts
- * under 7 letters are left alone. Not measured: the phone's microphone, the noise reducer, everyday talk.
+ * under 7 letters have their own line ({@link #SHORT_LINE}). Not measured: the phone's microphone, the noise reducer, everyday talk.
  * Plain Java (AsrDoubtTest).
  */
 public final class AsrDoubt {
@@ -29,6 +29,31 @@ public final class AsrDoubt {
     /** a score under this is unsure on its own (ParakeetJa.FIRST_DUAL_MIN_SCORE) */
     static final double UNSURE = -0.3;
     static final int MIN_LETTERS = 7;
+    /** the line for shorter texts, both together. Desk (Parakeet v5, public voices cut to 0.7-1.6 s): 47 of 208 misheard ones and
+     *  5 of 195 right ones are under it (at the other line 101 and 25) */
+    static final double SHORT_LINE = -0.6;
+    /** a text of so many letters that the CTC head was this sure of was spoken: none of 480 public noises (ESC-50: water,
+     *  people without words, the home) was written as one, and 207 of 232 short pieces of speech written right were */
+    static final int HEARD_LETTERS = 5;
+    static final double HEARD_SURE = -0.4;
+
+    /** somebody said this, whatever the detectors say of the sound */
+    static boolean wellHeard(String text, double score, double ctcSure) {
+        return letters(text) >= HEARD_LETTERS && score >= UNSURE && ctcSure >= HEARD_SURE && !oneOverAndOver(text);
+    }
+
+    /** the whole text is 1 to 4 letters said four times or more: clapping and knocking are written so (device magi.653) */
+    static boolean oneOverAndOver(String text) {
+        return text != null && OVER_AND_OVER.matcher(text.replaceAll("[\\p{P}\\p{Z}\\s]", "")).matches();
+    }
+
+    private static final java.util.regex.Pattern OVER_AND_OVER = java.util.regex.Pattern.compile("(.{1,4}?)\\1{3,}");
+
+    /** whether the text gets the line under it on the screen: also short ones, and one word over and over */
+    static boolean marks(String text, double score, double ctcSure) {
+        return doubtful(text, score, ctcSure) || oneOverAndOver(text)
+                || letters(text) > 1 && letters(text) < MIN_LETTERS && score + CTC_WEIGHT * ctcSure < SHORT_LINE;
+    }
 
     /** @param ctcSure ParakeetJa.Result.ctcSure; NaN: not known, the score alone decides */
     static boolean doubtful(String text, double score, double ctcSure) {

@@ -241,8 +241,13 @@ public final class BigTrMode {
 
     /** the user tapped a model in the list: kept for the next time, and not prepared a second time by the watcher */
     static void chose(Context context, String id, String name) {
-        context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString(MODEL_KEY, id).putString(MODEL_KEY + "Name", name).apply();
+        choseBefore(context, id, name);
         prepareOnTap = false;
+    }
+
+    /** chosen before the page answers: prepared once it does, when "はじめる" was tapped */
+    static void choseBefore(Context context, String id, String name) {
+        context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString(MODEL_KEY, id).putString(MODEL_KEY + "Name", name).apply();
     }
 
     /** the page answers (the user signed in and ran the cell) */

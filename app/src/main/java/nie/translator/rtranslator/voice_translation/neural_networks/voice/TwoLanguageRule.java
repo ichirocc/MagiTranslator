@@ -16,6 +16,12 @@ final class TwoLanguageRule {
     static final double JA_FROM = -1.2, NE_FROM = -0.8, VI_FROM = -0.6;
     /** VietASR writes a word or two for sounds and for Japanese */
     static final int VI_WORDS = 3;
+    /** fewer words count from this score: a reply of one or two words (vâng, không, dạ được). ColabMagi asr/lang_vi.py, run
+     *  52675805978 (v4), chosen on machines 0-5 and checked on 6-11: Vietnamese replies of 1 or 2 words told to be Vietnamese
+     *  14 -> 28 of 64 (written right 7 -> 15); Japanese taken for Vietnamese 2 of 897 before and after, sounds without a voice
+     *  written 2 of 156 before and after; Japanese with a strong Vietnamese accent (synthetic voices, asr/vi_accent.py) 454 -> 460
+     *  of 855 told to be Vietnamese */
+    static final double VI_SHORT_FROM = -0.3;
     /** the Nepali model writes nothing for Japanese and noise: what it writes weighs this much more */
     static final double NE_LEAD = 0.2;
 
@@ -72,7 +78,7 @@ final class TwoLanguageRule {
         switch (language) {
             case "ja": return score >= JA_FROM;
             case "ne": return score >= NE_FROM;
-            case "vi": return score >= VI_FROM && text.trim().split("\\s+").length >= VI_WORDS;
+            case "vi": return score >= VI_FROM && (text.trim().split("\\s+").length >= VI_WORDS || score >= VI_SHORT_FROM);
             default: return false;
         }
     }

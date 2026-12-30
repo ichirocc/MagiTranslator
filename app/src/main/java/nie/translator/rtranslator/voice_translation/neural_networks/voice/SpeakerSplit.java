@@ -100,7 +100,10 @@ public final class SpeakerSplit {
     /** for every frame of the sound, whether somebody speaks in it. A detector of its own: the microphone's is in use,
      *  and waits 300 ms before it says that speech has ended */
     private static boolean[] speech(Context c, float[] pcm) throws Exception {
-        short[][] frames = SpeakerParts.frames(pcm);
+        return speech(c, SpeakerParts.frames(pcm));
+    }
+
+    static boolean[] speech(Context c, short[][] frames) throws Exception {
         boolean[] speech = new boolean[frames.length];
         try (VadSilero vad = Vad.builder().setContext(c).setSampleRate(SampleRate.SAMPLE_RATE_16K)
                 .setFrameSize(FrameSize.FRAME_SIZE_512).setMode(Mode.NORMAL).setSilenceDurationMs(0).setSpeechDurationMs(0).build()) {

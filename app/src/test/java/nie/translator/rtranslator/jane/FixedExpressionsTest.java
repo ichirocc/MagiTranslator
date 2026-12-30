@@ -1391,6 +1391,12 @@ public class FixedExpressionsTest {
     // spoken reports of the one in care (2026-12-29): 〜ちゃって, ムセ, 振戦, ご飯のとき, うんち 3日, 酸素 2リットル流してます, 二、三回, サチュ, 上が九十切って, 錠ずつ, もう一か月
     // own sentences run on Kaggle (2026-12-29): meal amounts read as "I ate", 薬をつぶさないで, 八時十分前 in kanji for Vietnamese; 水1200 read as Wednesday
     private static void ownBatch1229() {
+        // proverbs in kanji or kana: the meaning, not the words (gods and curses, the sound alone)
+        for (String[] p : new String[][] {{"相変わらずさわらぬ神にたたりなしという態度です。", "相変わらず余計なことに関わらなければ災いは起きないという態度です。"},
+                {"いそがばまわれですね。", "急ぐときほど遠回りでも確かな方法がよいですね。"}, {"猿も木から落ちるって言いますから。", "上手な人でも失敗することがあるって言いますから。"},
+                {"石の上にも3年ですよ。", "我慢して続ければいつか報われるですよ。"}, {"転ばぬ先の杖です。", "失敗しないように前もって用心することです。"},
+                {"神社にお参りして、さわらないでね。"}})
+            eq(JaNormalizer.modernize(p[0]), p[p.length - 1], "proverb " + p[0]);
         // words written half in kana (交ぜ書き): the kanji; not inside other words (から致します, いちばん回って)
         for (String[] p : new String[][] {{"こん身の選曲でした。", "渾身の選曲でした。"},
                 {"食事のとき誤えんに注意してください。", "食事のとき誤嚥に注意してください。"},

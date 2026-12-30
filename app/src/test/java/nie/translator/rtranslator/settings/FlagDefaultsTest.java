@@ -83,7 +83,8 @@ public class FlagDefaultsTest {
         //or a group of rows lost shows here
         //12-25 settings review: 33 switches and 3 lists in 5 files (the measured ones are held by AdoptedFlags, the CPU lists
         //are held with their stored values)
-        check(settingsFiles >= 5 && switches.size() >= 33 && lists.size() >= 3 && switches.contains("gateDenoised") && switches.contains("instantRow") && switches.contains("conversationMode"),
+        //12-30 settings review: 29 switches and 5 lists (42 rows more are held by AdoptedFlags)
+        check(settingsFiles >= 5 && switches.size() == 29 && lists.size() == 5 && switches.contains("rustMic") && switches.contains("instantRow") && switches.contains("conversationMode"),
                 "settings files read: " + settingsFiles + " files, " + switches.size() + " switches, " + lists.size() + " lists");
 
         String fd = read("app/src/main/java/nie/translator/rtranslator/settings/FlagDefaults.java");
@@ -112,8 +113,8 @@ public class FlagDefaultsTest {
         for (String k : keys) if (!all.contains(k)) stale.add(k);
         for (String k : kept) if (!all.contains(k)) stale.add(k);
         check(stale.isEmpty(), "KEYS and KEPT name existing settings" + (stale.isEmpty() ? "" : ": not in the settings files " + stale));
-        check(hidden.containsKey("sceneControl") && keys.contains("gateDenoised") && keys.contains("plamoShortHistory") && keys.contains("numberRepair"),
-                "the magi.344-376 trial switches are reset");
+        check(hidden.containsKey("sceneControl") && alwaysOn.contains("gateDenoised") && alwaysOn.contains("plamoShortHistory") && alwaysOn.contains("numberRepair"),
+                "the magi.344-376 trial switches are always on");
 
         String g = read("app/src/main/java/nie/translator/rtranslator/Global.java");
         int c = g.indexOf("new StringBuilder(\"config\")");
@@ -142,11 +143,11 @@ public class FlagDefaultsTest {
         for (String k : literals(af, "ON_ONCE"))
             check(Pattern.compile("android:key=\"" + k + "\"\\s+android:defaultValue=\"true\"").matcher(xml).find() && keys.contains(k) && config.contains(k),
                     k + ": turned on once, on by default, reset and logged");
-        check(literals(af, "ON_ONCE").contains("photoOrder") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoReader.java").contains("getBoolean(PhotoOrder.KEY, true)"),
+        check(alwaysOn.contains("photoOrder") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoReader.java").contains("getBoolean(PhotoOrder.KEY, true)"),
                 "photoOrder: on also where nothing is stored");
-        check(literals(af, "ON_ONCE").contains("photoOverlay") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TranslationFragment.java").contains("getBoolean(PhotoOverlay.KEY, true)"),
+        check(alwaysOn.contains("photoOverlay") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TranslationFragment.java").contains("getBoolean(PhotoOverlay.KEY, true)"),
                 "photoOverlay: on also where nothing is stored");
-        check(literals(af, "ON_ONCE").contains("myWordsSound") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetJa.java").contains("getBoolean(KEY_MY_WORDS_SOUND, true)"),
+        check(alwaysOn.contains("myWordsSound") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetJa.java").contains("getBoolean(KEY_MY_WORDS_SOUND, true)"),
                 "myWordsSound: on also where nothing is stored");
 
         //geminiViAsr: a new install read false until a settings screen wrote the default of the file
