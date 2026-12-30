@@ -443,6 +443,23 @@ mod tests {
         assert!(parts >= 4, "{parts}");
     }
 
+    /// Silence after a cut is not kept for the next voice: not when the cut fell behind the last speech, and not when
+    /// the rest of that speech was handed on by itself.
+    #[test]
+    fn silence_after_a_cut_is_not_kept() {
+        let mut caps = 0;
+        for stops in 110..170 {
+            let (_, e) = talk(&CONVERSATION, 260, |i| (5..stops).contains(&i) || (205..225).contains(&i));
+            let p = parts(&e);
+            caps += i32::from(p[0].1 == Reason::PartCap);
+            let last = p[p.len() - 1];
+            assert_eq!(last.1, Reason::Stopped, "{p:?}");
+            // at most 1.5 s before the voice, 2 s of it, 1.5 s after it
+            assert!(last.0 >= 225 && last.2 <= 16 * 5100, "stops at {stops}: {p:?}");
+        }
+        assert!(caps > 10, "{caps}");
+    }
+
     #[test]
     fn one_press_one_utterance() {
         let (_, e) = talk(&Settings { flags: 1, ..CONVERSATION }, 46, |i| (10..30).contains(&i));
