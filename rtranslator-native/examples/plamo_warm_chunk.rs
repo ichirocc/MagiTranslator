@@ -46,19 +46,31 @@ fn main() {
         }
         println!("{chunk}\t{:.0}\t{n}\t{:.0}", total / rounds as f64, longest);
     }
-    // a translation arrives `after` ms into the read-ahead: how long until it has given way
-    println!("asked_after_ms\tgave_way_in_ms (chunk 32)");
+    // a translation arrives `after` ms into the read-ahead: from then to its first token, when the read-ahead gives way
+    // between two chunks (the stop is asked once a chunk, then before each further layer: only the first counts) or
+    // between two layers (the chunk begun is read again by the translation), in the read-ahead's slot and in another
+    let layers = e.export_prefix(0).1.len();
+    println!("after_ms\tslot\tchunk_end_ms\tlayer_ms\t(arrival to first token, mean)");
+    let ask = format!("{TAG}input<|plamo:key|>lang<|plamo:val|>ja<|plamo:msg|>窓を閉めてもいいですか。{TAG}output<|plamo:key|>lang<|plamo:val|>ne<|plamo:msg|>");
     for after in [40u64, 90, 140, 250, 400] {
-        let mut worst = 0f64;
-        for _ in 0..rounds {
-            k += 1;
-            let t = Instant::now();
-            let asked = std::cell::Cell::new(None::<Instant>);
-            let whole = e.warm(0, &prefix(k), 32, &|| {
-                if t.elapsed().as_millis() as u64 >= after { if asked.get().is_none() { asked.set(Some(Instant::now())); } true } else { false }
-            });
-            if let (false, Some(a)) = (whole, asked.get()) { worst = worst.max(a.elapsed().as_secs_f64() * 1e3); }
+        for own in [true, false] {
+            let mut ms = [0f64; 2];
+            for _ in 0..rounds {
+                for (w, m) in ms.iter_mut().enumerate() {
+                    k += 1;
+                    let head = prefix(k);
+                    let p = if own { format!("{head}{ask}") } else { e.forget(2); format!("{TAG}dataset<|plamo:msg|>translation{ask}") };
+                    let t = Instant::now();
+                    let calls = std::cell::Cell::new(0usize);
+                    e.warm(0, &head, 32, &|| {
+                        let c = calls.replace(calls.get() + 1);
+                        t.elapsed().as_millis() as u64 >= after && (w == 1 || c % layers == 0)
+                    });
+                    e.complete(if own { 0 } else { 2 }, &p, 1, &[TAG], None, None);
+                    *m += t.elapsed().as_secs_f64() * 1e3 - after as f64;
+                }
+            }
+            println!("{after}\t{}\t{:.0}\t{:.0}", if own { "same" } else { "other" }, ms[0] / rounds as f64, ms[1] / rounds as f64);
         }
-        println!("{after}\t{worst:.1}");
     }
 }
