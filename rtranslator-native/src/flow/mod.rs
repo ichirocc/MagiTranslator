@@ -20,10 +20,12 @@
 pub mod choose;
 pub mod cut;
 pub mod gate;
+pub mod hearer;
 pub mod recorder;
 pub mod run;
 pub mod shadow;
 pub mod sound;
+pub mod waiting;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
@@ -42,19 +44,22 @@ pub struct Limits {
     pub hear_per_audio_sec: Duration,
     /// from the cut: the row is ended as not heard ([`Why::TimedOut`]); an answer that still comes fills it then
     pub give_up: Duration,
+    /// samples of sound that may wait to be heard: past it the oldest is given up ([`Why::TooFarBehind`]), so a phone that
+    /// falls behind for hours does not run out of memory and lose everything
+    pub max_waiting: usize,
 }
 
 impl Default for Limits {
     /// The Pixel 10 hears 10 s of sound in about 1.5 s with the app not in front (12-28 phone-3); AICore's hearing waits
     /// up to 3 s (AiCoreGate). Ten times that before anything is overtaken.
     fn default() -> Limits {
-        Limits { hear_base: Duration::from_secs(5), hear_per_audio_sec: Duration::from_secs(1), give_up: Duration::from_secs(60) }
+        Limits { hear_base: Duration::from_secs(5), hear_per_audio_sec: Duration::from_secs(1), give_up: Duration::from_secs(60), max_waiting: waiting::MAX_WAITING_SAMPLES }
     }
 }
 
 /// Why a row has no translation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Why { HearingFailed, TimedOut, TranslationFailed }
+pub enum Why { HearingFailed, TimedOut, TooFarBehind, TranslationFailed }
 
 /// How an utterance ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,6 +70,8 @@ pub enum End {
     Untranslated(Why),
     /// its whole text went on to this later utterance of the same recording
     Joined(UttId),
+    /// the user stopped listening before it was heard
+    Stopped,
 }
 
 /// What changes in the row of one utterance.
@@ -127,7 +134,7 @@ enum Stage {
 
 #[derive(Debug)]
 struct Utt {
-    audio: Option<Arc<[f32]>>,
+    audio: Option<waiting::Sound>,
     langs: Arc<str>,
     cut_at: Instant,
     limit: Instant,
@@ -187,11 +194,45 @@ impl Ledger {
         let secs = cut.audio.len() as f64 / self.rate as f64;
         let limit = now + self.limits.hear_base + self.limits.hear_per_audio_sec.mul_f64(secs);
         self.utts.insert(id, Utt {
-            audio: Some(cut.audio), langs: cut.langs, cut_at: now, limit, stage: Stage::Cut, out_of_order: false, hearing_started: false,
+            audio: Some(waiting::Sound::Raw(cut.audio)), langs: cut.langs, cut_at: now, limit, stage: Stage::Cut, out_of_order: false, hearing_started: false,
             recording: cut.recording, speaker: cut.speaker, carry: None, back: None, appended: false,
         });
         self.emit(id, Row::Listening);
+        self.make_room(id);
         id
+    }
+
+    /// The new part `id` is packed when others wait before it, and the oldest waiting are given up past the limit (never `id`).
+    fn make_room(&mut self, id: UttId) {
+        let waits = |u: &Utt| if u.hearing_started { None } else { u.audio.as_ref().map(waiting::Sound::samples) };
+        let waiting: Vec<(UttId, usize)> = self.utts.iter().filter_map(|(&i, u)| Some((i, waits(u)?))).collect();
+        if waiting.len() > waiting::UNPACKED {
+            if let Some(a) = self.utts.get_mut(&id).and_then(|u| u.audio.as_mut()) { a.pack(); }
+        }
+        let mut held: usize = waiting.iter().map(|w| w.1).sum();
+        for (i, samples) in waiting {
+            if held <= self.limits.max_waiting || i == id { break; }
+            held -= samples;
+            self.drop_unheard(i, End::Untranslated(Why::TooFarBehind));
+        }
+    }
+
+    fn drop_unheard(&mut self, id: UttId, end: End) {
+        let Some(u) = self.utts.get_mut(&id) else { return };
+        u.audio = None;
+        u.hearing_started = true;
+        let shown = matches!(u.stage, Stage::Done(_));   // timed out: its row says so already
+        u.stage = Stage::Done(end);
+        if shown { return; }
+        self.emit(id, match end { End::Untranslated(why) => Row::Untranslated { text: None, why }, _ => Row::Gone });
+    }
+
+    /// The user stopped: what is not heard yet is dropped, also what a worker hears now (its answer finds the row ended).
+    /// Texts heard already are still translated.
+    pub fn stop_hearing(&mut self) {
+        let open: Vec<UttId> = self.utts.iter().filter(|(_, u)| matches!(u.stage, Stage::Cut | Stage::Hearing | Stage::Done(End::Untranslated(Why::TimedOut)))).map(|(&i, _)| i).collect();
+        for id in open { self.drop_unheard(id, End::Stopped); }
+        self.prune();
     }
 
     /// The lowest number not yet handed to a worker (also one whose row timed out before any worker was free).
@@ -199,7 +240,7 @@ impl Ledger {
         let (&id, u) = self.utts.iter_mut().find(|(_, u)| !u.hearing_started && matches!(u.stage, Stage::Cut | Stage::Done(End::Untranslated(Why::TimedOut))))?;
         u.hearing_started = true;
         if matches!(u.stage, Stage::Cut) { u.stage = Stage::Hearing; }
-        Some(HearJob { id, audio: u.audio.clone().unwrap_or_else(|| Arc::from(Vec::new())), langs: u.langs.clone() })
+        Some(HearJob { id, audio: u.audio.take().map_or_else(|| Arc::from(Vec::new()), waiting::Sound::unpacked), langs: u.langs.clone() })
     }
 
     /// A worker's answer for `id`: its text, or an error. An answer after the row timed out fills it then. Texts that

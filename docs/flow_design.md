@@ -155,6 +155,15 @@ Java は、文の途中で切れた部分の文字を持っておき、同じ録
 `python3 tools/recorder_parity/gen.py . OUT/…/voice/Harness.java`、`javac -sourcepath app/src/main/java`、
 `java …voice.Harness librtranslator_native.so 1500`。次は、実機の違いが 0 なら進行を Rust に任せる。
 
+二つの言語の区間でどちらの文を採るか（`Recognizer.hearTwo` の決まり）は `flow::choose::two`。分かっていることだけを受け取り、
+答えか、次に要る 1 つの事実（どのモデルに聞かせるか、どの決まりに尋ねるか）を返す関数にした。`rustFlow` を入れると
+`RustChoice` が Java の調べた事実を渡し、答えと、読んだ事実の両方が同じかを数える（ログの `choices asked=… different=…`）。
+机上では `tools/choice_parity`（使い方は `recorder_parity` と同じ、クラスパスに `app/src/main/resources` の中身を足す）で 19 万区間、違い 0。
+
+Rust が聞き取りを動かすときの部品（まだアプリからは呼ばない）：
+- `flow::hearer::settle`：上の関数に尋ねながら 1 区間を聞く。前に日本語でない言葉を話した人の区間は、その言語のモデルを日本語のモデルと同時に走らせられる（答えは順番に聞くときと同じ）。
+- `flow::waiting` と台帳：待つ音は 3 つ目から 16 bit、1 時間を超えたら古い区間から諦めて行にそう出す。止めたら、まだ聞いていない区間を捨てる。
+
 ### 3.4 画面が消えている間
 
 - 聞き取りを先にし、訳は聞き取りの合間に進める（PR 366 の動き）。画面がついたら普段の配り方に戻す。

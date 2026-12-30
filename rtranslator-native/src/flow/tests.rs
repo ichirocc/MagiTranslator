@@ -42,7 +42,7 @@ fn every_utterance_ends_and_the_conversation_keeps_its_order() {
     const WORKERS: usize = 2;
     for seed in 1..=10_000u64 {
         let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-        let limits = Limits { hear_base: Duration::from_secs(5), hear_per_audio_sec: Duration::from_secs(1), give_up: Duration::from_secs(60) };
+        let limits = Limits { hear_base: Duration::from_secs(5), hear_per_audio_sec: Duration::from_secs(1), give_up: Duration::from_secs(60), ..Limits::default() };
         let mut l = Ledger::new(limits, 16000);
         let mut now = Instant::now();
         let cuts = 1 + rng.below(25);
@@ -198,7 +198,7 @@ fn wait_end(rx: &Receiver<Event>, seen: &mut Vec<Event>, id: UttId) -> Row {
 fn a_hearing_that_does_not_answer_is_overtaken_and_filled_later() {
     let (tx, rx) = channel();
     let (release, wait) = channel();
-    let limits = Limits { hear_base: Duration::from_millis(150), hear_per_audio_sec: Duration::ZERO, give_up: Duration::from_secs(30) };
+    let limits = Limits { hear_base: Duration::from_millis(150), hear_per_audio_sec: Duration::ZERO, give_up: Duration::from_secs(30), ..Limits::default() };
     let hear = Arc::new(Script { stuck: 2, release: Mutex::new(Some(wait)), panic_on: 0, empty_on: 0 });
     let flow = Flow::start(limits, 16000, 2, hear, Box::new(Echo), tx);
     let mut seen = Vec::new();
@@ -324,4 +324,35 @@ fn texts_go_on_only_within_one_recording_language_and_speaker() {
     hear_all(&mut l, &[(2, "b"), (3, "c"), (4, "d")]);
     translate_all(&mut l, now + Duration::from_secs(3));
     assert_eq!(l.end(1), Some(End::Shown), "nobody took it: translated on its own");
+}
+
+/// A phone hours behind: at most the limit waits, the oldest parts say so in their rows, the rest is heard in order.
+#[test]
+fn far_behind_the_oldest_are_given_up() {
+    let mut l = Ledger::new(Limits { max_waiting: 16000 * 60, ..Limits::default() }, 16000);
+    let now = Instant::now();
+    let first = l.cut(part(10.0, 1), now);
+    assert_eq!(l.take_hearing().unwrap().id, first);
+    let ids: Vec<UttId> = (0..20).map(|_| l.cut(part(10.0, 1), now)).collect();
+    let gone: Vec<UttId> = l.take_events().iter().filter(|e| e.row == Row::Untranslated { text: None, why: Why::TooFarBehind }).map(|e| e.id).collect();
+    assert_eq!(gone, ids[..14]);
+    let left: Vec<(UttId, usize)> = std::iter::from_fn(|| l.take_hearing()).map(|j| (j.id, j.audio.len())).collect();
+    assert_eq!(left, ids[14..].iter().map(|&i| (i, 160_000)).collect::<Vec<_>>());
+}
+
+#[test]
+fn stop_drops_what_is_not_heard() {
+    let mut l = Ledger::new(Limits::default(), 16000);
+    let now = Instant::now();
+    let ids: Vec<UttId> = (0..4).map(|_| l.cut(part(1.0, 0), now)).collect();
+    l.take_hearing();
+    l.heard(ids[0], Ok("a".into()));
+    l.take_hearing();
+    l.stop_hearing();
+    l.heard(ids[1], Ok("late".into()));
+    assert!(l.take_hearing().is_none());
+    assert_eq!(l.take_translation(now).unwrap().text, "a");
+    assert!(ids[1..].iter().all(|&i| l.end(i) == Some(End::Stopped)));
+    let after = l.cut(part(1.0, 0), now);
+    assert_eq!(l.take_hearing().unwrap().id, after);
 }
