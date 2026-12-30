@@ -171,7 +171,7 @@ Java は今のモデル（TPU を含む）と規則でそれを調べて返す�
 答えがどの区間のものか（`HandedParts`）、画面の「聞いています」の行（`InstantRow`）は `flow::row`、訳の番が来たときに捨てるか、
 前の会話を付けるか（`StaleQueueDrop` と `PlamoTranslator.busy`、`TurnRule` に並べた）は `flow::turn` に書いた。Java の横で動かして
 数えるのは `RustTwin`（ログの `parts asked=…`、`listening row asked=…`、`turns asked=…`）。同じスクリプトで 362 万回、違い 0。
-`TurnRule` を呼ぶのは `Translator` で、まだつないでいない。
+`Translator` は訳の番ごとに `TurnRule.turn` を 1 回呼び、その答えのとおりに捨てるか、履歴と例を付けるかを決める（使うのは Java の答え）。
 
 Rust が聞き取りを動かすときの部品（まだアプリからは呼ばない）：
 - `flow::hearer::settle`：上の関数に尋ねながら 1 区間を聞く。前に日本語でない言葉を話した人の区間は、その言語のモデルを日本語のモデルと同時に走らせられる（答えは順番に聞くときと同じ）。
