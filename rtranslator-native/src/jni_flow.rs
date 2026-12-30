@@ -247,14 +247,15 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 }
 
 /// setting rustFlow: the answer for a two-language part (flow::choose::two) from what Recognizer.java found out (RustChoice.java):
-/// the answer in the low 4 bits (15: a fact is missing), the facts read above them; -1 after a panic
+/// the answer in the low 4 bits (15: a fact is missing), the facts read (13 bits), the missing fact (4 bits), bit 21: only the
+/// first 3 s of the part are wanted; -1 after a panic
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_RustChoice_nativeTwo(
     mut env: JNIEnv, _: JClass, flags: jint, audio_ms: jlong, speech_reads: jint, facts: jint, loud: jdouble,
     ja: JString, ja_score: jdouble, ne: JString, ne_score: jdouble, vi: JString, vi_score: jdouble,
 ) -> jint {
-    use crate::flow::choose::{two, Answer, Heard, Lang, Part};
+    use crate::flow::choose::{two, Answer, Heard, Lang, Need, Part};
     let on = |bit: i32| flags >> bit & 1 != 0;
     let lang = |bits: i32| match bits & 3 { 0 => Lang::Ja, 1 => Lang::Ne, _ => Lang::Vi };
     let fact = |n: i32| match facts >> (2 * n) & 3 { 0 => None, f => Some(f == 2) };
@@ -264,6 +265,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
         Some(Some(Heard { text, score, ..Default::default() }))
     };
     let mut heard = [heard(&ja, ja_score), heard(&ne, ne_score), heard(&vi, vi_score)];
+    for (l, h) in heard.iter_mut().enumerate() { if h.is_none() && on(14 + l as i32) { *h = Some(None); } }
     if let Some(Some(h)) = &mut heard[0] { (h.no_voice, h.sounds_vietnamese) = (on(12), on(13)); }
     let p = Part {
         langs: [lang(flags), lang(flags >> 2)], audio_ms, speech_reads, usable: [on(4), on(5), on(6)], first: [on(7), on(8), on(9)], guard: on(10), ahead: on(11),
@@ -277,7 +279,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
             Ok(Answer::Unheard) => 3,
             Ok(Answer::Nothing) => 4,
             Ok(Answer::NoModel) => 5,
-            Err(_) => 15,
+            Err(n) => 15 | (n.bit().trailing_zeros() as jint) << 17 | (matches!(n, Need::NepaliStart(ms) if ms < 8000) as jint) << 21,
         }
     }).unwrap_or(-1)
 }

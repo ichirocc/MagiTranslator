@@ -81,14 +81,24 @@ public class Harness {
         switch (r.nextInt(3)) { case 0: return x; case 1: return x + (r.nextDouble() - 0.5) / 20; default: return -r.nextDouble() * r.nextInt(3); }
     }
 
-    static ParakeetJa.Result made(int l) {
+    /** what the models and rules say of the part now heard: the same however often and in whatever order they are asked */
+    static final Map<String, Object> SAID = new java.util.HashMap<>();
+    static <T> T said(String what, java.util.function.Supplier<T> t) {
+        if (!SAID.containsKey(what)) SAID.put(what, t.get());
+        @SuppressWarnings("unchecked") T x = (T) SAID.get(what);
+        return x;
+    }
+
+    static ParakeetJa.Result made(int l) { return said("model" + l, () -> madeNow(l)); }
+
+    static ParakeetJa.Result madeNow(int l) {
         if (r.nextInt(60) == 0) return null;
         ParakeetJa.Result x = new ParakeetJa.Result();
         x.text = words(l); x.score = score(); x.vietnamese = r.nextInt(4) == 0 ? 1 : r.nextInt(3) == 0 ? Double.NaN : -1; x.noVoice = l == JA && r.nextInt(8) == 0;
         return x;
     }
 
-    class VoiceLanguage { boolean anybody(String l) { return r.nextInt(3) == 0; } String only(float[] d) { return new String[]{"ja", "ne", "vi", null}[r.nextInt(4)]; } }
+    class VoiceLanguage { boolean anybody(String l) { return said("anybody" + l, () -> r.nextInt(3) == 0); } String only(float[] d) { return said("only", () -> new String[]{"ja", "ne", "vi", null}[r.nextInt(4)]); } }
     final VoiceLanguage voiceLanguage = new VoiceLanguage();
     final Object parakeetNe = "", vietAsr = "";
     final ParakeetJa parakeet = new ParakeetJa();
@@ -96,25 +106,26 @@ public class Harness {
     int speculatedGen;
     ParakeetJa.Result speculated;
     static class HeardAhead {}
-    java.util.ArrayList<HeardAhead> heardAhead;
+    java.util.ArrayList<HeardAhead> heardAhead, aheadToLog;
     String answerEngine;
     /** what was answered: ja 0, ne 1, vi 2, unheard 3, nothing 4 */
     int answers, last;
+    /** all of the answer: the texts, scores and languages told */
+    String told;
 
     boolean ensureParakeet() { return true; }
     boolean ensureParakeetNe() { return true; }
     boolean ensureVietAsr() { return true; }
     ParakeetJa.Result transcribeJapanesePart(float[] d) { return made(JA); }
-    ParakeetJa.Result hearNepali(float[] d) { return made(NE); }
+    int length;
+    ParakeetJa.Result hearNepali(float[] d) { return d.length == length ? made(NE) : said("start" + d.length, () -> madeNow(NE)); }
     VietAsr.Result hearVietnamese(DataContainer d) {
         ParakeetJa.Result x = made(VI);
         if (x == null) return null;
         VietAsr.Result v = new VietAsr.Result(); v.text = x.text; v.score = x.score; return v;
     }
-    final java.util.HashMap<String, Boolean> madeUpKept = new java.util.HashMap<>();
-    /** the same text is asked twice sometimes: the same answer */
-    boolean madeUpAnyEngine(String e, String t, float[] a) { return madeUpKept.computeIfAbsent(e + t, k -> r.nextInt(6) == 0); }
-    boolean anyVoice(float[] d) { return r.nextInt(4) != 0; }
+    boolean madeUpAnyEngine(String e, String t, float[] a) { return said("made up" + e + t, () -> r.nextInt(6) == 0); }
+    boolean anyVoice(float[] d) { return said("voice", () -> r.nextInt(4) != 0); }
     java.util.List<String> parakeetNames() { return null; }
     void logHeardAheadStability(java.util.ArrayList<HeardAhead> a, DataContainer d, ParakeetJa.Result x, boolean taken) {}
     void dumpAudio(DataContainer d) {}
@@ -122,10 +133,11 @@ public class Harness {
     void weighDoubt(ParakeetJa.Result x) {}
     void rememberJa(String s) {}
     ParakeetJa.Result ctcChecked(ParakeetJa.Result x, DataContainer d) { return x; }
-    void reportNepali(DataContainer d, ParakeetJa.Result x) { answers++; last = NE; }
-    void answerUnheard(DataContainer d, double s) { answers++; last = 3; }
+    void reportNepali(DataContainer d, ParakeetJa.Result x) { answers++; last = NE; told = "ne " + x.text + d.neFirst + d.neScore + d.otherCode + d.otherScore; }
+    void answerUnheard(DataContainer d, double s) { answers++; last = 3; told = "unheard"; }
     void notifyMultiResult(String a, String la, double sa, String b, String lb, double sb) {
         answers++;
+        told = a + "|" + la + "|" + sa + "|" + b + "|" + lb + "|" + sb + "|" + answerEngine;
         boolean one = !UNDEFINED_TEXT.equals(a), two = !UNDEFINED_TEXT.equals(b);
         last = one || two ? RustChoice.of(bareLanguage(one ? la : lb)) : 4;
     }
@@ -150,11 +162,23 @@ public class Harness {
                 for (int q = k; q < Math.min(pcm.length, k + 320); q++) pcm[q] = v * (q % 7 - 3) / 3;
             }
             PhraseSplit.putPartVoicing(pcm, 1, 0.5, r.nextInt(5) == 0 ? -1 : r.nextInt(14));
-            DataContainer d = new DataContainer(pcm, codes[one], codes[two]);
-            h.speculated = null; h.madeUpKept.clear(); h.answers = 0;
-            if (r.nextInt(5) == 0 && (h.speculated = made(JA)) != null) { h.speculatedToken = i + 1; PhraseSplit.putSpeculationToken(pcm, r.nextInt(6) == 0 ? 0 : i + 1); }
-            boolean done = h.hearTwo(d);
-            if (done != (h.answers == 1)) { System.out.println("answered " + h.answers + " times"); System.exit(1); }
+            SAID.clear();
+            ParakeetJa.Result ahead = r.nextInt(5) == 0 ? made(JA) : null;
+            boolean hit = r.nextInt(6) != 0;
+            boolean failed = false, done = false;
+            String[] told = new String[2];
+            // Java's way first, then (after the first parts were all the same) the way Rust says
+            for (int way = 0; way < 2; way++) {
+                RustChoice.led(way == 1);
+                h.answers = 0; h.told = null; h.answerEngine = null; h.length = pcm.length;
+                h.speculated = ahead; h.speculatedToken = i + 1;
+                if (ahead != null && hit) PhraseSplit.putSpeculationToken(pcm, i + 1);
+                done = h.hearTwo(new DataContainer(pcm, codes[one], codes[two]));
+                if (done != (h.answers == 1)) { System.out.println("answered " + h.answers + " times"); System.exit(1); }
+                told[way] = h.told;
+                for (int l = 0; l < 3; l++) failed |= SAID.containsKey("model" + l) && SAID.get("model" + l) == null;
+            }
+            if (!failed && !java.util.Objects.equals(told[0], told[1])) { System.out.println("java " + told[0] + "\nrust " + told[1]); System.exit(1); }
             kinds.merge(done ? h.last : 5, 1, Integer::sum);
             if (RustChoice.line().contains("(")) break;
         }

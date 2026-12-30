@@ -28,7 +28,7 @@ for name, line in {'ParakeetJa': 'FIRST_DUAL_MIN_SCORE = -0.3;', 'ParakeetNe': '
             sys.exit(name + ' no longer has ' + l + ': change Harness.java.in and flow/choose.rs')
 
 methods = [block('    ' + m) for m in (
-    'private boolean hearTwo(', 'private void compareChoice(', 'private boolean decideTwo(', 'private static final class Heard ', 'private Heard heardAs(',
+    'private boolean hearTwo(', 'private void compareChoice(', 'private boolean loaded(', 'private void describe(', 'private Boolean leadTwo(', 'private boolean give(', 'private ParakeetJa.Result hearJapaneseInDual(', 'private boolean decideTwo(', 'private static final class Heard ', 'private Heard heardAs(',
     'private String usable(', 'private static void noteHeard(', 'private static VietAsr.Result noted(', 'private boolean nepaliFirstInDual(', 'private void takeNepali(',
     'private boolean vietnameseFirstInDual(', 'private boolean speaksOnly(', 'private boolean ownLanguageFirst(', 'private boolean parakeetFirstInDual(',
     'static boolean sparse(', 'static boolean japaneseScript(', 'private static int letters(', 'private static String bareLanguage(', 'private static class DataContainer')]
