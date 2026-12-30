@@ -53,10 +53,16 @@ public final class AutoDictionary {
         return at == 0 ? "" : new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(at));
     }
 
+    /** the user deleted the dictionaries (true): they do not come back by themselves until one is imported from the address again (false) */
+    public static void deleted(Context c, boolean gone) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("deleted", gone).apply();
+    }
+
     static void look(Context app) {
         String url = PreferenceManager.getDefaultSharedPreferences(app).getString("userDictionaryUrl", "").trim();
         if (url.isEmpty() || !GitHubFiles.isAllowed(url)) return;
         SharedPreferences mine = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (mine.getBoolean("deleted", false)) return;
         long now = System.currentTimeMillis();
         boolean same = url.equals(mine.getString("url", null));
         if (same && Math.abs(now - mine.getLong("lookedAt", 0)) < EVERY_MS) return;
@@ -64,9 +70,9 @@ public final class AutoDictionary {
         String[] mark = new String[1];
         byte[] data;
         try (InputStream in = GitHubFiles.openIfChanged(url, etag, mark)) {
-            mine.edit().putString("url", url).putLong("lookedAt", now).apply();
+            data = in == null ? null : read(in);
+            mine.edit().putString("url", url).putLong("lookedAt", now).apply();   //after the reading: one cut off is tried again at the next start
             if (in == null) { Log.i(TAG, "unchanged"); return; }
-            data = read(in);
         } catch (IOException e) {
             Log.i(TAG, "not fetched: " + e.getClass().getSimpleName());   //no network, or the file is gone: asked again next time
             return;

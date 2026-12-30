@@ -2864,6 +2864,14 @@ public class FixedExpressionsTest {
         eq(JaRequests.forNepali("インスリンの前にある箱を取ってください。"), "インスリンの前にある箱を取ってください。", "a place stays");
         eq(JaRequests.forNepali("鼻水を2口すすった。"), "鼻水を2口すすった。", "runny nose stays");
         eq(JaRequests.forNepali("味噌汁を2口飲まれた。"), "味噌汁を2すすり飲まれた。", "soup sips");
+        eq(JaRequests.forNepali("『とろみA』にて違和感なく飲めた。"), "『とろみ剤A段階』にて違和感なく飲めた。", "thickener level");
+        eq(JaRequests.forNepali("トロミなしの水分ではむせた。"), "とろみ剤なしの水分ではむせた。", "no thickener");
+        eq(JaRequests.forNepali("とろみ付きのお茶を出した。"), "とろみ剤を入れたお茶を出した。", "with thickener");
+        eq(JaRequests.forNepali("お茶にとろみをつけないでください。"), "お茶にとろみ剤を入れないでください。", "no thickener, request");
+        eq(JaRequests.forNepali("とろみが強すぎます。"), "とろみが強すぎます。", "thickness stays");
+        eq(JaRequests.forNepali("髭もそれました。"), "髭も剃れました。", "beard shaved");
+        eq(JaRequests.forNepali("それました。"), "それました。", "それ stays");
+        eq(JaRequests.forNepali("残留音もクリアでした。"), "残留音もありませんでした。", "no residue sound");
         eq(JaRequests.forNepali("麦茶を2口飲まれる。"), "麦茶を2すすり飲まれる。", "sips of a drink");
         eq(JaRequests.forNepali("紅茶はひと口ずつ召し上がる。"), "紅茶は1すすり召し上がる。", "sips, honorific");
         eq(JaRequests.forNepali("お茶をふた口ほど飲まれました。"), "お茶を約2すすり飲まれました。", "sips, about");
