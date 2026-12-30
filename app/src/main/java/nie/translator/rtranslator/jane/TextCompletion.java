@@ -41,4 +41,9 @@ public interface TextCompletion {
      * while someone waits. Default: -1, not known.
      */
     default int unread(int slot, String prefix) { return -1; }
+
+    /** Another answer to the same prompt, drawn with {@code temperature}. Default: the same one. */
+    default String draw(int slot, String prompt, int maxTokens, float temperature, long seed, String... stops) throws Exception {
+        return complete(slot, prompt, maxTokens, stops);
+    }
 }

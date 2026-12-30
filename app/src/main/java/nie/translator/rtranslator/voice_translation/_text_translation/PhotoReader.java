@@ -24,6 +24,9 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import nie.translator.rtranslator.jane.MagiText;
+import nie.translator.rtranslator.jane.RustPhoto;
+
 /**
  * magi.441: the photo of the camera translation, and the Japanese text in it (ML Kit, the model is in the app: on the
  * phone, without internet). There is one photo at a time, in the app's cache; it is deleted once it has been read.
@@ -342,43 +345,27 @@ final class PhotoReader {
                 } catch (RuntimeException | OutOfMemoryError e) {
                     Log.w("photo", "crossed out characters not looked for", e);
                 }
-                rows = PhotoMarks.split(rows);   //before anything is taken out: its place is no gap
-                rows = PhotoMarks.withoutRules(rows);
                 android.content.SharedPreferences settings = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
-                java.util.Map<Integer, int[]> cells = new java.util.HashMap<>();
-                List<PhotoMarks.Row> ordered = settings.getBoolean(PhotoGrid.KEY, false) || settings.getBoolean(PhotoCards.KEY, false) ? byCells(reading.bitmap, rows, cells) : null;   //trial: the cells of a ruled table
-                if (ordered == null) ordered = settings.getBoolean(PhotoOrder.KEY, true)
-                        ? PhotoOrder.order(rows) : rows;   //a table row by row, a side panel apart, vertical tiers
-                boolean reordered = ordered != rows;
-                rows = ordered;
-                PhotoMarks.Result kept = PhotoMarks.apply(rows);
-                List<PhotoMarks.Row> shown = kept.rows, all = rows;
-                String text = PhotoLines.join(PhotoMarks.blocks(shown));
-                String full = PhotoLines.join(PhotoMarks.blocks(all));
+                PhotoPage page = page(reading.bitmap, rows, settings);
                 java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream(1 << 20);
-                boolean hasJpeg = PhotoLines.hasJapanese(full) && reading.bitmap.compress(Bitmap.CompressFormat.JPEG, 80, jpeg);
+                boolean hasJpeg = PhotoLines.hasJapanese(page.full) && reading.bitmap.compress(Bitmap.CompressFormat.JPEG, 80, jpeg);
                 byte[] picture = hasJpeg ? jpeg.toByteArray() : null;
-                Photo whole = kept.removed.isEmpty() ? null
-                        : new Photo(full, PhotoMarks.chars(all), picture, new ArrayList<>(), null);
+                Photo whole = page.kept.removed.isEmpty() ? null
+                        : new Photo(page.full, PhotoMarks.chars(page.all), picture, new ArrayList<>(), null);
                 if (whole != null) {
-                    whole.rows = all;
-                    whole.inTable(cells, reading.bitmap);
+                    whole.rows = page.all;
+                    whole.inTable(page.cells, reading.bitmap);
                 }
-                photo = new Photo(text, PhotoMarks.chars(shown), picture, kept.removed, whole);
-                photo.rows = shown;
-                photo.inTable(cells, reading.bitmap);
-                List<PhotoMarks.Row> doubted = PhotoMarks.withMaybe(rows);
-                if (doubted != null) {
-                    PhotoMarks.Result less = PhotoMarks.apply(doubted);
-                    String shorter = PhotoLines.join(PhotoMarks.blocks(less.rows));
-                    if (PhotoLines.hasJapanese(shorter)) {
-                        photo.maybe = PhotoMarks.maybe(rows);
-                        photo.withoutMaybe = new Photo(shorter, PhotoMarks.chars(less.rows), picture, less.removed, whole != null ? whole : photo);   //putting back brings all of them back
-                        photo.withoutMaybe.rows = less.rows;
-                        photo.withoutMaybe.inTable(cells, reading.bitmap);
-                    }
+                photo = new Photo(page.kept.text, PhotoMarks.chars(page.kept.rows), picture, page.kept.removed, whole);
+                photo.rows = page.kept.rows;
+                photo.inTable(page.cells, reading.bitmap);
+                if (page.less != null && PhotoLines.hasJapanese(page.less.text)) {
+                    photo.maybe = page.maybe;
+                    photo.withoutMaybe = new Photo(page.less.text, PhotoMarks.chars(page.less.rows), picture, page.less.removed, whole != null ? whole : photo);   //putting back brings all of them back
+                    photo.withoutMaybe.rows = page.less.rows;
+                    photo.withoutMaybe.inTable(page.cells, reading.bitmap);
                 }
-                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size() + ", reordered=" + reordered);
+                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + photo.text.length() + ", crossed out=" + page.kept.removed.size() + ", perhaps=" + photo.maybe.size() + ", reordered=" + page.reordered);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception | OutOfMemoryError e) {
@@ -753,23 +740,36 @@ final class PhotoReader {
         }
     }
 
-    /** The rows by the cells of the table's ruled lines, or null when there is no such table. */
+    /** The rows in the order to read, as the writer left them. */
+    private static PhotoPage page(Bitmap photo, List<PhotoMarks.Row> rows, android.content.SharedPreferences settings) {
+        boolean rust = settings.getBoolean(PhotoPage.KEY, false), order = settings.getBoolean(PhotoOrder.KEY, true);
+        double scale = Math.min(1, (double) PhotoGrid.SIDE / Math.max(photo.getWidth(), photo.getHeight()));
+        int w = scale < 1 ? Math.max(1, (int) Math.round(photo.getWidth() * scale)) : photo.getWidth();
+        PhotoGrid grid = settings.getBoolean(PhotoGrid.KEY, false) || settings.getBoolean(PhotoCards.KEY, false) ? grid(photo, scale, w, rust) : null;
+        double measured = (double) w / photo.getWidth();
+        try {
+            if (rust) return PhotoPage.read(MagiText.pick("photo_page", () -> PhotoPage.of(rows, order, grid, measured).write(), PhotoPage.fields(rows, order, grid, measured)));
+            return PhotoPage.of(rows, order, grid, measured);
+        } catch (RuntimeException e) {   //read as without the ruled lines
+            Log.w("photo", "grid not used", e);
+            return PhotoPage.of(rows, order, null, measured);
+        }
+    }
+
+    /** The ruled lines of a table, looked for in the picture at {@code scale}; null when that failed. */
     @Nullable
-    private static List<PhotoMarks.Row> byCells(Bitmap photo, List<PhotoMarks.Row> rows, java.util.Map<Integer, int[]> cells) {
+    private static PhotoGrid grid(Bitmap photo, double scale, int w, boolean rust) {
         long t0 = System.currentTimeMillis();
         Bitmap small = photo;
         try {
-            double scale = Math.min(1, (double) PhotoGrid.SIDE / Math.max(photo.getWidth(), photo.getHeight()));
-            if (scale < 1) small = Bitmap.createScaledBitmap(photo, Math.max(1, (int) Math.round(photo.getWidth() * scale)), Math.max(1, (int) Math.round(photo.getHeight() * scale)), true);
-            int w = small.getWidth(), h = small.getHeight();
+            if (scale < 1) small = Bitmap.createScaledBitmap(photo, w, Math.max(1, (int) Math.round(photo.getHeight() * scale)), true);
+            int h = small.getHeight();
             int[] p = new int[w * h];
             small.getPixels(p, 0, w, 0, 0, w, h);
             for (int i = 0; i < p.length; i++) p[i] = ((p[i] >> 16 & 0xff) * 299 + (p[i] >> 8 & 0xff) * 587 + (p[i] & 0xff) * 114) / 1000;
-            PhotoGrid grid = PhotoGrid.of(p, w, h);
-            List<PhotoMarks.Row> out = grid.order(rows, (double) w / photo.getWidth(), cells);
-            Log.i("photo", "grid: across=" + grid.across.size() + " down=" + grid.down.size() + " used=" + (out != null) + " rows=" + rows.size() + "->" + (out == null ? rows.size() : out.size())
-                    + ", " + (System.currentTimeMillis() - t0) + " ms");
-            return out;
+            PhotoGrid grid = rust ? PhotoPage.readGrid(RustPhoto.grid(p, w, h, () -> PhotoPage.grid(PhotoGrid.of(p, w, h)))) : PhotoGrid.of(p, w, h);
+            Log.i("photo", "grid: across=" + grid.across.size() + " down=" + grid.down.size() + ", rust=" + rust + ", " + (System.currentTimeMillis() - t0) + " ms");
+            return grid;
         } catch (RuntimeException | OutOfMemoryError e) {   //read as without it
             Log.w("photo", "grid not looked for", e);
             return null;

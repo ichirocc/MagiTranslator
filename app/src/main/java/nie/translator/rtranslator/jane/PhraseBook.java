@@ -30,13 +30,18 @@ public final class PhraseBook {
     private MagiTerms.Stamp stamp;   // null after a change
 
     private String find(String kind, MagiText.Rule jv, String text, String... fields) {
-        MagiTerms.Stamp s;
+        return MagiTerms.phrase(kind, "given_phrases", stamp(), this::written, jv, text, fields);
+    }
+
+    private MagiTerms.Stamp stamp() {
         synchronized (lines) {
             if (stamp == null) stamp = new MagiTerms.Stamp();
-            s = stamp;
+            return stamp;
         }
-        return MagiTerms.phrase(kind, "given_phrases", s, this::written, jv, text, fields);
     }
+
+    /** this book given to the Rust: its stamp */
+    String given() { return MagiTerms.give("given_phrases", stamp(), this::written); }
 
     /** this book's lines and its fallback's, an empty line between */
     private String written() {

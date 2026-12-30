@@ -197,7 +197,7 @@ public final class MagiText {
     private static volatile long tablesOf = -1;
 
     /** gives the Rust the user's dictionaries, again after each change (DictOverlay.generation) */
-    private static void giveTables() throws java.io.IOException {
+    static void giveTables() throws java.io.IOException {
         if (tablesOf == DictOverlay.generation()) return;
         synchronized (MagiText.class) {
             long g = DictOverlay.generation();
@@ -237,6 +237,15 @@ public final class MagiText {
         if (m == ON && r != null) return r;
         String j = jv.run();
         if (m != ON) compared(kind, j, r, fields.length > 0 ? fields[0] : "");
+        return usesRust(m, r) ? r : j;
+    }
+
+    /** {@link #pick} when the Rust has answered: {@code r}, null for none */
+    static String chosen(String kind, String r, Rule jv) {
+        int m = mode;
+        if (m == ON && r != null) return r;
+        String j = jv.run();
+        if (m != OFF && m != ON) compared(kind, j, r, "");
         return usesRust(m, r) ? r : j;
     }
 

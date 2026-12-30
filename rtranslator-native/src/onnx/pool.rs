@@ -493,6 +493,10 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     if st.panicked.load(Ordering::Acquire) { panic!("a parallel task panicked"); }
 }
 
+/// Tests that count an encoder (while_hearing) run one after the other: the count is shared by the process.
+#[cfg(test)]
+static HEARING_TESTS: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -501,6 +505,7 @@ mod tests {
     /// the caller where it was; on: a caller is back where it was when run() returns
     #[test]
     fn own_cores_off_pins_nothing_and_callers_come_back() {
+        let _one = super::HEARING_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let all = super::active_cpus();
         let before = super::allowed_mask();
         super::while_hearing(|| {
@@ -546,6 +551,7 @@ mod pause_tests {
     #[test]
     fn a_translation_waits_for_hearing_but_is_never_stopped_for_good() {
         use std::time::{Duration, Instant};
+        let _one = HEARING_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let timed = |p: &mut Pauses| { let t = Instant::now(); p.give_way(); t.elapsed() };
         let hear = || std::thread::spawn(|| while_hearing(|| std::thread::sleep(Duration::from_millis(1500))));
         let started = || while HEARING_NOW.load(Ordering::Acquire) == 0 { std::thread::yield_now(); };
