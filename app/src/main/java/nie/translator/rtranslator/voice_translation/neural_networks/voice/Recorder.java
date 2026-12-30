@@ -1203,6 +1203,8 @@ public class Recorder {
     private double windowMaxLevel = 0;   //audio thread only
     /** reads of the window that were a voice under the gate, and over the gate but no voice (audio thread only) */
     private int windowFarVoices = 0, windowNearNoises = 0;
+    /** VAD frames of the window asked, and those too quiet to be asked (anySpeechChunk) */
+    private int windowVadAsked = 0, windowVadQuiet = 0;
 
     /** as above, keeping the last {@code keepSamples} (at most what there is) */
     private void executeSkip(long now, int keepSamples) {
@@ -1216,7 +1218,8 @@ public class Recorder {
             //speech kept out by the gate (max near or over the threshold) - the per-buffer "volume" line is gone (magi.144)
             boolean silenced = clientSilenced();
             Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s), max level " + Math.round(windowMaxLevel)
-                    + (isManualMode ? ", voice under the gate " + windowFarVoices + " reads, over it without a voice " + windowNearNoises : "")
+                    + (isManualMode ? ", voice under the gate " + windowFarVoices + " reads, over it without a voice " + windowNearNoises
+                            + ", frames asked " + windowVadAsked + ", too quiet to ask " + windowVadQuiet : "")
                     + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background())
                     + ", amplitude threshold " + amplitudeThreshold() + "/" + global.getAmplitudeThreshold()
                     + (stereo ? ", beam lag " + beamformer.lag() + " corr " + Math.round(beamformer.lastCorrelation() * 100) / 100.0 : "") + (isManualMode ? ", manual" : "") + (silenced ? ", SILENCED by the system" : ""));
@@ -1246,7 +1249,7 @@ public class Recorder {
                 }
             }
             windowMaxLevel = 0;
-            windowFarVoices = 0; windowNearNoises = 0;
+            windowFarVoices = 0; windowNearNoises = 0; windowVadAsked = 0; windowVadQuiet = 0;
             silenceDroppedMs = 0;
             silenceLoggedMillis = now;
         }
@@ -1602,7 +1605,11 @@ public class Recorder {
             chunk[fill++] = buffer[i];
             if (Math.abs(buffer[i]) > threshold) loud++;
             if (fill == VAD_FRAME_SIZE) {
-                if (loud >= 15 && vad.isSpeech(chunk)) return true;
+                if (loud < 15) windowVadQuiet++;
+                else {
+                    windowVadAsked++;
+                    if (vad.isSpeech(chunk)) return true;
+                }
                 fill = 0;
                 loud = 0;
             }
