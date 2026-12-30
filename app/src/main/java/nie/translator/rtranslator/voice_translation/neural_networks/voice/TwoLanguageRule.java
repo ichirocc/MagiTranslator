@@ -60,7 +60,7 @@ final class TwoLanguageRule {
      * of its sounds or more. Asked by Recognizer.usable behind the setting dualGuard.
      */
     static boolean shortUnsure(String text, double score) {
-        if (text == null || score >= SHORT_FROM) return false;
+        if (text == null || !(score < SHORT_FROM)) return false;   //a score that is not a number decides nothing
         int letters = 0;
         for (int i = 0; i < text.length(); i++) if (Character.isLetterOrDigit(text.charAt(i))) letters++;
         return letters > 0 && letters < SHORT_LETTERS;

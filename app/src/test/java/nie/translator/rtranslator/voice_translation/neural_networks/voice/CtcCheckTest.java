@@ -27,6 +27,8 @@ public class CtcCheckTest {
         eq("今日は寒いですね。", CtcCheck.withoutUnheardEnd("今日は寒いですね。", "今日は"), "one clause only: kept");
         eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", "あ"), "a broken CTC text decides nothing");
         eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", ""), "no CTC text: kept");
+        eq("、小川さんですよね。", CtcCheck.withoutUnheardEnd("、小川さんですよね。", "あ"), "nothing before the clause: kept, not 「。」");
+        eq("あ、小川さんですよね。", CtcCheck.withoutUnheardEnd("あ、小川さんですよね。", "あ"), "one letter before the clause: kept");
         // numbers
         eq(java.util.Arrays.asList("15"), CtcCheck.numbers("一箱十五本です"), "kanji numeral read");
         eq(java.util.Arrays.asList("15"), CtcCheck.numbers("一箱１５本です"), "full-width digits");

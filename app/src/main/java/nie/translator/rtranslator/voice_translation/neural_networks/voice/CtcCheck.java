@@ -120,7 +120,8 @@ public final class CtcCheck {
         int cut = Math.max(body.lastIndexOf('、'), body.lastIndexOf('。')) + 1;
         if (cut <= 0) return tdt;
         String head = strip(tdt.substring(0, cut)), clause = strip(tdt.substring(cut)), b = strip(ctc);
-        if (clause.length() < END_TRIM_MIN || b.isEmpty()) return tdt;
+        //fewer than two letters before the clause: nothing would be left to translate (「、…。」 became 「。」)
+        if (clause.length() < END_TRIM_MIN || head.length() < 2 || b.isEmpty()) return tdt;
         String a = head + clause;
         int h = head.length(), m = b.length();
         int[][] t = new int[a.length() + 1][m + 1];   //t[i][j]: longest common subsequence of a's first i and b's first j letters
