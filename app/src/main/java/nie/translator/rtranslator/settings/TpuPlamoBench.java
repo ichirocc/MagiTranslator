@@ -173,6 +173,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                 result = "失敗しました: " + e;
             } finally {
                 RUNNING.set(false);
+                nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.openAgain();
             }
             final String text = result;
             main.post(() -> finish(text));
@@ -281,7 +282,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
     private String measure() throws Exception {
         File base = PlamoModels.file(global.getFilesDir(), PlamoModels.Variant.SMALL);
         if (!PlamoModels.isInstalled(global.getFilesDir(), PlamoModels.Variant.SMALL)) return "PLaMo 0.8B が入っていないので測れません";
-        nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.closeAll();   // setting plamoTpuRead: not the same model twice; open again with the next loading
+        nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.closeAll("closed_by_measurement");   // setting plamoTpuRead: not the same model twice
         String err = fetchAll();
         if (err != null) return stopped ? null : err;
         if (stopped) return null;

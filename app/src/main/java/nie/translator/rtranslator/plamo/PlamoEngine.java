@@ -208,7 +208,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private float[][] readElsewhere(int slot, String prompt, int maxTokens, java.util.function.BooleanSupplier stop) {
         handedOver = false;
         PromptReader r = reader;
-        if (r == null || slot != nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY || maxTokens <= 1) return null;   //the conversations' slots keep their caches
+        if (r == null && !TpuRoute.wanted() || slot != nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY || maxTokens <= 1) return null;   //the conversations' slots keep their caches
         if (trustAgain) { trustAgain = false; trust.again(); }
         java.util.function.BooleanSupplier hearing = contention;
         boolean busy = hearing != null && hearing.getAsBoolean();
@@ -218,7 +218,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         float[][] compare = null;
         try {
             if (trust.off()) why = "refused";
-            else if (!r.ready()) why = "not_ready";
+            else if (r == null || !r.ready()) why = "not_ready";
             else if (!r.takes(nie.translator.rtranslator.jane.PlamoPrompt.source(prompt))) why = "kept";
             else {
                 int[] ids = tokenize(prompt);
@@ -239,11 +239,12 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             trust.worked(false);
             why = "failed:" + e.getClass().getSimpleName();
         }
+        TpuRoute.note(why);
         java.util.function.Consumer<String> log = callLog;
         //the reasons that say nothing about one sentence are written when they change, not with every sentence
         if (log != null && !(total == 0 && why.equals(lastWhy))) log.accept("plamo_tpu: total=" + total + " fresh=" + fresh + " busy=" + busy
                 + " cpuEst=" + TpuRoute.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + TpuRoute.tpuMs(total, busy)
-                + " route=" + (handedOver ? "tpu" : "cpu") + " reason=" + why + " ms=" + (System.nanoTime() - t0) / 1_000_000);
+                + " route=" + (handedOver ? "tpu" : "cpu") + " reason=" + why + " " + TpuRoute.line() + " ms=" + (System.nanoTime() - t0) / 1_000_000);
         lastWhy = why;
         return compare;
     }
