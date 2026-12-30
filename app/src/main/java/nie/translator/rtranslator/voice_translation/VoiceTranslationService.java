@@ -321,13 +321,8 @@ public abstract class VoiceTranslationService extends GeneralService {
     }
 
     protected boolean isMetaText(String text){
-        if(text == null || text.equals(Recognizer.UNDEFINED_TEXT)) return true;
-        //magi.212: only text that is nothing but bracketed tags ([(und)], (笑), (ドアを開ける音)). A bracket within the
-        //first 3 characters dropped real speech (「1(いち)錠」, 「(注)…」); tags inside speech are removed before
-        //(JaCareAsrFix.stripCaptionTags)
-        return META_ONLY.matcher(text).matches();
+        return nie.translator.rtranslator.voice_translation.neural_networks.voice.HeldPart.isMeta(text);
     }
-    private static final java.util.regex.Pattern META_ONLY = java.util.regex.Pattern.compile("\\s*(?:[\\[(（][^\\])）]*[\\])）][\\s。、.,\\])）]*)+");
 
     // tts
     public synchronized void speak(GuiMessage message, CustomLocale language) {

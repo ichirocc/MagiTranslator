@@ -89,6 +89,15 @@ impl Flow {
         self.shared.wake.notify_all();
     }
 
+    /// The user stopped listening: see [`Ledger::stop_hearing`]. The workers go on.
+    pub fn stop_hearing(&self) {
+        let mut l = self.shared.lock();
+        l.stop_hearing();
+        self.shared.send(&mut l);
+        drop(l);
+        self.shared.wake.notify_all();
+    }
+
     /// Utterances not ended yet.
     pub fn open(&self) -> usize { self.shared.lock().open() }
 

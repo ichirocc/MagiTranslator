@@ -167,7 +167,7 @@ public final class CrashLog {
         if (rules != null) sb.append("rust_text: ").append(rules).append('\n');
         if (totals != null) sb.append("rust_text（この版の合計）: ").append(totals).append('\n');
         if (flow != null) sb.append("flow_shadow: ").append(flow).append('\n');
-        if (cuts != null) sb.append("rust_flow: ").append(cuts).append('\n');
+        if (cuts != null) sb.append("rust_flow: ").append(cuts).append(RustTwin.line()).append('\n');
         if (tpu != null) sb.append("plamo_tpu: ").append(tpu).append('\n');
     }
 

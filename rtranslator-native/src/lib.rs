@@ -9,7 +9,6 @@
 #![allow(clippy::excessive_precision, clippy::needless_range_loop, clippy::too_many_arguments, clippy::type_complexity)]
 
 pub mod keep_alloc;
-pub mod boost;
 /// Large blocks stay with the library between the steps of a model (keep_alloc).
 #[global_allocator]
 #[cfg(not(keep_alloc_off))]
@@ -33,8 +32,6 @@ pub mod jni_api;
 #[cfg(feature = "jni")]
 pub mod jni_plamo;
 #[cfg(feature = "jni")]
-pub mod jni_npu;
-#[cfg(feature = "jni")]
 pub mod jni_parakeet;
 #[cfg(feature = "jni")]
 pub mod jni_zipformer;
@@ -53,8 +50,6 @@ pub mod bergamot;
 pub mod onnx;
 pub mod plamo;
 pub mod handles;
-pub mod whisper_decode;
-pub mod whisper_native;
 pub mod parakeet;
 pub mod my_words;
 pub mod sound_repair;
@@ -68,5 +63,4 @@ pub mod denoise;
 pub mod mic;
 pub mod flow;
 pub mod coordinator;
-pub mod nnapi;
 pub mod log;

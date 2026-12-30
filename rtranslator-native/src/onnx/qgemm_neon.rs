@@ -63,6 +63,8 @@ pub fn packed(src_addr: usize, b: impl FnOnce() -> Vec<i8>, k: usize, n: usize, 
     p
 }
 
+/// # Safety
+/// The CPU has dotprod (`available`).
 #[inline(always)]
 unsafe fn sdot(acc: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
     let mut r = acc;
@@ -70,9 +72,18 @@ unsafe fn sdot(acc: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
     r
 }
 
+/// What the kernels below read and write without a check of their own: `m` rows of A, columns j0..j1 of B, `out`.
+fn check(a: usize, m: usize, pb: &PackedB, j0: usize, j1: usize, out: &[i32]) {
+    assert!(j0 <= j1 && j1 <= pb.n && a >= m * pb.kp && out.len() >= m * (j1 - j0), "integer product: {a} for {m} x {}, {} for columns {j0}..{j1} of {}", pb.kp, out.len(), pb.n);
+}
+
 /// Raw dot products D[i][j] = sum_t a8[i][t] * b8[t][j] for rows of `a8` (m rows of kp bytes, zero padded)
 /// and columns j0..j1 of `pb`, written to `out` (m x (j1 - j0)).
+///
+/// # Safety
+/// The CPU has dotprod (`available`); `pb` was made by `pack` or `PackedB::from_rows`. The lengths are checked here.
 pub unsafe fn dots(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
+    check(a8.len(), m, pb, j0, j1, out);
     // decoder steps (1-7 rows; Whisper's batch-2 beam step has 2): SDOT. Device log 2026-12-02 (magi.27, Pixel 10 Pro XL):
     // DynamicQuantizeMatMul per Whisper decoder step was ~190 ms with 1 row (SDOT) but 620-900 ms with 2 rows (SMMLA).
     // SMMLA is kept for the encoders (hundreds of rows). Integer sums: identical either way.
@@ -90,8 +101,11 @@ fn no_mmla8() -> bool {
 pub fn wants_interleaved(m: usize) -> bool { i8mm() && m >= 8 && !no_mmla8() }
 
 /// `dots` with A already interleaved by `interleave` when `wants_interleaved(m)` (else `ai` is not read).
+///
+/// # Safety
+/// As `dots`.
 pub unsafe fn dots_pre(a8: &[i8], ai: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
-    if wants_interleaved(m) { dots_mmla8_pre(ai, m, pb, j0, j1, out) } else { dots(a8, m, pb, j0, j1, out) }
+    if wants_interleaved(m) { check(ai.len(), m, pb, j0, j1, out); dots_mmla8_pre(ai, m, pb, j0, j1, out) } else { dots(a8, m, pb, j0, j1, out) }
 }
 
 /// Tensor G5 (Pixel 10 Pro XL) has i8mm: SMMLA does a 2x2 block over 8 k per instruction, twice SDOT's work.
@@ -100,6 +114,8 @@ pub fn i8mm() -> bool {
     *A.get_or_init(|| std::arch::is_aarch64_feature_detected!("i8mm") && std::env::var_os("RTRANSLATOR_NO_I8MM").is_none())
 }
 
+/// # Safety
+/// The CPU has i8mm.
 #[inline]
 #[target_feature(enable = "i8mm")]
 unsafe fn smmla(acc: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
@@ -110,6 +126,9 @@ unsafe fn smmla(acc: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
 
 /// The same dot products with SMMLA, 4 rows x 4 columns per tile; each lane pair holds
 /// [r0c0, r0c1, r1c0, r1c1] of a 2x2 block. Missing rows / columns read a zero row (their sums are not stored).
+///
+/// # Safety
+/// The CPU has i8mm; the lengths are those `check` asks for (A as rows of kp bytes).
 #[target_feature(enable = "i8mm")]
 pub unsafe fn dots_mmla(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
     let kp = pb.kp;
@@ -154,6 +173,9 @@ pub unsafe fn dots_mmla(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize,
 /// row pairs ([t/8][row 2p, row 2p+1] 16 bytes), so a row pair is one 128-bit load; B column pairs are two 64-bit
 /// loads. 8 A/B register loads per 16 SMMLA instead of 8 per 4 (dots_mmla), the kernel was load-bound. Integer
 /// sums: identical. Missing rows are zero rows, missing columns read a zero row (their sums are not stored).
+///
+/// # Safety
+/// As `dots_mmla`.
 #[target_feature(enable = "i8mm")]
 pub unsafe fn dots_mmla8(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
     dots_mmla8_pre(&interleave(a8, m, pb.kp), m, pb, j0, j1, out)
@@ -181,6 +203,8 @@ pub fn interleave(a8: &[i8], m: usize, kp: usize) -> Vec<i8> {
     ai
 }
 
+/// # Safety
+/// As `dots_mmla`, with `ai` made by `interleave` for the same m and kp.
 #[target_feature(enable = "i8mm")]
 unsafe fn dots_mmla8_pre(ai: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
     let kp = pb.kp;
@@ -220,6 +244,8 @@ unsafe fn dots_mmla8_pre(ai: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize
     }
 }
 
+/// # Safety
+/// The CPU has dotprod; the lengths are those `check` asks for (A as rows of kp bytes).
 #[target_feature(enable = "dotprod")]
 pub unsafe fn dots_sdot(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
     let kp = pb.kp;
@@ -263,6 +289,9 @@ pub unsafe fn dots_sdot(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize,
 }
 
 /// sum_t a[t] * b[t] over two i8 slices of the same length (MatMulNBits block sums). Integer: exact in any order.
+///
+/// # Safety
+/// The CPU has dotprod. Reads stay within the shorter slice.
 #[target_feature(enable = "dotprod")]
 pub unsafe fn dot_i8(a: &[i8], b: &[i8]) -> i32 {
     let n = a.len().min(b.len());
