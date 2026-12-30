@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 import nie.translator.rtranslator.R;
+import nie.translator.rtranslator.bigtr.Catalog;
 import nie.translator.rtranslator.bigtr.Guide;
 import nie.translator.rtranslator.bigtr.Route;
 import nie.translator.rtranslator.bigtr.Where;
@@ -50,7 +51,7 @@ public class BigTrDetailActivity extends Activity {
     private TextView title, text, after;
     private Button go;
     private LinearLayout card, stepRow, more;
-    private Row model, where, left, details, idle, route, page, records, look, end;
+    private Row model, where, left, details, idle, route, page, records, look, end, laterModel;
     private View endGroup;
     private ProgressBar bar;
     private boolean opened;
@@ -158,10 +159,12 @@ public class BigTrDetailActivity extends Activity {
         model = new Row(now, "モデル", this::chooseModel);
         where = new Row(now, "訳す場所", this::chooseWhere);
         left = new Row(now, "残り時間", this::extend);
+        left.arrow.setVisibility(View.GONE);
         look = new Row(now, "ページで、終わったか確かめる", this::openPage);
 
         LinearLayout later = group(root, "会話のあと");
         new Row(later, "会話の履歴を訳し直す", () -> RetranslateActivity.open(this)).value("大きなモデルで、まとめて訳し直します");
+        laterModel = new Row(later, "Kaggle で訳し直すモデル", this::chooseLater);
 
         more = group(root, null);
         details = new Row(more, "くわしい設定", () -> { opened = !opened; show(); });
@@ -288,7 +291,9 @@ public class BigTrDetailActivity extends Activity {
         look.show(stopped != null);
         boolean on = BigTrMode.on(), there = on && BigTrMode.connected();
         String chosen = BigTrMode.chosenName(this);
-        model.show(there);
+        model.show(on || Retranslate.route(this) != Route.KAGGLE);
+        laterModel.show(Retranslate.route(this) != Route.COLAB);
+        laterModel.value(Retranslate.model(this).name);
         model.value((chosen == null ? "まだ選んでいません" : chosen) + (BigTrMode.preparing() ? "（準備中）" : ""));
         where.value(BigTrMode.where(this).label);
         left.show(there && g.step == 3);
@@ -419,8 +424,8 @@ public class BigTrDetailActivity extends Activity {
 
     /** The list is the other side's, those that can run now first; the model chosen before is only marked. */
     private void chooseModel() {
-        if (BigTrMode.waitsForUser()) {   //no list before the page answers
-            openPage();
+        if (!BigTrMode.on() || BigTrMode.waitsForUser()) {   //no list from the other side before the page answers
+            chooseBefore();
             return;
         }
         if (asking) return;
@@ -461,6 +466,30 @@ public class BigTrDetailActivity extends Activity {
                         .setPositiveButton("一覧に戻る", (d, w) -> chooseModel()).setNegativeButton("閉じる", null).show();
             });
         });
+    }
+
+    /** Before the page answers: the app's own copy of the list. Nothing is fetched here; "はじめる" stands for it. */
+    private void chooseBefore() {
+        models("訳のモデルを選ぶ", BigTrMode.on() ? "つながると、選んだモデルの準備が始まります。" : "「はじめる」を押してつながると、選んだモデルの準備が始まります。",
+                Catalog.TALK, Catalog.at(Catalog.TALK, BigTrMode.chosen(this)), true, m -> {
+                    if (BigTrMode.on() && !BigTrMode.waitsForUser()) { chooseModel(); return; }   //the page answered while the list was open
+                    BigTrMode.choseBefore(this, m.id, m.name);
+                });
+    }
+
+    private void chooseLater() {
+        if (Retranslate.busy()) { say("いまの訳が終わってから変えてください"); return; }
+        models("Kaggle で訳し直すモデル", "会話の履歴を訳し直すときに使います。", Catalog.LATER, Catalog.LATER.indexOf(Retranslate.model(this)), false,
+                m -> Retranslate.model(this, m.id));
+    }
+
+    private void models(String title, String note, List<Catalog.One> list, int checked, boolean hints, java.util.function.Consumer<Catalog.One> taken) {
+        CharSequence[] names = new CharSequence[list.size()], under = new CharSequence[list.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = list.get(i).name;
+            if (hints) under[i] = list.get(i).hint();
+        }
+        Sheets.choices(this, title, note, names, under, null, checked, true, i -> { taken.accept(list.get(i)); show(); });
     }
 
     /** a row was tapped: the model is fetched only after a second tap, with what it means for the one in use */
