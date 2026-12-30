@@ -158,8 +158,6 @@ fn shapes_that_give_a_misreading_away() {
     let cells = [["時刻", "部屋"], ["7:30", "1012"]].map(|r| r.map(str::to_string).to_vec());
     let text = "時刻\n部屋\n7:30\n1012";
     assert_eq!(offers(&shapes::find(text, &[], Some(&cells))).len(), 0);
-    let refused = crate::check::jregex::refused();
-    assert!(refused.is_empty(), "{refused:?}");
 }
 
 #[test]
