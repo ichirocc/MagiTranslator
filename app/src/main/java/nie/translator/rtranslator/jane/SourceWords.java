@@ -672,7 +672,7 @@ final class SourceWords {
     private static final String HOUR = "một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười|mười một|mười hai|\\d{1,2}";
     // an amount of a dose: tám, hai mươi tư, 12, 1,5; and a sentence that says neither that it is done nor asks for it
     private static final String FIGURE = "(?:một|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|bẩy|tám|chín|mười|mươi|mốt|trăm|linh|lẻ)", AN_AMOUNT = "(?:[0-9]+(?:[.,][0-9]+)?|" + FIGURE + "(?: " + FIGURE + "){0,4})",
-            DOSED = "(?:(?:(?:liều|lượng|tốc độ|lưu lượng) )?(?:oxy|oxi|ô[ -]?xy|insulin|thuốc|dịch truyền|dịch|truyền|nước|liều|lượng|tốc độ)(?: (?:này|đó|(?:của|cho) (?:bà|ông|bác|cụ)))? )?",
+            DOSED = "(?:(?:(?:liều|lượng|tốc độ|lưu lượng) )?(?:oxy|oxi|ô[ -]?xy|insulin|thuốc(?: (?:ngủ|huyết áp|hạ (?:huyết )?áp|giảm đau|an thần|lợi tiểu|nhuận tràng|xổ|hạ sốt|tiểu đường|tim|dạ dày|chống đông))?|dịch truyền|dịch|truyền|nước|liều|lượng|tốc độ)(?: (?:này|đó|(?:của|cho) (?:bà|ông|bác|cụ)))? )?",
             A_DOSE = "(?:" + AN_AMOUNT + " ?(?:lít|viên|gói|đơn vị|ml|cc|mg|giọt)|nửa (?:viên|gói|lít))(?![\\p{L}\\p{M}])", FROM_A_DOSE = "(?:từ [^.!?,\\n]{1,20} )?",
             TO_BE_DONE = "(?![^.!?\\n]*(?<!\\p{L})(?:rồi|đã|xong|chưa|không|hả|à|ạ|qua|nãy|vừa|mới|bị|được|hay|nhé|nha|nhá|nghen)(?![\\p{L}\\p{M}]))(?![^.!?\\n]*\\?)";
     private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
@@ -991,11 +991,12 @@ final class SourceWords {
             // Liều gấp rưỡi: 1.5 times; read as twice, Uống gấp rưỡi liều as 半量を急いで (the phone's own model)
             {words("(?<!\\p{L})gấp rưỡi" + W), "gấp 1,5 lần"},
             // The dose, each form right on the phone's own model and on the public one (made-up sentences, 2026-12-31).
-            // Hôm nay tiêm 24 đơn vị: nothing says that it is done; read as 注射しました, Tiêm 12 đơn vị insulin trước bữa sáng as 打ちました
+            // Hôm nay tiêm 24 đơn vị, Tiêm 12 đơn vị insulin trước bữa sáng: a plan, an order or a report without đã; read as 注射しました. With sẽ it is 注射します,
+            // which leaves that open; hãy would ask for a second dose after a report
             {words("(?<=^|[.!?\\n]\\s?)((?:hôm|bữa) nay(?: thì)?,? )(?=(?:tiêm|chích) (?:insulin )?" + AN_AMOUNT + " đơn vị" + W + TO_BE_DONE + ")"), "$1sẽ "},
-            {words("(?<=^|[.!?\\n]\\s?)(tiêm|chích) (?=(?:insulin )?" + AN_AMOUNT + " đơn vị" + W + TO_BE_DONE + ")"), "hãy $1 "},
+            {words("(?<=^|[.!?\\n]\\s?)(tiêm|chích) (?=(?:insulin )?" + AN_AMOUNT + " đơn vị" + W + TO_BE_DONE + ")"), "sẽ $1 "},
             // Uống trong 5 ngày rồi ngưng: for five days, then stop; read as 止めました. Bà uống 5 ngày rồi ngưng is told of her
-            {words("(?<=^|[.!?\\n]\\s?)uống (?=(?:thuốc )?(?:trong |khoảng )?" + AN_AMOUNT + " (?:ngày|tuần) rồi (?:ngưng|ngừng|dừng|nghỉ|thôi)(?: (?:thuốc|lại|luôn))?" + CLOSE + ")"), "hãy uống "},
+            {words("(?<=^|[.!?\\n]\\s?)uống (?=(?:thuốc )?(?:trong |khoảng )?" + AN_AMOUNT + " (?:ngày|tuần) rồi (?:ngưng|ngừng|dừng|nghỉ|thôi)(?: (?:thuốc|lại|luôn))?" + CLOSE + ")"), "sẽ uống "},
             // Mỗi bữa tiêm năm đơn vị: read as 注射は1年ごとに1単位, Mỗi bữa uống hai viên as 1回2錠
             {words("(?<!\\p{L})mỗi bữa (?=(?:uống|tiêm|chích|dùng|cho uống|" + AN_AMOUNT + " (?:viên|gói|đơn vị))" + W + ")"), "mỗi bữa ăn "},
             // Cách tám tiếng uống một viên: every eight hours; read as eight tablets (8錠の飲み方です)
@@ -1015,8 +1016,9 @@ final class SourceWords {
             {words("(?<=(?<!\\p{L})(?:giảm|tăng|hạ|bớt) " + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|xuống|còn|lên|thêm|đi) )?)nửa lít" + W), "0,5 lít"},
             // Giảm thuốc còn hai viên, Giảm oxy xuống một lít: to two, to one; read as 2錠減らして, 1リットル下げます. Not Thuốc giảm đau còn hai viên (two are left)
             {words("(?<=(?<!\\p{L})(?:giảm|hạ|bớt) " + DOSED + FROM_A_DOSE + ")(?:xuống còn|xuống|còn) (?=" + A_DOSE + ")"), "xuống còn "},
-            // Giảm insulin tám đơn vị, Tăng oxy lên ba lít, trên 95 thì giảm xuống còn một lít: to be done; read as 下げます, 下がります. Giảm oxy xuống một lít, bà thở khó hơn tells what happened
-            {words("(?<=^|[.!?\\n]\\s?)(giảm|tăng|hạ|bớt) (?=" + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|lên|thêm|đi) )?" + A_DOSE + TO_BE_DONE + "[^.!?,\\n]*" + CLOSE + ")"), "hãy $1 "},
+            // Giảm oxy xuống một lít, Tăng thuốc lên ba viên: as open as Tiêm 12 đơn vị above; read as 減らしました or 減らしてください. trên 95 thì giảm xuống còn một lít: to be done; read as 下がります
+            {words("(?<=^|[.!?\\n]\\s?)(giảm|tăng|hạ|bớt) (?=" + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|lên|thêm|đi) )?" + A_DOSE + TO_BE_DONE + "[^.!?,\\n]*" + CLOSE + ")"), "sẽ $1 "},
+            {words("(?<=^|[.!?\\n]\\s?)((?:hôm|bữa) nay(?: thì)?,? )(?=(?:giảm|tăng|hạ|bớt) " + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|lên|thêm|đi) )?" + A_DOSE + TO_BE_DONE + "[^.!?,\\n]*" + CLOSE + ")"), "$1sẽ "},
             {words("(?<!\\p{L})thì (?=(?:giảm|tăng|hạ|bớt) " + DOSED + FROM_A_DOSE + "(?:(?:xuống còn|lên|thêm|đi) )?" + A_DOSE + TO_BE_DONE + "[^.!?,\\n]*" + CLOSE + ")"), "thì hãy "},
             {words("(?<=(?<!\\p{L})(?:trên|dưới|hơn|quá) [0-9]{1,3} thì )(?=(?:giảm|tăng|hạ|bớt)" + CLOSE + ")"), "hãy "},
             // Khi oxy trên 95 thì có thể giảm xuống một lít, ... là được: you may; read as 下がることがあります, 下がります
