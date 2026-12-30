@@ -1289,7 +1289,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         @Override
         public void onMicActivated() {
             super.onMicActivated();
-            Log.d("mic", "onMicActivated");
+            //sent after every utterance: logged only when a button really turns on
+            if (!microphone.isActivated() || !leftMicrophone.isActivated() || !rightMicrophone.isActivated()) Log.d("mic", "onMicActivated");
             if(!microphone.isActivated()) {
                 microphone.activate(false);
             }
