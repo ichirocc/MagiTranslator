@@ -112,19 +112,26 @@ public final class BigTrMode {
                     c.command("stop", null, true);
                     //the machine is given back a few seconds after the stop: the log says when it stopped answering
                     long t0 = SystemClock.elapsedRealtime();
+                    String release = null;
+                    int silent = 0;
                     for (int i = 0; i < 12 && needsRun && mode.state() == Mode.State.OFF; i++) {
                         SystemClock.sleep(5_000);
-                        boolean answers = false;
-                        try { answers = c.refresh(Mode.PROBE_WAIT_MS) != null; } catch (RuntimeException e) { /*no answer*/ }
+                        BigTr.Health h = null;
+                        try { h = c.refresh(Mode.PROBE_WAIT_MS); } catch (RuntimeException e) { /*no answer*/ }
                         long s = (SystemClock.elapsedRealtime() - t0) / 1000;
-                        if (!answers) {
-                            note(app, "終わる: " + s + " 秒で返事が無くなりました");
-                            after("訳すのは止まりました。割り当てが返ったかどうかは、アプリからは分かりません。" + LOOK);
+                        if (h != null && h.release != null && !h.release.equals(release)) {
+                            release = h.release;
+                            note(app, "終わる: " + s + " 秒、割り当てを返す頼みの返事 " + (release.length() <= 40 ? release : release.substring(0, 40)));
+                        }
+                        silent = h == null ? silent + 1 : 0;
+                        if (silent == 3) {   //one answer that does not come may be a call that hangs
+                            note(app, "終わる: " + s + " 秒、返事が続けて " + silent + " 回ありません");
+                            after(("200".equals(release) ? "割り当てを返す頼みは受け付けられ、返事も無くなりました。念のため、" : "訳すのは止まりました。割り当てが返ったかどうかは、アプリからは分かりません。") + LOOK);
                             return;
                         }
                         if (i == 11) {
-                            note(app, "終わる: " + s + " 秒たっても返事があります");
-                            after("まだ動いています。" + LOOK);
+                            note(app, "終わる: " + s + " 秒たっても" + (h == null ? "はっきりしません" : "返事があります"));
+                            after((h == null ? "割り当てが返ったかどうかは、アプリからは分かりません。" : "まだ返っていません。") + LOOK);
                         }
                     }
                     } finally { leaving = false; }

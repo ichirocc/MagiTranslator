@@ -65,6 +65,8 @@ public final class BigTr {
         public final int etaS;
         /** the finer step of a preparation (install, download, load, selftest), null: not told */
         public final String step;
+        /** after a stop: the answer to its asking for the machine to be taken back (200: it was accepted), null: not told */
+        public final String release;
 
         Health(Map<String, Object> m) {
             ready = Boolean.TRUE.equals(m.get("ready"));
@@ -86,6 +88,8 @@ public final class BigTr {
             why = m.get("why") instanceof String ? (String) m.get("why") : null;
             gpuGb = m.get("gpu_gb") instanceof Number ? ((Number) m.get("gpu_gb")).doubleValue() : -1;
             step = m.get("step") instanceof String ? (String) m.get("step") : null;
+            Object back = m.get("release") instanceof Map ? ((Map<?, ?>) m.get("release")).get("last") : null;
+            release = back == null ? null : back instanceof Number ? String.valueOf(((Number) back).intValue()) : String.valueOf(back);
             etaS = m.get("eta_s") instanceof Number ? ((Number) m.get("eta_s")).intValue() : -1;
         }
 
