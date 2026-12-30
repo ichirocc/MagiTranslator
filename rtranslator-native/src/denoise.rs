@@ -220,12 +220,16 @@ impl Denoiser {
         Ok(out[at..end].to_vec())
     }
 
-    pub fn heard(&self, s: &mut Stream, pcm: &[f32]) -> Result<Heard, String> {
-        if clipped(pcm) { return Ok(Heard::Raw); }
-        if pcm.is_empty() || !noisy(pcm) { return Ok(Heard::Raw); }
+    pub fn heard(&self, s: &mut Stream, pcm: &[f32]) -> Result<Heard, String> { Ok(self.heard_drop(s, pcm)?.0) }
+
+    /// As [`Denoiser::heard`], with how far the loudest fifth fell by the reduction (dB), when it was reduced.
+    pub fn heard_drop(&self, s: &mut Stream, pcm: &[f32]) -> Result<(Heard, Option<f64>), String> {
+        if clipped(pcm) { return Ok((Heard::Raw, None)); }
+        if pcm.is_empty() || !noisy(pcm) { return Ok((Heard::Raw, None)); }
         let clean = self.clean(s, pcm)?;
-        if 10.0 * (loudest(&pieces(&clean)) / loudest(&pieces(pcm))).log10() < NO_VOICE_DB { return Ok(Heard::NoVoice); }
-        Ok(Heard::Mixed(pcm.iter().zip(&clean).map(|(a, b)| 0.5 * a + 0.5 * b).collect()))
+        let drop = 10.0 * (loudest(&pieces(&clean)) / loudest(&pieces(pcm))).log10();
+        if drop < NO_VOICE_DB { return Ok((Heard::NoVoice, Some(drop))); }
+        Ok((Heard::Mixed(pcm.iter().zip(&clean).map(|(a, b)| 0.5 * a + 0.5 * b).collect()), Some(drop)))
     }
 }
 
@@ -241,6 +245,9 @@ pub struct Ear {
     pub loud_only: bool,
     /// Of the last recording [`Ear::heard`] worked on: feeds before its end, and how much of it they had worked out.
     pub before_end: Option<(usize, usize)>,
+    /// Of the last recording [`Ear::heard`] reduced: loudest fifth over the quietest tenth, and how far the reduction
+    /// lowered the loudest fifth (dB). Device log magi.653: parts called "no voice" with the cause not in the log.
+    pub last_db: Option<(f64, f64)>,
 }
 
 /// Recordings that have ended and wait for a feed that is running ([`hurry`]).
@@ -262,7 +269,7 @@ fn next_end(s: &Stream, pcm: &[f32]) -> usize {
 impl Ear {
     pub fn load(file: &[u8]) -> Result<Ear, String> {
         let denoiser = Denoiser::load(file)?;
-        let mut ear = Ear { denoiser, streams: Vec::new(), pace: 0.0, loud_only: false, before_end: None };
+        let mut ear = Ear { denoiser, streams: Vec::new(), pace: 0.0, loud_only: false, before_end: None, last_db: None };
         ear.timed(&mut Stream::default(), &[0.0; 20 * HOP], || false)?;
         Ok(ear)
     }
@@ -308,7 +315,9 @@ impl Ear {
         let undone = s.find(pcm).map_or(pcm.len(), |at| (at + pcm.len()).saturating_sub(s.frames * HOP)).min(pcm.len());
         self.before_end = Some((s.feeds, pcm.len() - undone));
         let left = undone + LATE + HOP;
-        let heard = if left as f64 / 16000.0 * self.pace > LONGEST_WAIT { Ok(Heard::Late) } else { self.denoiser.heard(&mut s, pcm) };
+        let heard = if left as f64 / 16000.0 * self.pace > LONGEST_WAIT { Ok(Heard::Late) } else {
+            self.denoiser.heard_drop(&mut s, pcm).map(|(h, drop)| { self.last_db = drop.map(|d| (above_noise_db(pcm), d)); h })
+        };
         self.streams.push(s);
         heard
     }
