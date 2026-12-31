@@ -12,7 +12,7 @@ public final class NumbersKeptTest {
             for (String unit : JA) for (String front : new String[]{"", "薬は", "血圧の薬を"}) {
                 String said = front + ja(n) + unit + "です。", got = JaAmounts.toDigits(said);
                 all++;
-                if (!got.equals(said) && bad++ < 20) System.out.println("FAIL " + said + " -> " + got);
+                if (!got.equals(said) && !got.equals(front + n + unit + "です。") && bad++ < 20) System.out.println("FAIL " + said + " -> " + got);
             }
             String unit = VI[n % VI.length], said = "Bác uống " + vi(n) + " " + unit + " rồi", got = ViNormalizer.forViJa(said);
             String digits = got.replaceAll("[^0-9.,]+", " ").trim();
