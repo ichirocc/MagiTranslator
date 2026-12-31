@@ -3,6 +3,7 @@
 //!
 //! Texts are UTF-16 units, so that every length and place is the one Java counts.
 
+use super::cut_denial;
 use magi_text::check::jregex::space;
 
 /// a held part is translated on its own after this long without speech
@@ -189,6 +190,8 @@ pub struct Out {
     pub held: bool,
     /// characters of its lead-in heard twice
     pub dropped: usize,
+    /// the sentence translated before that says the opposite of what was said; `end` has it right
+    pub wrong: Option<Text>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -205,13 +208,19 @@ impl Holder {
     /// `selected`: the two languages of the conversation
     pub fn heard(&mut self, h: Heard, selected: [i32; 2], now: i64) -> Out {
         let (mut text, lang, rec) = (h.text, h.lang, h.recording.wrapping_abs());
-        let mut dropped = 0;
+        let (mut dropped, mut wrong, mut put_right) = (0, None, None);
         if !is_meta(&text) {
             let whole_text = text.clone();
-            if let Some((prev, l, r)) = &self.last {
-                if h.lead_spoken && *r == rec && l.id == lang.id {
+            if let Some((prev, _, _)) = self.last.as_ref().filter(|(_, l, r)| h.lead_spoken && *r == rec && l.id == lang.id) {
+                let waits = self.held.as_ref().filter(|w| w.recording == rec && w.lang.id == lang.id);
+                let said = waits.map_or(&prev[cut_denial::last_sentence(prev)..], |w| &w.text);
+                if let Some((end, from)) = lang.ja.then(|| cut_denial::at(said, &text)).flatten() {
+                    let one = [&said[..end], &text[from..]].concat();
+                    if waits.is_some() { put_right = Some(one.clone()); } else { wrong = Some(said.to_vec()); }
+                    text = one;
+                } else {
                     let rest = drop_overlap(prev, &text);
-                    if rest != text { dropped = text.len() - rest.len(); }
+                    dropped = text.len() - rest.len();
                     text = rest;
                 }
             }
@@ -222,29 +231,29 @@ impl Holder {
             Some(w) if w.recording == rec && w.lang.id == lang.id => {
                 joined_since = Some(w.since);
                 noise = is_meta(&text);
-                let j = if noise { w.text.clone() } else if lang.ja { join(&w.text, &text) } else { [&w.text[..], &text].concat() };
+                let j = if let Some(one) = put_right { one } else if noise { w.text.clone() } else if lang.ja { join(&w.text, &text) } else { [&w.text[..], &text].concat() };
                 self.held = None;
                 j
             }
             _ => { before = self.flush(selected); text }
         };
-        if lang.ja && says_nothing(&joined) { return Out { before, end: End::Nothing(joined), held: false, dropped }; }
+        if lang.ja && says_nothing(&joined) { return Out { before, end: End::Nothing(joined), held: false, dropped, wrong }; }
         let may_wait = h.recording < 0 && h.goes_on && lang.ja && !is_meta(&joined);
         let hold = |text: &[u16], since| Some(Held { text: text.to_vec(), lang, recording: rec, since, for_part: false, more_end: None });
         let mut goes = None;
         if let Some((earlier, last)) = (h.cap_cut && h.cap_join && may_wait).then(|| cap_hold(&joined, joined_since.is_some(), h.whole_now)).flatten() {
             self.held = hold(last, if earlier.is_empty() { joined_since.unwrap_or(now) } else { now });
-            if earlier.is_empty() { return Out { before, end: End::Wait, held: true, dropped }; }
+            if earlier.is_empty() { return Out { before, end: End::Wait, held: true, dropped, wrong }; }
             goes = Some(earlier.to_vec());
         }
         //a text that already waited once is not held again; a noise between is no second hold
         if goes.is_none() && (joined_since.is_none() || noise) && may_wait && joined.len() <= MAX_CHARS && continues(&joined) {
             let t = trim(&joined);
             self.held = hold(cut_period(t).unwrap_or(&joined), if noise { joined_since.unwrap_or(now) } else { now });
-            return Out { before, end: End::Wait, held: true, dropped };
+            return Out { before, end: End::Wait, held: true, dropped, wrong };
         }
         let end = if selected.contains(&lang.id) { End::Translate(goes.clone().unwrap_or(joined)) } else { End::OtherLanguage(joined) };
-        Out { before, end, held: goes.is_some(), dropped }
+        Out { before, end, held: goes.is_some(), dropped, wrong }
     }
 
     /// speech of the next part began or ended

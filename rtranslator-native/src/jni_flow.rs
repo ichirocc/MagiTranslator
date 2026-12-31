@@ -296,7 +296,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 }
 
 /// One event (`what`: 0 heard, 1 voice, 2 due, 3 flush, 4 only the state; `input`: see HeldPart.ask); `out`: see HeldPart.Out; the texts
-/// {alone, text, held}; null after a panic.
+/// {alone, text, held, wrong}; null after a panic.
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_HeldPart_nativeAsk<'a>(
     mut env: JNIEnv<'a>, _: JClass<'a>, holder: jlong, what: jint, text: JCharArray<'a>, input: JLongArray<'a>, out: JLongArray<'a>,
@@ -318,13 +318,14 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
             End::Wait => (4, None),
         };
         let mut o = [0i64; 9];
-        let mut texts = [None, None, None];
+        let mut texts = [None, None, None, None];
         let before = match what {
             0 => {
                 let lang = Lang { id: i[3] as i32, ja: on(0) };
                 let r = h.heard(Heard { text: units, lang, recording: i[4] as i32, cap_cut: on(1), lead_spoken: on(2), goes_on: on(3), cap_join: on(4), whole_now: on(5) }, selected, now);
                 (o[2], texts[1]) = split(r.end);
                 (o[3], o[4]) = (r.held as i64, r.dropped as i64);
+                texts[3] = r.wrong;
                 r.before
             }
             1 => { h.voice(on(0), now); None }
@@ -343,7 +344,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let Ok(Some((o, texts))) = done else { return null() };
     let made = (|| -> jni::errors::Result<JObjectArray<'a>> {
         env.set_long_array_region(&out, 0, &o)?;
-        let all = env.new_object_array(3, "java/lang/String", jni::objects::JObject::null())?;
+        let all = env.new_object_array(4, "java/lang/String", jni::objects::JObject::null())?;
         for (n, t) in texts.iter().enumerate() {
             if let Some(t) = t { let s = env.new_string(crate::flow::held::string(t))?; env.set_object_array_element(&all, n as i32, s)?; }
         }

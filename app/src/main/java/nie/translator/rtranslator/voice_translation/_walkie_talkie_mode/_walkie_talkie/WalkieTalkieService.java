@@ -278,6 +278,12 @@ public class WalkieTalkieService extends VoiceTranslationService {
             part = held.heard(text, language, "ja".equals(language.getLanguage()), firstLanguage, secondLanguage, recording, capCut, leadSpoken, goesOn,
                     capCut && setting(PhraseSplit.CAP_PART_JOIN_KEY), capCut && setting(PhraseSplit.CAP_WHOLE_NOW_KEY), android.os.SystemClock.uptimeMillis());
             if (part.dropped > 0) Log.i("walkieTalkie", "lead-in heard twice: " + part.dropped + " chars dropped");
+            if (part.wrong != null) {
+                Log.i("walkieTalkie", "a denial was cut in two: the sentence before is taken back (" + part.wrong.trim().length() + " chars)");
+                takeBack(part.wrong);
+                Translator t = translator;
+                if (t != null && part.end == HeldPart.TRANSLATE) t.noHistoryFor(part.text);   //the wrong sentence is in the history
+            }
             if (waited) heldLeft();
             heldAloneLocked(part);
             if (part.end == HeldPart.WAIT) showHeldRow(held.text(), language);   //before its wait, which may be over already
@@ -300,6 +306,24 @@ public class WalkieTalkieService extends VoiceTranslationService {
         utterances.notTranslated(part.text, instantNow(), ending ? "bare_ending" : "language");   //magi.414
         partDone();
         skipResult();
+    }
+
+    private final nie.translator.rtranslator.tools.TakenBack takenBack = new nie.translator.rtranslator.tools.TakenBack();
+
+    private void takeBack(String sentence) {
+        mainHandler.post(() -> {
+            final long now = System.currentTimeMillis();
+            GuiMessage row = lastRow(m -> now - m.getTime() <= nie.translator.rtranslator.tools.TakenBack.RECENT_MILLIS && m.getState() == GuiMessage.STATE_NORMAL && m.isFinal() && m.getMessage() != null
+                    && nie.translator.rtranslator.tools.TakenBack.ends(m.getMessage().getTextToTranslate(), sentence));
+            if (row == null) { takenBack.later(sentence, now); return; }
+            if (nie.translator.rtranslator.tools.StaleQueueDrop.isMark(row.getMessage().getText())) return;
+            String source = row.getMessage().getTextToTranslate();
+            GuiMessage marked = new GuiMessage(new Message(source, this, nie.translator.rtranslator.tools.TakenBack.marked(source, sentence, row.getMessage().getText(),
+                    row.getContentLanguage().getLanguage())), row.getSourceLanguage(), row.getContentLanguage(), row.getMessageID(), row.isMine(), true);
+            marked.madeAt(row.getTime()).saidBy(row.getPerson());
+            notifyMessage(marked);
+            addOrUpdateMessage(marked);
+        });
     }
 
     private void translateIn(String text, CustomLocale language) {
@@ -1386,6 +1410,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 if (isFinal && nie.translator.rtranslator.jane.PlamoTranslator.punctOnly(translatedText)) {
                     Log.i("walkieTalkie", "translation was only punctuation: not shown");
                     translatedText = "";
+                }
+                if (isFinal && translatedText != null && !translatedText.isEmpty()) {
+                    String back = takenBack.delivered(textToTranslate, translatedText, outputLanguage.getLanguage(), System.currentTimeMillis());
+                    if (back != null) translatedText = back;
                 }
                 //magi.414: the utterance's line (tag "timeline"): first draft, a draft taken back, the final text
                 if (!isFinal && EARLY_BUBBLE_TEXT.equals(translatedText)) utterances.draftWithdrawn(utterance);
