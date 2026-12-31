@@ -137,7 +137,7 @@ final class ParakeetJa {
                 boolean said = r != null && AsrDoubt.wellHeard(r.text, r.score, r.ctcSure);
                 if (r != null) android.util.Log.i("part_voice", "a pitch without a voice, heard as it came: " + (said ? "sure, taken" : r.text.isEmpty() ? "nothing written" : "not sure, left out"));
                 if (said) return r;
-                Result nobody = new Result("", 0, 0, 0, 0, 0, 0);
+                Result nobody = new Result("", 0, r == null ? 0 : r.featMs, r == null ? 0 : r.encMs, r == null ? 0 : r.decMs, 0, 0);
                 nobody.noVoice = true;
                 return nobody;
             }
