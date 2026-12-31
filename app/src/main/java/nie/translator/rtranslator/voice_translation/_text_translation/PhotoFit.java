@@ -14,7 +14,7 @@ final class PhotoFit {
     private PhotoFit() {}
 
     /** the smallest size, as a share of the height of the words replaced: below it a translation is hard to read on a phone */
-    static final float SMALLEST = 0.55f;
+    static final float SMALLEST = 0.7f;
     /** lines of a wrapped translation are this many sizes apart */
     static final float LEADING = 1.15f;
     static final String CUT = "…";

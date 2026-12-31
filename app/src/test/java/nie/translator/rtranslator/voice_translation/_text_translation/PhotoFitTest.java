@@ -35,7 +35,7 @@ public class PhotoFitTest {
         eq(cut.cut, true, "too long for the box: marked as cut");
         eq(cut.lines.size(), 1, "only the lines the box holds");
         eq(cut.lines.get(0).endsWith(PhotoFit.CUT), true, "the last line ends in …");
-        eq(Math.round(cut.size), 11, "cut at the smallest size");
+        eq(Math.round(cut.size), 14, "cut at the smallest size");
         //Japanese is wrapped between characters, a closing mark not at the start of a line
         eq(PhotoFit.fit("口の中を確認する。", 80, 50, 20, M).toString(), "16:口の中を確/認する。", "Japanese between characters");
         //a closing mark is not put at the start of a line: the character before it goes down with it
