@@ -4086,6 +4086,10 @@ public class FixedExpressionsTest {
         mine.add("かわいいです", "प्यारो छ", true);
         for (String[] p : new String[][]{{"可愛いです。", "धेरै राम्रो छ"}, {"かわいいです。", "प्यारो छ"}}) eq(mine.lookupJaNe(p[0]), p[1], "each of two spellings has its own line: " + p[0]);
         try { ViPhrases viBook = ViPhrases.load(new java.io.StringReader("こんにちは\tXin chào\nよろしくお願いします\tRất mong được giúp đỡ\n")); eq(viBook.lookupJaVi("こんにちわ！よろしくおねがいします。"), "Xin chào. Rất mong được giúp đỡ", "Vietnamese phrase after a greeting"); } catch (java.io.IOException e) { eq(e.toString(), "", "Vietnamese phrases"); }
+        nepaliAsSpoken();
+    }
+
+    private static void nepaliAsSpoken() throws Exception {
         // Nepali as spoken and typed: the usual spelling, then the final mark speech recognition leaves out
         String[][] written = {
             {"तपाई कहाँ हिड्दै हुनुहुन्छ", "तपाईं कहाँ हिँड्दै हुनुहुन्छ?"}, {"मान्छेहरु आउदैछन", "मान्छेहरू आउँदैछन।"}, {"भुईमा नसुत्नुहोस", "भुइँमा नसुत्नुहोस्।"},
