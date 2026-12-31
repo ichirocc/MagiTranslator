@@ -84,6 +84,17 @@ public final class JaNumberPhrases {
             {"(?<=^|[。、！!？?\\s])熱は(?=下がり)", "熱が"},
             // 一命を取り留めました: "I escaped death" (Vietnamese), with 利用者さんが "the resident succeeded in saving a life" (Nepali); 命が助かりました is right in both
             {"(?<=^|[。！!？?])一命を取り留めました(?=[。！!]|$)", "利用者さんの命が助かりました"},
+            // a word with two senses, chosen by the words around it (own sentences, 2026-12-31): 薬が切れて…痛がって came out as "ran out of medicine",
+            // 痛み止めが切れる時間 as "expires" (Vietnamese); ran out (もらって, 注文, 処方 ... in the sentence) stays
+            {"(?<!\\p{IsHan})((?:お?薬|痛み止め|鎮痛剤|眠剤|睡眠薬|眠り薬|座薬|坐薬))が切れ(?=(?:て|る|た|かけ|そう)[^。！!？?]*(?:痛|眠れ|苦し|効|うなって|うなされ|唸)|(?:る|た)(?:時間|頃|ころ))(?![^。！!？?]*(?:もら|取りに|とりに|買|注文|処方|補充|受診|足りな|在庫|薬局|頼ん|届))", "$1の効き目が切れ"},
+            // 痰が切れません, 切れなかったので: "phlegm comes out" (Vietnamese, the negation lost); お腹が下っています: "the stomach is empty" (Nepali), "overflowing" (Vietnamese)
+            {"痰が切れません", "痰を出しにくいです"}, {"痰が切れ(?:ない(?!よう)|にくい)", "痰を出しにくい"},
+            {"痰が切れなかった", "痰が出せなかった"},
+            {"(?:お腹|おなか)が下って(?=い|て|しま)", "下痢をして"},
+            // 容体は峠を越えました: "crossed the mountain pass" (Vietnamese)
+            {"((?:容体|容態|病状|症状)は)峠を越え", "$1危ない時期を越え"},
+            // 利用者さんが瞳孔が開いています: "the pupils are swollen" (Nepali, the phone's model); with の right in both
+            {"(?<=^|[。！!？?])(急に|突然|今|いま)?、?瞳孔が(?=(?:開いて|散大して)います(?:[。！!]|$))", "利用者さんの瞳孔が$1"},
             // 主治医の指示で、明日の朝食は抜きです: "the doctor will skip breakfast" (Vietnamese), おかず抜き "need not skip" (Nepali); なし is right
             // in both. Only with an order or a test: 朝ごはん抜きです of one's own habit stays
             {"(?<=(?:指示|検査|絶食|手術|医師|先生)[^。！!？?]{0,20}(?:朝食|昼食|夕食|食事|おやつ|朝ご飯|昼ご飯|夕ご飯|朝ごはん|昼ごはん|夕ごはん|ご飯|ごはん|おかず|主食)は)抜き(?=です|になります|でお願いします|で[。、])", "なし"},
