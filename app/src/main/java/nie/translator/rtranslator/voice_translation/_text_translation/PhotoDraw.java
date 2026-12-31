@@ -17,8 +17,9 @@ import java.util.Map;
 /**
  * The photo with each translation drawn in the place of the words it translates: the words are covered with their
  * background (ruled lines stay, {@link PhotoPaint}), and the translation is fitted into their box ({@link PhotoFit}).
- * A translation that does not fit is not drawn: its words stay and get an orange frame, and the whole translation is in
- * the text below the photo, or numbered under the picture ({@link PhotoList}).
+ * A translation that does not fit is numbered under the picture ({@link PhotoList}), its words covered and framed in orange
+ * with the number. Words stay only where there is no translation, where the edge of the photo cuts the sentence, or when
+ * there is no list: then the whole translation is in the text below the photo.
  */
 final class PhotoDraw {
     private PhotoDraw() {}
@@ -95,13 +96,21 @@ final class PhotoDraw {
             listed.add(i);
             texts.add(edge ? spot.translation + "\n" + cutNote : spot.translation);
         }
+        float size = Math.max(12, PhotoList.SIZE * iw);
+        List<PhotoList.Entry> entries = PhotoList.entries(texts, iw - 2.6f * size - size, PhotoList.HIGHEST * ih, size, measure);
+        //their translation is in the list: the words need not stay (the photo as it was is one tap away)
+        boolean[] covered = new boolean[spots.size()];
+        for (PhotoList.Entry e : entries) {
+            int i = listed.get(e.number - 1);
+            covered[i] = !PhotoList.cutByEdge(spots.get(i).corners, spots.get(i).wordHeight, iw, ih);
+        }
         //all words are covered before anything is drawn: the strips of close lines overlap by their margins
         PhotoPaint.Colours[] colours = new PhotoPaint.Colours[spots.size()];
         for (int i = 0; i < spots.size(); i++) {
-            PhotoStrip s = strips[i];
+            PhotoStrip s = covered[i] ? words[i] : strips[i];
             int[] b = s.bounds(iw, ih);
             int w = b[2] - b[0], h = b[3] - b[1];
-            if (fits[i].cut || fits[i].lines.isEmpty() || s.w <= 0 || s.h <= 0 || w <= 0 || h <= 0) continue;
+            if (!covered[i] && (fits[i].cut || fits[i].lines.isEmpty()) || s.w <= 0 || s.h <= 0 || w <= 0 || h <= 0) continue;
             int[] part = new int[w * h];
             out.getPixels(part, 0, w, b[0], b[1], w, h);
             int[] before = s.sample(part, b);
@@ -128,7 +137,7 @@ final class PhotoDraw {
             if (fit.lines.isEmpty() && !fit.cut) continue;
             canvas.save();
             if (fit.cut) {
-                //does not fit: the words stay as they are, only framed (a cut "do not ..." would read as "do ...")
+                //does not fit: never drawn cut (a cut "do not ..." would read as "do ..."), only framed
                 PhotoStrip s = words[i];
                 canvas.translate(s.ox, s.oy);
                 canvas.rotate(s.degrees());
@@ -150,15 +159,13 @@ final class PhotoDraw {
             }
             canvas.restore();
         }
-        return listed.isEmpty() ? out : withList(out, spots, listed, texts, paint, measure);
+        return entries.isEmpty() ? out : withList(out, spots, listed, entries, paint, size);
     }
 
     /** The picture with a number at each spot of {@code listed}, and their translations under it by number. */
-    private static Bitmap withList(Bitmap picture, List<Spot> spots, List<Integer> listed, List<String> texts, Paint paint, PhotoFit.Measure measure) {
+    private static Bitmap withList(Bitmap picture, List<Spot> spots, List<Integer> listed, List<PhotoList.Entry> entries, Paint paint, float size) {
         int iw = picture.getWidth(), ih = picture.getHeight();
-        float size = Math.max(12, PhotoList.SIZE * iw), left = 2.6f * size;
-        List<PhotoList.Entry> entries = PhotoList.entries(texts, iw - left - size, PhotoList.HIGHEST * ih, size, measure);
-        if (entries.isEmpty()) return picture;
+        float left = 2.6f * size;
         Canvas onPhoto = new Canvas(picture);
         float high = size;
         for (PhotoList.Entry e : entries) {
