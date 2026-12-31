@@ -328,7 +328,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
                 r.before
             }
             1 => { h.voice(on(0), now); None }
-            2 => h.due(on(0), selected, now).unwrap_or_else(|look| { o[5] = look; None }),
+            2 => h.due(on(0), on(1), selected, now).unwrap_or_else(|look| { o[5] = look; None }),
             3 => h.flush(selected),
             _ => None,
         };

@@ -21,6 +21,8 @@ public class AsrDoubtTest {
         check(AsrDoubt.marks(s, -0.2, -0.6) && !AsrDoubt.marks(s, -0.05, -0.2), "longer ones as before");
         check(AsrDoubt.wellHeard("今日はいい天気", -0.05, -0.38) && !AsrDoubt.wellHeard("今日はいい天気", -0.05, Double.NaN) && !AsrDoubt.wellHeard("今日はいい天気", -0.05, -0.41)
                 && !AsrDoubt.wellHeard("こんこん。", -0.13, -0.13) && !AsrDoubt.wellHeard("トントントントン", -0.05, -0.1), "surely spoken");
+        check(AsrDoubt.wellHeard(s, -0.2, -0.59) && !AsrDoubt.wellHeard(s, -0.2, -0.61) && !AsrDoubt.wellHeard(s, -0.31, -0.5)
+                && AsrDoubt.marks(s, -0.01, -0.41) && !AsrDoubt.marks(s, -0.01, -0.39), "a long one needs less, and is marked");
         check(!AsrDoubt.doubtful("そうですね。", -0.9, -3) && !AsrDoubt.doubtful("", -0.9, -3) && !AsrDoubt.doubtful(null, -0.9, -3), "short, empty, null: left alone");
 
         AsrDoubt.clear();

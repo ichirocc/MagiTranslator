@@ -153,6 +153,16 @@ public final class NoiseReducer {
         return y.length == 0 ? null : y;
     }
 
+    /**
+     * Whether the reducer worked on this sound and a voice was left; false when it has no opinion (a quiet place, off, too
+     * far behind). The work is kept, so the recogniser's own question about the same sound costs next to nothing.
+     */
+    static boolean leavesVoice(Context c, @NonNull float[] pcm) {
+        if (!ParakeetJa.enabled(c)) return false;
+        float[] y = heard(c, pcm);
+        return y != null && y != pcm;
+    }
+
     private static synchronized boolean ensureLoaded(Context c) {
         if (handle != 0) return true;
         if (!nie.translator.rtranslator.tools.NativeLibs.available()) return false;

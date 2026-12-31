@@ -140,7 +140,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         long t0 = System.nanoTime();
         byte[] out;
         try {
-            if (maxTokens > 1) { lowCap = capNow; setGenerating(true); }
+            if (maxTokens > 1) { lowCap = measuring ? 0 : capNow; setGenerating(true); }
             out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
         } finally {
             setGenerating(false);
@@ -235,7 +235,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
                 else if (!trust.compared() && !TpuRoute.comparable(total, fresh)) why = "not_compared";
                 else {
                     int[] body = TpuRoute.body(ids);
-                    estimate = " cpuEst=" + pace.cpuMs(fresh, busy) + " tpuEst=" + pace.tpuMs(total, busy);
+                    estimate = " cpuEst=" + pace.cpuMs(fresh, busy) + " tpuEst=" + pace.tpuMs(total, busy) + " cpuAfterTpu=" + TpuRoute.TAIL_MS;
                     long read = System.nanoTime();
                     float[][] kv = r.read(body, stop);
                     if (stop != null && stop.getAsBoolean()) why = "stopped";
@@ -254,7 +254,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         TpuRoute.note(why);
         java.util.function.Consumer<String> log = callLog;
         if (log != null) log.accept("plamo_tpu: slot=" + slot + (total == 0 ? " not counted" : " total=" + total + " fresh=" + fresh) + " busy=" + busy
-                + (total == 0 ? "" : estimate != null ? estimate : " cpuEst=" + pace.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + pace.tpuMs(total, busy) + " gainWanted=" + TpuRoute.GAIN_MS)
+                + (total == 0 ? "" : estimate != null ? estimate : " cpuEst=" + pace.cpuMs(Math.max(0, fresh), busy) + " tpuEst=" + pace.tpuMs(total, busy) + " cpuAfterTpu=" + TpuRoute.TAIL_MS + " gainWanted=" + TpuRoute.GAIN_MS)
                 + " route=" + (handedOver ? "tpu" : "cpu") + " reason=" + why + " " + TpuRoute.line() + " ms=" + (System.nanoTime() - t0) / 1_000_000);
         return compare;
     }
@@ -295,7 +295,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public static final String THREADS_COMPARE_KEY = "plamoThreadsCompare";
     private volatile boolean compareThreads;
     /** SpeedBench's own thread count is in use (measure) */
-    private boolean measuring;
+    private static volatile boolean measuring;
     private int compareCalls;
     public void setCompareThreads(boolean on) { compareThreads = on; }
 
@@ -377,12 +377,14 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         contended = false;
         measuring = true;
         try {
+            capToNative();
             complete(slot, prompt, maxTokens, stops);
             return contended ? null : lastStats();
         } finally {
             measuring = false;
             threads = kept;
             contended |= before;
+            capToNative();
         }
     }
 
@@ -544,10 +546,15 @@ public final class PlamoEngine implements TextCompletion, Closeable {
      */
     public static void setThreadCap(int cap) {
         capNow = Math.max(0, cap);
-        if (generating && cap > 0 && (lowCap == 0 || cap < lowCap)) lowCap = cap;
-        if (!loadLibrary()) return;
-        nativeSetThreadCap(cap);
+        if (generating && !measuring && cap > 0 && (lowCap == 0 || cap < lowCap)) lowCap = cap;
+        capToNative();
     }
+
+    /** none while {@link #measure} runs: with thermalProfile on (at most 4 threads) its 5 and 6 threads were measured on 4 */
+    private static void capToNative() {
+        synchronized (CAP) { if (loadLibrary()) nativeSetThreadCap(measuring ? 0 : capNow); }
+    }
+    private static final Object CAP = new Object();
     private static native byte[] nativeComplete(long handle, int slot, byte[] prompt, int maxTokens, byte[][] stops, Object draftListener);
 
     /** Called from the native generation loop (jni_plamo.rs looks up onPartial([B)V). */

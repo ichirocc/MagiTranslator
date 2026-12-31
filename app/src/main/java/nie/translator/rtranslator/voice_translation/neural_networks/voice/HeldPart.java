@@ -24,6 +24,12 @@ public final class HeldPart {
     static final int CAP_MILLIS = 15000;
     /** how often a held part looks whether the part being recognised after it has been answered */
     static final int LOOK_MILLIS = 200;
+    /**
+     * The wait ran out, but there is a sound as loud as a voice that the recorder's VAD does not take for one: it may be
+     * the next part, missed (MissedVoice looks from 2.3 s after the last voice on). Waited for this much longer at most
+     * (user 12-31; device magi.677: a part went alone, its next one had begun).
+     */
+    static final int MORE_MILLIS = 1000;
     /** a longer part is not held: it is no clipped phrase (device magi.137 12:38: 100 chars of TV advert held, then
      *  joined to what somebody else said 9 s later and translated as one 12 s sentence) */
     static final int MAX_CHARS = 60;
@@ -62,6 +68,8 @@ public final class HeldPart {
     private long since;
     /** the held part waited for the answer of a later part at its last look */
     private boolean forPart;
+    /** when the longer wait for a voice the VAD may have missed ends; 0: not begun */
+    private long moreEnd;
     private boolean speaking;
     /** when speech last ended */
     private long speechEnded;
@@ -169,6 +177,7 @@ public final class HeldPart {
         recording = id;
         since = at;
         forPart = false;
+        moreEnd = 0;
     }
 
     private void clear() { hold(null, null, false, 0, 0); }
@@ -186,6 +195,7 @@ public final class HeldPart {
     /** speech of a part started or ended: a held part waits while the next part is spoken */
     public synchronized void voice(boolean on, long now) {
         speaking = on;
+        if (on && text != null && moreEnd != 0 && now <= moreEnd + LOOK_MILLIS) longer(0, 0, 1);
         if (!on) speechEnded = now;
         if (rust != 0) ask(1, null, now, null, null, null, 0, on ? 1 : 0, new Out());
     }
@@ -209,18 +219,24 @@ public final class HeldPart {
      * The wait ran out. A later part of the same recording still being recognised ({@code coming}) is waited for, up to
      * the cap: the clipped phrase would be translated alone and then the next part without it (desk review magi.144). It
      * may come back empty and never join (device magi.645: held 13.5 s), so this is asked again soon, and once more after
-     * its answer: with text in it, it is about to be joined.
+     * its answer: with text in it, it is about to be joined. {@code missing}: a sound as loud as a voice goes on that the
+     * VAD takes for none ({@link #MORE_MILLIS}).
      */
-    public synchronized Out due(boolean coming, Object first, Object second, long now) {
+    public synchronized Out due(boolean coming, boolean missing, Object first, Object second, long now) {
         Out o = new Out();
         long cap = since + CAP_MILLIS;
         if (text != null && (coming || forPart) && now < cap) {
             forPart = coming;
             o.look = Math.min(cap, now + LOOK_MILLIS);
+        } else if (text != null && missing && now < cap && (moreEnd == 0 || now < moreEnd)) {
+            boolean begins = moreEnd == 0;
+            if (begins) moreEnd = now + MORE_MILLIS;
+            o.look = Math.min(Math.min(cap, moreEnd), now + LOOK_MILLIS);
+            longer(begins ? 1 : 0, o.look - now, 0);
         } else {
             alone(o, first, second);
         }
-        return rust == 0 ? o : ask(2, null, now, first, second, null, 0, coming ? 1 : 0, o);
+        return rust == 0 ? o : ask(2, null, now, first, second, null, 0, (coming ? 1 : 0) | (missing ? 2 : 0), o);
     }
 
     /** the held part goes on its own now (its recording ended) */
@@ -317,6 +333,20 @@ public final class HeldPart {
         apart = odd.length() > 0;
     }
 
+    /** the longer waits: how many, their millis, and in how many the next voice began */
+    private static long longer, longerMillis, longerVoices;
+
+    private static synchronized void longer(int waits, long millis, int voices) {
+        longer += waits;
+        longerMillis += millis;
+        longerVoices += voices;
+    }
+
+    /** for the log: the longer waits so far, "" before the first */
+    public static synchronized String longerLine() {
+        return longer == 0 ? "" : "held part waited longer=" + longer + " (" + longerMillis + " ms in all), a voice came in " + longerVoices;
+    }
+
     static synchronized String line() {
         return asked == 0 && !failed ? "" : ", held parts asked=" + asked + " different=" + different + (firstOne == null ? "" : " (" + firstOne + ")") + (failed ? " off" : "");
     }
@@ -325,7 +355,7 @@ public final class HeldPart {
     static native void nativeFree(long holder);
     /**
      * what: 0 heard, 1 voice, 2 due, 3 flush, 4 only {@link #at}; in: now, first, second, language, recording, flags (heard: ja, capCut,
-     * leadSpoken, goesOn, capJoin, wholeNow; voice: on; due: coming); out: alone, its language, end, held, dropped, look,
+     * leadSpoken, goesOn, capJoin, wholeNow; voice: on; due: coming, missing); out: alone, its language, end, held, dropped, look,
      * then the time, since and language of the part held now; back: the texts of alone, this part and the part held now
      */
     static native String[] nativeAsk(long holder, int what, char[] text, long[] in, long[] out);

@@ -49,7 +49,7 @@ public class HeldHarness {
             Object first = LANGUAGES[r.nextInt(20) == 0 ? 1 : 0], second = LANGUAGES[r.nextInt(20) == 0 ? 2 : 1];
             switch (r.nextInt(8)) {
                 case 0: boolean on = r.nextBoolean(); held.voice(on, now); alone.voice(on, now); break;
-                case 1: boolean coming = r.nextBoolean(); same(held.due(coming, first, second, now), alone.due(coming, first, second, now)); break;
+                case 1: boolean coming = r.nextBoolean(), missing = r.nextBoolean(); same(held.due(coming, missing, first, second, now), alone.due(coming, missing, first, second, now)); break;
                 case 2: if (r.nextInt(4) == 0) same(held.flush(first, second, now), alone.flush(first, second, now)); break;
                 default:
                     Object l = LANGUAGES[r.nextInt(8) == 0 ? 1 + r.nextInt(2) : 0];

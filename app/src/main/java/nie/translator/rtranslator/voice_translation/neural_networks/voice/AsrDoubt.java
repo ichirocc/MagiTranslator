@@ -36,10 +36,15 @@ public final class AsrDoubt {
      *  people without words, the home) was written as one, and 207 of 232 short pieces of speech written right were */
     static final int HEARD_LETTERS = 5;
     static final double HEARD_SURE = -0.4;
+    /** a text of so many letters needs less (a sentence of 7 s was dropped at -0.44, device magi.677): of 415 public noises and 236
+     *  pieces of music, song, English and animals none was written as one. Under {@link #HEARD_SURE} it is always marked */
+    static final int HEARD_LONG = 12;
+    static final double HEARD_LONG_SURE = -0.6;
 
     /** somebody said this, whatever the detectors say of the sound */
     static boolean wellHeard(String text, double score, double ctcSure) {
-        return letters(text) >= HEARD_LETTERS && score >= UNSURE && ctcSure >= HEARD_SURE && !oneOverAndOver(text);
+        return letters(text) >= HEARD_LETTERS && score >= UNSURE
+                && ctcSure >= (letters(text) >= HEARD_LONG ? HEARD_LONG_SURE : HEARD_SURE) && !oneOverAndOver(text);
     }
 
     /** the whole text is 1 to 4 letters said four times or more: clapping and knocking are written so (device magi.653) */
@@ -51,7 +56,8 @@ public final class AsrDoubt {
 
     /** whether the text gets the line under it on the screen: also short ones, and one word over and over */
     static boolean marks(String text, double score, double ctcSure) {
-        return doubtful(text, score, ctcSure) || oneOverAndOver(text)
+        //the CTC head alone: of 571 public sentences in noise 6 more are marked, none of them heard right
+        return doubtful(text, score, ctcSure) || letters(text) >= MIN_LETTERS && ctcSure < HEARD_SURE || oneOverAndOver(text)
                 || letters(text) > 1 && letters(text) < MIN_LETTERS && score + CTC_WEIGHT * ctcSure < SHORT_LINE;
     }
 

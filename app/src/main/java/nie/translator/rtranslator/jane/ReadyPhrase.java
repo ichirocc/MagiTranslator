@@ -19,9 +19,12 @@ public final class ReadyPhrase {
         return v == null || v.trim().isEmpty() ? null : NeDigits.shown("vi", ViUnsaidSubject.drop(ja, v));
     }
 
+    /** a short order says itself what it means (止めて, 離さないで, 看護師を呼んでください): not 見て or 食べて, which may tell of something done */
+    private static final java.util.regex.Pattern ORDER = Patterns.of(".*(?:ないで|[てで](?:ください|下さい))[。！!]*|(?:今すぐ)?止めて[。！!]*|待って[。！!]*|離れて[。！!]*|逃げて[。！!]*|(?:救急車|看護師)を呼んで[。！!]*");
+
     /** normalised, or null when what was said before may decide its meaning */
     private static String own(String ja) {
         String norm = ja == null ? "" : JaNormalizer.normalize(ja);
-        return norm.indexOf('\n') >= 0 || NearPhrase.key(norm).isEmpty() || JaAnswer.dependsOnQuestion(norm) ? null : norm;
+        return norm.indexOf('\n') >= 0 || NearPhrase.key(norm).isEmpty() && !ORDER.matcher(norm).matches() || JaAnswer.dependsOnQuestion(norm) ? null : norm;
     }
 }

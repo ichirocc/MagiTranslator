@@ -1137,7 +1137,10 @@ public class Recorder {
         int held = getMBufferRangeSize(startVoiceIndex, tailIndex);
         if (isManualMode) {
             long quiet = now - manualLastSpeechMillis;
-            if (!PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis) || quiet <= PhraseSplit.PAUSE_MILLIS || quiet > 2 * PhraseSplit.PAUSE_MILLIS) return false;
+            if (!PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis) || quiet > 2 * PhraseSplit.PAUSE_MILLIS) return false;
+            //a part heard ahead as a whole sentence is cut before the pause is over (CutRule.SENTENCE)
+            boolean sentence = (cutFlags() & CutRule.END_AT_SENTENCE) != 0 && PhraseSplit.cutAtSentence(aheadToken, sentenceNow, manualLastSpeechMillis);
+            if (!sentence && quiet <= PhraseSplit.PAUSE_MILLIS) return false;
         } else {
             int timeout = global.getSpeechTimeout();
             if (heard || endAtSentence && sentenceNow == mLastVoiceHeardMillis
@@ -1147,7 +1150,7 @@ public class Recorder {
         float[] part = copyVoice((tailIndex - size + mBuffer.length) % mBuffer.length, tailIndex);
         try {
             float[] end = java.util.Arrays.copyOfRange(part, Math.max(0, part.length - AutoCut.TAIL_HEARD_MILLIS * sampleRate / 1000), part.length);
-            cutInVoice = AutoCut.goesOn(part, PartVoice.voices(end), sampleRate);
+            cutInVoice = AutoCut.goesOn(part, PartVoice.voices(PartVoice.forCheck(end)), sampleRate);   //a soft voice is heard louder here
         } catch (Exception | LinkageError | OutOfMemoryError e) {
             Log.w(TAG, "end of the part not looked at: " + e.getClass().getSimpleName());
         }
@@ -1342,33 +1345,13 @@ public class Recorder {
     /** VAD frames of the window asked, and those too quiet to be asked (anySpeechChunk) */
     private int windowVadAsked = 0, windowVadQuiet = 0;
 
-    /** so many loud reads of 5 s without a voice (of about 79; a second of them): the second VAD looks at them too */
-    private static final int SECOND_LOOK_READS = 16;
-    private final java.util.concurrent.atomic.AtomicBoolean secondLooking = new java.util.concurrent.atomic.AtomicBoolean();
-
-    /** For the log only: what the part check's VAD (PartVoice) says of the last 5 s, loud but no voice to the VAD that
-     *  starts a part (device magi.647: one part 0 of 102 frames to the one, 0.91 to the other). Audio thread; it runs elsewhere. */
-    private void secondLook() {
-        if (sampleRate != SAMPLE_RATE_CANDIDATES[0] || !secondLooking.compareAndSet(false, true)) return;
-        final float[] last = new float[Math.min(5 * sampleRate, mBuffer.length)];
-        for (int i = 0, from = tailIndex - last.length + mBuffer.length; i < last.length; i++) last[i] = mBuffer[(from + i) % mBuffer.length];
-        Thread t = new Thread(() -> {
-            try {
-                Log.i(TAG, "second look at the loud 5 s without a voice: highest voice " + Math.round(PartVoice.highest(last) * 100) / 100.0);
-            } catch (Exception | LinkageError | OutOfMemoryError e) {
-                Log.w(TAG, "no second look: " + e.getClass().getSimpleName());
-            } finally {
-                secondLooking.set(false);
-            }
-        }, "second-look");
-        t.setPriority(Thread.MIN_PRIORITY);
-        t.start();
-    }
-
     private final MissedVoice missedVoice = new MissedVoice();
     private final java.util.concurrent.atomic.AtomicBoolean missedLooking = new java.util.concurrent.atomic.AtomicBoolean();
     /** a voice found in the last seconds: {the cut and the press it belongs to, millis of its first frame, its reads, its voiced reads} */
     private volatile long[] missedFound = null;
+
+    /** listening with a button: a voice may be there that the VAD misses (HeldPart.due) */
+    public boolean mayMissVoice() { return isManualMode && missedVoice.likely(); }
 
     /** whether a part is being spoken (or was a moment ago: its voice is still in the window). Audio thread only. */
     private boolean speechLately(long now) {
@@ -1394,9 +1377,14 @@ public class Recorder {
                 Log.i(TAG, "missed voice? frames of the last " + window.length * 1000L / sampleRate + " ms: " + v5 + " (v5), " + v4 + " (v4, louder)");
                 if (v4 < MissedVoice.MIN_FRAMES) return;
                 int voiced = 0;
-                for (int i = 0; i + 1024 <= window.length; i += 1024) if (Voicing.periodicity(window, i, i + 1024, sampleRate) >= Voicing.VOICED) voiced++;
+                double most = 0;
+                for (int i = 0; i + 1024 <= window.length; i += 1024) {
+                    double v = Voicing.periodicity(window, i, i + 1024, sampleRate);
+                    if (v >= Voicing.VOICED) voiced++;
+                    most = Math.max(most, v);
+                }
                 int first = MissedVoice.first(voices) * VAD_FRAME_SIZE;
-                missedFound = new long[]{cut, press, now - (window.length - first) * 1000L / sampleRate, v5 / 2, Math.min(voiced, v5 / 2)};
+                missedFound = new long[]{cut, press, now - (window.length - first) * 1000L / sampleRate, v5 / 2, Math.min(voiced, v5 / 2), Math.round(most * 1000)};
             } catch (Exception | LinkageError | OutOfMemoryError e) {
                 Log.w(TAG, "missed voice not looked for: " + e.getClass().getSimpleName());
             } finally {
@@ -1449,7 +1437,6 @@ public class Recorder {
                     running = false;
                 }
             }
-            if (isManualMode && windowNearNoises >= SECOND_LOOK_READS) secondLook();
             windowMaxLevel = 0;
             windowFarVoices = 0; windowNearNoises = 0; windowVadAsked = 0; windowVadQuiet = 0;
             silenceDroppedMs = 0;
@@ -1705,6 +1692,7 @@ public class Recorder {
             int asked = windowVadAsked;
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
             boolean loudWithoutVoice = near && !voiceHeard && windowVadAsked > asked;
+            missedVoice.loud(getMBufferRangeSize(begin, end), loudWithoutVoice && !isSystemSpeaking);
             if (voiceHeard && !near) windowFarVoices++;
             if (near && !voiceHeard) windowNearNoises++;
             //magi.292: a read the VAD hears as speech is not the room's quiet level (a speaker under the threshold next
@@ -1730,6 +1718,7 @@ public class Recorder {
                 partSpeechStartMillis = Math.max(phraseCutMillis + 1, found[2]); clearPartCounts();
                 partSpeechReads = (int) found[3];
                 partVoicedReads = (int) found[4];
+                partMaxVoicing = found[5] / 1000.0;
                 manualLastSpeechMillis = nowMillis;
                 if (rustRecorder != null) {
                     rustRecorder.missed = true;

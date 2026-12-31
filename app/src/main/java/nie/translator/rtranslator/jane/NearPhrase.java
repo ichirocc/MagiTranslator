@@ -4,9 +4,9 @@ import java.util.regex.Pattern;
 
 /**
  * The key of a sentence said almost as a line of the phrase book: えっと、先に車いすのブレーキかけてもらえますか finds
- * 先に、車椅子のブレーキをかけてください. Only what never changes the meaning is taken away (fillers, commas, 必ず, を and は
+ * 先に、車椅子のブレーキをかけてください. Only what never changes the meaning is taken away (fillers, commas, を and は
  * behind a thing, how a request ends, kana or kanji); every other letter must be the same, so a negation, a number, a side,
- * an order (前に, てから) or another person is another key. No similarity score decides this: 飲ませて and 飲ませないで are 0.9 alike.
+ * an order (前に, てから), how strongly it is said (必ず, ちゃんと) or another person is another key. No similarity score decides this: 飲ませて and 飲ませないで are 0.9 alike.
  */
 final class NearPhrase {
     private NearPhrase() {}
@@ -17,7 +17,6 @@ final class NearPhrase {
     private static final String[][] ROWS = {
             {"^(?:(?:えー?っと|ええっ?と|えーと)ー?、?|(?:あの[ーう]?|その[ーう]|まあ|じゃあ?|それじゃあ?|それでは|では|ねえ)、)+", ""},
             {"(?<![0-9])、", ""},
-            {"必ず(?!し)|ちゃんと|きちんと", ""},
             {"(?<=[てで])(?:くださいませんか|くださいますか|くださいませ|もらえますか|もらえませんか|くれますか|くれませんか|いただけますか|いただけませんか|もらっても?いい(?:です)?か|もらっても?(?:いい|よろしい)でしょうか)\\??$", "ください"},
             {"(?<=[てで])(?:もらえる|くれる)\\?$", "ください"},
             {"(?<=[てで])(?:ほしいです|くれ|ね|よ|よね)$", "ください"},

@@ -154,6 +154,33 @@ public class JaNeLibraryTest {
             eq("पन्जा लगाउनुहोस्।", ReadyPhrase.ne(two, "手袋をつけてください。"), "shown ahead as it will be");
             two.add("いいえ、違います。", "होइन।", true);
             for (String l : new String[]{"大丈夫です。", "いいえ、違います。", "手袋を外してください。", ""}) yes(ReadyPhrase.ne(two, l) == null, "waits for its turn: " + l);
+            // the first sentence from the book, the next one the model's: it writes on after the book's translation
+            PhraseBook lead = new PhraseBook();
+            lead.add("湯の温度を確認してください", "पानीको तापक्रम जाँच गर्नुहोस्", true);
+            eq("पानीको तापक्रम जाँच गर्नुहोस्।", lead.leading("湯の温度を確認してください。昨日は熱すぎました。"), "the first of two");
+            for (String l : new String[]{"湯の温度を確認してください。", "昨日は熱すぎました。湯の温度を確認してください。", "はい。昨日は熱すぎました。", ""}) yes(lead.leading(l) == null, "nothing to begin with: " + l);
+            java.util.List<String> asked = new java.util.ArrayList<>();
+            PlamoTranslator on = new PlamoTranslator((prompt, most, stops) -> { asked.add(prompt); return "हिजो धेरै तातो थियो।"; }, Glossary.withDefaults());
+            on.setPhraseBook(lead);
+            eq("पानीको तापक्रम जाँच गर्नुहोस्। हिजो धेरै तातो थियो।", on.translate("湯の温度を確認してください。昨日は熱すぎました。", "ja", "ne").text, "both sentences");
+            yes(asked.size() == 1 && asked.get(0).endsWith("पानीको तापक्रम जाँच गर्नुहोस्। ") && asked.get(0).contains("昨日は熱すぎました"), "the model reads all and writes the rest");
+            DraftPhrases.load(new java.io.StringReader("甲\tपहिले हेर्नुहोस्\tja>ne\n#[draft falls\n乙\tलडेपछि ३ पटक हेर्नुहोस्\tja>ne\n#draft]\n丙\tपछि हेर्नुहोस्\tja>ne\n"));
+            yes(DraftPhrases.isDraft("लडेपछि 3 पटक हेर्नुहोस्।") && DraftPhrases.isDraft("पहिले हेर्नुहोस्। लडेपछि 3 पटक हेर्नुहोस्।"), "a draft line, alone or with another");
+            yes(!DraftPhrases.isDraft("पहिले हेर्नुहोस्।") && !DraftPhrases.isDraft("पछि हेर्नुहोस्") && !DraftPhrases.isDraft(null), "not a draft");
+            // 必ず is an order's strength: a line that says it is not the answer to one that does not, nor the other way round
+            two.add("介助の前に必ず声をかけてください", "M", true);
+            two.add("車椅子のブレーキをかけてください", "B", true);
+            eq("M", two.lookupJaNe("えっと、介助の前に、必ず声をかけてもらえますか"), "said as strongly");
+            for (String l : new String[]{"介助の前に声をかけてください", "車椅子のブレーキを必ずかけてください", "車椅子のブレーキをちゃんとかけてください", "車椅子のブレーキをできればかけてください", "車椅子のブレーキをなるべくかけてください", "車椅子のブレーキはかけなくてもいいです"})
+                yes(two.lookupJaNe(l) == null, "not as strongly: " + l);
+            // short orders wait for nothing; one that may tell of something done does
+            for (String l : new String[]{"止めて", "離さないで", "座って", "看護師を呼んでください"}) two.add(l, "S", true);
+            for (String l : new String[]{"止めて！", "離さないで。", "看護師を呼んでください。"}) yes(String.valueOf(ReadyPhrase.ne(two, l)).startsWith("S"), "a short order at once: " + l);
+            yes(ReadyPhrase.ne(two, "座って") == null, "may go on: 座って");
+            yes(two.lookupJaNe("止めないで") == null && two.lookupJaNe("離して") == null, "the opposite is not in the book");
+            // two things changed, words in another order, a word misheard: the model's
+            for (String l : new String[]{"車椅子のブレーキを外さないでください", "ブレーキを車椅子にかけてください", "車椅子のブレーキを開けてください", "食後に車椅子のブレーキを必ず外してください", "介護の前に必ず声をかけてください", "介助の後に必ず声をかけないでください"})
+                yes(two.lookupJaNe(l) == null, "not the line: " + l);
             ViPhrases tv = ViPhrases.load(new java.io.StringReader("手袋をつけてください\tHãy đeo găng tay\n薬は飲みましたか？\tBạn đã uống thuốc chưa?\n"));
             eq("Bạn đã uống thuốc chưa? Hãy đeo găng tay", ReadyPhrase.vi(tv, "薬は飲みましたか？手袋をつけてください。"), "Vietnamese, both");
             System.setProperty("jane.exampleContains", "false");
