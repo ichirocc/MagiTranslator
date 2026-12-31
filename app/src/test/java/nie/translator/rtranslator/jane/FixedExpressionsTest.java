@@ -506,7 +506,7 @@ public class FixedExpressionsTest {
         eq(SourceWords.vi("Bác ơi bác uống thuốc chưa?"), "Bác ơi bác đã uống thuốc chưa?", "a call is not the subject");
         for (String[] p : new String[][]{
                 {"ja", "ne", "この薬はグレープフルーツと一緒に飲めません。", "グレープフルーツ=ग्रेपफ्रुट"},
-                {"ja", "vi", "まだ痰が切れていません。", "痰が切れ=đờm long ra"},
+                {"ja", "vi", "まだ痰が切れていません。", "痰が切れていません=đờm không ra được"},
                 {"ja", "vi", "顔の片方が下がっています。", "顔の片方=một bên mặt"},
                 {"ja", "ne", "顔の片方が下がっています。", "顔の片方=अनुहारको एक छेउ"},
                 {"ja", "vi", "脈が触れません。", "脈が触れ=bắt được mạch"},
@@ -3881,7 +3881,7 @@ public class FixedExpressionsTest {
         // a word of the table is no hint where it means something else
         String[][] sense = {
             {"vi", "ja", "Nhớ mở khóa phanh rồi mới đẩy nhé.", "mở khóa phanh=ブレーキを外す"}, {"vi", "ja", "Bác đã khóa phanh chưa?", "khóa phanh=ブレーキをかける"},
-            {"vi", "ja", "Trời hôm nay ẩm ướt.", ""}, {"vi", "ja", "Quần áo ướt hết rồi.", "ướt hết=濡れる"}, {"vi", "ja", "Mọi người sử dụng thang máy.", ""}, {"vi", "ja", "Hôm nay có 5 người sử dụng.", "người sử dụng=利用者さん"},
+            {"vi", "ja", "Trời hôm nay ẩm ướt.", ""}, {"vi", "ja", "Anh cũng đầy tàn nhang.", ""}, {"vi", "ja", "Tôi được chẩn đoán mắc tiểu đường.", ""}, {"vi", "ja", "Tôi ngứa ngáy suốt.", ""}, {"vi", "ja", "Mẹ cho nó uống thuốc hạ sốt rồi.", "thuốc hạ sốt=解熱剤"}, {"vi", "ja", "Vì sợ bị phù phép.", ""}, {"vi", "ja", "Đừng đứng gần tôi, tôi mắc tiểu quá.", "mắc tiểu=おしっこがしたい"}, {"ja", "vi", "まだ痰が切れていません。", "痰が切れていません=đờm không ra được"}, {"ja", "vi", "痰が切れなくて苦しそうです。", "苦しそう=trông khó chịu 痰が切れなく=đờm không ra được"}, {"ja", "vi", "痰が切れて楽になりました。", "痰が切れて=đờm long ra"}, {"vi", "ja", "Quần áo ướt hết rồi.", "ướt hết=濡れる"}, {"vi", "ja", "Mọi người sử dụng thang máy.", ""}, {"vi", "ja", "Hôm nay có 5 người sử dụng.", "người sử dụng=利用者さん"},
             {"vi", "ja", "Ủy ban cũng nói vậy.", ""}, {"vi", "ja", "Tôi lên ủy ban làm giấy.", "ủy ban=役所"}, {"vi", "ja", "Tôi đến ủy ban nhân dân quận.", "ủy ban nhân dân quận=区役所"}, {"vi", "ja", "Ủy ban thành phố ở đâu ạ?", "Ủy ban thành phố=市役所"}, {"vi", "ja", "Tôi lên ủy ban xã.", "ủy ban xã=役場"}, {"vi", "ja", "Tôi hạ phần tựa lưng xuống.", "tựa lưng=背もたれ"}, {"vi", "ja", "Bác tựa lưng vào ghế nhé.", "tựa lưng=もたれる"},
             {"ne", "ja", "भोलि जापानी कक्षा छ।", ""}, {"ne", "ja", "छोरा कक्षा छमा पढ्छ।", "कक्षा छमा=6年生"}, {"ne", "ja", "जुवामा गोरु नार्नुहोस्।", "जुवा=くびき"}, {"ne", "ja", "जुवा नखेल्नुहोस्।", "जुवा=賭け事"},
             {"ne", "ja", "कोरोनाको टीका लगाएँ।", "टीका=ワクチン"}, {"ne", "ja", "टीका र जमरा लगाएँ।", "टीका=ティカ जमरा=大麦の若芽"}, {"ne", "ja", "कामी-इनामा हिउँ पर्छ।", ""}, {"ne", "ja", "यसबाट छुटकारा पाएँ।", ""}, {"ne", "ja", "आज छुट छ।", "छुट=割引"},

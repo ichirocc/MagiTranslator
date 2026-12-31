@@ -50,6 +50,20 @@ public final class HintWords {
         VI_NOT_BEFORE.put("vàng da", "cam|bò|trời|đất");   // colours, not jaundice
         VI_NOT_BEFORE.put("lão thị", "trấn|xã|dân");
         VI_NOT_AFTER.put("ướt", "ẩm|mít|khàn|khăn");   // humid, a crybaby, a wet voice, a hand towel
+        // found in 189,210 subtitle lines (2026-12-31): freckles, cement, itchy, a house front, diabetes, bewitched, a glass jar,
+        // "gave fever medicine", a pocket knife, a leaf spring, an idiom (giận cá chém thớt), detox
+        VI_NOT_AFTER.put("nhang", "tàn");
+        VI_NOT_AFTER.put("măng", "xi");
+        VI_NOT_AFTER.put("ngáy", "ngứa");
+        VI_NOT_AFTER.put("tiền nhà", "mặt");
+        VI_NOT_BEFORE.put("mắc tiểu", "đường");
+        VI_NOT_BEFORE.put("bị phù", "phép|thủy|hiệu");
+        VI_NOT_BEFORE.put("bình thủy", "tinh");
+        VI_NOT_AFTER.put("hạ sốt rồi", "thuốc");
+        VI_NOT_AFTER.put("nhíp", "dao");
+        VI_NOT_BEFORE.put("nhíp", "cuộn|xe");
+        VI_NOT_AFTER.put("thớt", "chém");
+        VI_NOT_AFTER.put("lọc máu", "thanh");
         NE_NOT_BEFORE.put("कामी", "-");   // कामी-इना: a place in Nagano, not the blacksmith
         NE_NOT_BEFORE.put("छुट", "कारा");   // छुटकारा: getting rid of
         for (String f : new String[]{"घण्टी", "घन्टी"}) NE_NOT_BEFORE.put(f, "\\s*थिच");   // to press it: the nurse call
