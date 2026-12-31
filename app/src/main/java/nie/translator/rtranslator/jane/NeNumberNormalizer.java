@@ -219,8 +219,8 @@ public final class NeNumberNormalizer {
     private static final String HAIR = "\u200A";
     /** What is written on a number word: पच्चिसदेखि, बिसभन्दा, दुई हजार पाँचमा. Any other rest makes another word (चालिसा, बाह्रमासे, असिना) */
     private static final String[] ENDINGS = {"को", "का", "की", "ले", "लाई", "मा", "बाट", "देखि", "सम्म", "भन्दा", "भित्र", "पछि", "अघि", "मध्ये", "तिर", "जति", "मै"};
-    /** छ is also "is": छ किलोमिटर was read as 1 km, छ तलामा as "on the floor below". Not of days (औषधि छ दिनमा तीन पटक खाने), nor of what can be there by itself (भात छ चम्चा छैन) */
-    private static final String[] SIX_OF = {"किलो", "केजी", "ग्राम", "मिलि", "सेन्टि", "मिटर", "लिटर", "एमएल", "एमजी", "डिग्री", "प्रतिशत", "युनिट", "तला", "फिट", "इन्च"};
+    /** छ is also "is": छ किलोमिटर was read as 1 km, छ तलामा as "on the floor below". Not of days (औषधि छ दिनमा तीन पटक खाने), nor of a temperature (ज्वरो छ डिग्री कति: "how many degrees"), nor of what can be there by itself (भात छ चम्चा छैन) */
+    private static final String[] SIX_OF = {"किलो", "केजी", "ग्राम", "मिलि", "सेन्टि", "मिटर", "लिटर", "एमएल", "एमजी", "प्रतिशत", "युनिट", "तला", "फिट", "इन्च"};
     private static final Set<String> NOW = new HashSet<>(Arrays.asList("अहिले", "अब", "ल", "लौ", "ए"));
     private static final Set<String> BEFORE = new HashSet<>(Arrays.asList("अगाडि", "अगाडी", "अघि", "पहिले", "पहिला", "पछि", "ढिलो", "ढिला"));
     private static final Set<String> MORE = new HashSet<>(Arrays.asList("बढी", "बढि", "कम", "माथि", "तल", "धेरै", "ज्यादा", "घटी"));
@@ -704,8 +704,12 @@ public final class NeNumberNormalizer {
     private static final Pattern TEN_THOUSANDS = Patterns.of("(?<![\\u0900-\\u097F0-9.,:/-])(?:(" + FEW + ")(\\s*[-–]\\s*|\\s+देखि\\s+|\\s+))?(?:(?:(सवा|साढे|साडे|पौने)\\s+(?=[\\u0900-\\u0963\\u0970-\\u097F0-9.]))?(" + FEW + "|(?<=(?:सवा|साढे|साडे|पौने)\\s)[\\u0900-\\u0963\\u0970-\\u097F]{2,12})|(डेढ))\\s*मान"
             + "(?:\\s+(?:([1-9]000)|(" + FEW + ")\\s+सेन)" + NO_LETTER + ")?(?:\\s+येन)?(?=(?:को|का|की|ले|लाई|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?" + NO_LETTER + ")(?!\\s+(?:बहादुर|सिंह|कुमार|प्रसाद|माया|सम्मान|राख))");
     private static final Pattern THOUSANDS = Patterns.of("(?<![\\u0900-\\u097F0-9.,:/-])(" + FEW + ")\\s*सेन(?:\\s+येन)?(?=(?:को|का|की|ले|लाई|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?" + NO_LETTER + ")");
+    /** सुगर 120 मान, रक्तचाप एक सय बीस मान: a reading, not 1200000 yen; a price is told by what is said of money */
+    private static final Pattern MEASURED_VALUE = Patterns.of("सुगर|चिनी|ग्लुकोज|रक्तचाप|प्रेसर|बिपी|बीपी|अक्सिजन|स्याचुरेसन|हिमोग्लोबिन|पल्स|नाडी|ज्वरो|तापक्रम|तापमान|कोलेस्ट्रोल|क्रिएटिनिन|जाँच|परीक्षण|रिपोर्ट");
+    private static final Pattern MONEY = Patterns.of("येन|सेन|औषधि|मेसिन|खर्च|तिर्|तिरे|तिरिन|शुल्क|भाडा|तलब|किन|दाम|मूल्य|पैसा|लाग्");
+
     private static String tenThousands(String t) {
-        if (t.contains("मान")) {
+        if (t.contains("मान") && (!MEASURED_VALUE.matcher(t).find() || MONEY.matcher(t).find())) {
             java.util.regex.Matcher m = TEN_THOUSANDS.matcher(t);
             StringBuilder b = new StringBuilder();
             int from = 0;
