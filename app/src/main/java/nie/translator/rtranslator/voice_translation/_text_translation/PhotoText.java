@@ -128,6 +128,18 @@ final class PhotoText {
         return SURE_TIME.matcher(s).replaceAll("$1$200");
     }
 
+    /**
+     * Words of a care record as they are read from small letters, where no such word exists (the same as the Windows
+     * version's {@code lookalike::NO_WORDS}): 血庄 was translated as bleeding.
+     */
+    private static final String[][] NO_WORDS = {{"血庄", "血圧"}, {"幅吐", "嘔吐"}, {"誤燕", "誤嚥"}, {"再人居", "再入居"}, {"惠化", "悪化"},
+            {"恵化", "悪化"}, {"移秉", "移乗"}, {"体干(?![しすさせそ])", "体幹"}};
+
+    static String sureWords(String s) {
+        for (String[] w : NO_WORDS) s = s.replaceAll(w[0], w[1]);
+        return s;
+    }
+
     // ----- the number of a member of staff with the name in kana -----
 
     private static final Pattern NUMBERED = Pattern.compile("([0-9]{4,8})[\\u30A1-\\u30FC\\uFF66-\\uFF9F]{2,20}");
