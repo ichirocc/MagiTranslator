@@ -29,7 +29,7 @@ for name, line in {'ParakeetJa': 'FIRST_DUAL_MIN_SCORE = -0.3;', 'ParakeetNe': '
 
 methods = [block('    ' + m) for m in (
     'private boolean hearTwo(', 'private void compareChoice(', 'private boolean loaded(', 'private void describe(', 'private Boolean leadTwo(', 'private boolean give(', 'private ParakeetJa.Result hearJapaneseInDual(', 'private boolean decideTwo(', 'private static final class Heard ', 'private Heard heardAs(',
-    'private String usable(', 'private static void noteHeard(', 'private static VietAsr.Result noted(', 'private boolean nepaliFirstInDual(', 'private void takeNepali(',
+    'private String usable(', 'private static void noteHeard(', 'private static VietAsr.Result noted(', 'private boolean nepaliFirstInDual(', 'private void takeNepali(', 'private ParakeetJa.Result orNeBase(',
     'private boolean vietnameseFirstInDual(', 'private boolean speaksOnly(', 'private boolean ownLanguageFirst(', 'private boolean parakeetFirstInDual(',
     'static boolean sparse(', 'static boolean japaneseScript(', 'private static int letters(', 'private static String bareLanguage(', 'private static class DataContainer')]
 text = open(repo + '/tools/choice_parity/Harness.java.in', encoding='utf-8').read().replace('/*METHODS*/', '\n\n'.join(methods))

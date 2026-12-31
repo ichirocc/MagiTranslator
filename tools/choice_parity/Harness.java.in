@@ -6,7 +6,7 @@ import java.util.TreeMap;
 
 /** Recognizer.java's own choice between two languages with made-up models, beside flow::choose (tools/choice_parity) */
 public class Harness {
-    static final Random r = new Random(7);
+    static final Random r = new Random(Integer.getInteger("seed", 7));
     static final Object global = null;
     static final String UNDEFINED_TEXT = "[(und)]";
     static final long SPARSE_MIN_MS = 4000, SPARSE_MS_PER_LETTER = 2000;
@@ -50,6 +50,12 @@ public class Harness {
         }
         static boolean enabled(Object g) { return viOn; }
         static boolean firstInDual(Object g) { return viFirstOn && viOn; }
+    }
+
+    static class ParakeetNeBase {
+        static final int EMPTY_MOST_MS = 5000;
+        static boolean installed(Object g) { return said("base there", () -> r.nextInt(8) != 0); }
+        static boolean sureOfEmpty(boolean two, ParakeetJa.Result x) { return !x.text.isEmpty() && said("base sure", () -> r.nextInt(3) != 0); }
     }
 
     static class ParakeetNe {
@@ -120,6 +126,15 @@ public class Harness {
     ParakeetJa.Result transcribeJapanesePart(float[] d) { return made(JA); }
     int length;
     ParakeetJa.Result hearNepali(float[] d) { return d.length == length ? made(NE) : said("start" + d.length, () -> madeNow(NE)); }
+    static int baseAsked, baseTaken;
+    /** the base model where the trained one wrote nothing; null: unsure, or it failed */
+    ParakeetJa.Result hearByNeBase(DataContainer d, String why, boolean sure, java.util.function.Predicate<ParakeetJa.Result> takes) {
+        baseAsked++;
+        ParakeetJa.Result x = said("base", () -> madeNow(NE));
+        if (x == null || !takes.test(x)) return null;
+        baseTaken++;
+        return x;
+    }
     VietAsr.Result hearVietnamese(DataContainer d) {
         ParakeetJa.Result x = made(VI);
         if (x == null) return null;
@@ -132,6 +147,9 @@ public class Harness {
     void dumpAudio(DataContainer d) {}
     void dumpNoise(float[] d) {}
     void weighDoubt(ParakeetJa.Result x) {}
+    void weighVietnamese(VietAsr.Result x) {}
+    long speculatedSamples;
+    boolean goesOnAfter(float[] d, long samples) { return false; }
     void rememberJa(String s) {}
     ParakeetJa.Result ctcChecked(ParakeetJa.Result x, DataContainer d) { return x; }
     void reportNepali(DataContainer d, ParakeetJa.Result x) { answers++; last = NE; told = "ne " + x.text + d.neFirst + d.neScore + d.otherCode + d.otherScore; }
@@ -181,14 +199,17 @@ public class Harness {
                 done = h.hearTwo(new DataContainer(pcm, codes[one], codes[two]));
                 if (done != (h.answers == 1)) { System.out.println("answered " + h.answers + " times"); System.exit(1); }
                 told[way] = h.told;
+                //somebody who speaks only one language, and no Japanese model: Rust still takes their clear sentence, Java weighs it
+                failed |= h.parakeet == null && (SAID.get("only") != null);
                 for (int l = 0; l < 3; l++) failed |= SAID.containsKey("model" + l) && SAID.get("model" + l) == null;
             }
             if (!failed && !java.util.Objects.equals(told[0], told[1])) { System.out.println("java " + told[0] + "\nrust " + told[1]); System.exit(1); }
-            if (!failed && !java.util.Objects.equals(told[0], told[2])) { System.out.println("java " + told[0] + "\nafter a failure of rust " + told[2]); System.exit(1); }
+            //the text heard ahead was used up before Rust failed: Java asks the person's own language first then
+            if (!failed && !(ahead != null && SAID.get("only") != null) && !java.util.Objects.equals(told[0], told[2])) { System.out.println("java " + told[0] + "\nafter a failure of rust " + told[2]); System.exit(1); }
             kinds.merge(done ? h.last : 5, 1, Integer::sum);
             if (RustChoice.line().contains("(")) break;
         }
-        System.out.println("answers " + kinds + RustChoice.line());
+        System.out.println("answers " + kinds + ", base model asked " + baseAsked + " taken " + baseTaken + RustChoice.line());
         if (!RustChoice.line().endsWith("different=0") || RustChoice.line().contains("off")) System.exit(1);
         System.out.println("ALL PASSED");
     }

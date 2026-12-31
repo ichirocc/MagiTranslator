@@ -763,6 +763,7 @@ public class Recognizer extends NeuralNetworkApi {
             data.parakeetFirst = data.nepaliFirst = null;
             data.vietnameseFirst = null;
             data.japaneseFailed = false;
+            data.neBaseAsked = false;
         }
         boolean done = ja && ParakeetJa.enabled(global) && ensureParakeet() && parakeetFirstInDual(data) || data.gen == generation.get() && decideTwo(data);
         if (data.choice != null && done && data.gen == generation.get()) compareChoice(data, ahead);
@@ -786,7 +787,7 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** setting rustFlow: the same part decided by Rust from the same facts */
     private void compareChoice(DataContainer d, boolean ahead) {
-        if (!loaded(d)) return;
+        if (!loaded(d) || d.neBaseAsked) return;   //the Nepali text of the base model came later: Rust would weigh it from the start
         describe(d, ahead);
         d.choice.compare();
         d.choice = null;
@@ -799,7 +800,12 @@ public class Recognizer extends NeuralNetworkApi {
             if (d.gen != generation.get()) return false;
             int need = d.choice.next();
             if (need < 0) return null;
-            if (need < RustChoice.NEED) return give(d, need);
+            if (need < RustChoice.NEED) {
+                ParakeetJa.Result base = need == RustChoice.NOTHING ? d.nepaliFirst : orNeBase(d, d.nepaliFirst);   //not for noise without a voice
+                if (base == d.nepaliFirst) return give(d, need);
+                noteHeard(d, d.nepaliFirst = base, RustChoice.NE);   //the base model wrote something: weighed anew
+                continue;
+            }
             switch (need - RustChoice.NEED) {
                 case 0:
                     if (!ensureParakeet()) { d.choice.skip(RustChoice.JA); d.japaneseFailed = true; break; }
@@ -944,6 +950,8 @@ public class Recognizer extends NeuralNetworkApi {
             case "ne":
                 if (d.nepaliFirst == null) d.nepaliFirst = d.nepaliEarly;
                 if (d.nepaliFirst == null && ParakeetNe.enabled(global) && ensureParakeetNe()) noteHeard(d, d.nepaliFirst = hearNepali(d.data), RustChoice.NE);
+                ParakeetJa.Result base = orNeBase(d, d.nepaliFirst);
+                if (base != d.nepaliFirst) noteHeard(d, d.nepaliFirst = base, RustChoice.NE);
                 return d.nepaliFirst == null ? null : new Heard(d.nepaliFirst.text, d.nepaliFirst.score);
             case "vi":
                 if (d.vietnameseFirst == null) d.vietnameseFirst = d.vietnameseEarly;
@@ -1453,7 +1461,7 @@ public class Recognizer extends NeuralNetworkApi {
                 return false;
             }
         }
-        ParakeetJa.Result r = d.nepaliEarly != null ? d.nepaliEarly : hearNepali(d.data);
+        ParakeetJa.Result r = orNeBase(d, d.nepaliEarly != null ? d.nepaliEarly : hearNepali(d.data));
         noteHeard(d, r, RustChoice.NE);
         if (r == null) return false;
         d.nepaliFirst = r;
@@ -1481,44 +1489,68 @@ public class Recognizer extends NeuralNetworkApi {
     /** recognises a Nepali part and reports it; false on an error. Nothing written is an answer too: the model is trained to
      *  write nothing for noise and Japanese speech */
     private boolean recognizeNepali(DataContainer data) {
-        ParakeetJa.Result r = hearNepali(data.data);
+        ParakeetJa.Result r = orNeBase(data, hearNepali(data.data));
         if (r != null) reportNepali(data, r);
         return r != null;
     }
 
-    /** the model of ParakeetNeBase, loaded at the first long number and given back with parakeetNe */
+    /** the model of ParakeetNeBase, loaded when first needed (a long number, a short part without a text) and given back with parakeetNe */
     @Nullable
     private ParakeetJa parakeetNeBase;
     private long parakeetNeBaseRetryAt = 0;
 
     /** a number said digit by digit: the text of the base model when it has more digits, else {@code text} */
     private String withAllDigits(DataContainer data, String text) {
-        if (text.isEmpty() || data.gen != generation.get() || !ParakeetNeBase.asks(global, text)) return text;
+        if (text.isEmpty() || data.neBaseAsked || data.gen != generation.get() || !ParakeetNeBase.asks(global, text)) return text;
+        ParakeetJa.Result r = hearByNeBase(data, "digits", false, b -> ParakeetNeBase.better(text, b.text));
+        return r != null ? r.text : text;
+    }
+
+    /** the trained Nepali model wrote nothing for a short part: what the base model is sure of, else {@code r}. Beside
+     *  Japanese only once the Japanese model has heard the part and is not sure of it. */
+    private ParakeetJa.Result orNeBase(DataContainer d, @Nullable ParakeetJa.Result r) {
+        if (r == null || !r.text.isEmpty() || d.neBaseAsked || d.gen != generation.get()
+                || d.data.length > ParakeetNeBase.EMPTY_MOST_MS * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000) || !ParakeetNeBase.installed(global)) return r;
+        boolean two = d.languageCode2 != null;
+        if (two) {
+            if (!"ja".equals(bareLanguage(d.languageCode)) && !"ja".equals(bareLanguage(d.languageCode2))) return r;   //not measured beside another language
+            ParakeetJa.Result ja = d.parakeetFirst;
+            if (ja == null || !ja.text.isEmpty() && ja.score >= ParakeetNe.ASK_BELOW) return r;
+        }
+        d.neBaseAsked = true;
+        ParakeetJa.Result b = hearByNeBase(d, "empty", true, x -> ParakeetNeBase.sureOfEmpty(two, x));
+        return b != null ? b : r;
+    }
+
+    /** the part by the base model, when {@code takes} says so; null: not taken, or it cannot be used */
+    @Nullable
+    private ParakeetJa.Result hearByNeBase(DataContainer data, String why, boolean sure, java.util.function.Predicate<ParakeetJa.Result> takes) {
         try {
             long t0 = SystemClock.elapsedRealtime();
             if (parakeetNeBase == null) {
-                if (t0 < parakeetNeBaseRetryAt) return text;
+                if (t0 < parakeetNeBaseRetryAt) return null;
                 if (!roomFor(ParakeetNeBase.dir(global))) {
                     android.util.Log.w(ParakeetNeBase.TAG, "not enough free memory");
-                    return text;
+                    return null;
                 }
                 nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
                 parakeetNeBase = ParakeetNeBase.load(global);
                 memory.done("Parakeet ne base " + (parakeetNeBase == null ? "not loaded" : "loaded"));
                 if (parakeetNeBase == null) {
                     parakeetNeBaseRetryAt = SystemClock.elapsedRealtime() + 5 * 60_000L;
-                    return text;
+                    return null;
                 }
             }
             long t1 = SystemClock.elapsedRealtime();
-            ParakeetJa.Result r = hearNepaliWith(parakeetNeBase, data.data, false);
-            boolean taken = r != null && data.gen == generation.get() && ParakeetNeBase.better(text, r.text);
+            ParakeetJa.Result r = hearNepaliWith(parakeetNeBase, data.data, sure);
+            boolean taken = r != null && data.gen == generation.get() && takes.test(r);
             long ms = SystemClock.elapsedRealtime() - t1, audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
-            android.util.Log.i("metrics", "asr engine=parakeet_ne_base lang=ne audio_ms=" + audioMs + " ms=" + ms + " load_ms=" + (t1 - t0) + " taken=" + (taken ? 1 : 0));
-            return taken ? r.text : text;
+            android.util.Log.i("metrics", "asr engine=parakeet_ne_base why=" + why + " lang=ne audio_ms=" + audioMs + " ms=" + ms + " load_ms=" + (t1 - t0) + " taken=" + (taken ? 1 : 0)
+                    + (sure && r != null ? " p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r) : ""));
+            return taken ? r : null;
         } catch (RuntimeException | LinkageError | OutOfMemoryError e) {
-            android.util.Log.w(ParakeetNeBase.TAG, "number not heard again: " + e.getClass().getSimpleName());
-            return text;
+            android.util.Log.w(ParakeetNeBase.TAG, why + ", not heard again: " + e.getClass().getSimpleName());
+            return null;
         }
     }
 
@@ -2718,6 +2750,8 @@ public class Recognizer extends NeuralNetworkApi {
         private VietAsr.Result vietnameseFirst = null;
         /** setting speakerLanguage: what these models wrote before the Japanese one heard the part (ownLanguageFirst) */
         private ParakeetJa.Result nepaliEarly = null;
+        /** the base model (ParakeetNeBase) has heard it, as the trained one wrote nothing */
+        private boolean neBaseAsked = false;
         private VietAsr.Result vietnameseEarly = null;
         private boolean notVietnamese() { return vietnameseFirst != null && vietnameseFirst.text.isEmpty(); }
         /** setting rustFlow: what was found out about this two-language part, for Rust; null: off */
