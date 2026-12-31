@@ -476,6 +476,7 @@
     <string name="preference_description_fixed_terms">「明後日」「अस्ति」「hôm kia」などの日の言葉に、正しい訳をヒントとして付けて翻訳モデルに渡します</string>
     <string name="speech_not_heard">待ちの音が多すぎたため、約 %1$d 秒の声を聞き取れませんでした</string>
     <string name="voice_queue_dropped">混雑のため、訳を省きました</string>
+    <string name="voice_misheard">訳していません</string>
     <string name="preference_title_plamo_one_example">例文を1つだけ付ける（試）</string>
     <string name="preference_description_plamo_one_example">PLaMo に付ける似た例文を3つから1つに減らします（訳の質はほぼ同じで、入力が短くなり速く出ます）</string>
     <string name="heard_needs_review">⚠ 聞き違いかもしれません。もう一度聞いてください</string>

@@ -529,6 +529,7 @@
     <string name="preference_description_fixed_terms">Words such as 明後日, अस्ति or hôm kia are given to the model with their translation as a hint</string>
     <string name="speech_not_heard">About %1$d s of speech could not be recognized: too much was waiting</string>
     <string name="voice_queue_dropped">Not translated: too busy</string>
+    <string name="voice_misheard">Not translated</string>
     <string name="preference_title_plamo_one_example">One phrase-book example (trial)</string>
     <string name="preference_description_plamo_one_example">PLaMo gets at most 1 similar example instead of 3 (about as good; a shorter prompt, sooner)</string>
     <string name="heard_needs_review">⚠ This may have been misheard. Please ask again</string>

@@ -233,6 +233,7 @@ final class ParakeetJa {
     private static native long nativeSetNames(long handle, String[] names, String[] terms);
     private static native String nativeTranscribe(long handle, float[] pcm, int valid, double[] stats);
     private static native void nativeSetCtcCheck(boolean on);
+    private static native void nativeSetCtcSure(boolean on);
     private static native void nativeStopHearing(boolean on);
 
     private static volatile boolean stopAsked;
@@ -254,6 +255,11 @@ final class ParakeetJa {
     /** passes the setting to the native decoder before a part; no effect without the native library */
     static void setCtcCheck(boolean on) {
         try { nativeSetCtcCheck(on); } catch (UnsatisfiedLinkError ignored) { }
+    }
+
+    /** Result.ctcSure is worked out without the check; an older native library leaves it NaN */
+    static void setCtcSure(boolean on) {
+        try { nativeSetCtcSure(on); } catch (UnsatisfiedLinkError ignored) { }
     }
 
     /**
