@@ -85,6 +85,8 @@ jobs:
           mkdir -p /tmp/jt
           mkdir -p /tmp/jt && cp -r app/src/main/resources/. /tmp/jt/ && javac -encoding UTF-8 -d /tmp/jt app/src/main/java/nie/translator/rtranslator/jane/*.java app/src/main/java/nie/translator/rtranslator/jane/ir/*.java app/src/main/java/nie/translator/rtranslator/jane/text/*.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ZipSafety.java \
+            app/src/main/java/nie/translator/rtranslator/downloader/AppUpdate.java \
+            app/src/main/java/nie/translator/rtranslator/downloader/GitHubFiles.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaNeLibraryTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/CareRegisterTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaToneTest.java \
@@ -96,6 +98,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/NeNumberNormalizerTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NeEnglishNumbersTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NeNumberPairsTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/ViAmountsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/FixedExpressionsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/AlternativesTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/UserGlossaryTest.java \
@@ -114,6 +117,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/ViAnswerTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/ValidatorParityDump.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ZipSafetyTest.java \
+            app/src/test/java/nie/translator/rtranslator/downloader/GitHubAddressTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelSources.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ModelSourcesTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelStore.java \
@@ -140,6 +144,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeDigitsTest app/src/main/assets/jane/phrases_builtin.tsv   # Arabic digits in the Nepali that is shown, the values unchanged
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeEnglishNumbersTest   # numbers said in English in Nepali talk (doses, temperature, blood pressure)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeNumberPairsTest   # "two or three" minutes
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ViAmountsTest   # amounts, blood pressure, temperature, "three or four days" in Vietnamese talk
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeNumberNormalizerTest   # Nepali number words -> digits before ne->ja
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.AlternativesTest   # other wordings of a translation: which drawn ones are offered
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.UserGlossaryTest   # the user's own word table
@@ -502,6 +507,7 @@ jobs:
           java -cp /tmp/jtap nie.translator.rtranslator.tools.ApkPatchTest   # a new version built from the installed one and a patch
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbc nie.translator.rtranslator.tools.BusyClockTest   # magi.379: busy seconds from the last recognition / translation that ended
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest
+          java -cp /tmp/jt nie.translator.rtranslator.downloader.GitHubAddressTest
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelSourcesTest   # pinned model hashes, no upstream URL
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelStoreTest     # atomic install, rollback, manifest signature
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ParallelDownloadTest   # several connections: broken, stopped, resumed, cancelled

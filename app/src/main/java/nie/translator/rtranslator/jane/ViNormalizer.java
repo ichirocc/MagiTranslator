@@ -117,7 +117,7 @@ public final class ViNormalizer {
     /** The vi->ja hook: normalised unless -Djane.viWords=false, the raw text on any failure. */
     public static String forViJa(String t) {
         if (t == null || !Boolean.parseBoolean(System.getProperty("jane.viWords", "true"))) return t;
-        return normalize(t);
+        return normalize(ViAmounts.toDigits(ViStops.restore(t)));
     }
 
     /** Never throws: on any failure the text comes back as it was. */

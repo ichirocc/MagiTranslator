@@ -1382,9 +1382,9 @@ public class FixedExpressionsTest {
                 {"पानी बाक्लो बनाएर दिनुहोस्।"}})
             eq(SourceWords.neInput(p[0]), p[p.length - 1], "staff report " + p[0]);
         for (String[] p : new String[][]{
-                {"Huyết áp của ông tụt xuống 80 trên 50.", "Huyết áp của ông giảm còn 80/50."},
-                {"Huyết áp tụt xuống 90/60.", "Huyết áp giảm còn 90/60."},
-                {"Huyết áp giảm xuống chín mươi trên sáu mươi.", "Huyết áp giảm còn 90/60."},
+                {"Huyết áp của ông tụt xuống 80 trên 50.", "Huyết áp của ông giảm còn 80/50 mmHg."},
+                {"Huyết áp tụt xuống 90/60.", "Huyết áp giảm còn 90/60 mmHg."},
+                {"Huyết áp giảm xuống chín mươi trên sáu mươi.", "Huyết áp giảm còn 90/60 mmHg."},
                 {"Đụng vào là bà kêu đau.", "Khi chạm vào thì bà nói là bị đau."},
                 {"Chạm vào chân là ông kêu đau.", "Khi chạm vào chân thì ông nói là bị đau."},
                 {"Bà kêu đau đầu dữ dội.", "Bà nói là bị đau đầu dữ dội."},
@@ -1791,7 +1791,7 @@ public class FixedExpressionsTest {
             {"Bà lên cân.", "Bà lên cân."},
             {"Chờ nửa tiếng nhé.", "Chờ 30 phút nhé."},
             {"Bà sốt ba mươi tám độ hai.", "Bà sốt 38,2 độ."},
-            {"Huyết áp một trăm bốn mươi trên chín mươi.", "Huyết áp 140/90."},
+            {"Huyết áp một trăm bốn mươi trên chín mươi.", "Huyết áp là 140/90 mmHg."},
             {"Bà năm nay sáu tám tuổi.", "Bà năm nay 68 tuổi."},
             {"Bà chín mươi tám tuổi.", "Bà 98 tuổi."},
             {"Mùng ba tháng tư", "Ngày 3 tháng 4"},
@@ -1812,7 +1812,7 @@ public class FixedExpressionsTest {
             {"Hôm nay là ngày uống 2 viên.", "Hôm nay là ngày uống 2 viên."},
             {"2 ngày nữa gọi tôi một lần nữa.", "2 ngày nữa gọi tôi một lần nữa."},
             {"Uống liên tục trong năm ngày.", "Uống liên tục trong 5 ngày."},
-            {"Bà ho bốn năm lần.", "Bà ho bốn năm lần."},
+            {"Bà ho bốn năm lần.", "Bà ho 4-5 lần."},
             {"Mỗi năm ngày sinh của bà đều có tiệc.", "Mỗi năm ngày sinh của bà đều có tiệc."},
             {"Ba tôi năm nay khỏe.", "Bố tôi năm nay khỏe."},
             {"Mỗi lần uống ba viên, ngày uống hai lần.", "Mỗi lần uống 3 viên, mỗi ngày uống hai lần."},
@@ -2545,7 +2545,7 @@ public class FixedExpressionsTest {
                 {"vi", "Pha một gói với một trăm mi li nước.", "Pha một gói với 100 ml nước.", ""}, {"vi", "Cho ông uống mười xê xê.", "Hãy cho ông uống 10 cc.", ""},
                 {"vi", "Viên này năm miligam.", "Viên này 5 mg.", ""}, {"vi", "Mỗi ngày uống năm mi li gam.", "Mỗi ngày uống 5 mg.", ""}, {"vi", "Dài năm mi li mét.", "Dài 5 mm.", ""},
                 {"vi", "Vết loét dài ba xen ti mét.", "Vết loét dài 3 cm.", ""}, {"vi", "Vết thương rộng ba phân, sâu một phân.", "Vết thương rộng 3 cm, sâu 1 cm.", ""},
-                {"vi", "Cho ông thở oxy hai lít một phút.", "Hãy cho ông thở oxy hai lít mỗi phút.", "oxy=酸素"}, {"vi", "Oxy hai lít rưỡi một phút.", "Oxy hai lít rưỡi mỗi phút.", "Oxy=酸素"},
+                {"vi", "Cho ông thở oxy hai lít một phút.", "Hãy cho ông thở oxy hai lít mỗi phút.", "oxy=酸素"}, {"vi", "Oxy hai lít rưỡi một phút.", "Oxy 2,5 lít mỗi phút.", "Oxy=酸素"},
                 {"vi", "Hôm nay bà mới uống được tám trăm mi li.", "Hôm nay bà mới chỉ uống được 800 ml.", ""}, {"vi", "Bà mới đi được mười bước.", "Bà mới chỉ đi được mười bước.", ""},
                 {"vi", "Nhỏ mỗi mắt hai giọt.", "Nhỏ hai giọt vào mỗi mắt.", ""}, {"vi", "Nhỏ mũi hai giọt mỗi bên.", "Nhỏ hai giọt vào mỗi bên mũi.", ""},
                 {"vi", "Nhỏ tai phải ba giọt.", "Nhỏ ba giọt vào tai phải.", "tai=耳"}, {"vi", "Xịt mỗi bên mũi hai nhát.", "Xịt hai lần vào mỗi bên mũi.", ""},
@@ -2807,7 +2807,7 @@ public class FixedExpressionsTest {
                 {"ne", "ja", "यो अक्सिजन मास्क सफा गर्नुहोस्।", "यो अक्सिजन मास्क सफा गर्नुहोस्।", ""}, {"ne", "ja", "तीन दिनमा तौल घटाउन सकिँदैन।", "तीन दिनमा तौल घटाउन सकिँदैन।", "तौल=体重"},
                 {"vi", "ja", "Thuốc giảm đau còn hai viên.", "Thuốc giảm đau còn hai viên.", ""}, {"vi", "ja", "Thuốc hạ sốt còn một gói.", "Thuốc hạ sốt còn một gói.", ""},
                 {"vi", "ja", "Thuốc giảm ho còn ba viên thôi.", "Thuốc giảm ho còn ba viên thôi.", "ho=咳"}, {"vi", "ja", "Bác uống thuốc giảm đau, còn hai viên.", "Bác uống thuốc giảm đau, còn hai viên.", ""},
-                {"vi", "ja", "Cân nặng giảm xuống bốn mươi ký.", "Cân nặng giảm xuống 40 kg.", ""}, {"vi", "ja", "Nhiệt độ giảm xuống ba mươi bảy độ.", "Nhiệt độ giảm xuống 37 độ.", ""},
+                {"vi", "ja", "Cân nặng giảm xuống bốn mươi ký.", "Cân nặng giảm xuống 40 kg.", ""}, {"vi", "ja", "Nhiệt độ giảm xuống ba mươi bảy độ.", "Thân nhiệt giảm xuống 37 độ.", ""},
                 {"vi", "ja", "Giảm giá còn hai trăm yên.", "Giảm giá còn 200 yên.", ""}, {"vi", "ja", "Tăng giá lên ba trăm yên.", "Tăng giá lên 300 yên.", ""},
                 {"vi", "ja", "Giảm oxy rồi, bà vẫn ổn.", "Giảm oxy rồi, bà vẫn ổn.", ""}, {"vi", "ja", "Còn hai viên thuốc trong hộp.", "Còn hai viên thuốc trong hộp.", ""},
                 {"vi", "ja", "Bình oxy còn một nửa.", "Bình oxy còn một nửa.", ""}, {"ja", "ne", "ベッドを30度に上げてください。", "ベッドを30度に上げてください。", ""}, {"ja", "ne", "室温を25度に上げてください。", "室温を25度に上げてください。", ""},
@@ -3498,7 +3498,49 @@ public class FixedExpressionsTest {
         return src.equals("vi") ? ViNormalizer.forViJa(text) : SourceWords.neInput(NeNumberNormalizer.forNeJa(text));
     }
 
+    /** decimals, "four or five" and blood pressures in kanji (own sentences, 2026-12-31); what may be read two ways stays */
+    private static void amounts1231() {
+        for (String[] c : new String[][] {
+                {"二点五ミリグラム飲ませてください。", "2.5ミリグラム飲ませてください。"},
+                {"2点5ミリグラムです。", "2.5ミリグラムです。"},
+                {"零点二五ミリグラムです。", "0.25ミリグラムです。"},
+                {"ワーファリンは〇点五錠です。", "ワーファリンは0.5錠です。"},
+                {"血糖値は五点六です。", "血糖値は5.6です。"},
+                {"三七度五分です。", "37.5度です。"},
+                {"四五日前から便が出ていません。", "4〜5日前から便が出ていません。"},
+                {"二三百ミリリットル飲みました。", "200〜300ミリリットル飲みました。"},
+                {"十五六分かかります。", "15〜16分かかります。"},
+                {"二十、三十分待ってください。", "20〜30分待ってください。"},
+                {"九、十日熱が続いています。", "9〜10日熱が続いています。"},
+                {"尿は一リットル二百でした。", "尿は1.2リットルでした。"},
+                {"血圧は九十の六十です。", "血圧は90/60です。"},
+                {"血圧は百三十八十です。", "血圧は130/80です。"},
+                {"血圧は百五十でした。", "血圧は百五十でした。"},
+                {"九十錠もらいました。", "九十錠もらいました。"},
+                {"九十分かかります。", "九十分かかります。"},
+                {"九十日間続きます。", "九十日間続きます。"},
+                {"九十人います。", "九十人います。"},
+                {"九十時間です。", "九十時間です。"},
+                {"二十日間休みます。", "二十日間休みます。"},
+                {"四十五分待ってください。", "四十五分待ってください。"},
+                {"血圧は上が百三十、下が八十です。", "血圧は上が百三十、下が八十です。"},
+                {"血圧は昨日と今日で百五十と百四十でした。", "血圧は昨日と今日で百五十と百四十でした。"},
+                {"二・三錠です。", "二・三錠です。"},
+                {"1・2錠です。", "1・2錠です。"},
+                {"昭和四五年生まれです。", "昭和四五年生まれです。"},
+                {"七八歳のおばあさんです。", "七八歳のおばあさんです。"},
+                {"二三時に巡回します。", "二三時に巡回します。"},
+                {"十二月十四五日です。", "十二月十四五日です。"},
+                {"十時四五分です。", "十時四五分です。"},
+                {"テストは三点五人でした。", "テストは三点五人でした。"},
+                {"一リットル二百円です。", "一リットル二百円です。"},
+                {"要点三時間で話します。", "要点三時間で話します。"},
+        }) eq(JaAmounts.toDigits(c[0]), c[1], "amount " + c[0]);
+        eq(JaNormalizer.normalize("二三百ミリリットル飲みました。"), "200〜300ミリリットル飲みました。", "amount before KanjiNumber");
+    }
+
     public static void main(String[] args) throws Exception {
+        amounts1231();
         staffTalk1231();
         doses1231();
         emergencies1231();

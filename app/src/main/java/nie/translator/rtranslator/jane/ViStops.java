@@ -19,7 +19,7 @@ final class ViStops {
     private static final String RESOURCE = "/jane/vi_stops.bin";
     private static final int BOXES = 1 << 20, LINE = 44, ASKED_FOR = 32, LONGEST = 24;
     private static final Set<String> PERSON = words("bà ông cụ bác cô chú anh chị em con cháu tôi mình chúng mẹ bố ba má họ nó cậu tớ ta"),
-            GOES_ON_AFTER = words("đỡ cho giúp mời tới ơi và của là thì nếu khi để đừng đã đang sẽ phải bị mà kẻo dìu nhờ xin bảo"),
+            GOES_ON_AFTER = words("đỡ cho giúp mời tới ơi và của là thì nếu khi để đừng đã đang sẽ phải bị mà kẻo dìu nhờ xin bảo báo"),
             GOES_ON_WITH = words("nên và nhưng mà để kẻo thì là rồi hoặc hay vì do khi nếu ạ nhé nha à đấy đó sau quá một hai ba bốn năm sáu bảy tám chín mười trăm nghìn lại khoảng vậy thấp"),
             POLITE = words("ạ nhé à ơi nha"), ASKED = words("chưa à hả nhỉ"),
             DO = words("báo lấy gọi đỡ dìu dọn rót lau đo xoa thay nhắc mang đưa đắp bật tắt mở đóng cho ra xem kiểm giữ đừng để cởi mặc rửa đút mau chờ"),
@@ -66,6 +66,7 @@ final class ViStops {
         if (left < 2 || right < 2 || GOES_ON_AFTER.contains(w[i - 1]) || GOES_ON_WITH.contains(w[i])) return false;
         if (goesOn(w, i, last)) return false;
         // tiêm hai mươi | lăm đơn vị insulin: 25 units came out as "the 20th injection"
+        if (w[i].equals("tư") && (w[i - 1].equals("tháng") || w[i - 1].equals("thứ"))) return false;   // hẹn khám ngày mười hai tháng | tư có hẹn: April, Wednesday
         if (IN_NUMBER.contains(w[i]) || COUNTED.contains(w[i]) && (NUMBER.contains(w[i - 1]) || IN_NUMBER.contains(w[i - 1]) || w[i - 1].equals("tư") || Character.isDigit(w[i - 1].charAt(0)))) return false;
         // trước | bữa ăn, thuốc | hạ sốt
         if (w[i].equals("bữa") && MEAL.contains(w[i - 1]) || w[i - 1].equals("thuốc") && MEDICINE.contains(w[i])) return false;
@@ -74,7 +75,9 @@ final class ViStops {
                 || w[i].equals("không") && NUMBER.contains(w[i - 1]) && NUMBER.contains(at(w, i + 1))) return false;
         // chưa bà chưa uống thuốc: cut behind chưa it becomes "drink it"
         if ((w[i - 1].equals("chưa") || w[i - 1].equals("không")) && !PERSON.contains(w[i])) return false;
-        if (Character.isDigit(w[i].charAt(0)) || w[i].equals("không") && at(w, i + 1).equals("trăm")) return false;
+        if (Character.isDigit(w[i].charAt(0)) || w[i].equals("không") && (at(w, i + 1).equals("trăm") || at(w, i + 1).equals("phẩy") || at(w, i + 1).equals("phảy"))) return false;
+        // bác nào huyết áp trên một trăm sáu mươi thì nghỉ tắm: whoever ...; cut behind nào it becomes a question with the answer "no"
+        if (w[i - 1].equals("nào") && Arrays.asList(w).subList(i, w.length).contains("thì")) return false;
         // năm hai nghìn không trăm mười bà bị ngã
         if (DATE.contains(w[last]) && (NUMBER.contains(w[i - 1]) || Character.isDigit(w[i - 1].charAt(0)))) return false;
         // gọi cấp cứu rồi ép tim: call, then press
