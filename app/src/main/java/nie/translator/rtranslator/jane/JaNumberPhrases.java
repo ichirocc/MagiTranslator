@@ -65,6 +65,11 @@ public final class JaNumberPhrases {
             {RECORD + "([^。！!？?\\n]*?)召し上がる(?=[。．]|$)", "$1召し上がりました"},
             // なると as an item of a list of foods (なると、ラーメン、餃子。) was read as "then" (そうなると): なると巻き.
             // Only as a whole item among bare nouns (no particle or verb ending), so 大人になると、… and なると、大変。 stay
+            // 熱は下がりましたが、…: "I brought the fever down" (Vietnamese, fix_1, made-up sentences, 2026-12-31); 熱が is right in both
+            {"(?<=^|[。、！!？?\\s])熱は(?=下がり)", "熱が"},
+            // 主治医の指示で、明日の朝食は抜きです: "the doctor will skip breakfast" (Vietnamese), おかず抜き "need not skip" (Nepali); なし is right
+            // in both. Only with an order or a test: 朝ごはん抜きです of one's own habit stays
+            {"(?<=(?:指示|検査|絶食|手術|医師|先生)[^。！!？?]{0,20}(?:朝食|昼食|夕食|食事|おやつ|朝ご飯|昼ご飯|夕ご飯|朝ごはん|昼ごはん|夕ごはん|ご飯|ごはん|おかず|主食)は)抜き(?=です|になります|でお願いします|で[。、])", "なし"},
             {"^なると(?=(?:、[^、。！!？?はがをにでとてたすまもよねかる]{1,8}){2,}[。！!]?$)", "なると巻き"},
             {"(?<=、)なると(?=(?:、[^、。！!？?はがをにでとてたすまもよねかる]{1,8})+[。！!]?$)", "なると巻き"},
             {RECORD + "([^。！!？?\\n]*?)(飲ま|読ま|休ま|入ら|戻ら|帰ら|行か|歩か|座ら|話さ|笑わ)れる(?=[。．]|$)", "$1$2れました"},
