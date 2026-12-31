@@ -55,6 +55,12 @@ pub struct Engine {
     exact_reads: bool,
 }
 
+/// Whether the last tag of a prompt is `tail` (it begins with the tag token). An answer begun already may follow it: the
+/// first sentences as the phrase book has them.
+fn asks_for(toks: &[i32], tail: &[i32]) -> bool {
+    toks.iter().rposition(|t| Some(t) == tail.first()).is_some_and(|at| toks[at..].starts_with(tail))
+}
+
 /// The state of a sampled generation: softmax temperature and a random number generator (xorshift64*).
 struct Draw { temperature: f32, state: u64 }
 
@@ -321,8 +327,8 @@ impl Engine {
         n
     }
 
-    /// Slots without their own vocabulary (set_vocab) generate from `lang`'s alone when a prompt ends with the output
-    /// tag of `lang` (PlamoPrompt.output: `<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ne<|plamo:msg|>`), and from
+    /// Slots without their own vocabulary (set_vocab) generate from `lang`'s alone when the last tag of a prompt is the
+    /// output tag of `lang` (PlamoPrompt.output: `<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ne<|plamo:msg|>`), and from
     /// the whole vocabulary otherwise. Shares a slot's vocabulary of the same language when there is one.
     pub fn vocab_by_target(&mut self, lang: &str) {
         // from the tag on: what the tokenizer puts in front of a text (BOS) is not part of the tail
@@ -340,7 +346,7 @@ impl Engine {
     pub fn last_vocab(&self) -> usize { self.call_head.as_ref().map_or(self.model.n_vocab, |h| h.ids.len()) }
 
     fn head_for(&self, slot: usize, toks: &[i32]) -> Option<std::sync::Arc<HeadSubset>> {
-        self.heads[slot].clone().or_else(|| self.by_target.iter().find(|(t, _)| toks.ends_with(t)).map(|(_, h)| h.clone()))
+        self.heads[slot].clone().or_else(|| self.by_target.iter().find(|(t, _)| asks_for(toks, t)).map(|(_, h)| h.clone()))
     }
 
     /// The next calls draw their tokens (temperature > 0, the same seed gives the same text) instead of taking the most
@@ -726,6 +732,21 @@ mod shift_tests {
         // too short a run: nothing
         let toks3: Vec<i32> = [head, kept[..10].to_vec(), vec![1; 40]].concat();
         assert_eq!(find_shift(&cached, &toks3, 10), None);
+    }
+}
+
+#[cfg(test)]
+mod target_tests {
+    use super::asks_for;
+
+    #[test]
+    fn the_last_tag_says_the_language() {
+        // 1 the tag token, 2 output, 3 input, 7 ne, 8 ja
+        let (ne, ja) = ([1, 2, 7], [1, 3, 8, 50, 51]);
+        assert!(asks_for(&[&ja[..], &ne].concat(), &ne));
+        assert!(asks_for(&[&ja[..], &ne, &[60, 61]].concat(), &ne), "an answer begun already");
+        assert!(!asks_for(&[&ja[..], &ne, &[60], &ja].concat(), &ne), "an earlier turn");
+        assert!(!asks_for(&[&ja[..], &[1, 2, 8]].concat(), &ne) && !asks_for(&[5, 6], &ne) && !asks_for(&[], &ne));
     }
 }
 
