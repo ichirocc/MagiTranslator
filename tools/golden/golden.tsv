@@ -204,3 +204,5 @@ dose12-ne	ja-ne	薬	3日便が出なかったら、この薬を飲んでくだ�
 dose13-ne	ja-ne	薬	インスリンは何単位打ちましたか？	कति && युनिट|एकाइ|मात्रा	टाइप|क्रेडिट|{I}	इन्सुलिन कति युनिट लगाउनुभयो?	इन्सुलिन कति एकाइ टाइप गर्नुभयो?	
 dose14-vi	ja-vi	薬	この薬は何時間おきに飲みますか？	(mấy|bao nhiêu) (tiếng|giờ)|bao lâu	vài (giờ|tiếng)	Thuốc này uống mấy tiếng một lần?	Thuốc này uống mỗi vài giờ một lần?	
 dose15-ja	vi-ja	薬	Đường huyết thấp thì cho bà uống nước đường.	砂糖|糖分		血糖値が低いときは、砂糖水を飲ませてください。	血糖値が低いときは、お水を飲ませます。	
+dose16-vi	ja-vi	薬	5日分の薬をお渡しします。	(5|năm) ngày	liều|viên	Tôi sẽ đưa cho bác thuốc cho 5 ngày.	Tôi sẽ đưa cho bác 5 liều thuốc.	
+dose17-vi	ja-vi	薬	薬は7日分あります。	(7|bảy) ngày	liều|viên	Thuốc có đủ dùng 7 ngày.	Có 7 liều thuốc.	
