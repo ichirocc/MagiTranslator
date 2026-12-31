@@ -1391,7 +1391,9 @@ final class SourceWords {
     };
 
     // Vietnamese: the words that begin and end a sentence, whoever speaks
-    static final String OPEN = "(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})ơi,?\\s)", CLOSE = "(?=\\s*(?:[.!…]|$))", W = "(?![\\p{L}\\p{M}])", ELDER = "(?:bác|ông|bà|cụ)", OTHERS = "(?:bác|ông|bà|cụ|cô|chú|anh|chị|bạn|mọi người|các (?:bác|anh|chị|bạn|em|cháu|cụ))";
+    static final String OPEN = "(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})ơi,?\\s)", CLOSE = "(?=\\s*(?:[.!…]|$))", W = "(?![\\p{L}\\p{M}])", ELDER = "(?:bác|ông|bà|cụ)", OTHERS = "(?:bác|ông|bà|cụ|cô|chú|anh|chị|bạn|mọi người|các (?:bác|anh|chị|bạn|em|cháu|cụ))",
+            // em gái, ông bà, bạn cùng phòng: one person or two, never cut in between
+            KIN = "(?:ấy|trai|gái|bé|xã|nội|ngoại|chủ|dâu|rể|giáo|(?<=bạn )(?:bè|thân|cùng phòng|đồng nghiệp)|em|anh|chị|cô|chú|bác|ông|bà|cụ)";
     private static final String TOGETHER = "(?:cùng )?(?:đi (?:rửa|vệ sinh|nhà vệ sinh|toilet|tắm|dạo|ngủ|ăn|uống|bộ|khám|chơi)|tắm|dậy|ngồi dậy|đứng dậy|đứng lên|nằm xuống|ngủ|ăn|uống|thay|chuyển sang|ra (?:ngoài|vườn|sân)|vào (?:phòng|nhà)"
             + "|lên (?:giường|xe|phòng)|xuống (?:giường|xe|nhà)|đánh răng|rửa (?:mặt|tay|chân)|súc miệng|tập|hít|thở|hát|chơi)" + W;
     private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|(?:một|hai|ba|bốn|năm|nhiều|vài|\\d+) lần|có (?:việc|chuyện) gì)" + W + ")"
@@ -2146,8 +2148,10 @@ final class SourceWords {
             {words(OPEN + "mình(?= " + TOGETHER + "(?![^.!?,]*\\s(?:trước|giúp|cho|lại|đã)" + W + ")[^.!?,]*\\s(?:nhé|nha|nhá|nào)" + W + ")"), "chúng ta"},
             // what time does it end?: a clock time was read into it
             {words(OPEN + "mấy giờ (?!(?:thì|rồi|là|cũng|nhỉ|vậy|thế|sáng|trưa|chiều|tối|đêm|ạ|được|hả|nữa|và|hay|hoặc|kém|rưỡi|nào|đâu|đó|đấy)" + W + ")(?=\\p{L}[^.!?]*\\?)"), "mấy giờ thì "},
-            // bác ngủ chưa?: has he gone to sleep, not "is he still asleep"; em Mai ...: a name
-            {words(OPEN + "(" + OTHERS + "(?: ấy)?|em) (?!(?-i:\\p{Lu})|(?:ấy|ơi|đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn|y tá|điều dưỡng|hộ lý|trưởng|quản lý)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
+            // bác ngủ chưa?: has he gone to sleep, not "is he still asleep"; em Mai ...: a name. Em gái, ông bà, bác sĩ are one word: Bác đã sĩ đến chưa was read as 手術はもう終わりましたか
+            {words(OPEN + "((?:" + OTHERS + "|em)(?: " + KIN + ")*|bác s[ĩỹ]|y tá|điều dưỡng|hộ lý) (?!(?-i:\\p{Lu})|(?:" + KIN + "|ơi|đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|sẽ|phải|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn|sĩ|sỹ|ý|thể|đơn|lập|y tá|điều dưỡng|hộ lý|trưởng|quản lý)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
+            // what they did, not what they have: bác sĩ có kết quả chưa stays
+            {words(OPEN + "(bác s[ĩỹ]|y tá|điều dưỡng|hộ lý) có (?=(?:nói|gọi|đến|tới|khám|cho|kê|xem|báo|dặn|về|ghé|qua|tiêm|đo|trả lời|gặp|hỏi|thay|kiểm tra|viết|ký)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
             // may I ... now? With ạ the speaker is the younger one; "em ăn được chưa?" asks the younger one
             {words(OPEN + "(?:em|cháu|con) ((?:\\p{L}+\\s+){1,6}?)được chưa(?= ạ" + W + ")"), "tôi $1được chưa"},
             {words("(?<=(?<!\\p{L})" + OTHERS + " )có (?=muốn [^.?!,]*(?<!\\p{L})không(?: ạ)?\\s*\\?)"), ""},

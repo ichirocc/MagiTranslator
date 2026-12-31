@@ -291,6 +291,14 @@ public class FixedExpressionsTest {
                 {"Tôi chưa cho bà uống thuốc buổi sáng.", "Tôi vẫn chưa cho bà uống thuốc buổi sáng."}, {"Chưa cho ông uống thuốc.", "Vẫn chưa cho ông uống thuốc."},
                 {"Tôi vẫn chưa cho bà ăn.", "Tôi vẫn chưa cho bà ăn."}, {"Bác sĩ chưa cho bà về.", "Bác sĩ chưa cho bà về."},
         }) eq(SourceWords.vi(p[0]), p[1], "not given yet " + p[0]);
+        // bác sĩ, em gái, ông bà are one word: Bác đã sĩ đến chưa? was read as 手術はもう終わりましたか (2027-01-01)
+        for (String[] p : new String[][]{
+                {"Bác sĩ đến chưa?", "Bác sĩ đã đến chưa?"}, {"Bác sĩ có nói gì chưa?", "Bác sĩ đã nói gì chưa?"}, {"Chị ơi, bác sĩ về chưa ạ?", "Chị ơi, bác sĩ đã về chưa ạ?"},
+                {"Bác sỹ khám cho bà chưa?", "Bác sỹ đã khám cho bà chưa?"}, {"Bác sĩ đã đến chưa?", "Bác sĩ đã đến chưa?"}, {"Y tá tiêm chưa?", "Y tá đã tiêm chưa?"},
+                {"Bác sĩ sắp đến chưa?", "Bác sĩ sắp đến chưa?"}, {"Bác ngủ chưa?", "Bác đã ngủ chưa?"},
+                {"Em gái bác đến chưa?", "Em gái bác đã đến chưa?"}, {"Ông bà ăn cơm chưa?", "Ông bà đã ăn cơm chưa?"}, {"Bà ngoại ngủ chưa ạ?", "Bà ngoại đã ngủ chưa ạ?"},
+                {"Bạn cùng phòng về chưa?", "Bạn cùng phòng đã về chưa?"}, {"Chú ý nghe chưa?", "Chú ý nghe chưa?"}, {"Em trai bác biết chưa?", "Em trai bác biết chưa?"}, {"Anh ấy đến chưa?", "Anh ấy đã đến chưa?"},
+        }) eq(SourceWords.vi(p[0]), p[1], "has the doctor " + p[0]);
     }
 
     /** emergencies and calls to the family, into Japanese (2026-12-27) */
