@@ -21,6 +21,13 @@ final class SourceWords {
     /** 赤ちゃんの息をして(い), もう息をして(い); not 鼻で息をして, うまく息をして */
     private static final String DISHES = "卵|たまご|玉子|えび|エビ|海老|かに|カニ|そば|うどん|パン|おもち|お餅|餅|もち|納豆|グレープフルーツ|みかん|りんご|バナナ|刺身|お刺身|生もの|生魚|魚|肉|ピーナッツ|ナッツ|くるみ|チーズ|ヨーグルト|ゼリー|お菓子|おやつ|甘いもの|硬いもの|固いもの";
     private static final String NO_BREATH = "(?<=^|[。、！？!?…\\s]|[のはも]|もう|全然|全く|まったく)(?<!(?:どおり|通り|普通|ふつう|正常|いつも|普段|ふだん)の)(?:息をして|呼吸を?して)(?:い)?";
+    private static final String PERSON = "(?:さん|さま|様|ちゃん|くん|君|家族|職員|スタッフ|妻|夫|母|父|祖母|祖父|娘|息子|姉|妹|兄|弟|嫁|孫|看護師|介護士|ヘルパー|医師|先生|先輩|の方)";
+    /** おばあさんは、お孫さんに: $1 when, $2 the one in care, $3 who does it */
+    private static final String WHEN = "(?<=^|[。！!？?\\s])((?:(?:昨日|きのう|今日|今朝|昨夜|さっき|さきほど|先ほど|毎日|毎朝|毎晩|いつも|先週|午前中|午後)[はも]?、?)?)",
+            ONE_NAMED = "([^。、！!？?はがをにへでと\\s]{0,10}" + PERSON + ")", CARED_FOR_BY = WHEN + ONE_NAMED + "[はが]、?" + ONE_NAMED + "に、?",
+            // 職員は、利用者さんに手を洗ってもらいました: washes his own hands. What one can do to oneself, only by the family or the staff, and not to the staff
+            CARED_FOR_BY_A_CARER = WHEN + "(?![^。、！!？?はが]{0,10}(?:職員|スタッフ|看護師|介護士|ヘルパー|医師|先生|先輩))" + ONE_NAMED + "[はが]、?(?=[^。、！!？?に]{0,6}(?:娘|息子|奥|妻|嫁|孫|家族|夫|主人|職員|スタッフ|看護師|介護士|ヘルパー|医師))" + ONE_NAMED + "に、?";
+    private static final String WAS_DONE = "もら(?:い(?=ま(?:す|した|せん))|っ(?=た(?![らり])|て(?:い(?!い)|る|ます)))(?=[^。、！!？?]{0,14}(?:[。！!？?]|$))";
     /** at the head of a sentence, after a word of time at most: nobody is named before it */
     private static final String NOBODY = "(?<=^|[。！!？?\\s]|(?:大変です|すみません|今|さっき|先ほど)、)";
     /** what the staff ask one another to do for the one in care (not 頭を打ったので、病院に行きます, said of oneself) */
@@ -224,6 +231,13 @@ final class SourceWords {
             {Patterns.of("([右左](?:側|半身)?を下に)しないで(?=ください|下さい|ね|[。！!]|$)"), "$1して寝かせないで"},
             // 尿は朝から350ミリリットル出ました came out as "drank the urine" in Vietnamese; with が it is right
             {Patterns.of("(?<=^|[。、！!？?\\s])(尿|お小水)は(?=[^。、！!？?]{0,12}[0-9０-９〇一二三四五六七八九十百千]{1,8}(?:ミリ|ml|mL|cc|㏄|リットル)[^。、！!？?]{0,8}出(?:ました|ています|た|て))"), "$1が"},
+            // おばあさんは、お孫さんに薬を飲ませてもらいました: the giver and the one in care changed places, "she gave him the medicine" (both languages,
+            // own sentences on both models, 2026-12-31). Who does it goes first; a request (〜てもらってください) and a first half (〜てもらって、) stay
+            {Patterns.of(CARED_FOR_BY + "((?:[^。、！!？?はがに]{1,14}を)?(?:飲ませ|のませ|食べさせ|履かせ|はかせ|着せ|着させ|見せ)て)" + WAS_DONE), "$1$3が、$2に$4あげ"},
+            {Patterns.of(CARED_FOR_BY_A_CARER + "((?:注射|点滴|インスリン)を(?:打っ|し)て|(?:薬|塗り薬|軟膏|クリーム|保湿剤|湿布)を(?:塗っ|貼っ)て)" + WAS_DONE), "$1$3が、$2に$4あげ"},
+            {Patterns.of(CARED_FOR_BY + "((?:[^。、！!？?はがを]{1,14}(?:に|へ|まで))?(?:座らせ|寝かせ|立たせ|(?:連|つ)れて(?:行っ|いっ|帰っ|来|き))て)" + WAS_DONE), "$1$3が、$2を$4あげ"},
+            {Patterns.of(CARED_FOR_BY_A_CARER + "((?:髪|頭|爪|ひげ|髭|体|からだ|身体|背中|足|手|顔|お尻|口|歯|入れ歯|耳|傷|目|車椅子|車いす|荷物|靴|靴下|服|上着|ズボン|おむつ|オムツ|血圧|熱|体温)を"
+                    + "(?:洗っ|拭い|ふい|切っ|剃っ|そっ|起こし|押し|脱がせ|替え|取り替え|交換し|測っ|はかっ|さすっ|もん|マッサージし|支え|磨い|乾かし|手当てし|持っ)[てで])" + WAS_DONE), "$1$3が、$2の$4あげ"},
             // 奥さんに食べさせてもらっていました: "was eaten by his wife" in Vietnamese; who feeds is the subject. Not a request (〜てもらってください)
             {Patterns.of("((?:さん|さま|様|家族|職員|妻|夫|母|父|娘|息子|姉|妹|兄|弟|嫁|孫))に((?:ご飯|食事|お昼|朝食|昼食|夕食|おやつ)を)?食べさせてもらって(?=い(?:ます|ました|る|た)|ます|ました|る|た)"), "$1が$2食べさせてくれて"},
             {Patterns.of("((?:さん|さま|様|家族|職員|妻|夫|母|父|娘|息子|姉|妹|兄|弟|嫁|孫))に((?:ご飯|食事|お昼|朝食|昼食|夕食|おやつ)を)?食べさせてもら(?:い(ました)|っ(た))(?!ら|り)"), "$1が$2食べさせてくれ$3$4"},
