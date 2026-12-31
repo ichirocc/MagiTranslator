@@ -28,6 +28,7 @@ final class SourceWords {
             // 職員は、利用者さんに手を洗ってもらいました: washes his own hands. What one can do to oneself, only by the family or the staff, and not to the staff
             CARED_FOR_BY_A_CARER = WHEN + "(?![^。、！!？?はが]{0,10}(?:職員|スタッフ|看護師|介護士|ヘルパー|医師|先生|先輩))" + ONE_NAMED + "[はが]、?(?=[^。、！!？?に]{0,6}(?:娘|息子|奥|妻|嫁|孫|家族|夫|主人|職員|スタッフ|看護師|介護士|ヘルパー|医師))" + ONE_NAMED + "に、?";
     static final String LEFT_ONE = "([^。、！!？?はがをも]{0,8}" + JaRequests.THING_LEFT + ")だけ(?:です|でした)(?=[。！!よね]|$|が、|ので|から)";
+    private static final String LEFT_ASKED = "([^。、！!？?はがをも]{0,8}" + JaRequests.THING_LEFT + ")だけ(?:です|でしょう)か";
     /** who may tell somebody to do a thing, and things done without him: 聞く, 報告する, 渡す, 電話する are done to the one named with に */
     private static final String TELLER = "([^。、！!？?はがをにへでと\\s]{0,10}(?:" + PERSON + "|課長|部長|係長|主任|店長|社長|所長|施設長|師長|婦長|リーダー|上司|責任者|担当者))",
             ALONE_DONE = "(?![^。！!？?]*(?:もら|貰|いただ|頂|せ(?!ん)|てあげ|てやっ|伝え|知らせ|渡|会い)[^。！!？?]*(?:言われ|いわれ|頼まれ|指示され|注意され))(?:[^。、！!？?はがに]{1,10}(?:を|まで|から)|明日|あした|今日|きょう|来週|もう少し|もっと|すぐ(?:に)?|早く|たくさん|よく|少し|しばらく|必ず|ゆっくり|あと少し|一人で|ここ(?:に|で)|そのまま|、){0,3}"
@@ -471,6 +472,11 @@ final class SourceWords {
             {Patterns.of("(?<=^|[。、！!？?])(飲んで|食べて|さして|塗って|貼って|打って|測って|計って|はかって|書いて|記入して|閉めて|開けて)(?:い)?ない(?:の|もの)は、?" + LEFT_ONE), "$2だけ$1いません"},
             {Patterns.of("(?<=^|[。、！!？?])飲まなかった(?:の|もの)は、?" + LEFT_ONE), "$1だけ飲みませんでした"},
             {Patterns.of("(?<=^|[。、！!？?])食べなかった(?:の|もの)は、?" + LEFT_ONE), "$1だけ食べませんでした"},
+            // asked: 夜の薬だけまだ飲んでいませんか？ came out as "are you still taking ...?", 飲んでいないのは、夜の薬だけですか？ as "is it only the evening medicine that you took?"
+            // (both languages and both models). 薬だけ飲んでいませんか？ has two meanings and stays
+            {Patterns.of("(?<=" + JaRequests.THING_LEFT + ")だけ、?まだ、?(飲んで|食べて|さして|塗って|貼って|打って|測って|計って|はかって|書いて|記入して|閉めて|開けて)(?:い)?(?:ません|ないの?です)か"), "だけは、まだ$1いないのですか"},
+            {Patterns.of("(?<=^|[。、！!？?])まだ(飲んで|食べて|さして|塗って|貼って|打って|測って|計って|はかって|書いて|記入して|閉めて|開けて)(?:い)?ない(?:の|もの)は、?" + LEFT_ASKED), "$2だけは、まだ$1いないのですか"},
+            {Patterns.of("(?<=^|[。、！!？?])(飲んで|食べて|さして|塗って|貼って|打って|測って|計って|はかって|書いて|記入して|閉めて|開けて)(?:い)?ない(?:の|もの)は、?" + LEFT_ASKED), "$2だけ、$1いないのですか"},
             // 次に来る日はいつですか: "when does the next day come" (both languages)
             {Patterns.of("次に来る日は(?=、?何曜日)"), "次回は"},
             {Patterns.of("次に来る日は(?=[^。]*(?:です|でしょう|だ|いつ|[？?]))"), "次に来るのは"}, {Patterns.of("次に来る日が(?=決ま|わか|分か)"), "次回の日が"},
