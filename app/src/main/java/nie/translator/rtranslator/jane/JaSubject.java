@@ -200,7 +200,8 @@ final class JaSubject {
      * (public model, 2026-12-27). Only at the head of a sentence that names nobody.
      */
     static String watched(String ja) {
-        return WATCHED.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
+        // 祖父のことです。危篤です: the one named before is meant, not the resident
+        return WATCHED.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() || OTHERS.matcher(ja.substring(0, m.start())).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
     }
 
     /** what is given, up to the verb: 昼の薬を, 薬を2錠; what stands before it (食後に, 起きたら) is no part of it */
