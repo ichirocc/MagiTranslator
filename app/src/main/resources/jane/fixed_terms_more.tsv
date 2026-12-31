@@ -224,7 +224,7 @@ ja	vi	(?:足|脚)をかばって歩	đi khập khiễng vì đau chân
 ja	vi	(?<=水分は[^。、]{0,16}しか)とれて	uống được	
 ja	ne	横について(?=ください|下さい|歩)	छेउमै सँगै हिँड्नु	
 # handover into Japanese: sặc came out as "drunk", ca sau (the next shift) as "the next singer", पालो as a queue (public model, 2026-12-27)
-vi	ja	(?<!\p{L})(?:bị )?sặc(?=(?: (?:một|hai|ba|bốn|\d+) lần| (?:nước|cơm|cháo|sữa|thức ăn|khi|lúc|khi ăn))(?!\p{L})|\s*[.,!?]|$)	むせる	
+vi	ja	(?<!\p{L})(?<!(?<!\p{L})(?:[Cc]á|[Kk]hô|[Mm]ắm) )(?:[Bb]ị )?[Ss]ặc(?!\p{L}| (?:mùi|sỡ|sụa|cả|rằn|hột|men|gạch)(?!\p{L}))	むせる	
 vi	ja	(?<!\p{L})[Nn]gười (?:của )?ca sau(?!\p{L})	次の勤務の人	
 vi	ja	(?<!\p{L})[Nn]gười (?:của )?ca trước(?!\p{L})	前の勤務の人	
 vi	ja	(?<!\p{L})[Bb]a ngày nay(?!\p{L})	この3日間	
@@ -332,6 +332,7 @@ ne	ja	(?<=उहाँको )चिनीको मात्रा|चिनी
 ne	ja	पिसाबको नली	尿の管	
 vi	ja	(?<!\p{L})thuốc chống đông(?: máu)?(?!\p{L})	血液をサラサラにする薬	
 vi	ja	(?<!\p{L})[Mm]ôi (?:(?:bà|ông|bác|cụ) )?(?:bị )?tím(?: tái)?(?!\p{L})	唇が紫色	
+vi	ja	(?<!\p{L})(?:[Bb]ớt|[Đđ]ỡ) tím(?: tái)?(?!\p{L})	紫色が薄くなる	
 vi	ja	(?<!\p{L})[Mm]iếng dán(?!\p{L}| (?:hạ sốt|làm mát|giữ nhiệt|sưởi|tường))	貼り薬	AED|điện cực|sốc|sườn|ép tim
 vi	ja	(?<=(?:[Ll]úc|[Kk]hi) )đỡ (?:(?:ông|bác|cụ) )?dậy(?!\p{L})	起こす	
 ne	ja	(?<!\p{L})लडेको(?= (?:कसैले|कसले|मैले|हामीले)(?: पनि)? देख)	転んだところ	सँग|संग|सित|झगडा|युद्ध|लडाइँ|लडाईं|विरुद्ध|सेना|सिपाही|चुनाव|मुद्दा|रोग|क्यान्सर|दुई जना|दुवै|एकआपस
@@ -499,6 +500,11 @@ vi	ja	(?<!\p{L})[Bb]ột làm đặc(?!\p{L})	とろみ剤
 vi	ja	(?<=kẻo )(?:bị )?nguội(?: mất| hết)?(?!\p{L})	冷める	
 vi	ja	(?<=kẻo )rơi(?!\p{L})	落ちる	
 vi	ja	(?<=[Đđ]ừng )với tay(?!\p{L})	手を伸ばす	
+# xa tầm tay, ngoài tầm với: out of reach; read as "within reach" by both models. bị hăm (nappy rash) as "burnt", "pregnant"
+vi	ja	(?<!\p{L})(?:[Xx]a|[Nn]goài) (?:khỏi )?tầm (?:tay với|tay|với)(?!\p{L})	手の届かないところ	
+vi	ja	(?<!\p{L})[Bb]ị hăm(?: tã)?(?!\p{L}| (?:dọa|doạ|he|hở|hai|ba|mốt|bốn|tư|lăm|sáu|bảy|tám|chín)(?!\p{L}))	おむつかぶれ	
+# đi nhanh lên: read as "go up" (急いで上がってください, both models)
+vi	ja	(?<!\p{L})[Đđ]i nhanh lên(?! (?:xe|tầng|lầu|giường|trên|phòng|cầu|dốc|núi|đồi|đây)(?!\p{L}))(?!\p{L})	急いで行く	
 # Ngửa đầu ra sau came out as 後頭部を後ろに向けて, ngước đầu lên as しゃがんで (the phone's own model)
 vi	ja	(?<!\p{L})(?:[Nn]gửa (?:đầu|cổ)(?: lên)?(?: ra (?:phía )?sau)?|[Nn]gả đầu ra (?:phía )?sau)(?!\p{L})	頭を後ろに倒す	
 vi	ja	(?<!\p{L})[Nn]g(?:ước|ẩng) (?:(?:đầu|mặt) )?lên(?!\p{L})	顔を上げる	
@@ -509,7 +515,7 @@ vi	ja	(?<!\p{L})ê ẩm(?!\p{L})	体が痛い
 vi	ja	(?<=(?:[Vv]ết thương|da|mắt|[Vv]ết trầy|chỗ (?:này|đó|đau)|bị) )xót(?!\p{L})	しみて痛い	
 vi	ja	(?<!\p{L})(?:nhoài|chồm) người(?: ra| tới| về)*(?!\p{L})	身を乗り出す	
 vi	ja	(?<!\p{L})nắm (?:lấy )?tay(?= (?:tôi|tui|mình|con|cháu|em|bà|ông|cụ|bác|nhau)(?!\p{L}))	手を握る	
-vi	ja	(?<!\p{L})(?:nắm (?:chặt )?(?:bàn )?tay lại|nắm chặt (?:bàn )?tay(?: lại)?)(?!\p{L})	こぶしを握る	
+vi	ja	(?<!\p{L})(?:[Nn]ắm (?:chặt )?(?:bàn )?tay lại|[Nn]ắm chặt (?:bàn )?tay(?: lại)?)(?!\p{L}| (?:tôi|con|em|cháu|mình|chị|anh|cô|chú|bác|bà|ông|cụ|mẹ|bố|má|ba|nhau|vịn|nắm|cầm|lái)(?!\p{L}))	こぶしを握る	
 vi	ja	(?<!\p{L})(?:[Hh]á|[Mm]ở) (?:to )?miệng(?: ra)?(?: to)?(?: ra)?(?!\p{L})	口を開ける	
 # Bà nằm yên nhé (lie still) came out as 横になってください, vịn vai tôi as 肩掛けしてください, tắm cho bà as お風呂に入ってあげますよ, mạch nha as もち米 (the phone's own model)
 vi	ja	(?<!\p{L})(?:[Nn]ằm|[Đđ]ứng|[Nn]gồi) (?:yên|im)(?!\p{L}| (?:tâm|lặng|nghỉ))	じっとしている	
@@ -904,8 +910,8 @@ ja	vi	(?<!AED|AEDの|電極)(?<!\p{IsKatakana}|ー)パッド(?=[がをは][^。�
 ja	vi	(?<=息を(?:\d{1,2}回)?)吹き込(?=んで|む|み)	thổi hơi vào	
 ja	vi	(?<=(?:強く|速く|早く|ペースで|くらい|沈むように|胸を|真ん中を|絶え間なく|リズムで)[^。！!？?を]{0,14})押し(?=て|続け)	ấn	車椅子|車いす|ドア|ボタン|ベッド|台車|カート|スイッチ
 vi	ja	(?<!\p{L})[Đđ]ỡ (?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|bệnh nhân|người bệnh)(?: ấy)? ngồi dậy(?!\p{L})	体を起こしてあげる	
-vi	ja	(?<!\p{L})(?:đỡ|dìu|giúp) (?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|bệnh nhân|người bệnh)(?: ấy)? ngồi (?:lên|vào|xuống|qua|sang) xe lăn(?!\p{L})	車椅子に座らせてあげる	
-vi	ja	(?<!\p{L})(?:đỡ|dìu|giúp) (?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|bệnh nhân|người bệnh)(?: ấy)? ngồi (?:lên|vào|xuống|qua|sang) ghế(?!\p{L})	椅子に座らせてあげる	
+vi	ja	(?<!\p{L})(?:đỡ|dìu|giúp) (?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|bệnh nhân|người bệnh)(?: ấy)? ngồi (?:lên|vào|xuống|qua|sang) xe lăn(?!\p{L})	車椅子に座るのを手伝う	
+vi	ja	(?<!\p{L})(?:đỡ|dìu|giúp) (?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|bệnh nhân|người bệnh)(?: ấy)? ngồi (?:lên|vào|xuống|qua|sang) ghế(?!\p{L}| (?:bô|vệ sinh)(?!\p{L}))	椅子に座るのを手伝う	
 vi	ja	(?<=(?:[Hh]ạ|[Nn]âng|[Kk]ê|[Pp]hía|[Hh]ướng|[Ll]ên|[Vv]ề) )đầu giường(?!\p{L})	ベッドの頭側	
 vi	ja	(?<!\p{L})[Cc]uối giường(?!\p{L})	ベッドの足側	
 vi	ja	(?<!\p{L})(?:tuột|tụt) xuống(?= (?:phía |tới |đến |gần )?(?:cuối giường|chân giường|dưới))	ずり落ちる	
@@ -922,6 +928,7 @@ ja	vi	(?<=(?:さん|の方|の人|ばあちゃん|じいちゃん)の)(?:上半�
 ja	vi	(?<!(?:さん|の方|の人|ばあちゃん|じいちゃん)の)(?:上半身|上体|体|からだ|身体)を起こして(?=ください|下さい|もらえ|くれ|みて)	ngồi dậy	
 vi	ja	(?<=(?<!\p{L})(?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|anh|chị|bệnh nhân|người bệnh|Ông cụ|Bà cụ|Ông|Bà|Cụ|Bác|Cô|Chú|Anh|Chị|Bệnh nhân|Người bệnh)(?: ấy)? (?:đã |mới |vừa )?)tỉnh(?= rồi(?!\p{L})|\s*(?:[.!,…]|$))	目が覚める	
 vi	ja	(?<=(?<!\p{L})[Cc]ó )tỉnh(?= (?:không|chưa|hông|ko)(?!\p{L}))	意識がある	
+vi	ja	(?<=(?<!\p{L})[Gg]ọi tên mãi mà [^.!?\n]{1,40} không )tỉnh(?!\p{L})(?! (?:táo|ngủ|giấc|lại|dậy))	目が覚める	
 vi	ja	(?<=(?<!\p{L})(?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|anh|chị|bệnh nhân|người bệnh|Ông cụ|Bà cụ|Ông|Bà|Cụ|Bác|Cô|Chú|Anh|Chị|Bệnh nhân|Người bệnh)(?: ấy)? (?:vẫn còn |vẫn |còn )?)tỉnh táo(?: hẳn)?(?!\p{L})	意識がはっきりしている	cà phê|lái xe
 vi	ja	(?<!\p{L})(?:vẫn còn|vẫn|còn) tỉnh(?!\p{L})(?! (?:táo|ngủ|lại|dậy|giấc|thành))	意識がある	
 vi	ja	(?<=(?<!\p{L})(?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|anh|chị|bệnh nhân|người bệnh|Ông cụ|Bà cụ|Ông|Bà|Cụ|Bác|Cô|Chú|Anh|Chị|Bệnh nhân|Người bệnh)(?: ấy)? (?:đã |mới |vừa )?)tỉnh hẳn(?! ngủ)(?!\p{L})	すっかり目が覚める	
@@ -964,3 +971,6 @@ ne	ja	(?<![\p{L}\p{M}])रेलिङ (?:तल )?झारेर(?![\p{L}\p{M}
 ja	vi	右(?:側)?の?(?:わき腹|脇腹)	sườn phải	
 ja	vi	左(?:側)?の?(?:わき腹|脇腹)	sườn trái	
 ja	ne	(?<=(?:強く|速く|早く|ペースで|くらい|沈むように|胸を|真ん中を|絶え間なく|リズムで)[^。！!？?を]{0,14})押し(?=て|続け)	थिच्नु	車椅子|車いす|ドア|ボタン|ベッド|台車|カート|スイッチ
+vi	ja	(?<!\p{L})[Tt]im(?= (?:(?:của )?(?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|anh|chị|bệnh nhân|người bệnh)(?: ấy)? )?(?:bị |đã )?(?:ngừng|ngưng) đập(?!\p{L}))	心臓	
+vi	ja	(?<!\p{L})nuốt(?= (?:(?:mất|phải|nhầm|luôn) )?(?:cái |chiếc )?(?:răng|hàm) giả(?!\p{L}))	飲み込む	
+vi	ja	(?<!\p{L})(?:đỡ|dìu|giúp) (?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|bệnh nhân|người bệnh)(?: ấy)? ngồi (?:lên|vào|xuống|qua|sang) (?:ghế bô|ghế vệ sinh|bô(?: vệ sinh)?)(?!\p{L})	ポータブルトイレに座るのを手伝う	

@@ -959,11 +959,11 @@ public class FixedExpressionsTest {
             eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "left alone, Vietnamese " + p[0]);
         for (String[] p : new String[][]{
                 {"Ông bị ngã, gọi điều dưỡng ngay.", "Ông bị ngã, hãy gọi điều dưỡng ngay."},
-                {"Bà ngừng thở rồi, gọi xe cấp cứu ngay.", "Bà ngừng thở rồi, hãy gọi xe cấp cứu ngay."},
-                {"Bà ngã rồi, gọi cấp cứu nhanh", "Bà ngã rồi, hãy gọi cấp cứu nhanh"},
+                {"Bà ngừng thở rồi, gọi xe cấp cứu ngay.", "Bà ngừng thở rồi. Hãy gọi xe cấp cứu ngay."},
+                {"Bà ngã rồi, gọi cấp cứu nhanh", "Bà ngã rồi. Hãy gọi cấp cứu nhanh"},
                 {"Tôi đưa nhầm thuốc của người khác cho ông.", "Tôi đưa nhầm thuốc của người khác cho ông ấy."},
                 {"Em cho bà uống nhầm thuốc của ông rồi.", "Em cho bà ấy uống nhầm thuốc của ông ấy rồi."},
-                {"Bà ngã rồi, tôi gọi điều dưỡng ngay."}, {"Tôi thấy bà ngã, gọi điều dưỡng ngay."}, {"Tôi gọi xe cấp cứu ngay."}, {"Ông ngã rồi, gọi bác sĩ ngay!"},
+                {"Bà ngã rồi, tôi gọi điều dưỡng ngay."}, {"Tôi thấy bà ngã, gọi điều dưỡng ngay."}, {"Tôi gọi xe cấp cứu ngay."}, {"Ông ngã rồi, gọi bác sĩ ngay!", "Ông ngã rồi. Hãy gọi bác sĩ ngay!"},
                 {"Tôi đưa nhầm thuốc cho ông Sato."}, {"Tôi đưa nhầm thuốc cho ông rồi, xin lỗi ông."}, {"Tôi đưa nhầm thuốc cho ông ấy."}, {"Bà uống nhầm thuốc của ông Sato rồi."}})
             eq(SourceWords.vi(p[0]), p[p.length - 1], "call at once, whom " + p[0]);
         for (String[] p : new String[][]{
@@ -1134,7 +1134,7 @@ public class FixedExpressionsTest {
                 {"Bây giờ cho uống thuốc được chưa?", "Bây giờ cho người bệnh uống thuốc được không?"},
                 {"Cho bà ăn từ từ kẻo sặc.", "Hãy cho bà ăn từ từ để không bị sặc."},
                 {"Đừng cho uống nhanh kẻo ông bị sặc.", "Đừng cho uống nhanh để ông không bị sặc."},
-                {"Khóa xe lăn lại kẻo trượt.", "Khóa xe lăn lại để không bị trượt."},
+                {"Khóa xe lăn lại kẻo trượt.", "Hãy khóa xe lăn lại để không bị trượt."},
                 {"Cho bà uống thuốc rồi."},
                 {"Cho bà uống thuốc sáng nay."},
                 {"Cho bà uống thuốc này được không?"},
@@ -2079,9 +2079,9 @@ public class FixedExpressionsTest {
     /** everyday care lines read on PLaMo 8B and on the phone's own model (2026-12-30): who con is, warnings with bây giờ, nha, would you, one and a half; words both did not know */
     private static void everydayCare1230() {
         for (String[] p : new String[][]{
-                {"Đừng đứng dậy, té bây giờ.", "Đừng đứng dậy, kẻo ngã."}, {"Bà đi chậm thôi, bà ngã bây giờ.", "Bà đi chậm thôi, kẻo bà ngã."},
-                {"Uống từ từ thôi, sặc bây giờ đó.", "Uống từ từ thôi, để không bị sặc."}, {"Cẩn thận, ngã bây giờ.", "Cẩn thận kẻo ngã."}, {"Coi chừng té bây giờ bà.", "Cẩn thận kẻo ngã."},
-                {"Té bây giờ!", "Sẽ ngã đấy!"}, {"Bà ngã bây giờ!", "Bà sẽ ngã đấy!"}, {"Đừng chạy nữa, té giờ.", "Đừng chạy nữa, kẻo ngã."}, {"Không uống là bị sốt bây giờ.", "Không uống là bị sốt đấy."},
+                {"Đừng đứng dậy, té bây giờ.", "Đừng đứng dậy để không bị ngã."}, {"Bà đi chậm thôi, bà ngã bây giờ.", "Bà hãy đi chậm thôi để bà không bị ngã."},
+                {"Uống từ từ thôi, sặc bây giờ đó.", "Hãy uống từ từ thôi để không bị sặc."}, {"Cẩn thận, ngã bây giờ.", "Cẩn thận kẻo ngã."}, {"Coi chừng té bây giờ bà.", "Cẩn thận kẻo ngã."},
+                {"Té bây giờ!", "Sẽ ngã đấy!"}, {"Bà ngã bây giờ!", "Bà sẽ ngã đấy!"}, {"Đừng chạy nữa, té giờ.", "Đừng chạy nữa để không bị ngã."}, {"Không uống là bị sốt bây giờ.", "Không uống là bị sốt đấy."},
                 {"Bà có đau bây giờ không?", "Bây giờ bà có đau không?"}, {"Bà té bao giờ?", "Bà ngã bao giờ?"}, {"Hết giờ rồi.", "Hết giờ rồi."}, {"Bây giờ bà bị sốt.", "Bây giờ bà bị sốt."},
                 {"Bà uống thuốc bây giờ nhé.", "Bà uống thuốc bây giờ nhé."}, {"Trễ giờ rồi.", "Trễ giờ rồi."}, {"Bà uống thuốc nha.", "Bà uống thuốc nhé."},
                 {"Bà nhớ mang kính nha bà.", "Bà đừng quên mang kính nhé."}, {"Bà uống thuốc nhá.", "Bà uống thuốc nhé."}, {"Mình đi tắm ha.", "Chúng ta đi tắm nhé."}, {"Bà ngủ ngon hen.", "Bà ngủ ngon nhé."},
@@ -2172,7 +2172,7 @@ public class FixedExpressionsTest {
                 {"Con đo huyết áp cho bà nhé bà.", "Con sẽ đo huyết áp cho bà nhé."}, {"Con kể chuyện cho bà nghe nhé.", "Tôi sẽ kể chuyện cho bà nghe nhé."},
                 {"Con kể chuyện cho bà nghe đi con.", "Con hãy kể chuyện cho bà nghe đi con."}, {"Con ơi, con bám vào tay bà nhé.", "Con ơi, con hãy bám vào tay bà nhé."},
                 {"Bà ơi, bà bám vào tay con nhé.", "Bà ơi, bà hãy bám vào tay tôi nhé."}, {"Anh em ơi, em đi lấy nước nhé.", "Anh em ơi, tôi sẽ đi lấy nước nhé."},
-                {"Bà con ơi, con đi lấy nước nhé.", "Bà con ơi, tôi sẽ đi lấy nước nhé."}, {"Yamada xăng ơi, con đo huyết áp cho bà nhé.", "Yamada xăng ơi, con sẽ đo huyết áp cho bà nhé."},
+                {"Bà con ơi, con đi lấy nước nhé.", "Bà con ơi, tôi sẽ đi lấy nước nhé."}, {"Yamada xăng ơi, con đo huyết áp cho bà nhé.", "Yamada san ơi, con sẽ đo huyết áp cho bà nhé."},
                 {"Em ơi, con đi học nhé.", "Em ơi, con đi học nhé."}, {"Em ơi, em ăn xong thì dọn bàn nhé.", "Em ơi, em ăn xong thì dọn bàn nhé."}, {"Em ơi, em ăn rồi nhé.", "Em ơi, em ăn rồi nhé."},
                 {"Em ơi, em bé ngủ rồi, nhẹ nhàng nhé.", "Em ơi, em bé ngủ rồi, nhẹ nhàng nhé."}, {"Em ơi, em đo lại sau 5 phút nhé.", "Em ơi, em hãy đo lại sau 5 phút nhé."},
                 {"Em ơi, em đỡ bà dậy, rồi thay áo cho bà nhé.", "Em ơi, em đỡ bà dậy, rồi thay áo cho bà nhé."}, {"Em ơi, em lấy cho chị cái khăn.", "Em ơi, em hãy lấy cho tôi cái khăn."},
@@ -2360,7 +2360,7 @@ public class FixedExpressionsTest {
                 {"vi", "ja", "Chị ơi, ông vừa ngã trong nhà vệ sinh.", "Chị ơi=すみません ông=おじいさん"}, {"vi", "ja", "Chị ơi, bà bảo là đau bụng từ sáng.", "Chị ơi=すみません bà=おばあさん"},
                 {"vi", "ja", "Chị ơi, bà ăn được nửa bát cơm.", "Chị ơi=すみません bà=おばあさん"}, {"vi", "ja", "Chị ơi, ông cứ đòi về nhà.", "Chị ơi=すみません ông=おじいさん đòi về nhà=家に帰りたがる"},
                 {"vi", "ja", "Anh ơi, ông gọi anh đó.", "Anh ơi=すみません ông=おじいさん"}, {"vi", "ja", "Chị ơi, ông tự rút ống ra rồi.", "Chị ơi=すみません ông=おじいさん ống=チューブ"},
-                {"vi", "ja", "Chị ơi, ông ấy ngã rồi.", "Chị ơi=すみません ông ấy=おじいさん"}, {"vi", "ja", "Chị ơi, cụ bị sặc rồi.", "Chị ơi=すみません cụ=利用者さん"},
+                {"vi", "ja", "Chị ơi, ông ấy ngã rồi.", "Chị ơi=すみません ông ấy=おじいさん"}, {"vi", "ja", "Chị ơi, cụ bị sặc rồi.", "Chị ơi=すみません bị sặc=むせる cụ=利用者さん"},
                 {"vi", "ja", "Chị ơi, ông vừa mới đi ngoài.", "Chị ơi=すみません đi ngoài=便が出る ông=おじいさん"}, {"vi", "ja", "Chị ơi, bà tiểu ra giường rồi.", "Chị ơi=すみません tiểu ra giường=ベッドでおしっこをする bà=おばあさん"},
                 {"vi", "ja", "Chị ơi, bà không cho em đo huyết áp.", "Chị ơi=すみません không cho em đo huyết áp=血圧を測らせてくれません bà=おばあさん"},
                 {"vi", "ja", "Chị ơi, ông ấy tự rút ống truyền rồi.", "Chị ơi=すみません ông ấy=おじいさん ống=チューブ"}, {"vi", "ja", "Chị ơi, con trai bà đến rồi ạ.", "Chị ơi=すみません con trai bà=息子さん bà=おばあさん"},
@@ -2921,14 +2921,14 @@ public class FixedExpressionsTest {
                 {"vi", "ja", "Bà ngừng thở ba phút rồi.", "Đã ba phút kể từ khi bà ngừng thở.", "ngừng thở=呼吸が止まった"},
                 {"vi", "ja", "Bà ngừng tim rồi, lấy máy AED!", "Bà bị ngừng tim, hãy mang máy AED lại đây!", "bị ngừng tim=心停止"},
                 {"vi", "ja", "Bà nôn rồi, cho bà nằm nghiêng.", "Bà nôn rồi, hãy cho bà nằm nghiêng sang một bên.", ""}, {"vi", "ja", "Bà thở thoi thóp.", "", "thở thoi thóp=かすかに息をしている"},
-                {"vi", "ja", "Bà tím tái hết rồi.", "Mặt và môi bà tím tái.", "môi bà tím tái=唇が紫色"},
+                {"vi", "ja", "Bà tím tái hết rồi.", "Mặt và môi bà đã chuyển sang màu tím.", ""},
                 {"vi", "ja", "Bà tụt huyết áp, cho bà nằm xuống.", "Bà tụt huyết áp, hãy cho bà nằm xuống.", "tụt huyết áp=血圧が下がる cho bà nằm xuống=寝かせてあげて"},
                 {"vi", "ja", "Bà uống nhầm nước tẩy rồi.", "Bà uống nhầm thuốc tẩy rồi.", "thuốc tẩy=漂白剤"}, {"vi", "ja", "Bà uống nhầm thuốc của người khác rồi.", "", "thuốc của người khác=他の人の薬"},
                 {"vi", "ja", "Bà đau ngực mười phút rồi.", "Đã mười phút kể từ khi bà bắt đầu đau ngực.", ""}, {"vi", "ja", "Bác ấy còn mạch nhưng không thở.", "", "Bác ấy=あの方 mạch=脈"},
                 {"vi", "ja", "Bảo bà ho mạnh ra.", "Hãy bảo bà ho mạnh ra.", "ho=咳 ho mạnh=強くせきをする"},
                 {"vi", "ja", "Chuẩn bị sốc điện, mọi người tránh ra!", "Tôi sắp tiến hành sốc điện cho bệnh nhân, mọi người tránh ra!", "sốc điện=電気ショック tránh ra=離れて"},
                 {"vi", "ja", "Chảy máu rồi, lấy bông băng lại đây.", "Chảy máu rồi, hãy mang bông băng lại đây.", "bông băng=ガーゼと包帯"},
-                {"vi", "ja", "Co giật được ba phút rồi, gọi cấp cứu đi!", "Đã ba phút kể từ khi bắt đầu co giật. hãy gọi cấp cứu đi!", "co giật=けいれん"}, {"vi", "ja", "Còn thở không?", "Vẫn đang thở chứ?", ""},
+                {"vi", "ja", "Co giật được ba phút rồi, gọi cấp cứu đi!", "Đã ba phút kể từ khi bắt đầu co giật. Hãy gọi cấp cứu đi!", "co giật=けいれん"}, {"vi", "ja", "Còn thở không?", "Vẫn đang thở chứ?", ""},
                 {"vi", "ja", "Có mạch lại rồi!", "", "mạch=脈 Có mạch lại rồi=脈が戻りました"}, {"vi", "ja", "Dán miếng dán vào ngực phải và sườn trái.", "", "miếng dán=電極パッド"},
                 {"vi", "ja", "Gọi hoài không tỉnh.", "Dù gọi tên mãi cũng không tỉnh.", ""}, {"vi", "ja", "Gọi không thấy trả lời, còn thở.", "Gọi tên mà không trả lời, còn thở.", ""},
                 {"vi", "ja", "Gọi không trả lời, còn thở.", "Gọi tên mà không trả lời, còn thở.", ""}, {"vi", "ja", "Gọi mà không trả lời, nhưng vẫn còn thở.", "Gọi tên mà không trả lời, nhưng vẫn còn thở.", ""},
@@ -2947,7 +2947,7 @@ public class FixedExpressionsTest {
                 {"vi", "ja", "Nếu không có mạch thì ép tim ngay.", "", "ép tim=心臓マッサージ mạch=脈"}, {"vi", "ja", "Nới lỏng quần áo cho bà.", "Hãy nới lỏng quần áo cho bà.", ""},
                 {"vi", "ja", "Ra cổng đón xe cấp cứu đi.", "Hãy ra cổng đón xe cấp cứu đi.", "đón xe cấp cứu=救急車を出迎えて"}, {"vi", "ja", "Ra cửa chờ xe cấp cứu.", "Hãy ra cửa chờ xe cấp cứu.", "cửa=玄関"},
                 {"vi", "ja", "Sốc điện, mọi người tránh ra!", "", "Sốc điện=電気ショック"}, {"vi", "ja", "Tay phải không nhấc lên được.", "", "không nhấc lên được=上がりません"},
-                {"vi", "ja", "Tay trái không giơ lên được.", "", "không giơ lên được=上がりません"}, {"vi", "ja", "Tim bà không đập nữa.", "Tim bà ngừng đập rồi.", ""},
+                {"vi", "ja", "Tay trái không giơ lên được.", "", "không giơ lên được=上がりません"}, {"vi", "ja", "Tim bà không đập nữa.", "Tim bà ngừng đập rồi.", "Tim=心臓"},
                 {"vi", "ja", "Tôi trông ở đây, anh gọi cấp cứu đi.", "Tôi sẽ ở lại đây, anh hãy gọi cấp cứu đi.", ""}, {"vi", "ja", "Ép ba mươi lần rồi thổi hai lần.", "Ép 30 lần rồi thổi hai lần.", "thổi=息を吹き込む"},
                 {"vi", "ja", "Ép tim đi, đừng dừng lại.", "Hãy ép tim đi, đừng dừng lại.", "ép tim=心臓マッサージ"},
                 {"vi", "ja", "Đường huyết có bốn mươi, bà lơ mơ rồi.", "Đường huyết có 40, bà lơ mơ rồi.", "lơ mơ=意識がもうろうとする Đường huyết=血糖値"},
@@ -2964,13 +2964,13 @@ public class FixedExpressionsTest {
                 {"vi", "ja", "Bà co giật được hai phút rồi mà chưa dứt.", "Đã hai phút kể từ khi bà bắt đầu co giật. bà vẫn chưa hết co giật.", "co giật=けいれん"},
                 {"vi", "ja", "Bà hôn mê hai ngày rồi.", "Đã hai ngày kể từ khi bà hôn mê.", "hôn mê=昏睡状態"}, {"vi", "ja", "Bà hôn mê rồi.", "", "hôn mê=昏睡状態"},
                 {"vi", "ja", "Bà khó thở được bao lâu rồi ạ?", "Đã bao lâu kể từ khi bà bắt đầu khó thở?", ""}, {"vi", "ja", "Bà khó thở được mười phút rồi.", "Đã mười phút kể từ khi bà bắt đầu khó thở.", ""},
-                {"vi", "ja", "Bà khó thở được nửa tiếng rồi, gọi bác sĩ giúp em.", "Đã 30 phút kể từ khi bà bắt đầu khó thở. hãy gọi bác sĩ.", ""},
+                {"vi", "ja", "Bà khó thở được nửa tiếng rồi, gọi bác sĩ giúp em.", "Đã 30 phút kể từ khi bà bắt đầu khó thở. Hãy gọi bác sĩ giúp em.", ""},
                 {"vi", "ja", "Bà không ngủ được hai tiếng rồi.", "Bà chưa ngủ suốt hai giờ đồng hồ rồi.", ""}, {"vi", "ja", "Bà không uống nước tám tiếng rồi.", "Bà chưa uống nước suốt tám giờ đồng hồ rồi.", ""},
                 {"vi", "ja", "Bà không đi tiểu sáu tiếng rồi.", "Bà chưa đi tiểu suốt sáu giờ đồng hồ rồi.", ""}, {"vi", "ja", "Bà ngã hai tiếng rồi.", "Đã hai giờ đồng hồ kể từ khi bà ngã.", ""},
                 {"vi", "ja", "Bà ngã được mười phút rồi, không đứng dậy được.", "Đã mười phút kể từ khi bà ngã. bà vẫn không đứng dậy được.", "đứng dậy được=立てる"},
                 {"vi", "ja", "Bà ngã được năm phút rồi mà chưa đứng dậy được.", "Đã 5 phút kể từ khi bà ngã. bà vẫn chưa đứng dậy được.", "đứng dậy được=立てる"},
                 {"vi", "ja", "Bà ngất mấy phút rồi?", "Đã mấy phút kể từ khi bà ngất?", ""}, {"vi", "ja", "Bà ngất một tiếng rưỡi rồi.", "Đã một tiếng rưỡi kể từ khi bà ngất.", ""},
-                {"vi", "ja", "Bà ngất xỉu được ba phút rồi, mau gọi bác sĩ!", "Đã ba phút kể từ khi bà ngất xỉu. mau gọi bác sĩ!", ""},
+                {"vi", "ja", "Bà ngất xỉu được ba phút rồi, mau gọi bác sĩ!", "Đã ba phút kể từ khi bà ngất xỉu. Hãy mau gọi bác sĩ!", ""},
                 {"vi", "ja", "Bà ngất được năm phút rồi mà vẫn chưa tỉnh.", "Đã 5 phút kể từ khi bà ngất. bà vẫn chưa tỉnh.", ""},
                 {"vi", "ja", "Bà ngừng thở bao lâu rồi?", "Đã bao lâu kể từ khi bà ngừng thở?", "ngừng thở=呼吸が止まった"},
                 {"vi", "ja", "Bà ngừng thở được một phút rồi, ép tim đi!", "Đã một phút kể từ khi bà ngừng thở. hãy ép tim đi!", "ngừng thở=呼吸が止まった ép tim=心臓マッサージ"},
@@ -2978,7 +2978,7 @@ public class FixedExpressionsTest {
                 {"vi", "ja", "Bà nôn được một tiếng rồi.", "Đã một giờ đồng hồ kể từ khi bà bắt đầu nôn.", ""}, {"vi", "ja", "Bà nằm một tư thế ba tiếng rồi.", "Bà nằm nguyên một tư thế ba tiếng đồng hồ rồi.", ""},
                 {"vi", "ja", "Bà nằm một tư thế hai tiếng rồi, trở mình cho bà đi.", "Bà nằm nguyên một tư thế hai tiếng đồng hồ rồi, hãy trở mình cho bà đi.", "trở mình=寝返り"},
                 {"vi", "ja", "Bà sốt hai tiếng rồi, giờ hết sốt rồi.", "Bà đã sốt suốt hai giờ đồng hồ, giờ hết sốt rồi.", "hết sốt=熱が下がる Bà=おばあさん"},
-                {"vi", "ja", "Bà sốt mấy tiếng rồi?", "Đã mấy giờ đồng hồ kể từ khi bà bắt đầu sốt?", ""}, {"vi", "ja", "Bà sốt được hai tiếng rồi.", "Đã hai giờ đồng hồ kể từ khi bà bắt đầu sốt.", ""},
+                {"vi", "ja", "Bà sốt mấy tiếng rồi?", "Đã bao nhiêu giờ đồng hồ kể từ khi bà bị sốt?", ""}, {"vi", "ja", "Bà sốt được hai tiếng rồi.", "Đã hai giờ đồng hồ kể từ khi bà bắt đầu sốt.", ""},
                 {"vi", "ja", "Bà uống thuốc hạ sốt hai tiếng rồi mà vẫn sốt.", "Bà uống thuốc hạ sốt cách đây hai tiếng mà vẫn sốt.", "thuốc hạ sốt=解熱剤"},
                 {"vi", "ja", "Bà uống thuốc mấy tiếng rồi?", "Đã mấy giờ đồng hồ kể từ khi bà uống thuốc?", ""},
                 {"vi", "ja", "Bà uống thuốc ngủ một tiếng rồi mà chưa ngủ.", "Bà uống thuốc ngủ cách đây một tiếng mà chưa ngủ.", ""},
@@ -3056,8 +3056,8 @@ public class FixedExpressionsTest {
                 {"vi", "ja", "Chưa khóa phanh, cẩn thận.", "Phanh xe vẫn chưa được khóa, cẩn thận.", "Phanh xe=ブレーキ"}, {"vi", "ja", "Khóa bánh xe lại trước khi đỡ bà.", "Hãy khóa bánh xe lại trước khi đỡ bà.", ""},
                 {"vi", "ja", "Khóa phanh xe lăn lại.", "Hãy khóa phanh xe lăn lại.", "khóa phanh=ブレーキをかける"}, {"vi", "ja", "Bà sắp rớt xuống giường.", "Bà sắp rơi khỏi giường.", ""},
                 {"vi", "ja", "Tay bà bị kẹt vào bánh xe.", "Tay của bà bị kẹt vào bánh xe.", ""}, {"vi", "ja", "Chân ông bị kẹt dưới xe lăn.", "Chân của ông bị kẹt dưới xe lăn.", ""},
-                {"vi", "ja", "Đỡ bà ngồi lên xe lăn.", "Hãy đỡ bà ngồi lên xe lăn.", "đỡ bà ngồi lên xe lăn=車椅子に座らせてあげる"},
-                {"vi", "ja", "Đỡ ông ngồi xuống ghế.", "Hãy đỡ ông ngồi xuống ghế.", "đỡ ông ngồi xuống ghế=椅子に座らせてあげる"}, {"vi", "ja", "Hạ đầu giường xuống.", "", "đầu giường=ベッドの頭側"},
+                {"vi", "ja", "Đỡ bà ngồi lên xe lăn.", "Hãy đỡ bà ngồi lên xe lăn.", "đỡ bà ngồi lên xe lăn=車椅子に座るのを手伝う"},
+                {"vi", "ja", "Đỡ ông ngồi xuống ghế.", "Hãy đỡ ông ngồi xuống ghế.", "đỡ ông ngồi xuống ghế=椅子に座るのを手伝う"}, {"vi", "ja", "Hạ đầu giường xuống.", "", "đầu giường=ベッドの頭側"},
                 {"vi", "ja", "Nâng đầu giường lên ba mươi độ.", "Nâng đầu giường lên 30 độ.", "đầu giường=ベッドの頭側"}, {"vi", "ja", "Kéo bà lên phía đầu giường.", "", "đầu giường=ベッドの頭側 Kéo bà lên=体を引き上げる"},
                 {"vi", "ja", "Bà tuột xuống cuối giường rồi.", "", "cuối giường=ベッドの足側 tuột xuống=ずり落ちる"}, {"vi", "ja", "Bà sắp tuột khỏi xe lăn.", "", "tuột khỏi xe lăn=車椅子からずり落ちる"},
                 {"vi", "ja", "Kéo thanh chắn giường lên.", "", "thanh chắn giường=ベッドの柵"}, {"vi", "ja", "Hạ thanh chắn giường xuống.", "", "thanh chắn giường=ベッドの柵"},
@@ -3088,7 +3088,7 @@ public class FixedExpressionsTest {
                 {"ja", "vi", "利用者さんの体を起こしてください。", "", "体を起こして=đỡ ngồi dậy 利用者さん=người được chăm sóc"}, {"ja", "vi", "峠を越えました。", "", "峠を越え=qua cơn nguy kịch"},
                 {"ja", "vi", "今夜が山です。", "", "今夜が山=lúc này là lúc quyết định"}, {"ja", "vi", "うわごとを言っています。", "利用者さんがうわごとを言っています。", "うわごとを言って=nói sảng 利用者さん=người được chăm sóc"}, {"ja", "ne", "峠を越えました。", "", "峠を越えました=खतरामुक्त हुनुभयो"},
                 {"ja", "ne", "息を引き取りました。", "", "息を引き取りました=बित्नुभयो"}, {"ja", "ne", "うわごとを言っています。", "利用者さんがうわごとを言っています。", "うわごとを言って=बरबराउनु"}, {"vi", "ja", "Bà khá hơn hôm qua.", "", "khá hơn=良くなった"},
-                {"vi", "ja", "Đỡ bà nằm xuống.", "Hãy đỡ bà nằm xuống.", "đỡ bà nằm xuống=寝かせてあげて"}, {"vi", "ja", "Đỡ bà ngồi xuống ghế.", "Hãy đỡ bà ngồi xuống ghế.", "đỡ bà ngồi xuống ghế=椅子に座らせてあげる"},
+                {"vi", "ja", "Đỡ bà nằm xuống.", "Hãy đỡ bà nằm xuống.", "đỡ bà nằm xuống=寝かせてあげて"}, {"vi", "ja", "Đỡ bà ngồi xuống ghế.", "Hãy đỡ bà ngồi xuống ghế.", "đỡ bà ngồi xuống ghế=椅子に座るのを手伝う"},
                 {"vi", "ja", "Dìu bà ra phòng ăn.", "Hãy dìu bà ra phòng ăn.", ""}, {"vi", "ja", "Chân bà bị kẹt dưới xe lăn.", "Chân của bà bị kẹt dưới xe lăn.", ""},
                 {"ne", "ja", "ओछ्यानबाट खस्न लाग्नुभयो।", "", "खस्न=落ちる"}, {"ne", "ja", "होस आयो।", "", "होस=意識 होस आयो=意識が戻りました"},
                 {"vi", "ja", "Bốn tiếng nữa mới được uống thuốc tiếp.", "Phải đợi bốn giờ đồng hồ mới được uống thuốc tiếp.", ""}, {"vi", "ja", "Hôm qua bà nôn, cho bà nằm nghiêng là đỡ.", "", "đỡ=楽になる"},
@@ -3181,6 +3181,90 @@ public class FixedExpressionsTest {
         }) { String in = modelInput(p[0], p[1], p[2]); eq(in, p[3].isEmpty() ? p[2] : p[3], "emergency " + p[1] + " " + p[2]); eq(hints(p[0], p[1], in), p[4], "emergency, hints " + p[1] + " " + p[2]); }
     }
 
+    /** a name after bà, ông ..., or before "san": the sentence is read as if it had none. Made-up sentences read on the phone's own model and the public one (2026-12-31).
+     *  Sentence, what the model is given ("" = the sentence itself), hints */
+    private static void named1231() {
+        for (String[] p : new String[][]{
+                {"Bà Yamada tỉnh rồi.", "", "tỉnh=目が覚める"}, {"Yamada san tỉnh rồi.", "", "tỉnh=目が覚める"}, {"Yamada xăng tỉnh rồi.", "Yamada san tỉnh rồi.", "tỉnh=目が覚める"},
+                {"yamada xăng tỉnh rồi", "Yamada san tỉnh rồi", "tỉnh=目が覚める"}, {"Bà yamada tỉnh rồi", "Bà Yamada tỉnh rồi", "tỉnh=目が覚める"},
+                {"Ông Watanabe ngất năm phút rồi.", "Đã 5 phút kể từ khi ông Watanabe ngất.", ""}, {"Bà Yamada bị co giật ba phút rồi.", "Đã ba phút kể từ khi bà Yamada bắt đầu co giật.", "co giật=けいれん"},
+                {"Bà Kato sốt hai tiếng rồi.", "Đã hai giờ đồng hồ kể từ khi bà Kato bắt đầu sốt.", ""}, {"Bà Sato hôn mê hai ngày rồi.", "Đã hai ngày kể từ khi bà Sato hôn mê.", "hôn mê=昏睡状態"},
+                {"Tim bà Yamada không đập nữa.", "Tim bà Yamada ngừng đập rồi.", "Tim=心臓"}, {"Tim ông Kato ngừng đập rồi.", "", "Tim=心臓"},
+                {"Bà Yamada rớt xuống giường lúc ba giờ sáng.", "Bà Yamada rơi khỏi giường lúc 3 giờ sáng.", ""}, {"Ông Kobayashi lăn xuống giường rồi.", "Ông Kobayashi lăn khỏi giường rồi.", ""},
+                {"Bà Yamada nuốt mất răng giả rồi.", "", "nuốt=飲み込む"}, {"Bà Yamada nuốt phải hàm giả rồi, gọi bác sĩ ngay!", "Bà Yamada nuốt phải hàm giả rồi. Hãy gọi bác sĩ ngay!", "nuốt=飲み込む"},
+                {"Bà Yamada bị nghẹn, vỗ lưng cho bà Yamada đi!", "Bà Yamada bị nghẹn, hãy vỗ lưng cho bà đi!", "vỗ lưng=背中をたたく"}, {"Bà Yamada ngất rồi, gọi cấp cứu!", "Bà Yamada ngất rồi. Hãy gọi cấp cứu!", ""},
+                {"Ông Watanabe không thở, gọi cấp cứu!", "Ông Watanabe không thở, hãy gọi cấp cứu!", ""}, {"Em ơi, bà Yamada ngất rồi, gọi cấp cứu!", "Em ơi, bà Yamada ngất rồi. Hãy gọi cấp cứu!", "Em ơi=ねえ"},
+                {"Bà Kato khó thở, gọi y tá!", "Bà Kato khó thở, hãy gọi y tá!", ""}, {"Khi ông Kato ngã, gọi bác sĩ.", "Khi ông Kato ngã, hãy gọi bác sĩ.", ""},
+                {"Hãy đỡ ông Watanabe ngồi lên xe lăn.", "", "đỡ ông ngồi lên xe lăn=車椅子に座るのを手伝う"}, {"Đỡ bà Yamada ngồi lên ghế giúp em.", "Hãy đỡ bà Yamada ngồi lên ghế.", "đỡ bà ngồi lên ghế=椅子に座るのを手伝う"},
+                {"Đỡ ông Kato ngồi lên ghế bô giúp em.", "Hãy đỡ ông Kato ngồi lên ghế bô.", "đỡ ông ngồi lên ghế bô=ポータブルトイレに座るのを手伝う ghế bô=ポータブルトイレ"},
+                {"Tay chân bà Yamada tím tái hết rồi.", "Tay chân bà Yamada đã chuyển sang màu tím.", ""}, {"Người bà Yamada tím tái hết rồi.", "Toàn thân bà Yamada đã chuyển sang màu tím.", ""},
+                {"Bà Yamada tím tái rồi, không thở!", "Mặt và môi bà Yamada đã chuyển sang màu tím, không thở!", ""}, {"Môi ông Kato có tím tái không?", "Môi ông Kato có chuyển sang màu tím không?", ""},
+                {"Bà Yamada hết tím tái rồi.", "Mặt và môi bà Yamada không còn tím nữa.", ""}, {"Môi bà Yamada không tím tái.", "Môi bà Yamada không chuyển sang màu tím.", ""},
+                {"Môi bà Yamada bớt tím rồi.", "", "bớt tím=紫色が薄くなる"}, {"Gọi mãi mà bà Yamada không mở mắt.", "Bà Yamada không mở mắt khi được gọi tên.", ""},
+                {"Gọi ông Kato mãi không tỉnh.", "Gọi tên mãi mà ông Kato không tỉnh.", "tỉnh=目が覚める"}, {"Gọi mãi bà Yamada không trả lời, không thở!", "Bà Yamada không trả lời khi được gọi tên, không thở!", ""},
+                {"Bà Yamada sốt mấy tiếng rồi?", "Đã bao nhiêu giờ đồng hồ kể từ khi bà Yamada bị sốt?", ""}, {"Ông Kato ngã mấy tiếng rồi?", "Đã mấy giờ đồng hồ kể từ khi ông Kato ngã?", ""},
+                {"Yamada xăng ơi, uống thuốc nhé.", "Yamada san ơi, uống thuốc nhé.", ""}, {"Có gì thì bà Yamada gọi con nhé.", "Bà Yamada ơi, có gì thì hãy gọi tôi nhé.", ""},
+                {"Đau thì ông Kato bấm chuông nhé.", "Ông Kato ơi, đau thì bấm chuông nhé.", "chuông=ナースコール"}, {"Cần gì bà Yamada cứ gọi em nhé.", "Bà Yamada ơi, cần gì thì hãy gọi tôi nhé.", ""},
+                {"Mời bà Yamada vào ạ.", "Bà Yamada ơi, mời bà vào ạ.", ""}, {"Mời ông Kato lên xe.", "Ông Kato hãy lên xe.", ""}, {"Gọi bác sĩ giúp em Yamada san.", "Yamada san ơi, hãy gọi bác sĩ.", ""},
+                {"Đưa takahashi xăng vào phòng ăn giúp em với.", "Hãy đưa Takahashi san vào phòng ăn.", ""}, {"Tối qua yamada xăng không ngủ được.", "Tối hôm qua Yamada san không ngủ được.", ""},
+                {"Anh Kato tỉnh rồi.", "", "tỉnh=目が覚める"}, {"Bà Yamada đau ngực ba mươi phút rồi, gọi cấp cứu ngay!", "Đã 30 phút kể từ khi bà Yamada bắt đầu đau ngực. Hãy gọi cấp cứu ngay!", ""},
+                {"Bà Yamada tỉnh hẳn rồi.", "", "tỉnh hẳn=すっかり目が覚める"}, {"Bà Sato qua khỏi rồi.", "", "qua khỏi=持ち直した"},
+                {"Nắm chặt tay lại nhé bà Yamada.", "Bà Yamada ơi, nắm chặt tay lại nhé.", "nắm chặt tay lại=こぶしを握る"},
+                // the same as before: a rule that already knew the name, petrol, a name that is no person, a sentence that no rule changes
+                {"Ông Watanabe trở nặng rồi.", "", "trở nặng=容体が悪くなる"}, {"Bà Yamada không thở.", "", ""}, {"Bà Yamada còn mạch nhưng không thở.", "", "mạch=脈"},
+                {"Bà Yamada bị ngừng tim rồi, ép tim đi!", "Bà Yamada bị ngừng tim rồi, hãy ép tim đi!", "ép tim=心臓マッサージ bị ngừng tim=心停止"}, {"Yamada san ơi, có đau không?", "", ""},
+                {"Có đau không, Yamada san?", "", ""}, {"Bà Yamada ơi, bà há miệng ra ạ.", "Bà Yamada ơi, bà hãy há miệng ra ạ.", "há miệng ra=口を開ける"}, {"Cô Yoshida ngất rồi.", "", ""},
+                {"Chú Kobayashi trở nặng rồi.", "", "trở nặng=容体が悪くなる"}, {"Cụ Yamada tắt thở rồi.", "", "tắt thở=息が止まる"}, {"Bệnh nhân Sato hôn mê rồi.", "", "hôn mê=昏睡状態"},
+                {"Bà Yamada ăn xong hai tiếng rồi.", "", ""}, {"Bà Yamada chưa uống thuốc hai tiếng rồi.", "", ""},
+                {"Bà Yamada uống thuốc hai tiếng rồi mà chưa đỡ.", "Bà Yamada uống thuốc cách đây hai tiếng mà chưa đỡ.", ""}, {"Bà Yamada vẫn còn tỉnh.", "", "vẫn còn tỉnh=意識がある"},
+                {"Ông Kato lừ đừ quá.", "", "lừ đừ=ぐったりしている"}, {"Bà Yamada đờ đẫn cả người.", "", "đờ đẫn=ぼんやりしている"}, {"Ông Watanabe không qua khỏi.", "", "không qua khỏi=助からなかった"},
+                {"Bà Yamada co giật, gọi cấp cứu đi!", "Bà Yamada co giật, hãy gọi cấp cứu đi!", "co giật=けいれん"}, {"Hết xăng rồi.", "", ""}, {"Xe honda hết xăng rồi.", "", ""}, {"Đổ xăng rồi hãy đi.", "", ""},
+                {"Cho bà insulin chưa?", "", ""}, {"Ông bà Yamada đến rồi.", "", ""}, {"Bà ơi bà Yamada đâu rồi?", "", ""}, {"Em học tiếng Anh ở Tokyo.", "", ""},
+                {"Khi bà Yamada gọi thì anh Kato chạy đến.", "", ""}, {"Người Anh Quốc đó là bác sĩ.", "", ""}, {"Bà Yamada là mẹ của anh Kato.", "", ""}, {"Con gái bà Yamada đến thăm.", "", ""},
+                {"Tôi là Yamada.", "", ""}, {"Em tên là Kato.", "", ""}, {"Phòng của bà Yamada ở tầng hai.", "", ""}, {"Bà Yamada thích uống trà.", "", ""}, {"Hôm nay ông Kato vui.", "", ""},
+                {"Bà Yamada đi dạo rồi.", "", ""}, {"Hôm qua bà Yamada ngất, gọi cấp cứu.", "", ""}, {"Bà Yamada mặc áo tím.", "", ""}, {"Bà Yamada cười rồi.", "", ""},
+        }) { String in = modelInput("vi", "ja", p[0]); eq(in, p[1].isEmpty() ? p[0] : p[1], "named " + p[0]); eq(hints("vi", "ja", in), p[2], "named, hints " + p[0]); }
+    }
+
+    /** choking, "or you will fall", out of reach, hurry up, call somebody; made-up sentences read on both models (2026-12-31).
+     *  Sentence, what the model is given ("" = the sentence itself), hints */
+    private static void warnings1231() {
+        for (String[] p : new String[][]{
+                {"Bà bị sặc rồi.", "", "bị sặc=むせる Bà=おばあさん"}, {"Bà sặc rồi!", "", "sặc=むせる"}, {"Bà Yamada có bị sặc không?", "", "bị sặc=むせる"},
+                {"Bà uống nước hay sặc.", "Bà hay bị sặc khi uống nước.", "bị sặc=むせる"}, {"Ông Kato ăn cháo hay bị sặc.", "Ông Kato hay bị sặc khi ăn cháo.", "bị sặc=むせる"},
+                {"Coi chừng sặc đấy.", "Cẩn thận kẻo sặc đấy.", "sặc=むせる"}, {"Bà lại sặc nữa rồi.", "", "sặc=むせる Bà=おばあさん"}, {"Uống từ từ kẻo sặc nhé.", "Hãy uống từ từ để không bị sặc nhé.", "bị sặc=むせる"},
+                {"Đi chậm thôi, kẻo ngã đấy.", "Hãy đi chậm thôi để không bị ngã.", ""}, {"Nằm yên kẻo đau.", "Hãy nằm yên để không bị đau.", "nằm yên=じっとしている"},
+                {"Bà Yamada ơi, đi từ từ kẻo ngã nhé.", "Bà Yamada ơi, hãy đi từ từ để không bị ngã nhé.", ""}, {"Đừng chạy kẻo ngã nhé.", "Đừng chạy để không bị ngã nhé.", ""},
+                {"Bà uống thuốc đi kẻo quên.", "Bà hãy uống thuốc đi để không quên.", ""}, {"Ông Kato ngồi dậy từ từ kẻo choáng.", "Ông Kato hãy ngồi dậy từ từ để không bị choáng.", "ngồi dậy=起き上がる"},
+                {"Đừng để bà nằm một mình kẻo bà ngã.", "Đừng để bà nằm một mình để bà không bị ngã.", ""}, {"Không được đứng dậy kẻo ngã.", "Không được đứng dậy để không bị ngã.", ""},
+                {"Trở mình cho bà hai tiếng một lần kẻo loét.", "Hãy trở mình cho bà cứ hai tiếng một lần để không bị loét.", "loét=床ずれ trở mình=寝返り"},
+                {"Kiểm tra lại tên kẻo nhầm thuốc.", "Hãy kiểm tra lại tên để không bị nhầm thuốc.", ""}, {"Uống từ từ không là sặc đấy.", "Hãy uống từ từ để không bị sặc.", "bị sặc=むせる"},
+                {"Đứng dậy từ từ, nếu không thì chóng mặt đấy.", "Hãy đứng dậy từ từ để không bị chóng mặt.", ""}, {"Đừng đứng dậy một mình, ngã đấy!", "Đừng đứng dậy một mình để không bị ngã!", ""},
+                {"Bà đừng chạy, ngã đấy!", "Bà đừng chạy để không bị ngã!", ""}, {"Đừng sờ vào ấm nước, bỏng đấy!", "Đừng sờ vào ấm nước để không bị bỏng!", ""},
+                {"Mặc áo vào không thì cảm lạnh.", "Hãy mặc áo vào để không bị cảm lạnh.", ""}, {"Em đi trước kẻo trễ.", "Em đi trước để không trễ.", ""},
+                {"Con ăn từ từ kẻo sặc nhé.", "Con hãy ăn từ từ để không bị sặc nhé.", "bị sặc=むせる"}, {"Bà ăn đi kẻo nguội.", "Bà hãy ăn đi kẻo nguội.", "nguội=冷める"},
+                {"Nâng thành giường lên kẻo ông Kato ngã xuống đất.", "Hãy nâng thành giường lên để ông Kato không bị ngã xuống đất.", ""}, {"Bà mặc áo nhanh lên.", "Bà hãy mặc áo nhanh lên.", ""},
+                {"Đi nhanh lên.", "Hãy đi nhanh lên.", "đi nhanh lên=急いで行く"}, {"Bà ngã rồi, đi nhanh lên!", "Bà ngã rồi, hãy đi nhanh lên!", "đi nhanh lên=急いで行く"},
+                {"Đi nhanh lên kẻo muộn.", "Hãy đi nhanh lên để không muộn.", "đi nhanh lên=急いで行く"}, {"Đừng cho bà ăn nhanh.", "Đừng cho bà ăn quá nhanh.", ""},
+                {"Ông Kato đừng với tay, ngã đấy.", "Ông Kato đừng vươn tay ra để không bị ngã.", ""}, {"Đừng với tay lấy cốc nước kẻo ngã.", "Đừng vươn tay ra lấy cốc nước để không bị ngã.", ""},
+                {"Khi ông Kato ngã, gọi bác sĩ.", "Khi ông Kato ngã, hãy gọi bác sĩ.", ""}, {"Có gì, gọi bác sĩ.", "Nếu có chuyện gì, hãy gọi bác sĩ.", ""},
+                {"Cần gì, gọi y tá nhé.", "Nếu cần gì, hãy gọi y tá nhé.", ""}, {"Bà Yamada nuốt phải pin, gọi bác sĩ ngay.", "Bà Yamada nuốt phải pin, hãy gọi bác sĩ ngay.", ""},
+                {"Bà Yamada co cứng cả người, gọi bác sĩ!", "Bà Yamada co cứng cả người, hãy gọi bác sĩ!", ""},
+                {"Bà Sato ngừng thở rồi, gọi cấp cứu và mang AED lại đây!", "Bà Sato ngừng thở rồi. Hãy gọi cấp cứu và mang AED lại đây!", "ngừng thở=呼吸が止まった"},
+                {"Gọi bà Yamada mãi mà bà không tỉnh.", "Gọi tên mãi mà bà Yamada không tỉnh.", "tỉnh=目が覚める"}, {"Gọi 119.", "Hãy gọi 119.", ""}, {"Mau gọi bác sĩ!", "Hãy mau gọi bác sĩ!", ""},
+                {"Hôm qua bà ngất, gọi cấp cứu ngay.", "", ""}, {"Hôm qua ông Kato ngã, gọi cấp cứu ngay là đỡ.", "", "đỡ=楽になる"}, {"Khóa cửa lại kẻo bà ra ngoài.", "Hãy khóa cửa lại để bà không ra ngoài.", ""},
+                {"Để thuốc xa tầm tay kẻo bà uống nhầm.", "Hãy để thuốc xa tầm tay để bà không uống nhầm.", "xa tầm tay=手の届かないところ"}, {"Để thuốc xa tầm tay trẻ em.", "", "xa tầm tay=手の届かないところ"},
+                {"Thuốc này để ngoài tầm với của bà Yamada nhé.", "", "ngoài tầm với=手の届かないところ"}, {"Bà bị hăm rồi.", "", "bị hăm=おむつかぶれ"},
+                {"Thay tã cho bà kẻo hăm.", "Hãy thay tã cho bà để không bị hăm.", "bị hăm=おむつかぶれ"}, {"Đừng để cốc ở mép bàn kẻo rơi.", "Đừng đặt cốc ở mép bàn để không rơi.", ""},
+                {"Bà ngậm miệng lại kẻo nước chảy ra.", "Bà hãy ngậm miệng lại để nước không chảy ra.", "ngậm miệng lại=口を閉じる"},
+                {"Đóng cổng lại kẻo ông Kato đi lạc.", "Hãy đóng cổng lại để ông Kato không đi lạc.", ""}, {"Giữ tay bà kẻo bà rút kim.", "Hãy giữ tay bà để bà không rút kim.", ""},
+                // the same as before: a smell, a loud colour, "it will not hurt", yesterday's call, upstairs
+                {"Người ông ấy sặc mùi rượu.", "", ""}, {"Bà mặc áo sặc sỡ.", "", ""}, {"Cẩn thận kẻo ngã.", "", ""}, {"Cẩn thận không ngã.", "", ""}, {"Nằm yên, không đau đâu.", "", "Nằm yên=じっとしている"},
+                {"Bà uống thuốc rồi, không đau nữa đâu.", "", ""}, {"Bà đi nhanh lên xe.", "", ""}, {"Đi nhanh lên tầng hai.", "", ""}, {"Bà không thích đồ ăn nhanh.", "", ""},
+                {"Tôi đã gọi bác sĩ khi ông Kato ngã.", "", ""}, {"Để chuông gọi trong tầm tay bà.", "", "chuông gọi=ナースコール"}, {"Nó cứ hăm dọa mãi.", "", ""},
+        }) { String in = modelInput("vi", "ja", p[0]); eq(in, p[1].isEmpty() ? p[0] : p[1], "warning " + p[0]); eq(hints("vi", "ja", in), p[2], "warning, hints " + p[0]); }
+    }
+
     private static String modelInput(String src, String tgt, String text) {
         if (src.equals("ja")) return tgt.equals("ne") ? JaNumberPhrases.forNepali(text) : JaNumberPhrases.forVietnamese(text);
         return src.equals("vi") ? ViNormalizer.forViJa(text) : SourceWords.neInput(NeNumberNormalizer.forNeJa(text));
@@ -3190,6 +3274,8 @@ public class FixedExpressionsTest {
         staffTalk1231();
         doses1231();
         emergencies1231();
+        named1231();
+        warnings1231();
         everydayCare1230();
         needNotAndSoftRequests();
         readBack1229();
@@ -3206,7 +3292,7 @@ public class FixedExpressionsTest {
             {"Sáng nay 97, bây giờ 92.", "Sáng nay đo được 97, bây giờ đo được 92."}, {"Sáng 130/80.", "Sáng đo được 130/80."}, {"Đêm qua 330, đã tiêm insulin.", "Đêm qua đo được 330, đã tiêm insulin."}, {"Mạch sáng 60, chiều 72.", "Mạch sáng đo được 60, chiều đo được 72."},
             {"Mạch sáng nay 60.", "Mạch sáng nay 60."}, {"Sáng 30, tôi đi khám.", "Sáng 30, tôi đi khám."}, {"Tối 45 phút.", "Tối 45 phút."}, {"Chiều 8 giờ.", "Chiều 8 giờ."},
             {"Chiều nay 36,4, tối 37,9.", "Chiều nay 36,4 độ, tối 37,9 độ."}, {"Trên 37 rưỡi thì báo em.", "Nếu trên 37,5 độ thì báo em."}, {"Dưới 90 thì gọi bác sĩ.", "Nếu dưới 90 thì gọi bác sĩ."}, {"Mạch trên 120 thì báo em.", "Nếu mạch trên 120 thì báo em."}, {"Trên 80 tuổi.", "Trên 80 tuổi."}, {"Sốt 38 rưỡi.", "Sốt 38,5 độ."}, {"Nặng 37 rưỡi.", "Nặng 37 rưỡi."}, {"Bà nặng 38,5.", "Bà nặng 38,5."}, {"Ăn lúc 8 rưỡi.", "Ăn lúc 8 rưỡi."}, {"Sốt 38,5 độ.", "Sốt 38,5 độ."},
-            {"Gọi một một chín.", "Gọi 119."}, {"Gọi số một một không.", "Gọi số 110."}, {"Phòng một không hai.", "Phòng 102."}, {"Giường hai không ba bấm chuông.", "Giường 203 bấm chuông."}, {"Phòng ba một hai.", "Phòng 312."},
+            {"Gọi một một chín.", "Hãy gọi 119."}, {"Gọi số một một không.", "Gọi số 110."}, {"Phòng một không hai.", "Phòng 102."}, {"Giường hai không ba bấm chuông.", "Giường 203 bấm chuông."}, {"Phòng ba một hai.", "Phòng 312."},
             {"Phòng một hai ba.", "Phòng một hai ba."}, {"Phòng hai không một ai.", "Phòng hai không một ai."}, {"Phòng hai một không?", "Phòng hai một không?"}, {"Số một không có ai.", "Số một không có ai."}})
             eq(ViNormalizer.forViJa(p[0]), p[1], "vi reading " + p[0]);
         // amounts told by the time of the day were read as the hour or the day of the month; digits one by one only of a room, a bed or a call
@@ -3764,7 +3850,7 @@ public class FixedExpressionsTest {
             {"vi", "Bà mắc bệnh gì?", "Bà mắc bệnh gì?"}, {"vi", "Thuốc này mắc quá.", "Thuốc này đắt quá."}, {"vi", "Bà đi mô rứa?", "Bà đi đâu thế?"},
             {"vi", "Cái ni là cái chi?", "Cái này là cái gì?"}, {"vi", "Chi phí bao nhiêu?", "Chi phí bao nhiêu?"}, {"vi", "Tay chi dưới bị yếu.", "Tay chi dưới bị yếu."},
             {"vi", "Bể bơi mở cửa.", "Bể bơi mở cửa."}, {"vi", "Ly bể rồi.", "Ly vỡ rồi."}, {"vi", "Bể nước đầy rồi.", "Bể nước đầy rồi."},
-            {"vi", "Kêu y tá đi.", "Gọi y tá đi."}, {"vi", "Bà kêu đau.", "Bà nói là bị đau."}, {"vi", "Chuông kêu rồi.", "Chuông kêu rồi."},
+            {"vi", "Kêu y tá đi.", "Hãy gọi y tá đi."}, {"vi", "Bà kêu đau.", "Bà nói là bị đau."}, {"vi", "Chuông kêu rồi.", "Chuông kêu rồi."},
             {"vi", "Thiệt hông?", "Thật không?"}, {"vi", "Bà bị thiệt hại.", "Bà bị thiệt hại."}, {"vi", "Tôi kiếm tiền.", "Tôi kiếm tiền."},
             {"vi", "Kiếm giúp tôi cái kính.", "Tìm giúp tôi cái kính."}, {"vi", "Chừng nào bà về?", "Khi nào bà về?"}, {"vi", "Đội nón vô.", "Đội mũ vào."},
             {"vi", "Đội nón lá.", "Đội nón lá."}, {"vi", "Nhà cầu ở đâu?", "Nhà vệ sinh ở đâu?"}, {"vi", "Xíu nữa tôi qua.", "Lát nữa tôi qua."},
@@ -3817,7 +3903,7 @@ public class FixedExpressionsTest {
             {"Bác về được rồi ạ.", "Bác có thể về rồi ạ."}, {"Mọi người về được rồi.", "Mọi người có thể về rồi."}, {"Ông ăn được rồi ạ.", "Ông ăn được rồi ạ."},
             {"Bác chưa được về.", "Bác chưa được phép về."}, {"Bà chưa được tắm.", "Bà chưa được tắm."}, {"Bà chưa được tắm đâu ạ.", "Bà chưa được phép tắm đâu ạ."}, {"Ba ngày rồi bà chưa được tắm.", "Ba ngày rồi bà chưa được tắm."},
             {"Hôm nay bà không được ăn gì.", "Bà không được ăn gì hôm nay đâu ạ."}, {"Hôm nay em không được nghỉ.", "Em không được nghỉ hôm nay."}, {"Hôm nay bà không được khỏe.", "Hôm nay bà không được khỏe."},
-            {"Về được rồi ạ.", "Bác có thể về rồi ạ."}, {"Bà mặc áo ấm vào kẻo lạnh.", "Bà hãy mặc áo ấm vào kẻo lạnh."}, {"Bà đi tất vào cho ấm.", "Bà hãy đi tất vào cho ấm."}, {"Bà mặc áo ấm cho cháu.", "Bà mặc áo ấm cho cháu."},
+            {"Về được rồi ạ.", "Bác có thể về rồi ạ."}, {"Bà mặc áo ấm vào kẻo lạnh.", "Bà hãy mặc áo ấm vào để không bị lạnh."}, {"Bà đi tất vào cho ấm.", "Bà hãy đi tất vào cho ấm."}, {"Bà mặc áo ấm cho cháu.", "Bà mặc áo ấm cho cháu."},
             {"Hôm nay bác không được đi ngoài.", "Hôm nay bác không được đi ngoài."}, {"Hôm nay bà không được tắm à?", "Hôm nay bà không được tắm à?"}})
             eq(SourceWords.vi(p[0]), p[1], "allowed " + p[0]);
         // かむ in hiragana is to bite or to chew, not to blow the nose, to grab, to be shy

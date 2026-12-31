@@ -31,6 +31,8 @@ final class ViRequests {
     private static final Set<String> SPEAKER = set("tôi em cháu con mình tớ"), PEOPLE = set("ông bà bác cụ cô chú anh chị mẹ bố ba má bé tôi em cháu con mình");
     // em bé (the baby), cháu ấy (that child), con tôi (my child): somebody else
     private static final Set<String> OTHER = set("bé ấy nó gái trai nhỏ này kia út cả tôi em anh chị ông bà bác cô chú mình");
+    // bà co giật gọi cấp cứu đi: a fit, not "bend"
+    private static final Set<String> SPASM = set("giật cứng thắt quắp rút cơ");
     private static final Set<String> FOR = set("giúp giùm dùm hộ"), SOFT_END = set("ạ nhé nha nhá nào nghe nghen");
     // giúp việc, giúp đỡ, hộ chiếu, bảo hộ are words of their own
     private static final Set<String> NOT_FOR = set("việc đỡ ích chiếu lý khẩu sinh tống gia"), BEFORE_HO = set("bảo giám ủng căn phù biện cứu");
@@ -204,7 +206,7 @@ final class ViRequests {
         while (last > verb && SOFT_END.contains(low.get(last))) last--;
         boolean soft = last < size - 1;
         String first = verb < last ? low.get(verb + 1) : "";
-        if (low.get(last).equals("rồi") || low.get(verb).equals("để") && (first.isEmpty() || PEOPLE.contains(first) || NOT_THING.contains(first))   // để em: let me
+        if (low.get(last).equals("rồi") || low.get(verb).equals("co") && SPASM.contains(first) || low.get(verb).equals("để") && (first.isEmpty() || PEOPLE.contains(first) || NOT_THING.contains(first))   // để em: let me
                 || low.get(verb).equals("làm") && first.equals("ơn")) return null;
         boolean whether = false;   // xem có sốt không: whether, not a question
         for (int i = verb; i <= last; i++) {

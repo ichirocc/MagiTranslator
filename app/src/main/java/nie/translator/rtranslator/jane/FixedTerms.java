@@ -953,11 +953,13 @@ public final class FixedTerms {
     private static List<Glossary.Term> addFixed(String src, String tgt, String text, List<Glossary.Term> terms) {
         if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.fixedTerms", "true"))) return terms;
         if (src.equals("vi")) text = Normalizer.normalize(text, Normalizer.Form.NFC);   // họ in two characters is not "ho"
+        ViNames.Unnamed bare = src.equals("vi") ? ViNames.unnamed(text) : null;
         List<Glossary.Term> out = null;
         for (Rule[] rules : new Rule[][]{RULES, More.RULES}) for (Rule r : rules) {
             if (!r.src.equals(src) || !r.tgt.equals(tgt)) continue;
+            String in = text;
             Matcher m = r.in(text);
-            if (!m.find() || !r.applies(text)) continue;
+            if (!m.find() && (bare == null || !bare.find(m = r.in(in = bare.text))) || !r.applies(in)) continue;
             boolean known = false;   // a glossary entry for the same words is kept instead
             if (terms != null) for (Glossary.Term t : terms) if (t.source.contains(m.group())) known = true;
             if (known) continue;

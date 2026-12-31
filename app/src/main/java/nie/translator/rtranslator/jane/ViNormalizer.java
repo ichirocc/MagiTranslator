@@ -126,11 +126,15 @@ public final class ViNormalizer {
     private static String normalizeJava(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = clockDigits(readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(toldNumber(heardTens(ViCapitals.restore(nfc))))))))).result()));
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = ViNames.read(ViCapitals.restore(nfc), ViNormalizer::read);
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
         }
+    }
+
+    private static String read(String t) {
+        return clockDigits(readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(toldNumber(heardTens(t)))))))).result()));
     }
 
     // thứ hai tư sáu, thứ 3-5-7 (Monday, Wednesday, Friday; Tuesday, Thursday, Saturday). ngày hai tư sáu is the 24th, ba năm bảy tháng is three years and seven months
