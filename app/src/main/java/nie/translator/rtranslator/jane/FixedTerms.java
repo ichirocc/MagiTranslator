@@ -611,7 +611,7 @@ public final class FixedTerms {
             new Rule("ja", "vi", "(?<!\\p{IsHan})外に出(?=[たるてなまら])", "ra ngoài"), new Rule("ja", "vi", "(?:お?体|身体|からだ)を(?:拭|ふ)(?=[いきくか])", "lau người"),
             new Rule("ja", "vi", "体重を(?:測|計|量|はか)", "đo cân nặng"), new Rule("ja", "vi", "ベッドを倒(?=[しすさ])", "hạ đầu giường"),
             new Rule("ja", "vi", "(?<!車)(?:椅子|いす|イス|リクライニング|背もたれ)を倒(?=[しすさ])", "ngả ghế"), new Rule("ja", "vi", "舌を出(?=[しすさ])", "thè lưỡi"),
-            new Rule("ja", "vi", "口を閉(?=[じめ])", "ngậm miệng"), new Rule("ja", "vi", "袖に(?:手|腕)を通", "xỏ tay vào tay áo"),
+            new Rule("ja", "vi", "(?<!袋[^。]{0,12})口を閉(?=[じめ])", "ngậm miệng"), new Rule("ja", "vi", "袖に(?:手|腕)を通", "xỏ tay vào tay áo"),
             new Rule("ja", "vi", "聞いて(?:きます|来ます)", "đi hỏi"), new Rule("ja", "vi", "頭をぶつけ", "bị đụng đầu"), new Rule("ja", "vi", "焦らないで", "đừng nôn nóng"),
             // everyday care speech from Japanese: 250 own sentences translated by production, 2026-12-23 (腰を浮かせて was "lift", コード a code, そっとしておいて "slowly")
             new Rule("ja", "ne", LIFT_HIPS, "कम्मर उठाउनु"), new Rule("ja", "vi", LIFT_HIPS, "nâng mông lên"),

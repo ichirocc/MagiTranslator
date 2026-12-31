@@ -221,12 +221,44 @@ final class JaSubject {
     private static final Pattern RAISED = Patterns.of("(?:体|身体|からだ|上半身|頭)を起こして");
     private static final Pattern ANIMAL = Patterns.of("犬|猫|ペット|私|わたし|僕|自分");
 
+    /** the end of an order only staff are given: 確認してください, 記録しておいてください; never 教えて / 言って / 呼んでください, which a resident is told */
+    private static final String TO_STAFF = "(?=[^。！!？?]*(?:(?:確認|記録|共有|報告|観察|把握)して(?:おいて|みて)?|(?:確かめ|書い)て(?:おいて|みて)?)(?:ください|下さい))";
+    private static final String TALKING = "(?=[^。！!？?]{0,16}(?:声をかけて|声かけをして|話しかけて)(?:ください|下さい))";
+    /** what the resident does */
+    private static final Pattern ORDER_GA = Patterns.of("(?<=^|[。、！!？?])(?:(?:(?:お?薬|錠剤|食べ物|食事|水分?|お茶|一口)[をが])?(?:全部|きちんと|ちゃんと|しっかり)?飲み込(?:んだ(?:こと|か)|めたか)" + TO_STAFF
+            + "|(?:食事|入浴|リハビリ|散歩)を(?:断った|嫌がった|残した)(?=時|とき|場合)" + TO_STAFF
+            + "|(?:以前に?|過去に|前に)転倒した(?:場所|時刻|時間|理由)" + TO_STAFF + ")");
+    private static final Pattern ORDER_UNDERSTOOD = Patterns.of("(?<=^|[。、！!？?])(説明|話|内容)[がを](?:理解できた|分かった|わかった)か" + TO_STAFF);
+    /** what is the resident's own */
+    private static final Pattern ORDER_NO = Patterns.of("(?<=^|[。、！!？?])(?:入浴を中止した(?=時|とき|場合)" + TO_STAFF
+            + "|好きな(?:食べ物|飲み物|こと|話題)を、?(?=ご?家族に(?:聞いて|確認して)(?:ください|下さい))"
+            + "|帰りたい(?:という)?気持ち(?=を(?:受け止めて|否定しないで|尊重して)(?:ください|下さい))"
+            + "|目を見て" + TALKING + ")");
+    private static final Pattern ORDER_TO = Patterns.of("(?<=^|[。、！!？?])同じ目線で" + TALKING);
+    private static final Pattern ORDER_SELF = Patterns.of("(?<=^|[。、！!？?])ご?本人の(?=(?:同意|意向|希望|意思)を" + TO_STAFF + ")");
+    /** those who are only asked or told, and 本人, are not the one meant */
+    private static final Pattern ORDER_ASKED = Patterns.of("(?:ご?家族|看護師|医師|リーダー|責任者)(?:さん)?にも?(?=、?(?:聞|確認|相談|報告|伝|連絡))|ご?本人");
+
+    /**
+     * An order to the staff does not say whose food or whose swallowing: 薬を飲み込んだことを確認してください came out as "that you have swallowed", 好きな食べ物を、
+     * 家族に聞いてください as "the food you like", 同じ目線で話しかけてください as "talk to me" (own sentences, both models, 2026-12-31). Only where nobody is named.
+     */
+    private static String ordered(String ja) {
+        if (!ja.contains("ください") && !ja.contains("下さい") || !namesNobody(ORDER_ASKED.matcher(ja).replaceAll(""))) return ja;
+        String t = ORDER_GA.matcher(ja).replaceAll("利用者さんが$0");
+        t = ORDER_UNDERSTOOD.matcher(t).replaceAll("利用者さんが$1を理解できたか");
+        t = ORDER_NO.matcher(t).replaceAll("利用者さんの$0");
+        t = ORDER_TO.matcher(t).replaceAll("利用者さんと$0");
+        return ORDER_SELF.matcher(t).replaceAll("利用者さん$0");
+    }
+
     /**
      * Who is given the medicine is the resident: 食後に薬を飲ませてください came out as "give me the medicine" in Nepali and Vietnamese, 体を起こしてから
      * 食べさせてください as "stand up, then let me eat", 薬を飲んだか確認してください as "whether you took it" (public model, 2026-12-28). Only in a sentence
      * that names nobody.
      */
-    static String givenTo(String ja) {
+    static String givenTo(String said) {
+        String ja = ordered(said);
         if (!ja.contains("飲") && !ja.contains("のんだ") && !ja.contains("食べさせ") && !ja.contains("あげて") && !ja.contains("服用")) return ja;
         String t = GIVEN.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(namesNobody(m.group()) && CARED.matcher(m.group()).find()
                 ? RAISED.matcher(m.group(1)).find() ? RAISED.matcher(m.group()).replaceFirst("利用者さんの$0") : m.group(1) + "利用者さんに" + m.group(2) + m.group(3) : m.group()));
