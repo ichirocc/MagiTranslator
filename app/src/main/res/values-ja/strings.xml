@@ -232,6 +232,7 @@
     <string name="word_choice_again">戻る</string>
     <string name="word_choice_stored">用語集に残しました</string>
     <string name="word_choice_not_stored">用語集に残せませんでした</string>
+    <string name="translation_draft">仮訳（母語話者は未確認）</string>
     <string name="translation_needs_review">⚠ この訳は間違っているかもしれません</string>
     <string name="open_models_manager">モデル管理を開く</string>
     <string name="toast_ne_tts_unavailable">この端末ではネパール語の読み上げができません。翻訳は文字で表示されます。</string>

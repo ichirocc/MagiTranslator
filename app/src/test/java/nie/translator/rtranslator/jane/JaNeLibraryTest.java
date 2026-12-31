@@ -154,6 +154,9 @@ public class JaNeLibraryTest {
             eq("पन्जा लगाउनुहोस्।", ReadyPhrase.ne(two, "手袋をつけてください。"), "shown ahead as it will be");
             two.add("いいえ、違います。", "होइन।", true);
             for (String l : new String[]{"大丈夫です。", "いいえ、違います。", "手袋を外してください。", ""}) yes(ReadyPhrase.ne(two, l) == null, "waits for its turn: " + l);
+            DraftPhrases.load(new java.io.StringReader("甲\tपहिले हेर्नुहोस्\tja>ne\n#[draft falls\n乙\tलडेपछि ३ पटक हेर्नुहोस्\tja>ne\n#draft]\n丙\tपछि हेर्नुहोस्\tja>ne\n"));
+            yes(DraftPhrases.isDraft("लडेपछि 3 पटक हेर्नुहोस्।") && DraftPhrases.isDraft("पहिले हेर्नुहोस्। लडेपछि 3 पटक हेर्नुहोस्।"), "a draft line, alone or with another");
+            yes(!DraftPhrases.isDraft("पहिले हेर्नुहोस्।") && !DraftPhrases.isDraft("पछि हेर्नुहोस्") && !DraftPhrases.isDraft(null), "not a draft");
             // 必ず is an order's strength: a line that says it is not the answer to one that does not, nor the other way round
             two.add("介助の前に必ず声をかけてください", "M", true);
             two.add("車椅子のブレーキをかけてください", "B", true);

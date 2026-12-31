@@ -269,6 +269,7 @@
     <string name="word_choice_again">Back</string>
     <string name="word_choice_stored">Kept in the glossary</string>
     <string name="word_choice_not_stored">Could not keep it in the glossary</string>
+    <string name="translation_draft">Draft translation (not checked by a native speaker)</string>
     <string name="translation_needs_review">⚠ This translation may be wrong. Please check</string>
     <string name="open_models_manager">Open Models Manager</string>
     <string name="toast_ne_tts_unavailable">Nepali speech output is not available on this device. Translations are shown as text.</string>

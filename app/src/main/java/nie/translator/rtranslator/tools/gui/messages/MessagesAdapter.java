@@ -654,6 +654,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     //display only: the message text itself (TTS, copy, history) stays unchanged
                     appendSmall(shown, this.text.getContext().getString(R.string.translation_needs_review), warnColor);
                 }
+                if (nie.translator.rtranslator.jane.DraftPhrases.isDraft(text)) appendSmall(shown, this.text.getContext().getString(R.string.translation_draft), subColors.getDefaultColor());
             }
             this.text.setText(shown);
         }

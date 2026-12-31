@@ -403,6 +403,11 @@ public class Translator extends NeuralNetworkApi {
         } catch (Exception e) {
             android.util.Log.w("jane", "built-in phrases not loaded", e);   //translation works without them
         }
+        try (java.io.Reader r = builtinAsset(nie.translator.rtranslator.jane.DictOverlay.PHRASES_JA_NE)) {
+            nie.translator.rtranslator.jane.DraftPhrases.load(r);
+        } catch (Exception e) {
+            android.util.Log.w("jane", "draft lines not read: " + e.getClass().getSimpleName());
+        }
         synchronized (overlayLock) { if (overlayStill(g)) builtinPhraseBook = book; }
         return book;
     }
