@@ -41,6 +41,8 @@ public final class JaNumberPhrases {
             {"(?<=[0-9０-９](?:[、,，]|[ 　])?)水(?=[0-9０-９]{3,4}(?![0-9０-９時:：]))", "水分"},
             // 胸骨圧迫を代わってください: "do it together" (Nepali), "change it" (Vietnamese), 動かさずに、そのまま待って: "wait for the water there" (Nepali), "do not move" said to the
             // one who helps (Vietnamese), 吐かせないで: "do not let him vomit" (Vietnamese) (made-up sentences, the phone's own model and the public one, 2026-12-31)
+            // 佐藤さんの夜勤を代わってください: the one replaced is 佐藤さん, not the speaker
+            {"(さん|様|さま|先生|主任|リーダー|私|わたし|僕)の(夜勤|早番|遅番|日勤|当直)を(?:代|替)わって(?=ください|下さい)", "$1の代わりに$2をして"},
             {"((?:[^。、！!？?\\s]{1,10}の)?(?:胸骨圧迫|心臓マッサージ|心マ|人工呼吸|吸引|見守り|夜勤|早番|遅番|日勤|当直))を(?:代|替)わって(?=ください|下さい)", "私の代わりに$1をして"},
             {"(?<=^|[。、！!？?])動かさずに(?=、?[^。、！!？?]{0,10}待)", "動かさないで"},
             {"(?<!無理に|無理やり|むりに)吐かせないで(?=ください|下さい|ね|[、。!！]|$)", "吐かせようとしないで"},
@@ -130,7 +132,7 @@ public final class JaNumberPhrases {
     // 薬を3錠半: "3 टोक एक चक्की", 1時間半 "1 hour 3 minutes" in Nepali, 粉薬を1包半 "some packs", お茶を1杯半 "wine" in Vietnamese; 3.5錠 is right
     // (own sentences, the phone's own model, 2026-12-31). Not 1日半錠 (half a tablet a day), 2個半額, 明日半休
     private static final String SOME = "(?<![0-9０-９〇一二三四五六七八九十百千.．,，:：/／\\-])([0-9０-９]{1,3}|[一二三四五六七八九])";
-    private static final String HALF = "(?:半|と半分)(?![錠袋杯枚分量額年月日粥端数袖角期周切丁玉ばズ]|包(?!帯)|休(?![みんもむま憩])|減(?![りっらるれ少])|本(?![をが人])|個(?![室人])"
+    private static final String HALF = "(?:半|と半分)(?!泣き(?!続|ま)|[錠袋杯枚分量額年月日粥端数袖角期周切丁玉ばズ]|包(?!帯)|休(?![みんもむま憩])|減(?![りっらるれ少])|本(?![をが人])|個(?![室人])"
             + "|熟(?!睡)|身(?!体)|生(?![き活])|焼(?![いきく])|煮(?![てこまる込])|世(?!話)|透(?!析)|開(?![けい始])|面(?![会談倒])|カップ|コップ|パック)";
     private static final Pattern HALVED = Patterns.of(SOME + "((?<=[二三四五六七八九])錠|包|杯|袋|本|枚|合|キロ(?:グラム|メートル)?|単位)" + HALF);
     private static final Pattern HALVED_NE = Patterns.of(SOME + "(錠|個|粒|切れ|カプセル|時間|日間?|週間|(?:か|ヶ|カ|ケ|ヵ|箇)月間?|年間?|分)" + HALF);
