@@ -429,7 +429,13 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     if !off {
         let n = if !SPLIT.load(Ordering::Acquire) { 1 } else if hearing_first() { LANES } else { LANES_EQUAL };
         for (i, l) in lanes().iter().take(n).enumerate() {
-            if let Ok(g) = l.busy.try_lock() { lane = Some((i, l, g)); break; }
+            match l.busy.try_lock() {
+                Ok(g) => { lane = Some((i, l, g)); break; }
+                // a task of an earlier job panicked (caught at the JNI boundary): that job had ended, the lane is as good
+                // as before. Left out, every later job would start new threads until the app is started anew
+                Err(std::sync::TryLockError::Poisoned(e)) => { lane = Some((i, l, e.into_inner())); break; }
+                Err(std::sync::TryLockError::WouldBlock) => {}
+            }
         }
     }
     let Some((li, p, _busy)) = lane else {
@@ -540,6 +546,27 @@ mod tests {
             for (i, c) in counts.iter().enumerate() { assert_eq!(c.load(Ordering::SeqCst), 1, "round {round} index {i}"); }
             if rnd() % 5 == 0 { std::thread::sleep(std::time::Duration::from_micros(400)); }   // workers go to sleep
         }
+    }
+
+    /// a job whose task panics fails, and the resident workers go on serving the next jobs
+    #[test]
+    fn a_panic_in_a_task_does_not_lose_the_lane() {
+        let names = || {
+            let seen = std::sync::Mutex::new(Vec::new());
+            super::run(64, 4, &|_| {
+                std::thread::sleep(std::time::Duration::from_micros(200));
+                seen.lock().unwrap().push(std::thread::current().name().unwrap_or("").to_string());
+            });
+            seen.into_inner().unwrap()
+        };
+        let resident = |v: &[String]| v.iter().any(|n| n.starts_with("rt-worker-"));
+        for lane in super::lanes() {
+            let r = std::panic::catch_unwind(|| { let _g = lane.busy.lock().unwrap_or_else(|e| e.into_inner()); panic!("as run() after a failed task"); });
+            assert!(r.is_err());
+        }
+        assert!(std::panic::catch_unwind(|| super::run(8, 4, &|i| assert!(i != 3))).is_err());
+        // the other tests use the lanes too: one free moment is enough
+        assert!((0..200).any(|_| resident(&names())), "only new threads after a panic");
     }
 }
 
