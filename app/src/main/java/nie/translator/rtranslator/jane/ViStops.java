@@ -30,6 +30,9 @@ final class ViStops {
             COUNTED = words("tư chấm phết đơn mi mili mililít mililit miligam miligram microgam micro xi cc ml mg mcg gam gram li lít ly ký kí ki kg cân tạ độ phần xăng centimet cm mm mét phân viên giọt gói ống lọ muỗng thìa cốc chén bát tô miếng cái chiếc mũi liều bước vòng cây tấm lần lượt người tuổi tiếng giờ phút giây ngày tuần tháng đồng triệu tỷ phòng giường nhịp yên đô xê gờ trên hộp vỉ chai túi lon ca lượt ngụm bữa");
     private static final Set<String> MEAL = words("trước sau giữa mỗi từng các"), MEDICINE = words("hạ giảm kháng an nhỏ bổ xịt huyết tiểu");
     private static final Set<String> READ = words("mạch spo2 oxy huyết nhịp đường nhiệt thân cân"), WHEN = words("hôm sáng trưa chiều tối đêm bây lúc"), WHOSE = words("của áp huyết tim thở độ nhiệt nặng ấy này kia nội ngoại"),
+            OF_SHIFT = words("ai mấy khi bao có thiếu đến đã"), SPEAKER = words("em cháu con tôi mình"), SAID_ALL = words("quá rồi lắm xong"), MY_TURN = words("làm lo dọn rửa lau"), OF_TIME = words("ngày hôm tiếng giờ buổi bữa tuần tháng"), WAY = words("ra vào lên xuống"), HOLD = words("vịn bám nắm cầm tựa giữ"),
+            OLD = words("bác ông bà cụ"), FEELS = words("nóng lạnh rét mệt run khát đói ướt bẩn lệch đau"), WENT_WRONG = words("lệch ướt bẩn rơi tuột nguội đổ tràn"), TO_DO = words("bỏ đắp lấy mở bật tắt thay chỉnh kéo cởi mặc lau dọn"),
+            BODY = words("chân tay lưng đầu bụng vai cổ người"), NOT_TOLD = words("bỏ_ăn bỏ_bữa bỏ_cơm bỏ_uống bỏ_thuốc bỏ_đi bỏ_về bỏ_ngủ bỏ_làm bỏ_cuộc bỏ_dở lấy_tay lấy_cớ bật_khóc tắt_thở kéo_dài kéo_đến kéo_theo mặc_kệ"),
             HOW_IT_IS = words("cao thấp tốt ổn tăng giảm tụt bình yếu nhanh chậm hơi rồi vẫn xuống lên đo đều đẹp kém được có không chưa đã đang");
     private static final Set<String> BED = words("phòng giường");
     private static final Set<String> SPAN = words("ngày tuần tháng năm"), NOT_PER = words("nay qua trước sau nữa rồi này tới đầu");
@@ -57,7 +60,7 @@ final class ViStops {
         StringBuilder b = new StringBuilder(said[0]);
         int last = 0;
         for (int i = 1; i < w.length; i++) {
-            if (mayEnd(w, i, last) && Math.max(weight(w, i, last), toldTo(w, i) ? weight(w, i + 1, last) : -999) >= LINE - (askedFor(w, i, last) || toldTo(w, i) ? ASKED_FOR : 0)) {
+            if (mayEnd(w, i, last) && (toDo(w, i, last) || Math.max(weight(w, i, last), toldTo(w, i) ? weight(w, i + 1, last) : -999) >= LINE - (askedFor(w, i, last) || toldTo(w, i) ? ASKED_FOR : 0))) {
                 b.append(ASKED.contains(w[i - 1]) ? "? " : ". ").append(said[i].substring(0, 1).toUpperCase(Locale.ROOT)).append(said[i].substring(1));
                 last = i;
             } else b.append(' ').append(said[i]);
@@ -134,6 +137,22 @@ final class ViStops {
         // không được đứng dậy kẻo ngã: cut behind được it becomes "stand up"
         if (i - last == 2 && b.equals("không") && a.equals("được") || NUMBER.contains(w[last]) && a.equals("sau")) return true;
         if (toldTo(w, i - 1)) return true;
+        // ca sáng ai làm, ca của em mấy giờ bắt đầu, ca nào em cũng làm được: the shift that is asked about is no sentence
+        if (w[last].equals("ca") && i - last <= 7 && !SAID_ALL.contains(a) && (OF_SHIFT.contains(x) || a.equals("nào") && (y.equals("cũng") || at(w, i + 2).equals("cũng")))) return true;
+        // anh tuấn xin lỗi em rồi, ông kato cảm ơn em nhiều, bà suzuki xin em một cốc nước; tôi xin lỗi chị ấy rồi; đi một mình được không ạ
+        boolean thanks = (x.equals("cảm") || x.equals("cám")) && y.equals("ơn") || x.equals("xin") && y.equals("lỗi");
+        if (i - last <= 3 && (x.equals("xin") && SPEAKER.contains(y) || thanks && (SPEAKER.contains(at(w, i + 2)) || w[w.length - 1].equals("chưa") && PERSON.contains(at(w, i + 2))))) return true;
+        // chị ơi để đó | em làm, thôi để đó | chị làm cho: leave it to me; con trai | bác nhờ em: your son
+        if (b.equals("để") && (a.equals("đó") || a.equals("đấy") || a.equals("đây")) && (SPEAKER.contains(x) || PERSON.contains(x)) && MY_TURN.contains(y)
+                || b.equals("con") && (a.equals("trai") || a.equals("gái") || a.equals("dâu") || a.equals("rể")) && PERSON.contains(x)) return true;
+        if (a.equals("lỗi") && PERSON.contains(x) && y.equals("ấy") || a.equals("được") && x.equals("không") && POLITE.contains(y)) return true;
+        // chưa đi | đại tiện; dùng khung tập đi | hãy quan sát: the walker
+        if (a.equals("đi") && (x.equals("đại") && y.equals("tiện") || b.equals("tập") && i - last >= 3 && w[i - 3].equals("khung"))) return true;
+        // ba ngày rồi | bác chưa đi ngoài: it became "after three days"
+        if (a.equals("rồi") && PERSON.contains(x) && i - last >= 3 && i - last <= 4 && OF_TIME.contains(b) && (number(w[i - 3]) || w[i - 3].equals("mấy") || w[i - 3].equals("vài")) && (y.equals("chưa") || y.equals("không") || at(w, i + 2).equals("chưa") || at(w, i + 2).equals("không"))) return true;
+        // bác nhổ | ra đi ạ, đeo tạp dề | vào đi em; vịn thanh này | đứng lên nào
+        if (WAY.contains(x) && y.equals("đi") && !SAID_ALL.contains(a) && (i + 2 == w.length || i + 3 == w.length && (POLITE.contains(w[i + 2]) || PERSON.contains(w[i + 2])))) return true;
+        if (x.equals("đứng") && (y.equals("lên") || y.equals("dậy")) && (HOLD.contains(w[last]) || HOLD.contains(at(w, last + 1))) && !SAID_ALL.contains(a)) return true;
         // bà ngã rồi, đi nhanh lên; chào bà, hôm nay bà khỏe không
         if (a.equals("đi") && x.equals("nhanh") || b.equals("hôm") && (a.equals("nay") || a.equals("qua")) && PERSON.contains(x)) return true;
         // không là ngã đấy: a sentence that begins with không is read as the answer "no"
@@ -145,6 +164,14 @@ final class ViStops {
         if (HEARD.contains(a) && !b.equals("không") && (y.equals("nói") || at(w, i + 2).equals("nói"))) return true;
         if (x.equals("giúp") && !a.equals("rồi") && !a.equals("quá") || a.equals("phanh") && x.equals("xe") || a.equals("người") && x.equals("tránh")) return true;
         return x.equals("từ") && y.equals("từ") || x.equals("xin") && y.equals("nghe") || x.equals("không") && y.equals("quá") || x.equals("còn") && number;
+    }
+
+    /** bà lạnh | đắp thêm chăn, bác nằm lệch rồi | chỉnh lại: read as one it became "dry the blanket" */
+    private static boolean toDo(String[] w, int i, int last) {
+        if (!TO_DO.contains(w[i])) return false;
+        // bà mệt bỏ ăn, bác đau kéo dài: what he does and how it goes on, no request
+        boolean bad = OLD.contains(w[last]) && (i - last == 2 && FEELS.contains(w[i - 1]) || i - last == 3 && FEELS.contains(w[last + 1]) && BODY.contains(w[i - 1])) && !NOT_TOLD.contains(w[i] + "_" + at(w, i + 1));
+        return bad || i - last >= 3 && w[i - 1].equals("rồi") && WENT_WRONG.contains(w[i - 2]) || i - last >= 2 && w[i - 1].equals("lệch") && w[i].equals("chỉnh");
     }
 
     /** bà lạnh lấy chăn cho bà đi: how she is, then what to do */

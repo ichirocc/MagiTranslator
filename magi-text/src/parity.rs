@@ -111,6 +111,7 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "viin" => vi_input(f(0)?),
         "viam" => vi_amounts(f(0)?),
         "visaid" => vi_said(f(0)?),
+        "viread" => vi_read(f(0)?),
         "call" => {
             let (call, rest) = ne_call(f(0)?);
             format!("{call}|{rest}")
