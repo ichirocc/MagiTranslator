@@ -70,6 +70,8 @@ struct Tables {
     read_thing: Regex,
     counted: Regex,
     ten_thousands: Regex,
+    measured_value: Regex,
+    money: Regex,
     thousands: Regex,
 }
 
@@ -130,6 +132,8 @@ static T: LazyLock<Tables> = LazyLock::new(|| {
         read_thing: p("READ_THING"),
         counted: p("COUNTED"),
         ten_thousands: p("TEN_THOUSANDS"),
+        measured_value: p("MEASURED_VALUE"),
+        money: p("MONEY"),
         thousands: p("THOUSANDS"),
     }
 });
@@ -589,7 +593,8 @@ fn degree(t: &str) -> String {
 /// anything else. पाँच सेन: 5000 yen.
 fn ten_thousands(t: &str) -> String {
     let mut t = t.to_string();
-    if t.contains("मान") {
+    let is = |p: &Regex| p.is_match(&t).unwrap_or(false);
+    if t.contains("मान") && (!is(&T.measured_value) || is(&T.money)) {
         let (mut out, mut from) = (String::with_capacity(t.len() + 16), 0);
         for m in T.ten_thousands.captures_iter(&t).flatten() {
             let g = |i: usize| m.get(i).map(|g| g.as_str());
