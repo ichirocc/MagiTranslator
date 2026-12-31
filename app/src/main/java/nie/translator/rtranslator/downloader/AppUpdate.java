@@ -1,4 +1,4 @@
-package nie.translator.rtranslator.jane;
+package nie.translator.rtranslator.downloader;
 
 import java.io.IOException;
 import java.util.regex.Matcher;
@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * magi.502: is there a newer version of the app? Asked when the user taps the version row in the settings, and
  * once a day with the setting autoUpdate (tools.AppUpdater):
  * the page of the latest release redirects to the release itself, so its address tells the version and nothing is
- * downloaded. Plain Java (no Android classes): unit-tested in JaNeLibraryTest.
+ * downloaded. Plain Java (no Android classes): unit-tested in GitHubAddressTest.
  */
 public final class AppUpdate {
     private AppUpdate() {}

@@ -296,7 +296,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                             .setPositiveButton(R.string.user_dictionary_url_download, new DialogInterface.OnClickListener() {
                                 @Override public void onClick(DialogInterface dialog, int which) {
                                     String url = input.getText().toString().trim();
-                                    if (!nie.translator.rtranslator.jane.GitHubFiles.isAllowed(url)) {
+                                    if (!nie.translator.rtranslator.downloader.GitHubFiles.isAllowed(url)) {
                                         new AlertDialog.Builder(activity).setMessage(R.string.user_dictionary_url_invalid).setPositiveButton(android.R.string.ok, null).show();
                                         return;
                                     }
@@ -566,7 +566,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         new Thread(() -> {
             String latest;
             try {
-                latest = nie.translator.rtranslator.jane.AppUpdate.latestTag();
+                latest = nie.translator.rtranslator.downloader.AppUpdate.latestTag();
             } catch (java.io.IOException | RuntimeException e) {
                 android.util.Log.w("AppUpdate", "check failed: " + e);
                 latest = null;
@@ -574,7 +574,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             final String tag = latest;
             a.runOnUiThread(() -> {
                 if (a.isFinishing() || a.isDestroyed() || !isAdded()) return;
-                boolean newer = nie.translator.rtranslator.jane.AppUpdate.newer(installed, tag);
+                boolean newer = nie.translator.rtranslator.downloader.AppUpdate.newer(installed, tag);
                 AlertDialog.Builder answer = new AlertDialog.Builder(a).setTitle(R.string.app_version_check)
                         .setMessage(tag == null ? a.getString(R.string.app_version_failed, installed)
                                 : a.getString(newer ? R.string.app_version_newer : R.string.app_version_latest, installed, tag));
@@ -582,7 +582,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     answer.setPositiveButton(android.R.string.ok, null).show();
                     return;
                 }
-                final String page = nie.translator.rtranslator.jane.AppUpdate.RELEASES + "tag/" + tag;
+                final String page = nie.translator.rtranslator.downloader.AppUpdate.RELEASES + "tag/" + tag;
                 answer.setPositiveButton(R.string.app_update_now, (dialog, which) -> {
                     nie.translator.rtranslator.tools.AppUpdater.updateNow(a.getApplicationContext(), tag);
                     android.widget.Toast.makeText(a, R.string.app_update_started, android.widget.Toast.LENGTH_LONG).show();
@@ -868,7 +868,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     private void importUserDictionaryFromUrl(final String url) {
         final SettingsActivity a = activity;
         if (a == null) return;
-        importUserDictionaryStream(a, () -> nie.translator.rtranslator.jane.GitHubFiles.open(url), R.string.user_dictionary_url_failed, url.substring(url.lastIndexOf('/') + 1));
+        importUserDictionaryStream(a, () -> nie.translator.rtranslator.downloader.GitHubFiles.open(url), R.string.user_dictionary_url_failed, url.substring(url.lastIndexOf('/') + 1));
     }
 
     private interface StreamSource { java.io.InputStream open() throws java.io.IOException; }
@@ -920,7 +920,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                         message = a.getString(R.string.user_dictionary_import_result, p.kind.header, p.accepted(), p.rejected, p.duplicates);
                     }
                 } catch (java.io.IOException | IllegalArgumentException | SecurityException e) {
-                    message = a.getString(e instanceof nie.translator.rtranslator.jane.GitHubFiles.DownloadException ? failedMessage
+                    message = a.getString(e instanceof nie.translator.rtranslator.downloader.GitHubFiles.DownloadException ? failedMessage
                             : personal && e instanceof java.io.IOException ? R.string.personal_model_failed : R.string.user_dictionary_import_failed);
                 }
                 final String shown = message;

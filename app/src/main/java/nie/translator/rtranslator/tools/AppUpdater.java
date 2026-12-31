@@ -38,7 +38,7 @@ import java.util.Set;
 
 import nie.translator.rtranslator.BuildConfig;
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.jane.AppUpdate;
+import nie.translator.rtranslator.downloader.AppUpdate;
 
 /**
  * Setting autoUpdate (on by default; in the dialog of the version row): once a day, on a network that is not metered, the latest release on GitHub is
