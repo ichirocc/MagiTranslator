@@ -216,9 +216,9 @@ public final class PlamoTranslator {
         return t != null && !t.trim().isEmpty() && t.replaceAll("[\\p{P}\\p{S}\\s।॥]", "").isEmpty();
     }
 
-    private static final java.util.regex.Pattern JA_HUM = Patterns.of("[\\s、。…・]*(?:(?:[うふむえ]?[ー〜～]+[んンー〜～]*|[んン]+[ー〜～っ]*[んン]*|は[ぁー]+)[\\s、。…・]*)+");
+    private static final java.util.regex.Pattern JA_HUM = Patterns.of("[\\s、。…・]*(?:(?:[うふむえ]?[ー〜～]+[んンー〜～]*|[んン]+[ー〜～っ]*[んン]*|は[ぁあー]+|ふ[ぅうー]+|(?:ううん)?うっうん|ううんうん)[\\s、。…・]*)+");
 
-    /** んー。 うーん。 ふーん。 alone: a hum or a sigh, no word (device, 2026-12-31). うん, ううん, え? and はい answer: translated */
+    /** んー。 うーん。 ふーん。 alone: a hum or a sigh, no word (device, 2026-12-31); うっうん, ううんうん: a cleared throat (public recordings). うん, ううん, え? and はい answer: translated */
     public static boolean humOnly(String t) { return t != null && !t.trim().isEmpty() && JA_HUM.matcher(t).matches(); }
 
     /** magi.318: text with Latin letters and no Japanese (kana/kanji) or Devanagari: e.g. English heard as Japanese

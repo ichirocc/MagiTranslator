@@ -652,8 +652,8 @@ public class PlamoTest {
             check(!nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("こんにちは。"), "greeting");
             check(!nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("ご飯を食べました。"), "full sentence");
         }
-        for (String hum : new String[] {"んー。", "うーん。", "ふーん。", "えー。", "んー、うーん。", "うーん…", "ん。", "んっ。", "むー。", "はぁ。", "ふー。"}) check(nie.translator.rtranslator.jane.PlamoTranslator.humOnly(hum), "a hum: " + hum);
-        for (String said : new String[] {"うん。", "ううん。", "うんうん。", "はい。", "え?", "ええ。", "うーん、痛い。", "", "えーと、明日です。", "うーん?", "ふんふん。", "うんー、そう。", "うん…", "ふん。", "はあ。", "は?", "はー?"}) check(!nie.translator.rtranslator.jane.PlamoTranslator.humOnly(said), "words, translated: " + said);
+        for (String hum : new String[] {"んー。", "うーん。", "ふーん。", "えー。", "んー、うーん。", "うーん…", "ん。", "んっ。", "むー。", "はぁ。", "ふー。", "はあ。 はあ。", "ふぅ", "うっうん。", "ううんうん。"}) check(nie.translator.rtranslator.jane.PlamoTranslator.humOnly(hum), "a hum: " + hum);
+        for (String said : new String[] {"うん。", "ううん。", "うんうん。", "はい。", "え?", "ええ。", "うーん、痛い。", "", "えーと、明日です。", "うーん?", "ふんふん。", "うんー、そう。", "うん…", "ふん。", "はあ?", "うんうんうん。", "は?", "はー?"}) check(!nie.translator.rtranslator.jane.PlamoTranslator.humOnly(said), "words, translated: " + said);
         check(nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("I know you love them millions of years."), "English: shown as it is");
         check(nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("And there's no song."), "English 2");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("bbcの担当者から電話がかかってきます。"), "Japanese with BBC: translated");
