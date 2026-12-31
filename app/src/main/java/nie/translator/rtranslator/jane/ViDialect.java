@@ -86,6 +86,12 @@ final class ViDialect {
             {words(B + "(?<!(?:da|răng|màu|tóc|vàng|tối|đen|xám|mờ) )xỉn(?! (?:màu|đi|lại)" + W + ")" + W), "say"},
             // everyday words
             {words(B + "kiếng" + W), "kính"},
+            // read as a mosquito (蚊で食べます), a fridge, a sticking plaster, a nap (made-up sentences, 2026-12-31)
+            {words(B + "muỗng" + W), "thìa"}, {words(B + "máy lạnh" + W), "điều hòa"}, {words(B + "hồ dán" + W), "keo dán"}, {words(B + "ngủ nướng" + W), "ngủ dậy muộn"},
+            // Mai bị cúp nước từ chín giờ: tomorrow; read as May (5月9時). With đã, rồi, hôm qua it is the name; other "Mai ... từ N giờ" can be a person, so not here
+            {words(OPEN + "mai(?= (?:bị |sẽ |lại )?(?:cúp|cắt|mất) (?:nước|điện)" + W + ")(?![^.!?\\n]*" + B + "(?:đã|rồi|vừa|mới|hôm qua|hôm nay|xong)" + W + ")"), "ngày mai"},
+            // the water is cut off: mất nước is also "dehydrated" (明日は8時から脱水症状になります)
+            {words("(?<=" + B + "(?:(?:ngày|sáng|trưa|chiều|tối) mai|(?:hôm|sáng|trưa|chiều|tối) nay) (?:bị |sẽ |lại )?)(?:cúp|mất)(?= nước" + W + ")"), "cắt"}, {words(B + "(?:cúp|cúp mất)(?= điện" + W + ")"), "mất"},
             {words(B + "thi rớt" + W), "thi trượt"},
             {words(B + "rớt(?= (?:môn|đại học|kỳ thi|trường|phỏng vấn)" + W + ")"), "trượt"},
             {words(B + "(?<!(?:rơi|giá|mạng|mạng bị) )rớt(?! (?:mùng tơi|mạng|giá)" + W + ")" + W), "rơi"},

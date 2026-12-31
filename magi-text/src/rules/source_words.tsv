@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator 0a931cdd; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator 02e6299c; do not edit by hand.
 # language	pattern	replacement
 ja	(我慢|がまん|辛抱)(?:しないで|せずに)[、,]?(すぐに?|早めに|遠慮なく)?(?:言って|いって|教えて|おしえて|伝えて)(?=(?:ください|下さい|ね|[。！!]|$))	$1しないで$2知らせて
 ja	((?:トイレ|お手洗い|おしっこ|お小水)[はを]?(?:我慢|がまん))(?:しないで|せずに)(?=(?:すぐ)?(?:声を(?:かけ|掛け)|呼んで|よんで|ナースコール))	$1しないで、
@@ -1596,6 +1596,13 @@ vi-dialect	(?i)(?<!\p{L})mắc xương(?![\p{L}\p{M}])	hóc xương
 vi-dialect	(?i)(?<!\p{L})say xỉn(?![\p{L}\p{M}])	say rượu
 vi-dialect	(?i)(?<!\p{L})(?<!(?:da|răng|màu|tóc|vàng|tối|đen|xám|mờ) )xỉn(?! (?:màu|đi|lại)(?![\p{L}\p{M}]))(?![\p{L}\p{M}])	say
 vi-dialect	(?i)(?<!\p{L})kiếng(?![\p{L}\p{M}])	kính
+vi-dialect	(?i)(?<!\p{L})muỗng(?![\p{L}\p{M}])	thìa
+vi-dialect	(?i)(?<!\p{L})máy lạnh(?![\p{L}\p{M}])	điều hòa
+vi-dialect	(?i)(?<!\p{L})hồ dán(?![\p{L}\p{M}])	keo dán
+vi-dialect	(?i)(?<!\p{L})ngủ nướng(?![\p{L}\p{M}])	ngủ dậy muộn
+vi-dialect	(?i)(?<=^|[.!?,\n]\s?|(?<!\p{L})ơi,?\s)mai(?= (?:bị |sẽ |lại )?(?:cúp|cắt|mất) (?:nước|điện)(?![\p{L}\p{M}]))(?![^.!?\n]*(?<!\p{L})(?:đã|rồi|vừa|mới|hôm qua|hôm nay|xong)(?![\p{L}\p{M}]))	ngày mai
+vi-dialect	(?i)(?<=(?<!\p{L})(?:(?:ngày|sáng|trưa|chiều|tối) mai|(?:hôm|sáng|trưa|chiều|tối) nay) (?:bị |sẽ |lại )?)(?:cúp|mất)(?= nước(?![\p{L}\p{M}]))	cắt
+vi-dialect	(?i)(?<!\p{L})(?:cúp|cúp mất)(?= điện(?![\p{L}\p{M}]))	mất
 vi-dialect	(?i)(?<!\p{L})thi rớt(?![\p{L}\p{M}])	thi trượt
 vi-dialect	(?i)(?<!\p{L})rớt(?= (?:môn|đại học|kỳ thi|trường|phỏng vấn)(?![\p{L}\p{M}]))	trượt
 vi-dialect	(?i)(?<!\p{L})(?<!(?:rơi|giá|mạng|mạng bị) )rớt(?! (?:mùng tơi|mạng|giá)(?![\p{L}\p{M}]))(?![\p{L}\p{M}])	rơi
