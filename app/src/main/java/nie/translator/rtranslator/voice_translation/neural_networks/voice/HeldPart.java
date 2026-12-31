@@ -49,6 +49,8 @@ public final class HeldPart {
         public boolean held;
         /** characters of its lead-in heard twice */
         public int dropped;
+        /** the sentence translated before, in the part cut before this one, that says the opposite of what was said; text has it right */
+        public String wrong;
         /** due only: when to look again, 0: the wait is over */
         public long look;
     }
@@ -113,11 +115,20 @@ public final class HeldPart {
                      boolean goesOn, boolean capJoin, boolean wholeNow, long now) {
         Out o = new Out();
         final int id = Math.abs(recording);
-        String t = heard;
+        String t = heard, whole = null;   //whole: the held part and this one, a denial cut between them put right
         if (!isMeta(t)) {
-            //the lead-in of this part heard the end of the previous one again (device 12-16): the repeated start goes
-            if (leadSpoken && lastText != null && lastRecording == id && language.equals(lastLanguage)) t = PhraseSplit.dropOverlap(lastText, t);
-            o.dropped = heard.length() - t.length();
+            boolean again = leadSpoken && lastText != null && lastRecording == id && language.equals(lastLanguage);
+            boolean waits = text != null && this.recording == id && language.equals(this.language);
+            String before = !again || !ja ? null : waits ? text : lastText.substring(CutDenial.lastSentence(lastText));
+            int[] cut = before == null ? null : CutDenial.at(before, t);
+            if (cut != null) {
+                t = before.substring(0, cut[0]) + t.substring(cut[1]);
+                if (waits) whole = t; else o.wrong = before;
+            } else {
+                //the lead-in of this part heard the end of the previous one again (device 12-16): the repeated start goes
+                if (again) t = PhraseSplit.dropOverlap(lastText, t);
+                o.dropped = heard.length() - t.length();
+            }
             lastText = heard;
             lastLanguage = language;
             lastRecording = id;
@@ -129,7 +140,7 @@ public final class HeldPart {
             if (this.recording == id && language.equals(this.language)) {
                 heldBefore = since;
                 noise = isMeta(t);
-                joined = noise ? text : !ja ? text + t : PhraseSplit.joinHeld(text, t, h -> SentenceEnd.complete(h, "ja"));
+                joined = whole != null ? whole : noise ? text : !ja ? text + t : PhraseSplit.joinHeld(text, t, h -> SentenceEnd.complete(h, "ja"));
                 clear();
             } else {
                 alone(o, first, second);   //another recording or language: the held part goes on its own first
@@ -306,6 +317,7 @@ public final class HeldPart {
             a.held = r[3] != 0;
             a.dropped = (int) r[4];
             a.look = r[5];
+            a.wrong = t[3];
             return a;
         } catch (Throwable e) {
             close();
@@ -319,8 +331,8 @@ public final class HeldPart {
                 text == null ? 0 : number(language)};
         StringBuilder odd = new StringBuilder();   //numbers only, never a text
         for (int i = 0; i < r.length; i++) if (r[i] != mine[i]) odd.append(" n").append(i).append(' ').append(mine[i]).append('/').append(r[i]);
-        String[] texts = {o.aloneText, o.text, text};
-        for (int i = 0; i < 3; i++) {
+        String[] texts = {o.aloneText, o.text, text, o.wrong};
+        for (int i = 0; i < 4; i++) {
             if (!Objects.equals(t[i], texts[i])) odd.append(" t").append(i).append(' ').append(texts[i] == null ? -1 : texts[i].length()).append('/').append(t[i] == null ? -1 : t[i].length());
         }
         synchronized (HeldPart.class) {
@@ -356,7 +368,7 @@ public final class HeldPart {
     /**
      * what: 0 heard, 1 voice, 2 due, 3 flush, 4 only {@link #at}; in: now, first, second, language, recording, flags (heard: ja, capCut,
      * leadSpoken, goesOn, capJoin, wholeNow; voice: on; due: coming, missing); out: alone, its language, end, held, dropped, look,
-     * then the time, since and language of the part held now; back: the texts of alone, this part and the part held now
+     * then the time, since and language of the part held now; back: the texts of alone, this part, the part held now and wrong
      */
     static native String[] nativeAsk(long holder, int what, char[] text, long[] in, long[] out);
 }

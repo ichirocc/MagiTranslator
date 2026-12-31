@@ -230,6 +230,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustRecorder.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustChoice.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HeldPart.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutDenial.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPass.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustGate.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutRuleTest.java \
@@ -312,7 +313,10 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneFeaturesTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheck.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrDoubt.java \
+            app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrDoubtTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SecondVoice.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SecondVoiceTest.java \
             app/src/main/java/nie/translator/rtranslator/jane/text/KanjiNumber.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheckTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrTopicTerms.java \
@@ -330,6 +334,7 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneFeaturesTest   # background-sound scene guess (magi.362)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDoubtTest   # Japanese that may be misheard
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SecondVoiceTest   # the voice left out where two speak at once
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CtcCheckTest   # Parakeet's two heads compared (magi.365)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTopicTermsTest   # recognizer words by topic (magi.369)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControlTest   # microphone by the background sound (magi.372)
@@ -440,6 +445,8 @@ jobs:
           javac -encoding UTF-8 -sourcepath rtranslator-native/java -d /tmp/jtpv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoice.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoiceTest.java
           cp -r app/src/main/resources/vad /tmp/jtpv/
           java -cp /tmp/jtpv nie.translator.rtranslator.voice_translation.neural_networks.voice.PartVoiceTest   # the frames of partVoiceCheck; its model is run after the Rust tests
+          javac -encoding UTF-8 -sourcepath app/src/main/java -d /tmp/jtcd app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CutDenialTest.java
+          java -cp /tmp/jtcd nie.translator.rtranslator.voice_translation.neural_networks.voice.CutDenialTest   # a denial cut in two, translated as the opposite
           javac -encoding UTF-8 -d /tmp/jtbt app/src/main/java/nie/translator/rtranslator/bigtr/Json.java app/src/main/java/nie/translator/rtranslator/bigtr/BigTr.java app/src/main/java/nie/translator/rtranslator/bigtr/Mode.java app/src/main/java/nie/translator/rtranslator/bigtr/Guide.java app/src/main/java/nie/translator/rtranslator/bigtr/Where.java app/src/main/java/nie/translator/rtranslator/bigtr/Catalog.java app/src/test/java/nie/translator/rtranslator/bigtr/CatalogTest.java app/src/test/java/nie/translator/rtranslator/bigtr/BigTrTest.java app/src/test/java/nie/translator/rtranslator/bigtr/ModeTest.java app/src/test/java/nie/translator/rtranslator/bigtr/GuideTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.CatalogTest   # high-accuracy mode: the models offered before anything is connected
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbt nie.translator.rtranslator.bigtr.BigTrTest   # high-accuracy mode: the wire to the notebook (fake carrier, the shared vectors)
