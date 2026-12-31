@@ -269,7 +269,7 @@ final class JaRequests {
             // (made-up sentences, the phone's own model and the public one, 2026-12-31)
             {Patterns.of("(?<=[0-9０-９])\\s?(?:cc|CC|ｃｃ|ＣＣ|シーシー)(?![A-Za-zＡ-Ｚａ-ｚ])"), "ml"},
             {Patterns.of("(?<![0-9０-９.．〇一二三四五六七八九十])([1-9１-９一二三四])吸入(?!器|薬|剤|口)"), "$1回吸入"},
-            {Patterns.of("(?<=[0-9０-９](?:錠|包|単位|カプセル|滴)に)増え(?=ました|ます)"), "なり"},
+            {Patterns.of("([0-9０-９]{1,3}(?:[.．][0-9０-９])?(?:錠|包|単位|カプセル|滴))に増え(?=ました|ます)"), "増えて$1になり"},
             // 点滴は1時間に60ミリです: "60 millimetres"; 水分 and 尿 are read right, 点滴の針は25ミリ is a length
             {Patterns.of("(?<=(?:点滴|輸液|経管栄養|栄養剤|流動食|注入|シロップ)[^。！!？?針管長太径幅厚ブ]{0,20}[0-9０-９何])ミリ(?!グラム|リットル|メートル|ｍ|m)"), "ml"},
             // 3日便が出なかったら: "if there is no stool on the 3rd"; 3日便が届かない is the post
