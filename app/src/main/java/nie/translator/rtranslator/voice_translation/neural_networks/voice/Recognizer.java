@@ -1089,8 +1089,10 @@ public class Recognizer extends NeuralNetworkApi {
         ParakeetJa.Result ahead = mid ? midResult : aheadResult;
         if (mid) midResult = null; else aheadResult = null;
         ParakeetJa.Result r;
+        boolean ours = ahead != null && !ahead.text.isEmpty() && (mid || token != 0 && token == aheadToken && aheadGen == data.gen);
+        if (ours && !mid && goesOnAfter(data.data, aheadSamples)) ours = false;
         //nothing written ahead: the whole part is heard, nobody waits for a text that is not there
-        if (ahead != null && !ahead.text.isEmpty() && (mid || token != 0 && token == aheadToken && aheadGen == data.gen)) {
+        if (ours) {
             r = ahead;
             android.util.Log.i("speculate", PhraseSplit.isMidToken(token) ? "mid-speech: the text heard is used; " + PhraseSplit.countMid(2, token, 0, 0) : "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
         } else {
@@ -1690,7 +1692,7 @@ public class Recognizer extends NeuralNetworkApi {
     @Nullable
     private ParakeetJa.Result speculated;
     private long speculatedToken, speculatedAt, speculatedMs;
-    private int speculatedGen;
+    private int speculatedGen, speculatedSamples;
     /** magi.413 (setting speculateStabilityLog, log only): the texts heard ahead since the last recording handed on;
      *  null until the setting is first on, emptied without a log once it is off (recognizer thread) */
     @Nullable
@@ -1799,6 +1801,7 @@ public class Recognizer extends NeuralNetworkApi {
                 speculatedAt = SystemClock.elapsedRealtime();
                 speculated = r;
                 speculatedToken = token;
+                speculatedSamples = data.length;
                 speculatedGen = gen;
                 //magi.413: kept for the stability log (the text itself is compared later and never logged)
                 if (r != null && ParakeetJa.speculateStabilityLog(global)) {
@@ -1820,6 +1823,26 @@ public class Recognizer extends NeuralNetworkApi {
         });
     }
 
+    /** a part with a text heard ahead: asked, and heard again because the voice went on (lock) */
+    private int afterAsked, afterFound;
+
+    /** PartVoice.goesOnAfter; false when it cannot be checked */
+    private boolean goesOnAfter(float[] part, int heard) {
+        long t0 = SystemClock.elapsedRealtime();
+        try {
+            boolean on = PartVoice.goesOnAfter(part, heard);
+            afterAsked++;
+            if (on) afterFound++;
+            android.util.Log.i("speculate", "the voice " + (on ? "goes on" : "ends") + " in the " + (part.length - heard) * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]
+                    + " ms after the sound heard ahead" + (on ? ": heard again" : "") + " (" + afterFound + " of " + afterAsked + ", check "
+                    + (SystemClock.elapsedRealtime() - t0) + " ms)");
+            return on;
+        } catch (Exception | LinkageError e) {
+            android.util.Log.w("speculate", "the end after it not checked: " + e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     private volatile String brakedFor = null;
 
     /** logged when the reason changes only: a talk comes here several times a second */
@@ -1833,7 +1856,7 @@ public class Recognizer extends NeuralNetworkApi {
     /** conversation mode: Parakeet's result for the Japanese part heard ahead, its token and generation (lock) */
     private ParakeetJa.Result aheadResult;
     private long aheadToken;
-    private int aheadGen;
+    private int aheadGen, aheadSamples;
     /** the same for the first sentence of the part heard mid-speech */
     private ParakeetJa.Result midResult;
     private long midResultToken;
@@ -1867,6 +1890,7 @@ public class Recognizer extends NeuralNetworkApi {
                 ParakeetJa.Result r = transcribeSpeculation(data, token);
                 aheadResult = r;
                 aheadToken = token;
+                aheadSamples = data.length;
                 aheadGen = gen;
                 android.util.Log.i("speculate", "conversation: " + data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0] + " ms of audio in "
                         + (SystemClock.elapsedRealtime() - t0) + " ms" + (r == null ? ", no result" : "") + "; " + PhraseSplit.countAhead(0));
@@ -2059,13 +2083,13 @@ public class Recognizer extends NeuralNetworkApi {
             if (ParakeetJa.speculateStabilityLog(global)) ahead = new java.util.ArrayList<>(heardAhead);
             heardAhead.clear();
         }
-        if (spec != null && token != 0 && token == speculatedToken && speculatedGen == d.gen) {
+        if (spec != null && token != 0 && token == speculatedToken && speculatedGen == d.gen && !goesOnAfter(d.data, speculatedSamples)) {
             if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
             r = spec;
             android.util.Log.i("speculate", "hit: the result heard " + (SystemClock.elapsedRealtime() - speculatedAt)
                     + " ms ago used (" + speculatedMs + " ms of recognition saved)");
         } else {
-            if (spec != null) android.util.Log.i("speculate", "miss: " + (token == speculatedToken ? "stopped meanwhile" : "voice came after it") + ", heard again");
+            if (spec != null) android.util.Log.i("speculate", "miss: " + (token == speculatedToken ? "stopped meanwhile, or the voice went on" : "voice came after it") + ", heard again");
             try {
                 ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
                 r = parakeet.transcribeTail(d.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));

@@ -32,6 +32,13 @@ public class PartVoiceTest {
             System.out.println("voice " + voice + ", silence " + silence);
             check(voice > 0.9f && silence < 0.05f, "the model tells them apart");
             check(PartVoice.highest(new float[0]) == 0, "no sound");
+            float[] ended = java.util.Arrays.copyOf(v, 48000);
+            java.util.Arrays.fill(ended, 24000, 48000, 0);
+            check(PartVoice.goesOnAfter(v, 32000) && !PartVoice.goesOnAfter(ended, 32000), "after the sound heard ahead: the voice goes on, or has ended");
+            float[] behind = v.clone();
+            for (int i = 32000; i < 48000; i++) behind[i] *= 0.1f;
+            check(!PartVoice.goesOnAfter(behind, 32000), "20 dB softer: somebody else, farther away");
+            check(!PartVoice.goesOnAfter(v, 47000) && !PartVoice.goesOnAfter(v, 48000) && !PartVoice.goesOnAfter(v, 0), "too little after it");
             for (int i = 0; i < v.length; i++) v[i] *= 0.001f;
             float as = PartVoice.highest(v), raised = PartVoice.highest(PartVoice.forCheck(v));
             System.out.println("the same voice 60 dB softer " + as + ", as the check hears it " + raised);
