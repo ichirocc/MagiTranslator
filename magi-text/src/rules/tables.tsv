@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator e03b3554; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator becd8635; do not edit by hand.
 # name	kind (p: pattern, w: words, m: key => value)	value(s)
 SourceWords.NOT_SURELY_NOT	p	(?:(?<=\p{IsHan}\p{IsHiragana}?)([かがさたなばまわら])|(し)|(?<=[べれけげせてでめえねび見出寝着起]))ないとは限ら?(りません|ないです|ない)
 HintWords.VI_NOT_BEFORE	m	bình thủy => tinh	bằng kéo => nhạc|đàn|vĩ|dài|lưới|xe	bị phù => phép|thủy|hiệu	cởi tất => cả|bật|nhiên|yếu	dịch truyền => nhiễm	lão thị => trấn|xã|dân	mang tất => cả|bật|nhiên|yếu	mang xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	măng => tô|sét|sông	mắc tiểu => đường	người sử dụng => thuốc|nó|biện pháp|những|chiếc|xe|ma túy|mạng|điện thoại|internet|sản phẩm|phần mềm|ứng dụng|thực hiện|duy nhất	nhíp => cuộn|xe	tháo tất => cả|bật|nhiên|yếu	vàng da => cam|bò|trời|đất	đem xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	đi tất => cả|bật|nhiên|yếu
@@ -154,7 +154,7 @@ NeNumberNormalizer.TEN_THOUSANDS	p	(?<![\u0900-\u097F0-9.,:/-])(?:((?:एक|द
 NeNumberNormalizer.THOUSANDS	p	(?<![\u0900-\u097F0-9.,:/-])((?:एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दस|दश|[0-9]{1,4}(?:\.[0-9]{1,2})?))\s*सेन(?:\s+येन)?(?=(?:को|का|की|ले|लाई|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?(?![\u0900-\u0963\u0970-\u097F]))
 NeNumberNormalizer.MEASURED_VALUE	p	सुगर|चिनी|ग्लुकोज|रक्तचाप|प्रेसर|बिपी|बीपी|अक्सिजन|स्याचुरेसन|हिमोग्लोबिन|युरिक|क्यालोरी|सोडियम|पोटासियम|क्याल्सियम|भिटामिन|पल्स|नाडी|ज्वरो|तापक्रम|तापमान|कोलेस्ट्रोल|क्रिएटिनिन|जाँच|परीक्षण|रिपोर्ट
 NeNumberNormalizer.PRICE_BEFORE	p	(?:मेसिन|खर्च|शुल्क|भाडा|तलब|दाम|मूल्य|पैसा)[^।.!?,]*$
-NeNumberNormalizer.PRICE_AFTER	p	^(?:को|का|की|ले|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)? *(?:(?:बढी|कम|जति|मात्र|मात्रै) +)?(?:येन|पर्छ|पर्यो|पर्ने|लाग्|तिर्|तिरे|तिरिन|खर्च|शुल्क|भाडा|पैसा|किन्|किने)
+NeNumberNormalizer.PRICE_AFTER	p	^(?:को|का|की|ले|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?\s*(?:(?:बढी|कम|जति|मात्र|मात्रै)\s+)?(?:येन|पर्छ|पर्यो|पर्ने|लाग्|तिर्|तिरे|तिरिन|खर्च|शुल्क|भाडा|पैसा|किन्|किने)
 NeNumberNormalizer.BODY	p	(?<![0-9.,:/-])((?:3[5-9]|4[0-2])\.[0-9])(?=\s*(?:$|[।,?!;]|(?:को|मा|बाट|सम्म|देखि|भन्दा|मै|मात्र|जति|र|तर|अहिले|छ|छन्|हो)(?![\u0900-\u0963\u0970-\u097F])|थि|भए|भयो|भइ|पुग|आयो|आएको|देखा|देखि|झर|घट|बढ|नाप))
 NeNumberNormalizer.NO_BODY	p	तौल|वजन|किलो|केजी|सुगर|चिनी|हिमोग्लोबिन|हेमाटोक्रिट|बिएमआई|बीएमआई|प्रतिशत|%|दाम|भाउ|मूल्य|रुपैयाँ|येन|डलर|लाख|उमेर|वर्ष|बर्ष|अंक|अङ्क|नम्बर|साइज|उचाइ|लम्बाइ|मिटर|लिटर|इन्च|घण्टा|मिनेट
 NeNumberNormalizer.NO_FEVER	p	(?:अक्सिजन|स्याचुरेसन|पल्स|नाडी|धड्कन|प्रेसर|रक्तचाप|बिपी|बीपी|श्वास)[^।,?!;]*$

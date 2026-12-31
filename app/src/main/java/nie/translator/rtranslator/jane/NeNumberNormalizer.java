@@ -713,7 +713,7 @@ public final class NeNumberNormalizer {
     private static final Pattern MEASURED_VALUE = Patterns.of("सुगर|चिनी|ग्लुकोज|रक्तचाप|प्रेसर|बिपी|बीपी|अक्सिजन|स्याचुरेसन|हिमोग्लोबिन|युरिक|क्यालोरी|सोडियम|पोटासियम|क्याल्सियम|भिटामिन|पल्स|नाडी|ज्वरो|तापक्रम|तापमान|कोलेस्ट्रोल|क्रिएटिनिन|जाँच|परीक्षण|रिपोर्ट");
     /** what makes it a price must stand beside the number: सुगर 120 मान छ, औषधि दिनुहोस् was 1200000 yen for the medicine in the same text */
     private static final Pattern PRICE_BEFORE = Patterns.of("(?:मेसिन|खर्च|शुल्क|भाडा|तलब|दाम|मूल्य|पैसा)[^।.!?,]*$");
-    private static final Pattern PRICE_AFTER = Patterns.of("^(?:को|का|की|ले|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?\s*(?:(?:बढी|कम|जति|मात्र|मात्रै)\s+)?(?:येन|पर्छ|पर्यो|पर्ने|लाग्|तिर्|तिरे|तिरिन|खर्च|शुल्क|भाडा|पैसा|किन्|किने)");
+    private static final Pattern PRICE_AFTER = Patterns.of("^(?:को|का|की|ले|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?\\s*(?:(?:बढी|कम|जति|मात्र|मात्रै)\\s+)?(?:येन|पर्छ|पर्यो|पर्ने|लाग्|तिर्|तिरे|तिरिन|खर्च|शुल्क|भाडा|पैसा|किन्|किने)");
 
     private static String tenThousands(String t) {
         if (t.contains("मान")) {
