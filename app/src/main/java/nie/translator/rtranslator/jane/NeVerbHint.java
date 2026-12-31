@@ -14,15 +14,15 @@ import java.util.regex.Pattern;
  *   <li>掃きました, 掃いておきました, nobody else being spoken of: बढारेँ, "I swept";</li>
  *   <li>掃きませんでした: बढारिनँ;</li>
  *   <li>掃いて、 / 掃いてから: बढारेर, "having swept", whoever does it.</li>
- *   <li>なめないで、呼んでください: नचाटीकन, "without licking"; the request नचाट्नुहोस् stands for なめないでください.</li>
+ *   <li>なめないで、呼んでください: नचाटीकन, "without licking"; the request नचाट्नुहोस् (or … हुँदैन) stands for なめないでください.</li>
  * </ul>
  * 掃いています, 掃いた後で, 掃いたら教えてください are right with the infinitive.
  */
 final class NeVerbHint {
     private NeVerbHint() {}
 
-    /** what happens to somebody, not what he does: औँला च्यापियो, रोग बल्झियो, गाडीले ठक्कर दियो */
-    private static final Set<String> HAPPENS = new HashSet<>(Arrays.asList("च्यापिनु", "फेरि बल्झिनु", "छालामा बिबिरा आउनु", "गाडीले ठक्कर दिनु", "झर्नु"));
+    /** what happens to somebody, not what he does: औँला च्यापियो, रोग बल्झियो, गाडीले ठक्कर दियो, औषधि साटियो */
+    private static final Set<String> HAPPENS = new HashSet<>(Arrays.asList("च्यापिनु", "फेरि बल्झिनु", "छालामा बिबिरा आउनु", "गाडीले ठक्कर दिनु", "झर्नु", "साटिनु"));
     /** नसक्नु, नभ्याउनु: the last word is a verb with न before it */
     private static final Pattern NEGATIVE = Patterns.of("(?:^| )न(?!िल्नु|िकाल्नु|ुहाउनु|ुहाइदिनु|ाच्नु)\\S+$");
 
@@ -42,6 +42,12 @@ final class NeVerbHint {
     static String fit(String text, String source, String target) {
         int from = text.indexOf(source);
         if (from < 0 || source.isEmpty()) return target;
+        // बन्द गर्नु हुँदैन, "must not": before 、 it is "without" as well (電気を消さないで、待ってください)
+        if (target.endsWith("नु हुँदैन") && source.endsWith("ないで") && text.startsWith("、", from + source.length())) {
+            String verb = target.substring(0, target.length() - " हुँदैन".length());
+            int last = verb.lastIndexOf(' ') + 1;
+            return without(source, verb.substring(0, last) + "न" + verb.substring(last) + "होस्");
+        }
         if (target.endsWith("नुहोस्")) return source.endsWith("ないで") && text.startsWith("、", from + source.length()) ? without(source, target) : target;
         if (!target.endsWith("नु")) return target;
         int at = from + source.length();

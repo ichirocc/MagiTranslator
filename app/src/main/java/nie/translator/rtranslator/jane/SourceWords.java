@@ -628,6 +628,11 @@ final class SourceWords {
             // छोरा नआएको दुई महिना भयो: he has not come for two months; read as 息子が生まれてから2か月. धेरै दिन भयो बाहिर नगएको as 久しぶりのお出かけ
             {Patterns.of(HEAD_NE + NOT_YET + "\\s+(" + HOW_LONG + ")\\s+भयो" + STOPS), "$4देखि $1$2$3 छैन"},
             {Patterns.of(HEAD_NE + "(" + HOW_LONG + ")\\s+भयो\\s+" + NOT_YET + STOPS), "$1देखि $2$3$4 छैन"},
+            // आज दिसा भएको छैन, तीन दिन भयो: none for three days; read as 3日ぶり (the first in three days), the reverse
+            {Patterns.of(HEAD_NE + "(?:आज\\s+)?((?:[^\\s।.!?,]+\\s+){1,4}छैन)\\s*[,।]\\s*(" + HOW_LONG + ")\\s+भयो" + STOPS), "$2देखि $1"},
+            // पानी त पिउँदै पिउनुभएन: not at all; read as 飲まず飲まれました
+            {Patterns.of(START + "(?:खाँदै\\s+(?=खा)|पिउँदै\\s+(?=पि)|सुत्दै\\s+(?=सुत)|बोल्दै\\s+(?=बोल)|उठ्दै\\s+(?=उठ))(?=" + LETTER + "+(?:एन|एनन्|दैन|दैनन्|दिनँ|इनँ)" + END + ")"), ""},
+            {Patterns.of(START + "बिर्सेछु" + END), "बिर्सिएँ"},
             // यहाँ आएको कति भयो?: how long have you been here; read as どれくらい来ましたか. अहिलेसम्म उठ्नुभएको छैन: not up yet, not "never"
             {Patterns.of("(?<=यहाँ\\s)आएको(?=\\s+कति\\s+(?:(?:समय|दिन|महिना|वर्ष|बर्ष)\\s+)?भयो)"), "आउनुभएको"},
             {Patterns.of(START + "अहिलेसम्म(?=\\s+(?:उठ|आउ|आए|फर्क|सुत|निदा)[^\\s।]*\\s+छैन)"), "अझै"},
