@@ -1615,6 +1615,14 @@ public class FixedExpressionsTest {
         // a care record in the honorific present: "will visit", "must eat" in both languages; the past is read right
         for (String[] p : new String[][] {{"午後、長女が面会される。", "午後、長女が面会されました。"}, {"昼食は全量召し上がる。", "昼食は全量召し上がりました。"}, {"夜間は良眠される。", "夜間は良眠されました。"}, {"入浴後、水分を200ml飲まれる。", "入浴後、ご本人が水分を200ml飲まれました。"}, {"明日、長女が面会される予定です。"}, {"毎朝、新聞を読まれる。"}, {"午後から面会される。"}, {"十時に入浴される。"}, {"注意される。", "注意されました。"}, {"食べられる。"}, {"むせ込みあり。昼食は8割召し上がる。", "むせ込みあり。昼食は8割召し上がりました。"}, {"こちらは田中様がよく利用される部屋です。"}, {"見ていて癒される。"}, {"野菜ジュースを飲まれました。", "ご本人が野菜ジュースを飲まれました。"}, {"昼食後、お茶を飲まれました。", "昼食後、ご本人がお茶を飲まれました。"}, {"お茶は飲まれましたか。"}, {"田中様が新聞を読まれました。"}, {"警察に保護されました。"}})
             for (String r : new String[] {JaNumberPhrases.apply(p[0])}) eq(r, p[p.length - 1], "record present " + p[0]);
+        // a care record's own spelling (made-up sentences): came out as an order, "good at speaking", "the left side's amount", "contact"
+        for (String[] p : new String[][] {{"左記量召し上がる。", "左に書いた量を召し上がりました。"}, {"開口良く、完食。", "口をよく開けて、完食。"}, {"左量が飲み終わる頃に声をかけた。", "左に書いた量を飲み終わる頃に声をかけた。"},
+                {"鈴木CWが検温した。", "鈴木さんが検温した。"}, {"声掛けしてもらうも、返事なし。", "声をかけてもらいましたが、返事なし。"}, {"検温するも、37.9度。", "検温しましたが、37.9度。"},
+                {"食堂においでになる。", "食堂に来られました。"}, {"「また明日。」と食堂へ戻られる。", "「また明日。」と食堂へ戻られました。"},
+                {"2点クーリングを開始する。", "体の2か所を冷やす処置を開始する。"}, {"起きずに朝食はとられなかった。", "起きずに朝食は召し上がらなかった。"}, {"昼食には手をつけられず、下膳した。", "昼食は召し上がらず、下膳した。"}, {"両脇をクーリングする。", "両方のわきの下を冷やす。"}, {"開口してください。", "口を開けてください。"},
+                {"夜勤CWが対応した。", "夜勤の職員が対応した。"}, {"どなたがおいでになる。"}, {"お客様が毎週おいでになる。"}, {"医者に相談するも良し。"}, {"相談するもしないも自由です。"}, {"食事代をとられなかった。"}, {"クーリングオフの説明を受けました。"}, {"クーリングダウンをします。"}, {"開口部を閉めてください。"}, {"検温するもの。"}, {"明日おいでになる予定です。"}})
+            eq(JaNumberPhrases.apply(p[0]), p[p.length - 1], "care record " + p[0]);
+        eq(HintWords.add("ja", "ne", "仕事が進まないため、手伝います。", new java.util.ArrayList<>()).stream().noneMatch(t -> t.toString().contains("चपिङ") || String.valueOf(t.target).contains("चपिङ")) ? "none" : "board", "none", "進まないため is no cutting board");
         // ja -> vi: a symptom said without a subject keeps none ("tôi" the model guessed goes); kept when the Japanese says who
         for (String[] p : new String[][] {{"頭が少し痛いです。", "Đầu tôi hơi đau một chút.", "Đầu hơi đau một chút."}, {"胸が苦しいです。", "Tôi bị tức ngực.", "Bị tức ngực."},
                 {"最近、体重が二キロ減りました。", "Dạo gần đây cân nặng của tôi giảm được 2 kg.", "Dạo gần đây cân nặng giảm được 2 kg."},
