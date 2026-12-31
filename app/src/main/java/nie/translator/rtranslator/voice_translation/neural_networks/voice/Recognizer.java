@@ -1430,7 +1430,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (audio == partVoiceAudio) return partVoiceAny;   //the same part asked again (device magi.627: twice for one part)
         try {
             long t0 = SystemClock.elapsedRealtime();
-            float p = PartVoice.highest(audio);
+            float p = PartVoice.highest(PartVoice.forCheck(audio));
             boolean noise = p < PartVoice.VOICE;
             partVoiceAudio = audio;
             partVoiceAny = !noise;
