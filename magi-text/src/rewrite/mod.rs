@@ -32,6 +32,7 @@ mod verb_hint;
 mod vi_names;
 mod vi_numbers;
 mod vi_requests;
+mod vi_stops;
 mod vi_told;
 
 pub use calls::{split as ne_call, without_last as ne_without_last};
@@ -200,7 +201,7 @@ pub fn ne_input(ne: &str) -> String {
 pub fn vi_input(vi: &str) -> String {
     let nfc = j::nfc(vi);
     let t = vi_names::read(&capitals::restore(&nfc), |t| {
-        let t = vi_numbers::spelled_out(&vi_told::numbers(t));
+        let t = vi_numbers::spelled_out(&vi_told::numbers(&vi_stops::restore(t)));
         vi_numbers::normalize(&vi_requests(&vi_words(&t)))
     });
     if t == nfc {

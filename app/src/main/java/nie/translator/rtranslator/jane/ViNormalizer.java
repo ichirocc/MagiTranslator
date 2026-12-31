@@ -134,7 +134,7 @@ public final class ViNormalizer {
     }
 
     private static String read(String t) {
-        return clockDigits(readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(toldNumber(heardTens(t)))))))).result()));
+        return clockDigits(readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(toldNumber(heardTens(ViStops.restore(t))))))))).result()));
     }
 
     // thứ hai tư sáu, thứ 3-5-7 (Monday, Wednesday, Friday; Tuesday, Thursday, Saturday). ngày hai tư sáu is the 24th, ba năm bảy tháng is three years and seven months
