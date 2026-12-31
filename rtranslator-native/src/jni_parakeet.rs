@@ -213,7 +213,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeCpuEncoder(_: JNIEnv, _: JClass, handle: jlong, load: jni::sys::jboolean) -> jni::sys::jboolean {
     let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return 0 };
-    catch_unwind(AssertUnwindSafe(|| if load != 0 { n.p.need_encoder().is_ok() } else { n.p.release_encoder() })).unwrap_or(false) as jni::sys::jboolean
+    catch_unwind(AssertUnwindSafe(|| if load != 0 { !n.p.has_encoder() && n.p.need_encoder().is_ok() } else { n.p.release_encoder() })).unwrap_or(false) as jni::sys::jboolean
 }
 
 /// magi.365: setting parakeetCtcCheck (off by default): the CTC head as a second opinion on every part

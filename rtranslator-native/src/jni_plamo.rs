@@ -240,8 +240,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeU
     if slot < 0 { return -1; }
     let Ok(eh) = crate::handles::get::<Engine>(handle) else { return -1 };
     let Ok(b) = env.convert_byte_array(&prefix) else { return -1 };
-    let n = crate::handles::lock(&eh).unread(slot as usize, &String::from_utf8_lossy(&b));
-    n as jint
+    catch_unwind(AssertUnwindSafe(|| crate::handles::lock(&eh).unread(slot as usize, &String::from_utf8_lossy(&b)) as jint)).unwrap_or(-1)
 }
 
 /// Engine::warm; `stop` has isCancelled()Z, asked before each chunk. False when stopped or failed.
