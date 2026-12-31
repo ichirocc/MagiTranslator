@@ -87,6 +87,7 @@ public final class ViAmounts {
     private static final Set<String> READ_OUT = set("số điện thoại gọi bấm mã phòng giường"), COURSE = set("viên hoạt nhật lý tố tồn"), PUPIL = set("học thực vệ phát nảy");
     private static final Set<String> TO_WEIGHT = set("xuống lên còn tới đến"), CHANGED = set("xuống lên còn tới đến giảm tăng sụt");
     private static final Set<String> BED = set("phòng giường"), AFTER_ROOM = set("rồi nhé nha ạ à có bị gọi đang và thì là đã cần");
+    private static final Set<String> MEASURING = set("huyết mạch sốt nhiệt oxy spo2 cân nặng đo");
     private static final Set<String> LOTUS = set("đá trắng hồng vàng tươi"), YEN_TO = set("đến tới hoặc hay"), AFTER_PART = set("yên rồi nhé nha ạ à thôi một mỗi là thì và nhưng mà đó đấy");
     private static final Set<String> MEASURED = set("% độ cm kg gam"), OTHERWISE = set("ba năm chín"), TO_DAD = set("cho giúp của với đưa nhắc bảo đỡ"), HOW_MANY = set("có khoảng hơn gần được chừng tầm đến tới lên sau trong đợi chờ thêm viện nghỉ");
     /** always in digits: the model reads the words as other amounts */
@@ -137,6 +138,8 @@ public final class ViAmounts {
                 String gap = k > 0 ? s.substring(at[k - 1][1], at[k][0]) : ".";
                 joined[k] = gap.trim().isEmpty() || gap.equals("-");
             }
+            // đường huyết một trăm hai mươi man: a measured value, not 1,200,000 yen
+            for (int k = 0; k < w && yens; k++) if (MEASURING.contains(tok[k])) yens = false;
         }
 
         static boolean digit(char c) { return c >= '0' && c <= '9'; }

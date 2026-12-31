@@ -1220,3 +1220,5 @@ vi	ja	(?<=[Đđ]ồng hồ[^.!?\n]{0,24} )(?:bị |đang )?chạy chậm(?!\p{L}
 # テレビ came out as điện thoại (phone) and 点滴をクランプ as "kẹp ruột thấm" with fix_1 (coordinator's spread check: power on/off, 2026-12-31)
 ja	vi	テレビ(?!会議|電話|局|通話)	tivi	
 ja	vi	(?:点滴|ルート|チューブ|管)をクランプ	kẹp dây truyền	
+# khai man (to lie in a statement) came out as 正直に話しました (2026-12-31)
+vi	ja	(?<!\p{L})khai man(?!\p{L})	偽って申告する	
