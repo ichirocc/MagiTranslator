@@ -604,7 +604,9 @@ public class Downloader {
                                     //while this file exists the folder mixes two versions (a newer zip over an
                                     //older one, stopped half way): Recognizer does not load it (UNPACKING)
                                     try {
-                                        File mark = new File(ZipSafety.resolve(path, topFolder), UNPACKING);
+                                        File top = ZipSafety.resolve(path, topFolder);
+                                        ModelVersions.keep(top, zipname, zipPath.toFile().length(), new File(path).getUsableSpace());
+                                        File mark = new File(top, UNPACKING);
                                         mark.getParentFile().mkdirs();
                                         mark.createNewFile();
                                     } catch (IOException e) {
@@ -697,6 +699,7 @@ public class Downloader {
                                 try {
                                     File extracted = ZipSafety.resolve(path, topFolder);
                                     FileUtils.deleteDirectory(extracted);
+                                    ModelVersions.restore(extracted);
                                 } catch (IOException e) {
                                     e.printStackTrace();
                                 }
@@ -708,7 +711,9 @@ public class Downloader {
 
                         if (success && topFolder != null && !topFolder.isEmpty()) {
                             try {
-                                Files.deleteIfExists(new File(ZipSafety.resolve(path, topFolder), UNPACKING).toPath());
+                                File top = ZipSafety.resolve(path, topFolder);
+                                ModelVersions.unpacked(top, zipname);
+                                Files.deleteIfExists(new File(top, UNPACKING).toPath());
                             } catch (IOException e) {
                                 e.printStackTrace();
                                 success = false;
