@@ -25,7 +25,8 @@ public final class SafetyCheck {
     private static final Pattern JA_ANY_NOT = Patterns.of("ない|なく|なか|ません|ぬ|ず|禁|絶食|だめ|ダメ|駄目|いけ|まだ|未|不|控え|やめ|止め|中止|避け|結構|大丈夫|な[。！!よ]*$");
     // the edges written out: Android's engine has no (?U)
     private static final String L = "(?<![\\p{L}\\p{M}])(?:", R = ")(?![\\p{L}\\p{M}])";
-    private static final Pattern VI_ANY_NOT = Patterns.of(L + "không|đừng|chưa|chẳng|cấm|chớ|tránh|khỏi|thôi|ngừng|dừng|ngưng|hạn chế|nhịn|kiêng" + R);
+    // thay vì nuốt vào: "instead of swallowing" for 飲み込まないで、吐き出して (PC thread, 2026-12-31)
+    private static final Pattern VI_ANY_NOT = Patterns.of(L + "không|đừng|chưa|chẳng|cấm|chớ|tránh|khỏi|thôi|ngừng|dừng|ngưng|hạn chế|nhịn|kiêng|thay vì" + R);
     // đừng lo, đừng ngại: said in Japanese without a "not" (安心してください)
     // không cần, khỏi cần (need not) said as "has to" is the same mistake (2026-12-30); không cần vội is right as ゆっくりどうぞ
     private static final Pattern VI_NOT = Patterns.of(L + "(?:đừng|(?:không|khỏi|chẳng|chả) cần|khỏi phải)(?! (?:phải )?(?:lo|ngại|buồn|bận tâm|khách sáo|để bụng|sợ|vội|chỉnh)(?![\\p{L}\\p{M}]))|cấm|không được|không nên|chưa" + R);

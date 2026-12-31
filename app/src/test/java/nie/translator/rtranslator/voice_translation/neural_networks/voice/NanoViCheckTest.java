@@ -19,6 +19,11 @@ public class NanoViCheckTest {
         eq("numbers 1分間に", NanoViCheck.numbers("脈拍は1分間に64回です。", "Mạch đập là 64 lần mỗi phút."), true);
         eq("numbers 1日3回", NanoViCheck.numbers("5ミリグラムの薬を1日3回飲ませてください。", "Hãy cho uống 5 miligam thuốc 3 lần một ngày."), true);
         eq("numbers 1滴", NanoViCheck.numbers("目薬を1滴さしてください。", "Hãy nhỏ một giọt thuốc nhỏ mắt vào."), true);
+        eq("numbers 1回1滴", NanoViCheck.numbers("目薬は1回1滴、両目にさしてください。", "Hãy nhỏ một giọt thuốc nhỏ mắt vào cả hai mắt."), true);
+        eq("numbers 1回1滴, the drop lost", NanoViCheck.numbers("目薬は1回1滴、両目にさしてください。", "Hãy nhỏ thuốc vào cả hai mắt."), false);
+        eq("numbers 1回2錠, the times lost", NanoViCheck.numbers("1回2錠飲んでください。", "Hãy uống 2 viên."), false);
+        eq("numbers 1日1回1錠, the day lost", NanoViCheck.numbers("1日1回1錠飲んでください。", "Hãy uống một viên."), false);
+        eq("numbers 1回10滴", NanoViCheck.numbers("1回10滴です。", "Mười giọt."), false);
         eq("numbers 1錠 lost", NanoViCheck.numbers("薬を1錠飲んでください。", "Hãy uống thuốc."), false);
         eq("numbers 1錠 as a drop", NanoViCheck.numbers("薬を1錠飲んでください。", "Hãy uống một giọt."), false);
         eq("numbers 1日1回, the times lost", NanoViCheck.numbers("1日1回飲んでください。", "Hãy uống mỗi ngày."), false);
