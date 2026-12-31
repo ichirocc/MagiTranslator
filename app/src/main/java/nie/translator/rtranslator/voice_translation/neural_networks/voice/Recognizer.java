@@ -130,6 +130,7 @@ public class Recognizer extends NeuralNetworkApi {
     private void preloadParakeet() {
         synchronized (lock) {
             if (destroyed || !ParakeetJa.enabled(global) || nie.translator.rtranslator.tools.ModelMemory.safeStart(global) || !ensureParakeet()) return;
+            if (parakeet.waitsForTpu()) return;   //the silence would read the CPU encoder that was left out
             long t0 = SystemClock.elapsedRealtime();
             ParakeetJa.Result r = parakeet.transcribe(new float[Recorder.SAMPLE_RATE_CANDIDATES[0]]);
             android.util.Log.i("parakeet_ja", "warm-up " + (r == null ? "failed" : "done") + " in " + (SystemClock.elapsedRealtime() - t0) + " ms");

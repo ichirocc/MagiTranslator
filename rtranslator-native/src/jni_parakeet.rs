@@ -18,10 +18,16 @@ pub struct Native {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeLoad(mut env: JNIEnv, _: JClass, dir: JString) -> jlong {
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeLoad(env: JNIEnv, _: JClass, dir: JString) -> jlong { load(env, dir, true) }
+
+/// nativeLoad without the CPU encoder: the TPU does the encoding (nativeCpuEncoder)
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeLoadNoEncoder(env: JNIEnv, _: JClass, dir: JString) -> jlong { load(env, dir, false) }
+
+fn load(mut env: JNIEnv, dir: JString, with_encoder: bool) -> jlong {
     let Ok(d) = env.get_string(&dir) else { return 0 };
     let d: String = d.into();
-    match catch_unwind(|| Parakeet::load(&d)) {
+    match catch_unwind(|| Parakeet::load_with(&d, with_encoder)) {
         Ok(Ok(p)) => crate::handles::insert_shared(Native { p, hw: Mutex::new(None), fixes: Mutex::default(), pieces: Mutex::default() }),
         Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native load: {e}")); 0 }
         Err(_) => 0,
