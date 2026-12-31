@@ -239,7 +239,11 @@ public class Recognizer extends NeuralNetworkApi {
      * @param utterance the number told with the answer ({@link #answeredUtterance}), 0 for none
      */
     public void recognize(final float[] data, int beamSize, final String languageCode, final int contextKey, final int utterance) {
-        final int gen = generation.get();
+        recognize(data, beamSize, languageCode, contextKey, generation.get(), utterance);
+    }
+
+    /** @param gen the generation the audio belongs to: after a stop() since, it is answered with nothing */
+    public void recognize(final float[] data, int beamSize, final String languageCode, final int contextKey, final int gen, final int utterance) {
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
         nie.translator.rtranslator.tools.Timeline.queued(data, System.currentTimeMillis(), utterance);   //desk check magi.221: one answer comes for it
         //adversarial desk review magi.161: started here, on the caller's thread. Started inside the queued task it
