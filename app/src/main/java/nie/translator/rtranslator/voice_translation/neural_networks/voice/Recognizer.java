@@ -1419,7 +1419,9 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean wellHeardAhead(DataContainer d) {
         long token = PhraseSplit.speculationToken(d.data);
         ParakeetJa.Result r = token == 0 ? null : token == midResultToken && midResultGen == d.gen ? midResult
-                : token == aheadToken && aheadGen == d.gen ? aheadResult : null;
+                : token == aheadToken && aheadGen == d.gen ? aheadResult
+                //an automatic recording (speculate): its result was not looked at here, a sure sentence was dropped (device magi.677)
+                : token == speculatedToken && speculatedGen == d.gen ? speculated : null;
         if (r == null || !AsrDoubt.wellHeard(r.text, r.score, r.ctcSure)) return false;
         android.util.Log.i("part_voice", "no voice, but the text heard ahead is sure (" + Math.round(r.ctcSure * 100) / 100.0 + "): it stays");
         return true;
