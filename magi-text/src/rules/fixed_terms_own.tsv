@@ -346,6 +346,7 @@ vi	ja	(?<!\p{L})(?:mắc|nghẹn|kẹt|hóc) (?:lại )?ở cổ(?!\p{L}| (?:tay
 # Bà hóc rồi: she is choking; read as 気が遠くなりそうです, 大変ですね
 vi	ja	(?<!\p{L})(?<!(?<!\p{L})[Bb]ị )[Hh]óc(?!\p{L}| (?:lại )?ở cổ| (?:xương|búa|hiểm|[Mm]ôn)(?!\p{L}))	のどに詰まる	
 vi	ja	(?<!\p{L})[Mm]ôi(?= (?:(?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|anh|chị|bệnh nhân|người bệnh)(?: ấy)? )?(?:đã|có|không|chưa|vẫn|cũng) (?:(?:có|hề|bị|không) )*(?:chuyển sang màu|còn) tím)	唇	
+vi	ja	(?<!\p{L})[Mm]ặt(?= (?:(?:ông cụ|bà cụ|ông|bà|cụ|bác|cô|chú|anh|chị|bệnh nhân|người bệnh)(?: ấy)? )?(?:đã|có|không|chưa|vẫn|cũng) (?:(?:có|hề|bị|không) )*(?:chuyển sang màu|còn) tím)	顔	
 vi	ja	(?<!\p{L})ở dưới sàn(?!\p{L}| (?:xe|nhảy))	床の上にいる	rơi|đổ|nhặt
 # 越→日（公開モデル fix_1、2026-12-28 の Nano との比べ）：「chị đến giúp em với」（来て手伝って）が「私が助けに行きます」と逆になった
 vi	ja	(?<!\p{L})(?:[Cc]hị|[Aa]nh|[Cc]ô) (?:đến|tới|qua) giúp (?:em|tôi)(?: với| nhé| ngay| đi| ngay đi)(?=[,.!?]|$)	手伝いに来てください	
