@@ -112,6 +112,8 @@ public final class JaNumberPhrases {
             {"(?<=て)もう([0-9０-９一二三四五六七八九十]+)(か月|ヶ月|カ月|年|週間|日)にな(?=り|る)", "から$1$2にな"},
             // 十分間に合います: "within ten minutes" in both languages (vi 2 of 3, ne 3 of 3); 余裕で間に合います is right
             {"(?<![0-9０-９一二三四五六七八九十百千])[十充]分間に(?=合|あ[いうえわ])", "余裕で間に"},
+            // 痛み止めは、あと四時間空けてください: "keep it firm for 4 hours", "4 hours are left" (Nepali, both models)
+            {"((?:薬|くすり|痛み止め|鎮痛剤|解熱剤|睡眠薬|頓服|眠剤)(?:は|を|、|を飲むのは)、?(?:次まで)?)あと([0-9０-９一二三四五六七八九十]+時間)(?:は|ほど|くらい)?(?:空け|開け|あけ)てください", "$1あと$2たってから飲んでください"},
             {"(?<![0-9０-９])[1１一]日おき", "2日ごと"}, {"隔日で|隔日に", "2日ごとに"}, {"隔日", "2日ごと"},
             // //magi.432 every day word needs a right boundary: 今月はつかれた (tired) is not 今月20日れた
             {"(?<=月の?)ついたち" + RB, "1日"}, {"(?<=月の?)ふつか" + RB, "2日"}, {"(?<=月の?)みっか" + RB, "3日"}, {"(?<=月の?)よっか" + RB, "4日"}, {"(?<=月の?)むいか" + RB, "6日"},
@@ -124,6 +126,8 @@ public final class JaNumberPhrases {
     private static final Pattern BEFORE = Patterns.of("(?<![0-9])([0-9]{1,2})時の?([0-9]{1,2})分前(?!後)");
     // 八時十分前 in kanji: Vietnamese got "before 8:10" (for Nepali KanjiNumber has made it 8時10分前 before this)
     private static final Pattern KANJI_BEFORE = Patterns.of("(?<![0-9０-９〇一二三四五六七八九十百])(?:十[一二]?|[一二三四五六七八九])時の?(?:五|十五|十|二十)分前(?!後)");
+    /** 血圧が上百八十、下百十です: the lower one came out as 11 (Nepali, the phone's own model) */
+    private static final Pattern PRESSURE = Patterns.of("(?<=血圧[^。！!？?]{0,16}[上下](?:が|は|の)?)[一二三四五六七八九]?百(?:[一二三四五六七八九]?十)?[一二三四五六七八九]?(?![一二三四五六七八九十百千万])|(?<=血圧[^。！!？?]{0,16}[上下](?:が|は|の)?)[四五六七八九]十[一二三四五六七八九]?(?![一二三四五六七八九十百千万])");
     private static final Pattern SHARE = Patterns.of("(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])(?!セット|回|本|錠|秒|個|枚|杯|粒|包|日|人|時|種|袋|件|歩|キロ|km|kg|mg|ml|cm)");
     // //magi.432 not when a counter follows: 30分の3セット is three sets of 30 minutes, not 3/30
     /** 4分の3錠: "4/3 tablets" in Nepali (made-up sentences, both small models, 2026-12-31); 3/4錠 is right in both languages */
@@ -157,6 +161,7 @@ public final class JaNumberPhrases {
             for (int i = 0; i < WORDS.length; i++) t = WORD_P[i].matcher(t).replaceAll(WORDS[i][1]);
             t = halves(t, HALVED);
             if (t.contains("分前")) t = KANJI_BEFORE.matcher(t).replaceAll(m -> Matcher.quoteReplacement(KanjiNumber.toDigits(m.group())));
+            if (t.contains("血圧")) t = PRESSURE.matcher(t).replaceAll(m -> String.valueOf(KanjiNumber.parse(m.group())));
             return share(before(t));
         } catch (RuntimeException e) {
             return ja;

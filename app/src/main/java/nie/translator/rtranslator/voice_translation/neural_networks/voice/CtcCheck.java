@@ -137,6 +137,17 @@ public final class CtcCheck {
         return CLAUSE_END.matcher(tdt.substring(0, cut)).replaceFirst("") + "。";
     }
 
+    /**
+     * Whether {@link #withoutTailAfterCut} looks at a part. One the recorder knows it cut in the middle of speech: always.
+     * Any other: when the CTC head is sure of its letters. The recorder takes a voice it lost for a pause (device magi.677,
+     * a broadcast: "closed" was written where the sound stopped inside "one lane open"), so its word is not enough. In
+     * loud noise the CTC head misses endings that were said, and it is unsure there. Desk: of 87 cut clips with 3 or more
+     * sounds nobody said, 41 lose them; of 637 whole sentences in noise 2 lose a right ending (9 without the line).
+     */
+    static boolean trimsTail(boolean cutInSpeech, double ctcSure) {
+        return cutInSpeech || ctcSure >= AsrDoubt.HEARD_SURE;
+    }
+
     /** letters the transducer must have written alone after a cut for them to be taken off */
     static final int CUT_TAIL_MIN = 3;
 
@@ -147,8 +158,9 @@ public final class CtcCheck {
      * decides every frame on its own, stops where the sound stops. Taken off only when the letters after the last
      * shared one are {@link #CUT_TAIL_MIN} or more and at least half of the text stays. The kept text gets no 「。」:
      * the speaker goes on in the next part, which hears those sounds again. Measured on the desk, 300 public clips cut
-     * at 50 to 85% of their length: 26 changed, 23 nearer to what was said, 3 lost letters that were right. Not for a
-     * part that ended in a pause: there the letters only the transducer wrote are mostly right.
+     * at 50 to 85% of their length: 26 changed, 23 nearer to what was said, 3 lost letters that were right.
+     *
+     * A part that ended in a pause: see {@link #trimsTail}.
      */
     public static String withoutTailAfterCut(String tdt, String ctc) {
         if (tdt == null || ctc == null) return tdt;

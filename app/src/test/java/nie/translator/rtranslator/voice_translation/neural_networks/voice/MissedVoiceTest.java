@@ -23,6 +23,16 @@ public class MissedVoiceTest {
         m.reset();
         check(!m.read(1024, true), "from nothing after a reset");
 
+        for (int i = 0; i < 5; i++) m.loud(1024, true);
+        check(!m.likely(), "5 loud reads: too few");
+        m.loud(1024, true);
+        m.reset();
+        check(m.likely(), "6 in the last second, also while the search is kept back");
+        for (int i = 0; i < 10; i++) m.loud(1024, false);
+        check(m.likely(), "still within the second");
+        m.loud(1024, false);
+        check(!m.likely(), "a second later the sound is gone");
+
         float[] v = {0.1f, 0.5f, 0.6f, 0.9f, 0.2f};
         check(MissedVoice.frames(v) == 2 && MissedVoice.first(v) == 2 && MissedVoice.first(new float[3]) == -1, "frames over 0.5");
 

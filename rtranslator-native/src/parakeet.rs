@@ -79,6 +79,8 @@ pub struct Output {
 /// each frame on its own, so what it wrote after the transducer's last written frame is what the transducer skipped.
 /// No threshold to tune: the model's own two heads are compared.
 pub static CTC_CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// only how sure the CTC head was (`Output::ctc_sure`), without its text or tail: the Nepali model, which has no check
+pub static CTC_SURE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// set while a hearing ahead of the cut is no longer wanted (the part itself waits behind it): the encoder on the CPU
 /// ends with an error at its next operator, the decoding loop at its next frame. The caller clears it before the next part
 pub static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -400,7 +402,7 @@ impl Parakeet {
         let sound = self.sound.read().unwrap_or_else(|e| e.into_inner()).clone();
         let mine = self.mine.read().unwrap_or_else(|e| e.into_inner()).clone();
         let lp = if self.ctc.is_some() && (CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed)
-            || sound.is_some() || mine.is_some() || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(enc, d, len) } else { None };
+            || CTC_SURE.load(std::sync::atomic::Ordering::Relaxed) || sound.is_some() || mine.is_some() || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(enc, d, len) } else { None };
         let (mut fixes, mut fix_ms) = (vec![], 0.0);
         if let (true, Some(lp)) = (sound.is_some() || mine.is_some(), lp.as_ref()) {
             let begun = std::time::Instant::now();

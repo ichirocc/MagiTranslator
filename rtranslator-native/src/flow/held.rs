@@ -3,6 +3,7 @@
 //!
 //! Texts are UTF-16 units, so that every length and place is the one Java counts.
 
+use super::cut_denial;
 use magi_text::check::jregex::space;
 
 /// a held part is translated on its own after this long without speech
@@ -11,6 +12,8 @@ pub const MAX_MS: i64 = 2000;
 pub const CAP_MS: i64 = 15000;
 /// how often a held part looks whether the part being recognised after it has been answered
 pub const LOOK_MS: i64 = 200;
+/// the longer wait while a sound as loud as a voice goes on that the recorder's detector takes for none
+pub const MORE_MS: i64 = 1000;
 /// a longer part is no clipped phrase
 const MAX_CHARS: usize = 60;
 /// a part cut at the cap that already holds an earlier one is held again only up to this length
@@ -146,7 +149,7 @@ fn says_nothing(text: &[u16]) -> bool {
 pub struct Lang { pub id: i32, pub ja: bool }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Held { pub text: Text, pub lang: Lang, pub recording: i32, pub since: i64, for_part: bool }
+pub struct Held { pub text: Text, pub lang: Lang, pub recording: i32, pub since: i64, for_part: bool, more_end: Option<i64> }
 
 /// A part that was recognised, and how things are now.
 #[derive(Clone, Debug)]
@@ -187,6 +190,8 @@ pub struct Out {
     pub held: bool,
     /// characters of its lead-in heard twice
     pub dropped: usize,
+    /// the sentence translated before that says the opposite of what was said; `end` has it right
+    pub wrong: Option<Text>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -203,13 +208,19 @@ impl Holder {
     /// `selected`: the two languages of the conversation
     pub fn heard(&mut self, h: Heard, selected: [i32; 2], now: i64) -> Out {
         let (mut text, lang, rec) = (h.text, h.lang, h.recording.wrapping_abs());
-        let mut dropped = 0;
+        let (mut dropped, mut wrong, mut put_right) = (0, None, None);
         if !is_meta(&text) {
             let whole_text = text.clone();
-            if let Some((prev, l, r)) = &self.last {
-                if h.lead_spoken && *r == rec && l.id == lang.id {
+            if let Some((prev, _, _)) = self.last.as_ref().filter(|(_, l, r)| h.lead_spoken && *r == rec && l.id == lang.id) {
+                let waits = self.held.as_ref().filter(|w| w.recording == rec && w.lang.id == lang.id);
+                let said = waits.map_or(&prev[cut_denial::last_sentence(prev)..], |w| &w.text);
+                if let Some((end, from)) = lang.ja.then(|| cut_denial::at(said, &text)).flatten() {
+                    let one = [&said[..end], &text[from..]].concat();
+                    if waits.is_some() { put_right = Some(one.clone()); } else { wrong = Some(said.to_vec()); }
+                    text = one;
+                } else {
                     let rest = drop_overlap(prev, &text);
-                    if rest != text { dropped = text.len() - rest.len(); }
+                    dropped = text.len() - rest.len();
                     text = rest;
                 }
             }
@@ -220,29 +231,29 @@ impl Holder {
             Some(w) if w.recording == rec && w.lang.id == lang.id => {
                 joined_since = Some(w.since);
                 noise = is_meta(&text);
-                let j = if noise { w.text.clone() } else if lang.ja { join(&w.text, &text) } else { [&w.text[..], &text].concat() };
+                let j = if let Some(one) = put_right { one } else if noise { w.text.clone() } else if lang.ja { join(&w.text, &text) } else { [&w.text[..], &text].concat() };
                 self.held = None;
                 j
             }
             _ => { before = self.flush(selected); text }
         };
-        if lang.ja && says_nothing(&joined) { return Out { before, end: End::Nothing(joined), held: false, dropped }; }
+        if lang.ja && says_nothing(&joined) { return Out { before, end: End::Nothing(joined), held: false, dropped, wrong }; }
         let may_wait = h.recording < 0 && h.goes_on && lang.ja && !is_meta(&joined);
-        let hold = |text: &[u16], since| Some(Held { text: text.to_vec(), lang, recording: rec, since, for_part: false });
+        let hold = |text: &[u16], since| Some(Held { text: text.to_vec(), lang, recording: rec, since, for_part: false, more_end: None });
         let mut goes = None;
         if let Some((earlier, last)) = (h.cap_cut && h.cap_join && may_wait).then(|| cap_hold(&joined, joined_since.is_some(), h.whole_now)).flatten() {
             self.held = hold(last, if earlier.is_empty() { joined_since.unwrap_or(now) } else { now });
-            if earlier.is_empty() { return Out { before, end: End::Wait, held: true, dropped }; }
+            if earlier.is_empty() { return Out { before, end: End::Wait, held: true, dropped, wrong }; }
             goes = Some(earlier.to_vec());
         }
         //a text that already waited once is not held again; a noise between is no second hold
         if goes.is_none() && (joined_since.is_none() || noise) && may_wait && joined.len() <= MAX_CHARS && continues(&joined) {
             let t = trim(&joined);
             self.held = hold(cut_period(t).unwrap_or(&joined), if noise { joined_since.unwrap_or(now) } else { now });
-            return Out { before, end: End::Wait, held: true, dropped };
+            return Out { before, end: End::Wait, held: true, dropped, wrong };
         }
         let end = if selected.contains(&lang.id) { End::Translate(goes.clone().unwrap_or(joined)) } else { End::OtherLanguage(joined) };
-        Out { before, end, held: goes.is_some(), dropped }
+        Out { before, end, held: goes.is_some(), dropped, wrong }
     }
 
     /// speech of the next part began or ended
@@ -258,13 +269,17 @@ impl Holder {
     }
 
     /// The wait ran out: Err(when to look again) while a later part of the recording is recognised (`coming`), and once more
-    /// after its answer, which is about to be joined.
-    pub fn due(&mut self, coming: bool, selected: [i32; 2], now: i64) -> Result<Option<(End, Lang)>, i64> {
+    /// after its answer, which is about to be joined; or for MORE_MS at most while a voice may be missed (`missing`).
+    pub fn due(&mut self, coming: bool, missing: bool, selected: [i32; 2], now: i64) -> Result<Option<(End, Lang)>, i64> {
         if let Some(h) = &mut self.held {
             let cap = h.since + CAP_MS;
             if (coming || h.for_part) && now < cap {
                 h.for_part = coming;
                 return Err(cap.min(now + LOOK_MS));
+            }
+            if missing && now < cap && h.more_end.is_none_or(|end| now < end) {
+                let end = *h.more_end.get_or_insert(now + MORE_MS);
+                return Err(cap.min(end).min(now + LOOK_MS));
             }
         }
         Ok(self.flush(selected))
@@ -307,12 +322,25 @@ mod tests {
         assert_eq!(h.at(600), Some(500 + CAP_MS));
         h.voice(false, 3000);
         assert_eq!(h.at(3000), Some(5000));
-        assert_eq!(h.due(true, [0, 1], 5000), Err(5200));
-        assert_eq!(h.due(false, [0, 1], 5200), Err(5400));
-        assert_eq!(h.due(false, [0, 1], 5400), Ok(Some((go("窓を"), JA))));
-        assert_eq!(h.due(true, [0, 1], 5600), Ok(None));
+        assert_eq!(h.due(true, false, [0, 1], 5000), Err(5200));
+        assert_eq!(h.due(false, false, [0, 1], 5200), Err(5400));
+        assert_eq!(h.due(false, false, [0, 1], 5400), Ok(Some((go("窓を"), JA))));
+        assert_eq!(h.due(true, false, [0, 1], 5600), Ok(None));
         h.heard(part("窓を", -1), [0, 1], 6000);
-        assert!(h.due(true, [0, 1], 6000 + CAP_MS).is_ok());
+        assert!(h.due(true, false, [0, 1], 6000 + CAP_MS).is_ok());
+    }
+
+    #[test]
+    fn it_waits_a_second_more_for_a_voice_that_may_be_missed() {
+        let mut h = Holder::default();
+        h.voice(false, 0);
+        h.heard(part("窓を", -1), [0, 1], 500);
+        let mut now = 2000;
+        while let Err(look) = h.due(false, true, [0, 1], now) { now = look; }
+        assert_eq!(now, 3000);
+        h.heard(part("窓を", -1), [0, 1], 4000);
+        assert_eq!(h.due(false, true, [0, 1], 6000), Err(6200));
+        assert!(h.due(false, false, [0, 1], 6200).is_ok());
     }
 
     #[test]

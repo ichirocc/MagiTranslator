@@ -336,6 +336,8 @@ public final class PlamoTranslator {
     /** set while the first candidate of a translation is generated: drafts are reported then only */
     private java.util.function.Consumer<String> activeDraft;
     private final StringBuilder draftPrefix = new StringBuilder();
+    /** the first sentences of {@link #leadOf} as the phrase book has them: the start of the first answer to it, not of a retry */
+    private String lead, leadOf;
 
     /** Draft listener for the following translations (null: none). Drafts are raw model text, before checks. */
     public void setDraftListener(java.util.function.Consumer<String> listener) { draftListener = listener; }
@@ -690,7 +692,14 @@ public final class PlamoTranslator {
         //warmed again. Not on a phrase-book hit (「はい」 came between Nano's turns and turned the warm-up back on)
         if (!skipConversation) nanoHandlesJaNe = false;
         List<Glossary.Term> terms = terms("ja", m);
-        JaNeTranslator.Candidate best = run("ja", "ne", m, terms);
+        lead = q == null && !m.contains("\n") ? phrases.leading(norm) : null;
+        leadOf = m;
+        JaNeTranslator.Candidate best;
+        try {
+            best = run("ja", "ne", m, terms);
+        } finally {
+            lead = null;
+        }
         JaPerson.Person who = JaPerson.of(m);
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
         best = rescued(best, m, "ja", "ne");
@@ -1599,8 +1608,14 @@ public final class PlamoTranslator {
         }
         if (!retrying) setCachedTurns(src, conversationTurns(src, history));   // the prompt starts with these turns
         String prompt = PlamoPrompt.build(src, tgt, text, history, terms, polite);
+        String begun = "";
+        if (lead != null && text.equals(leadOf)) {
+            begun = lead + " ";
+            lead = null;
+            prompt += begun;
+        }
         java.util.function.Consumer<String> draft = activeDraft;
-        String prefix = draftPrefix.toString();
+        String prefix = draftPrefix + begun;
         int slot = retrying ? SLOT_RETRY : "ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA;
         //magi.337: the times the Japanese says one phrase in a row, for the engine's loop guard (as the validator's REPETITION)
         int repeats = "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0;
@@ -1624,7 +1639,7 @@ public final class PlamoTranslator {
             throw e;
         }
         if (tape != null) tape.add("=" + (out == null ? "" : out), "complete", taped);
-        return PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
+        return PlamoPrompt.clean(Normalizer.normalize(begun + (out == null ? "" : out), Normalizer.Form.NFC));
     }
 
     /** magi.427 (prefill ~half of a translation, device 12-21): one line per call with the size of each prompt part

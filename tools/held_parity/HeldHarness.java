@@ -10,7 +10,7 @@ public class HeldHarness {
     static final Random r = new Random(11);
     static final String[] PIECES = {"窓", "を", "に", "三人で", "開けます", "です", "ます", "でした", "。", "。", "、", "？", "！", "が", "ので", "から", "って", "ように", "必要な", "よね",
             "ございます", "ありがとう", "はい", "うん", "の", "と思います", "し、", "か", "う", "ね", "雨", "明日の朝ご飯", "お茶を飲んでください", "(笑)", "[(und)]", "（注", "）", " ",
-            "ー", "さん", "さんめん", "中村", "abc", "𠮷", ",", ".", "．", "」"};
+            "ー", "さん", "さんめん", "中村", "abc", "便が", "出てい", "ません", "せん", "ない", "ました", "食べ", "飲み", "飲んでい", "飲む", "飲ま", "では", "あり", "熱が", "痛い", "くない", "アレルギー", "なかった", "𠮷", ",", ".", "．", "」"};
     static final Object[] LANGUAGES = {"ja", "ne", "vi"};
 
     static String text(String last) {
@@ -26,8 +26,10 @@ public class HeldHarness {
         return b.toString();
     }
 
+    static int turned;
     static void same(HeldPart.Out a, HeldPart.Out b) {
-        if (a.alone != b.alone || a.end != b.end || a.held != b.held || a.dropped != b.dropped || a.look != b.look || !java.util.Objects.equals(a.text, b.text)
+        if (b.wrong != null) turned++;
+        if (a.alone != b.alone || a.end != b.end || a.held != b.held || a.dropped != b.dropped || a.look != b.look || !java.util.Objects.equals(a.text, b.text) || !java.util.Objects.equals(a.wrong, b.wrong)
                 || !java.util.Objects.equals(a.aloneText, b.aloneText) || !java.util.Objects.equals(a.aloneLanguage, b.aloneLanguage)) throw new AssertionError("answers differ");
     }
 
@@ -49,7 +51,7 @@ public class HeldHarness {
             Object first = LANGUAGES[r.nextInt(20) == 0 ? 1 : 0], second = LANGUAGES[r.nextInt(20) == 0 ? 2 : 1];
             switch (r.nextInt(8)) {
                 case 0: boolean on = r.nextBoolean(); held.voice(on, now); alone.voice(on, now); break;
-                case 1: boolean coming = r.nextBoolean(); same(held.due(coming, first, second, now), alone.due(coming, first, second, now)); break;
+                case 1: boolean coming = r.nextBoolean(), missing = r.nextBoolean(); same(held.due(coming, missing, first, second, now), alone.due(coming, missing, first, second, now)); break;
                 case 2: if (r.nextInt(4) == 0) same(held.flush(first, second, now), alone.flush(first, second, now)); break;
                 default:
                     Object l = LANGUAGES[r.nextInt(8) == 0 ? 1 + r.nextInt(2) : 0];
@@ -66,7 +68,7 @@ public class HeldHarness {
                     || held.recording() != alone.recording() || held.at(later) != alone.at(later)) throw new AssertionError("held now, event " + i);
         }
         held.close();
-        System.out.println(HeldPart.line());
+        System.out.println(HeldPart.line() + ", denials put right " + turned);
         if (!HeldPart.line().contains("different=0") || HeldPart.line().endsWith("off") == (failAt < 0)) System.exit(1);
     }
 }

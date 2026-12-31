@@ -32,6 +32,9 @@ public class CtcCheckTest {
         eq("はい、そうです", CtcCheck.withoutTailAfterCut("はい、そうです、ありがとう。", "はいそうです"), "cut part: no mark is left at the end");
         eq("はい。", CtcCheck.withoutTailAfterCut("はい。", ""), "cut part: no CTC text, kept");
         eq(null, CtcCheck.withoutTailAfterCut(null, "はい"), "cut part: no text");
+        eq("高速道路は、雪のため", CtcCheck.withoutTailAfterCut("高速道路は、雪のため通行止め。", "高速道路は雪のため。"), "cut part: words nobody said");
+        eq("true true false false", CtcCheck.trimsTail(true, -2) + " " + CtcCheck.trimsTail(false, -0.4) + " " + CtcCheck.trimsTail(false, -0.41)
+                + " " + CtcCheck.trimsTail(false, Double.NaN), "looked at: cut in speech, or the CTC head is sure");
         eq("熱はありません。", CtcCheck.heardAgain("薬を飲みました。", "熱はありません。", "熱はありませ"), "heard again: the CTC tail's own words are added");
         eq(null, CtcCheck.heardAgain("薬を飲みました。", "明日は病院へ行きます。", "あすにして"), "heard again: other words than the CTC tail are not added");
         eq("明日は病院へ行きます。", CtcCheck.heardAgain("薬を飲みました。", "明日は病院へ行きます。", null), "heard again: no CTC tail known, as before");

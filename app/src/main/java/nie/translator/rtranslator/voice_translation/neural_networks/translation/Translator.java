@@ -403,6 +403,11 @@ public class Translator extends NeuralNetworkApi {
         } catch (Exception e) {
             android.util.Log.w("jane", "built-in phrases not loaded", e);   //translation works without them
         }
+        try (java.io.Reader r = builtinAsset(nie.translator.rtranslator.jane.DictOverlay.PHRASES_JA_NE)) {
+            nie.translator.rtranslator.jane.DraftPhrases.load(r);
+        } catch (Exception e) {
+            android.util.Log.w("jane", "draft lines not read: " + e.getClass().getSimpleName());
+        }
         synchronized (overlayLock) { if (overlayStill(g)) builtinPhraseBook = book; }
         return book;
     }
@@ -2118,7 +2123,9 @@ public class Translator extends NeuralNetworkApi {
                                 || saidUnseen || screenOff(),   //nobody saw it: it is read when the screen comes back
                         turnSettings.getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRule.KEY, false)
                                 && nie.translator.rtranslator.tools.NativeLibs.available());
-                final boolean stale = turn == TurnRule.STALE;
+                final boolean misheard = plan == null && rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE && languageInput != null
+                        && "ne".equals(languageInput.getCode()) && nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDoubt.takeSkip(textToTranslate);
+                final boolean stale = turn == TurnRule.STALE || misheard;   //neither is translated, both end with a mark
                 //magi.317: busy or long: PLaMo translates this one without the conversation history
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null) pt.setTightJaCap(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
@@ -2209,10 +2216,10 @@ public class Translator extends NeuralNetworkApi {
                 //planned (jaFix) draft or correction, never an amount, a medicine or a "not" (StaleQueueDrop.keep)
                 if (!skip && stale) {
                     skip = true;
-                    Log.i("queue", "queue: dropped stale (waited " + waitedMs + "ms, " + behind + " behind)");
+                    Log.i("queue", (misheard ? "queue: not translated, most likely misheard (waited " : "queue: dropped stale (waited ") + waitedMs + "ms, " + behind + " behind)");
                     if (!ticket.isCancelled()) {   //a cancelled request delivers nothing, as before
                         final long droppedId = incrementCurrentResultID();
-                        final String mark = nie.translator.rtranslator.tools.StaleQueueDrop.mark(global.getString(nie.translator.rtranslator.R.string.voice_queue_dropped));
+                        final String mark = nie.translator.rtranslator.tools.StaleQueueDrop.mark(global.getString(misheard ? nie.translator.rtranslator.R.string.voice_misheard : nie.translator.rtranslator.R.string.voice_queue_dropped));
                         mainHandler.post(() -> {
                             if (ticket.isCancelled()) return;
                             if (responseListener != null) responseListener.onTranslatedText(textToTranslate, mark, null, droppedId, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
