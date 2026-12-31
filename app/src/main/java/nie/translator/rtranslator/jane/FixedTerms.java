@@ -678,7 +678,7 @@ public final class FixedTerms {
             new Rule("ja", "vi", "薬を出してお(?=い)", "lấy sẵn thuốc ra"), new Rule("ja", "vi", "(?<!さん(?:が|は)[^。]{0,8})帰りたがって", "bác ấy muốn về"), new Rule("ja", "vi", "来なくて(?:も)?(?:いい|良い|大丈夫)(?:です|でしょう)か", "tôi không đến có được không"),
             new Rule("ja", "vi", "お?風呂を(?:沸か|わか)", "chuẩn bị nước tắm nóng"), new Rule("ja", "vi", "飲まない(?:ほう|方)がいいですか", "không nên uống"),
             new Rule("ja", "ne", "口を(?:大きく|おおきく)(?:開|あ)け", "मुख ठूलो गरी खोल्नु"), new Rule("ja", "ne", "(?:ごっくん|ゴックン)(?=し|と|$)", "निल्नु"), new Rule("ja", "ne", "(?:もぐもぐ|モグモグ)し", "चपाउनु"), new Rule("ja", "vi", "(?:もぐもぐ|モグモグ)し", "nhai"),
-            new Rule("ja", "ne", "せーの(?!で)", "एक, दुई, तीन"), new Rule("ja", "vi", "せーの(?!っ?で)", "một, hai, ba"), new Rule("ja", "ne", "ボタンを押(?=[しすさそ])", "बटन थिच्नु"),
+            new Rule("ja", "ne", "せーの(?!で)", "एक, दुई, तीन"), new Rule("ja", "vi", "せーの(?!っ?で)", "một, hai, ba"), new Rule("ja", "ne", "ボタンを押(?=[しすさそ])(?!さないで)", "बटन थिच्नु"),
             new Rule("ja", "ne", "かぶれて", "रातो भएर चिलाउनु", "外国|西洋"), new Rule("ja", "ne", "かぶれ(?=ま|た|や)", "छालामा बिबिरा आउनु", "外国|西洋"),
             // いつから痛みますか: since when does it hurt; came out as "since when does it NOT hurt"
             // staff to staff: leaving early, paid leave, how it is done, somebody in one's place, the wrong person's medicine, unconscious

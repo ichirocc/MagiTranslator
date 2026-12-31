@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator 961b8d4f; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator c1ad77f1; do not edit by hand.
 # from	to	pattern	translation ($1: the digits of group 1)	not when this is in the text
 ja	ne	(?<![0-9０-９〇一二三四五六七八九十百千.．第])九九(?![0-9０-９〇一二三四五六七八九十百千万億年月日時分度歳才%％パ.．点人個回番・]|です|でし|だった)	गुणन तालिका	
 ja	vi	(?<![0-9０-９〇一二三四五六七八九十百千.．第])九九(?![0-9０-９〇一二三四五六七八九十百千万億年月日時分度歳才%％パ.．点人個回番・]|です|でし|だった)	bảng cửu chương	
@@ -712,7 +712,7 @@ ja	ne	(?:もぐもぐ|モグモグ)し	चपाउनु
 ja	vi	(?:もぐもぐ|モグモグ)し	nhai	
 ja	ne	せーの(?!で)	एक, दुई, तीन	
 ja	vi	せーの(?!っ?で)	một, hai, ba	
-ja	ne	ボタンを押(?=[しすさそ])	बटन थिच्नु	
+ja	ne	ボタンを押(?=[しすさそ])(?!さないで)	बटन थिच्नु	
 ja	ne	かぶれて	रातो भएर चिलाउनु	外国|西洋
 ja	ne	かぶれ(?=ま|た|や)	छालामा बिबिरा आउनु	外国|西洋
 ja	ne	早退	चाँडै घर जानु	
