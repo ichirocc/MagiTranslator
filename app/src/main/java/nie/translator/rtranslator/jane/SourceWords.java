@@ -796,6 +796,31 @@ final class SourceWords {
             {Patterns.of(START + "(?:ओ[भव]रडोज|ओ[भव]र ?डोज)(?=" + CASES + END + ")"), "overdose"},
             {Patterns.of(START + "फल ?डा[उऊ]न(?=" + CASES + END + ")"), "fall down"},
             {Patterns.of(START + "(?:[इई]लेक्ट्र[िी]क ?[सश]क|करे(?:[नञङणम]्|[ंँ])ट ?[सश]क)(?=" + CASES + END + ")"), "electric shock"},
+            // यहाँको ज्याला कति हो: the wage; read as 薬代, 唾液, 毒, 光熱費 (6 of 7 made-up sentences, 2026-12-31), पारिश्रमिक and तलब right in all
+            {Patterns.of(START + "ज्याला(?=" + CASES + END + ")"), "पारिश्रमिक"},
+            // the same for other words of work and daily life (169 made-up sentences): read as another thing in most of their sentences, what stands in their place right in all
+            // महिनावारी: 下痢, दलाल: 仕送り, 水車小屋, कम्मरको पेटी: ウエストポーチ, परीक्षणकाल: 検査期間, आश्रित: 知り合い, दसैं: 10月, ダサインさん, निवृत्तिभरण: 退職金, हेप्छन्: 嫌われています
+            {Patterns.of(START + "निवृत्तिभरण(?=" + CASES + END + ")"), "पेन्सन"}, {Patterns.of(START + "(?:परीक्षणकाल|(?<!(?:औषधि|औषधी|खोप|भ्याक्सिन)को\\s)परीक्षण\\s+अवधि)(?=" + CASES + END + ")"), "試用期間"},
+            {Patterns.of(START + "आश्रित(?=(?:हर[ूु])?(?:को|लाई|का)?\\s+(?:फारम|भिसा|परिवार|सदस्य|भत्ता|छूट|कट्टी|कति|छन्|छैनन्|छ|छैन)" + END + ")"), "扶養家族"}, {Patterns.of(START + "विशेष\\s+सीप(?=को\\s+(?:भिसा|परीक्षा)|मा\\s+काम)"), "特定技能"},
+            {Patterns.of(START + "तलबी\\s+[बव]िदा(?=" + CASES + END + ")"), "有給"}, {Patterns.of(START + "बिरामी\\s+[बव]िदा(?=" + CASES + END + ")"), "病欠"},
+            {Patterns.of(START + "ठेगाना\\s+दर्ता(?=" + END + ")"), "ठेगानाको दर्ता"}, {Patterns.of(START + "द[सश]ै(?:ं|ँ)(?=" + CASES + END + ")"), "ダサイン祭"}, {Patterns.of(START + "तिहार(?=" + CASES + END + ")"), "ティハール祭"},
+            {Patterns.of(START + "हेप्छन्(?=" + END + ")"), "सताउँछन्"}, {Patterns.of(START + "हेप्नुहुन्छ(?=" + END + ")"), "सताउनुहुन्छ"},
+            // महिनावारी दुई महिनादेखि भएको छैन: read as 2か月続いていません; right with the time first
+            {Patterns.of(START + "(?:महिनावारी|रजस्वला|मासिक\\s+धर्म)\\s+((?:[^\\s।?!]+\\s+){1,3}?(?:महिना|हप्ता|साता|दिन)\\s?देखि)\\s+(?=(?:भएको|आएको)\\s+छैन" + END + ")"), "$1 生理 "},
+            {Patterns.of(START + "महिनावारी(?=\\s+(?:तलब|शुल्क|भाडा|भत्ता|किस्ता|बिल|खर्च|आम्दानी|बैठक|रिपोर्ट|प्रतिवेदन|योजना|कार्यक्रम|तालिका))"), "मासिक"},   // monthly
+            // 生理 in Japanese: मासिक धर्म was read as 月刊誌, 月刊宗教, 信仰 (public model 6 of 10), イスラム教 (production 1 of 10)
+            {Patterns.of(START + "(?:महिनावारी|रजस्वला|मासिक\\s+धर्म)(?=" + CASES + END + ")"), "生理"}, {Patterns.of(START + "कम्मरको\\s+पेटी(?=" + CASES + END + ")"), "腰ベルト"},
+            {Patterns.of(START + "दलाल(?=(?:मार्फत|" + CASES + ")" + END + ")"), "ブローカー"}, {Patterns.of(START + "प्राविधिक\\s+प्रशिक्षार्थी(?=" + CASES + END + ")"), "技能実習生"},
+            {Patterns.of(START + "पालो\\s+बुझाउने(?=\\s+(?:समय|बेला|कागज|नोट))"), "申し送りの"},
+            // बल्ने फोहोर कुन बार फाल्ने?: बार read as a box; what day of the week. आज कुन फोहोर फाल्ने दिन हो?: read as どの日がゴミの日
+            {Patterns.of(START + "कुन\\s+बार(?=(?:मा|को)?" + END + ")"), "何曜日"}, {Patterns.of(START + "(कुन\\s+फोहोर\\s+फाल्ने)\\s+दिन(?:\\s+हो)?(?=" + END + ")"), "$1"},
+            // परिचयपत्र घरमा छुट्यो: left behind; read as 落としてしまいました
+            {Patterns.of(START + "((?:घर|कोठा|अफिस|बस|ट्रेन|गाडी|होटल|अस्पताल|पसल|डेरा|ट्याक्सी)मा)\\s+छुट्यो(?=" + END + ")"), "$1 बिर्सेर आएँ"},
+            // मलाई गाडी चलाउन आउँदैन: does not know how to; read as 運転に来られません
+            {Patterns.of("(?<=^|[।.!?,\\n]\\s?)((?:मलाई|हामीलाई|उहाँलाई|उसलाई|उनलाई)\\s+(?:[\\u0900-\\u0963\\u0970-\\u097F]+\\s+){0,4}?(?:चलाउ|छुट्याउ|मिलाउ|पकाउ|बनाउ|सिलाउ|गाउ))न\\s+आउँदैन(?=" + END + ")"), "$1ने तरिका थाहा छैन"},
+            {Patterns.of("(?<=^|[।.!?,\\n]\\s?)((?:मलाई|हामीलाई|उहाँलाई|उसलाई|उनलाई)\\s+(?:[\\u0900-\\u0963\\u0970-\\u097F]+\\s+){0,4}?(?:चलाउ|छुट्याउ|मिलाउ|पकाउ|बनाउ|सिलाउ|गाउ))न\\s+आउँछ(?=" + END + ")"), "$1ने तरिका थाहा छ"},
+            // सुत्केरी हुने बेला: about to give birth; read as 産後
+            {Patterns.of(START + "सुत्केरी\\s+हुने(?=\\s+(?:बेला|मिति|दिन|समय|महिना))"), "बच्चा जन्माउने"}, {Patterns.of(START + "सुत्केरी\\s+हुनु(?=हुन्छ|भयो)"), "बच्चा जन्माउनु"},
             {Patterns.of(START + "(?:अर्थक्वेक|अर्थक्व[िी]क|अर्थ ?क्वेक)(?=" + CASES + END + ")"), "भूकम्प"},
             {Patterns.of(START + "(?:क(?:[नञङणम]्|[ंँ])ट[िी]न्य[ुू] ?गर)(?=[\\u093E-\\u094D])"), "जारी राख"},
             {Patterns.of(START + "(?:ल[ुू]ज ?मो[सश]न|ल[ुू]ज ?मो[सश](?:[नञङणम]्|[ंँ])[सश])(?=" + CASES + END + ")"), "पखाला"},
@@ -1366,7 +1391,9 @@ final class SourceWords {
     };
 
     // Vietnamese: the words that begin and end a sentence, whoever speaks
-    static final String OPEN = "(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})ơi,?\\s)", CLOSE = "(?=\\s*(?:[.!…]|$))", W = "(?![\\p{L}\\p{M}])", ELDER = "(?:bác|ông|bà|cụ)", OTHERS = "(?:bác|ông|bà|cụ|cô|chú|anh|chị|bạn|mọi người|các (?:bác|anh|chị|bạn|em|cháu|cụ))";
+    static final String OPEN = "(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})ơi,?\\s)", CLOSE = "(?=\\s*(?:[.!…]|$))", W = "(?![\\p{L}\\p{M}])", ELDER = "(?:bác|ông|bà|cụ)", OTHERS = "(?:bác|ông|bà|cụ|cô|chú|anh|chị|bạn|mọi người|các (?:bác|anh|chị|bạn|em|cháu|cụ))",
+            // em gái, ông bà, bạn cùng phòng: one person or two, never cut in between
+            KIN = "(?:ấy|trai|gái|bé|xã|nội|ngoại|chủ|dâu|rể|giáo|(?<=bạn )(?:bè|thân|cùng phòng|đồng nghiệp)|em|anh|chị|cô|chú|bác|ông|bà|cụ)";
     private static final String TOGETHER = "(?:cùng )?(?:đi (?:rửa|vệ sinh|nhà vệ sinh|toilet|tắm|dạo|ngủ|ăn|uống|bộ|khám|chơi)|tắm|dậy|ngồi dậy|đứng dậy|đứng lên|nằm xuống|ngủ|ăn|uống|thay|chuyển sang|ra (?:ngoài|vườn|sân)|vào (?:phòng|nhà)"
             + "|lên (?:giường|xe|phòng)|xuống (?:giường|xe|nhà)|đánh răng|rửa (?:mặt|tay|chân)|súc miệng|tập|hít|thở|hát|chơi)" + W;
     private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|(?:một|hai|ba|bốn|năm|nhiều|vài|\\d+) lần|có (?:việc|chuyện) gì)" + W + ")"
@@ -1380,6 +1407,14 @@ final class SourceWords {
             DOSED = "(?:(?:(?:liều|lượng|tốc độ|lưu lượng) )?(?:oxy|oxi|ô[ -]?xy|insulin|thuốc(?: (?:ngủ|huyết áp|hạ (?:huyết )?áp|giảm đau|an thần|lợi tiểu|nhuận tràng|xổ|hạ sốt|tiểu đường|tim|dạ dày|chống đông))?|dịch truyền|dịch|truyền|nước|liều|lượng|tốc độ)(?: (?:này|đó|(?:của|cho) (?:bà|ông|bác|cụ)))? )?",
             A_DOSE = "(?:" + AN_AMOUNT + " ?(?:lít|viên|gói|đơn vị|ml|cc|mg|giọt)|nửa (?:viên|gói|lít))(?![\\p{L}\\p{M}])", FROM_A_DOSE = "(?:từ [^.!?,\\n]{1,20} )?",
             TO_BE_DONE = "(?![^.!?\\n]*(?<!\\p{L})(?:rồi|đã|xong|chưa|không|hả|à|ạ|qua|nãy|vừa|mới|bị|được|hay|nhé|nha|nhá|nghen)(?![\\p{L}\\p{M}]))(?![^.!?\\n]*\\?)";
+    // what one may have to do: có phải trả tiền không
+    private static final String A_DUTY = "(?:trả|nộp|đóng|đeo|đội|mặc|cởi|tháo|ký|kí|viết|ghi|điền|báo|gọi|hỏi|xin|đăng (?:ký|kí)|đặt|chờ|đợi|ở lại|thức|dậy|nhịn|kiêng|tập|mổ|phẫu thuật|tiêm|chích|truyền|(?:nằm|nhập) viện|tái khám|khám|xét nghiệm"
+            + "|kiểm tra|thay|tắm|gội|rửa|lau|giặt|dọn|nấu|đo|mua|gửi|gởi|chuyển|đổi|gia hạn|trực|tăng ca|tự|mở|tắt|bật|đỡ|dìu|đẩy|lấy|nghỉ|bỏ|chuẩn bị|(?:quay|trở) lại|cắt|cạo|khai|trình|nói|uống|ăn|cho|giúp|về|tới|vào|thi"
+            + "|đến(?! từ)|mang(?! (?:thai|bầu))|học(?! (?:sinh|viên|trò|giả))|làm(?! (?:sao|việc ở|ở|nghề|y tá|điều dưỡng|hộ lý|bác sĩ))|đi(?! (?:tiểu|ngoài|vệ sinh|cầu|tè|đại tiện|lỵ|ị))"
+            + "|ra (?:ngoài|cục|ngân hàng|bưu điện|sân bay|ga)|lên (?:công ty|cục|văn phòng|tầng|phòng|viện))";
+    // mai behind these is a name, a flower or a part of another word: chị mai, bệnh viện bạch mai, hoa mai, phô mai, giang mai; hàng ngày mai would say every day
+    private static final String NO_TOMORROW = "phô|phó|pho|giang|mỉa|khoai|ngày|sáng|trưa|chiều|tối|đêm|khuya|sớm|hôm|nay|rày|một|ban|sương|nắng|sao|hoa|cây|cành|nhánh|chậu|gốc|cội|vườn|bông|đóa|cánh|rừng|trồng|lá|nụ|ô|rượu|mứt|tranh|hàng|tên|là"
+            + "|cô|chị|em|bà|bé|bạn|anh|ông|bác|chú|dì|mợ|cháu|con|thị|bạch|hoàng|thanh|xuân|quỳnh|tân|phương|tương|ngọc|tuyết|trúc|hồng|kim|chi|ánh|hương|như|nhật|diễm|thúy|thuý|bích|trương|nguyễn|trần|lê|phạm|huỳnh|đặng|bùi|vũ|võ|đỗ";
     private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
     private static final String FORMERLY = "(?:hồi (?:trước|đó|xưa|ấy|nãy)|trước đây|(?:lần|đợt|năm|tháng|tuần|ngày|hôm|bữa|lúc) trước|năm ngoái|(?:hôm|tối|đêm) qua|(?:hôm|bữa) (?:nọ|kia|hổm)|(?:lúc|khi) (?:đó|ấy)|ngày xưa)",
             NOT_TOLD = "(?!(?:phải|đã|vừa|mới|mãi|rồi|thì|xong|không|chưa|chỉ|khi nào|bao giờ|bao lâu|" + FORMERLY + ")" + W + ")";
@@ -1916,6 +1951,63 @@ final class SourceWords {
             {words("(?<=^|[.!?\\n]\\s?)(thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy)), (?=(?:lúc )?(?:" + COUNT + ") giờ" + W + ")"), "vào $1, "},
             // cách một tuần khám một lần: every other week; came out as once a week even with the hint
             {words(B + "cách (?:một|1) tuần(?= [^.,!?\\n]{0,20}(?:một|1) lần" + W + ")"), "2 tuần"},
+            // Bác sinh ngày 11 tháng 9 năm 1945, Bác sinh năm bao nhiêu?: read as a person called Sinh, 亡くなりました (10 of 16), 生理は何年ですか; with ra đời all are births
+            // (37 made-up sentences, 2026-12-31); ông, bà, mẹ are read right. Not bác sinh con, bác sinh năm người con (five children), Bác Sinh ngày mai đi khám
+            {words(B + "(?<!(?:vợ|gái|dâu|con|cháu|chồng) )(bác|cụ|chú) (?-i:sinh) (?:ra )?(?=(?:vào )?(?:(?:ngày|tháng|mùng|mồng|ngày (?:mùng|mồng)) (?:" + COUNT + "|nào|bao nhiêu|giêng|chạp)|mùa|khoảng năm|năm (?:nào|bao nhiêu|mấy|\\d{4}|một (?:nghìn|ngàn) chín trăm|hai (?:nghìn|ngàn)))(?![\\p{L}\\p{M}\\d])|ở (?!(?:phòng|giường|nhà|đây|trong|ngoài|trên|dưới|tầng|với|bên|lại|khoa|cùng|gần)" + W + "))"), "$1 ra đời "},
+            // Bác sinh con ở bệnh viện: read as シンさん, 患者さんは入院されています (8 of 12); with đã 12 right
+            {words(B + "(?<!(?:vợ|gái|dâu|con|cháu|chồng) )(bác|cụ) (?-i:sinh) (?=(?:được )?(?:con|mổ|em bé|đôi|(?:" + COUNT + ") (?:người con|đứa|con))" + W + ")"), "$1 đã sinh "},
+            // Một tuần đi bệnh viện 3 lần: three times a week; read as 1週間の入院です。3回通院しました, Một tháng tập 3 lần as リハビリを3か月間行います. Not một tuần nay, một tuần qua, trong một tuần
+            {words(OPEN + "((?:" + OTHERS + " )?)(?:một|1) (tuần|tháng) (?=(?!(?:nay|qua|trước|sau|nữa|rồi|này|tới|liền|liên tục|đầu|là|vừa|gần|có)" + W + ")(?:(?!(?:trước|qua|rồi|nay|này|tới|hôm|đã|sẽ)" + W + ")\\p{L}+ ){1,6}?(?:" + COUNT + ") lần(?! (?:rồi|nữa|thứ))" + W + ")"), "$1mỗi $2 "},
+            // the working life of those who came to work here (74 + 109 made-up sentences, 2026-12-31). Bạn em bị ốm: read as 弟さん, 妹さん, あなた (5 of 5), with của 5 right
+            {words(B + "bạn em(?! (?:nhỏ|bé|út)" + W + ")" + W), "bạn của em"},
+            {words(B + "nenkin" + W), "lương hưu"}, {words(B + "nghiệp đoàn" + W), "組合"}, {words(B + "cục (?:quản lý )?xuất nhập cảnh" + W), "入管"},
+            {words(B + "thực tập sinh(?! (?:kỹ|kĩ) năng)" + W), "thực tập sinh kỹ năng"},
+            // Tháng sau em xin nghỉ việc: read as 仕事を休みます, a day off
+            {words(B + "xin nghỉ việc(?! (?:" + COUNT + "|nửa|hôm|ngày|sáng|chiều|tối|mai|để (?:đi|đưa|khám))" + W + ")" + W), "xin thôi việc"},
+            // Em gửi về nhà 100000 yên: read as 家に返します
+            {words(B + "gửi về nhà (?=(?:khoảng |hơn |gần )?\\d[\\d.,]* (?:(?:vạn|nghìn|triệu) )?(?:yên|đồng|đô)" + W + "|(?:mấy|vài|bao nhiêu) (?:man|sen|vạn|nghìn|triệu|yên|tiền)" + W + ")"), "gửi cho gia đình "},
+            {words(B + "gửi tiền về nhà" + W), "gửi tiền về cho gia đình"}, {words(B + "(?:đi )?làm chui" + W), "lao động bất hợp pháp"},
+            // Em có phải trả tiền không?: do I have to; read as 払わなくていいですか, サインしてもいいですか, 勉強していますか (13 of 34 made-up sentences), with cần 33 right.
+            // Not có phải là ... không, có phải học sinh không (is it), nor what has happened (rồi, đã, bị)
+            {words(B + "có phải (?=" + A_DUTY + W + "(?:(?! (?:rồi|đã|đang|vừa|chưa|bị|là|do|vì|nên|mà)" + W + ")[^.!?\\n])*? không(?: (?:ạ|vậy|thế|nhỉ|hả|à))*\\s*(?:[?.!…]|$))"), "có cần phải "},
+            // Hôm nay không phải tắm: need not; read as 入りません, おむつ交換ではありません. Not không phải ... mà (not this but that)
+            {words(B + "không phải (?=(?:tắm|gội|nhịn ăn|thay (?:tã|bỉm|băng|đồ|quần áo|ga))" + W + "(?![^.!?\\n]* mà" + W + "))"), "không cần "},
+            // nhịn ăn: fasting before a test or an operation; read as 食欲がありません, 食欲を抑える (5 of 10). Not nhịn ăn sáng (to skip breakfast)
+            {words(OPEN + "mai (?=(?:(?:phải|được|cũng|có) )?(?:nhịn ăn|nghỉ bù)" + W + ")"), "ngày mai "},
+            {words(B + "nhịn ăn(?: và)?(?: nhịn)? uống" + W), "絶飲食"}, {words(B + "nhịn ăn(?! (?:sáng|trưa|tối|khuya|đêm|cơm|vặt|bớt|thịt|đồ|kiêng|chay)" + W + ")" + W), "絶食"},
+            // Em làm đêm nay: on duty; read as 今夜は寝ます
+            {words("(?<=" + B + "(?:em|tôi|anh|chị|cháu|con|mình|bạn|ai|phải|cần|muốn|sẽ) )làm (?=đêm (?:nay|mai|qua|hôm)" + W + ")"), "làm ca "},
+            // Bác giường số 25 ăn rồi (no stop): read as a question; with đã 17 of 17 right
+            {words(B + "(" + ELDER + " (?:giường số|phòng(?: số)?) \\d{1,3}) (?=(?:ăn|uống|ngủ|tắm|gội|đi|dậy|về|thay|tiêm|khám|đo|rửa|đánh răng)" + W + "(?:(?! (?:chưa|không|chứ)" + W + ")[^.!?\\n])* rồi(?: ạ)?" + CLOSE + ")"), "$1 đã "},
+            // Tết: read as 正月, the first of January; it is in January or February by the moon. Not tết tóc (to braid)
+            {words(B + "tết(?! (?:nguyên|âm|dương|tây|trung thu|đoan ngọ|hàn thực|thiếu nhi|độc lập|tóc|bím|đuôi|lại|gọn)" + W + ")" + W), "Tết Nguyên đán"},
+            // Tiền thưởng được mấy man?: ten thousands of yen (万); with a figure ViAmounts writes the yen out
+            {words("(?<=(?<!\\p{L})(?:mấy|vài|chục) )man(?: yên)?" + W), "vạn yên"}, {words("(?<=(?<!\\p{L})(?:mấy|vài|chục) )sen(?: yên)?(?! (?:đá|trắng|hồng|vàng)" + W + ")" + W), "nghìn yên"},
+            // the same, second list (109 sentences): each was read as another thing in most of its sentences, and what stands in its place is read right in all
+            // nghỉ bù: 休憩, thưởng: ご褒美, lương thực lĩnh: 食料, tiền ga: ガソリン代, thứ mấy: 何番, tiểu gắt: 尿意, trợ cấp nuôi con: 養育費, bảo lãnh vợ sang: 保証人
+            {words(B + "nghỉ bù" + W), "代休"}, {words(B + "(?:tiền )?lương thực (?:lĩnh|lãnh|nhận)(?: về tay)?" + W), "手取り"},
+            {words(B + "(có|được|nhận|phát|lĩnh|lãnh) thưởng(?=(?: tết)?(?: (?:không|chưa|rồi|bao nhiêu|mấy|tháng|năm|hè|cuối năm|mùa)" + W + "|\\s*(?:[.,!?…]|$)))"), "$1 tiền thưởng"},
+            {words(B + "tiền (?:ga|gas|khí đốt)(?! (?:trải|giường|gối|nệm|đệm|tàu|xe)" + W + ")" + W), "ガス代"},
+            {words(B + "(nghỉ (?:trưa|giải lao|giữa ca|giữa giờ)) mấy tiếng" + W), "$1 bao nhiêu tiếng"},
+            {words(B + "(đổ|vứt|bỏ|tắm|nghỉ|làm|khám|họp|học|trực|giặt|thi) thứ mấy(?=\\s*(?:[.,!?…]|$)| (?:hả|vậy|ạ|thế|nhỉ|hàng tuần|trong tuần)" + W + ")"), "$1 vào thứ mấy"},
+            {words(B + "tiểu gắt" + W), "tiểu buốt"}, {words(B + "(?:tiền )?trợ cấp nuôi con(?: nhỏ)?" + W), "trợ cấp trẻ em"}, {words(B + "kêu ồn(?: quá)?" + W), "bảo là ồn quá"},
+            {words(B + "bảo lãnh (?:cho )?(vợ con|vợ|chồng|bố mẹ|ba mẹ|bố|mẹ|gia đình|người nhà|con)(?: (?:em|tôi|cháu|con|mình))? (?:sang|qua)(?: (?:nhật bản|nhật|đây|bên này))?" + W), "gọi $1 sang Nhật"},
+            {words(B + "sắp sinh(?: con(?! (?:gái|trai|đầu|thứ)" + W + "))?(?! (?:nhật|con|em bé|ra|hoạt|tố|đôi|mổ)" + W + ")" + W), "sắp đẻ"},
+            {words(B + "(dạo này (?:\\p{L}+ )?)căng thẳng" + W), "$1bị stress"},
+            // Siêu thị gần đây ở đâu?: gần đây read as 最近; nearby
+            {words(B + "((?:siêu thị|bệnh viện|nhà thuốc|hiệu thuốc|tiệm thuốc|trạm xe buýt|trạm xe|bến xe|nhà ga|ga|cửa hàng(?: tiện lợi)?|công viên|ngân hàng|bưu điện|phòng khám|nhà vệ sinh|trường(?: học)?|chợ|quán(?: ăn| cà phê| phở)?|nhà hàng|chùa|nhà thờ|cây xăng|máy rút tiền)) gần đây(?= (?:ở đâu|ở chỗ nào|nằm ở đâu|chỗ nào)" + W + ")"), "$1 quanh đây"},
+            {words(B + "((?:siêu thị|bệnh viện|nhà thuốc|hiệu thuốc|tiệm thuốc|cửa hàng(?: tiện lợi)?|ngân hàng|bưu điện|phòng khám|chợ|quán(?: ăn| cà phê| phở)?|nhà hàng)) gần đây(?= (?:mấy giờ|bao giờ|mở cửa|đóng cửa)" + W + ")"), "$1 ở gần đây"},
+            // Trước em là du học sinh: read as 目の前には留学生がいます; formerly
+            {words(OPEN + "(trước) ((?:chúng |tụi |bọn )?(?:em|tôi|cháu|con|anh|chị|bác|ông|bà|mình))(?= (?:là|làm|ở|cũng|học|sống|hay|từng|bị|không|chưa|có (?:làm|học|ở|bị|sống|đi|uống|từng))" + W + ")"), "$1 đây $2"},
+            // Bạn con bị ốm: read as あなたは病気です; Phòng em bị dột: 足に水ぶくれ
+            {words(OPEN + "(bạn) (con|anh|chị|cháu)(?= (?:bị|làm|đang|sắp|cũng|ở|là|đã|mới|vừa|về|mất|ốm|có|không|hay|muốn|tên)" + W + ")"), "$1 của $2"},
+            {words(OPEN + "(phòng|xe) em(?= (?:bị|mất|để|ở|hỏng|không|có|cũng|đang|bẩn|nhỏ|lạnh|nóng|hết|vẫn)" + W + ")"), "$1 của em"},
+            // Japanese words of work written in Latin letters: zangyo read as 残金, yachin as 薬味 (6 of 23)
+            {words(B + "kaigo ?fukushishi" + W), "介護福祉士"}, {words(B + "zangy(?:o|ou|ō)" + W), "残業"}, {words(B + "yachin" + W), "家賃"}, {words(B + "tokutei(?: ?gin(?:o|ou|ō))?" + W), "特定技能"},
+            {words(B + "kumiai" + W), "組合"}, {words(B + "hoken" + W), "保険"}, {words(B + "yasumi" + W), "休み"}, {words(B + "yakin" + W), "夜勤"}, {words(B + "hayaban" + W), "早番"},
+            {words(B + "osoban" + W), "遅番"}, {words(B + "nikkin" + W), "日勤"}, {words(B + "ky[uū](?:u)?ry(?:o|ou|ō)" + W), "給料"}, {words(B + "ky[uū](?:u)?kei" + W), "休憩"}, {words(B + "mensetsu" + W), "面接"},
+            // ăn tối đa 1 bát cơm: tối alone is the evening, read as 夕食はご飯を1杯まで
+            {words(B + "(ăn(?: được)?) tối đa(?: là)?(?= (?:" + COUNT + ")" + W + ")"), "$1 không quá"},
             // Bà đi khám ngày mấy?: what day of the month; read as the day of the week. Ngày mấy lần bà uống thuốc?: how many times a day
             {words("(?<=\\p{L} )(?<!(?<!\\p{L})(?:nay|mai|mốt|là|qua|vào|sinh|này) )ngày (?:mấy|bao nhiêu)(?=\\s*\\?)"), "vào ngày bao nhiêu"},
             {words("(?<=^|[.!?\\n]\\s?)ngày (mấy|bao nhiêu) (?=(?:lần|bữa|viên|cữ|tiếng)" + W + ")"), "mỗi ngày $1 "},
@@ -2002,7 +2094,14 @@ final class SourceWords {
             {words(OPEN + "mai (?=(?:(?:em|anh|chị|bác|con|cháu|tôi|mình|ông|bà|cô|chú|chúng|bạn|tớ)" + W + "(?! ơi)|gặp|nhé|nha)" + W + ")"), "ngày mai "},
             // để mai em làm: I will do it tomorrow; read as 明日までにお願いします
             // con trai tôi mai đến: he comes tomorrow; read as 亡くなりました. Mai is a name
-            {words("(?<=" + B + "(?:" + OTHERS + "|em|cháu|con|mình|tôi|trai|gái|dâu|rể) )(?-i:mai) (?=(?:đến|tới|về|đi|lên|xuống|qua|sang|làm|nghỉ|trực|khám|mổ|có|sẽ|phải|mới|vào|bay|tắm|gặp)" + W + ")"), "ngày mai "},
+            // chị mai đến rồi: she has come, a name written small; read as あさって来ました. em mai về nước rồi is tomorrow
+            {words("(?<=" + B + "(?:cô|chị|bà|anh|ông|y tá|bác sĩ) )(?-i:mai) (?=(?:đến|tới|về|đi|ăn|uống|ngủ|dậy|tắm|làm|thay|gọi|khám|đo|dọn)" + W + "[^.!?,\\n]* rồi" + CLOSE + ")"), "Mai "},
+            {words("(?<=" + B + "(?:" + OTHERS + "|em|cháu|con|mình|tôi|trai|gái|dâu|rể) )(?-i:mai) (?=(?:đến|tới|về|đi|lên|xuống|qua|sang|làm|nghỉ|trực|khám|mổ|có|sẽ|phải|mới|vào|bay|tắm|gặp|thi|cưới|phẫu thuật|(?:xuất|ra|nhập) viện)" + W + ")"), "ngày mai "},
+            // Kết quả xét nghiệm mai có, công ty mai trả lương: tomorrow after any other word; read as 陽性でした, 梅, あさって or left out (17 of 34 made-up sentences, 4 with ngày mai)
+            {words("(?<=[\\p{L}\\d,] )(?<!(?<!\\p{L})(?:" + NO_TOMORROW + ") )(?-i:mai) (?!(?:mốt|kia|và|với|cùng|sau|mối|táng|mỉa|phục|một|đây|rùa|mực|danh|vàng|trắng|tứ|chiếu|nở|ơi|này|đó|ấy|kìa|à|hả|nhé|nha|nhá|ạ|rụng|héo)" + W + ")(?![^.!?,\\n]*" + B + "(?:đã|vừa|đang|hồi nãy|hôm qua|rồi(?=" + CLOSE + "))" + W + ")(?=[\\p{L}\\d])"), "ngày mai "},
+            {words(OPEN + "(kết quả(?: \\p{L}+){0,5}?) ngày mai (?:sẽ |mới )?có(?=(?: ạ)?" + CLOSE + ")"), "ngày mai sẽ có $1"},
+            {words(OPEN + "hàng mai (?:sẽ |mới )?(?:được )?(?:về|đến|tới|giao)(?: đến| tới)?(?=(?: ạ)?" + CLOSE + ")"), "ngày mai hàng hóa sẽ đến"},
+            {words(OPEN + "((?:quần áo|đồ giặt|đồ|tã|ga|ga giường|chăn|khăn|giày)(?: (?:của )?\\p{L}+)?) ngày mai (?:sẽ |mới )?khô" + W), "ngày mai $1 sẽ khô"},
             {words(OPEN + "để (?:ngày )?mai (?:em|con|cháu|tôi|mình) (?!sẽ)(?=\\p{L})"), "ngày mai tôi sẽ "}, {words(OPEN + "để (lát nữa|tí nữa|chút nữa|lát|chiều nay|tối nay) (?:em|con|cháu|tôi|mình) (?!sẽ)(?=\\p{L})"), "$1 tôi sẽ "},
             // cháu đến ngay đây: I am coming; read as すぐこちらに来ます and すぐこちらへ来てください
             {words("((?:" + OPEN + "|(?<=,\\s))" + SELF + ") (đến|tới|ra|vào|qua|sang|lên|xuống|quay lại|về) (?:ngay|liền)(?: đây)?(?=(?: (?:ạ|nhé|nha))?" + CLOSE + ")"), "$1 sẽ $2 ngay"},
@@ -2049,8 +2148,10 @@ final class SourceWords {
             {words(OPEN + "mình(?= " + TOGETHER + "(?![^.!?,]*\\s(?:trước|giúp|cho|lại|đã)" + W + ")[^.!?,]*\\s(?:nhé|nha|nhá|nào)" + W + ")"), "chúng ta"},
             // what time does it end?: a clock time was read into it
             {words(OPEN + "mấy giờ (?!(?:thì|rồi|là|cũng|nhỉ|vậy|thế|sáng|trưa|chiều|tối|đêm|ạ|được|hả|nữa|và|hay|hoặc|kém|rưỡi|nào|đâu|đó|đấy)" + W + ")(?=\\p{L}[^.!?]*\\?)"), "mấy giờ thì "},
-            // bác ngủ chưa?: has he gone to sleep, not "is he still asleep"; em Mai ...: a name
-            {words(OPEN + "(" + OTHERS + "(?: ấy)?|em) (?!(?-i:\\p{Lu})|(?:ấy|ơi|đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn|y tá|điều dưỡng|hộ lý|trưởng|quản lý)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
+            // bác ngủ chưa?: has he gone to sleep, not "is he still asleep"; em Mai ...: a name. Em gái, ông bà, bác sĩ are one word: Bác đã sĩ đến chưa was read as 手術はもう終わりましたか
+            {words(OPEN + "((?:" + OTHERS + "|em)(?: " + KIN + ")*|bác s[ĩỹ]|y tá|điều dưỡng|hộ lý) (?!(?-i:\\p{Lu})|(?:" + KIN + "|ơi|đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|sẽ|phải|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn|sĩ|sỹ|ý|thể|đơn|lập|y tá|điều dưỡng|hộ lý|trưởng|quản lý)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
+            // what they did, not what they have: bác sĩ có kết quả chưa stays
+            {words(OPEN + "(bác s[ĩỹ]|y tá|điều dưỡng|hộ lý) có (?=(?:nói|gọi|đến|tới|khám|cho|kê|xem|báo|dặn|về|ghé|qua|tiêm|đo|trả lời|gặp|hỏi|thay|kiểm tra|viết|ký)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
             // may I ... now? With ạ the speaker is the younger one; "em ăn được chưa?" asks the younger one
             {words(OPEN + "(?:em|cháu|con) ((?:\\p{L}+\\s+){1,6}?)được chưa(?= ạ" + W + ")"), "tôi $1được chưa"},
             {words("(?<=(?<!\\p{L})" + OTHERS + " )có (?=muốn [^.?!,]*(?<!\\p{L})không(?: ạ)?\\s*\\?)"), ""},
