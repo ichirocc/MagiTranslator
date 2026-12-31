@@ -313,6 +313,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneFeaturesTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheck.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrDoubt.java \
+            app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrDoubtTest.java \
             app/src/main/java/nie/translator/rtranslator/jane/text/KanjiNumber.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheckTest.java \

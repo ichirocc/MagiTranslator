@@ -9,6 +9,25 @@ public class AsrDoubtTest {
         if (!ok) fail++;
     }
 
+    static void nepali() {
+        String one = "किताब", more = "भोलि बिहान सबै जना भान्सामा आउनुहोस्";
+        check(AsrDoubt.words(" ठूलो  किताब। ") == 2 && AsrDoubt.words("") == 0 && AsrDoubt.words(null) == 0, "ne: words counted");
+        check(AsrDoubt.marksNepali(one, -0.6, -0.5) && !AsrDoubt.marksNepali(one, -0.5, -0.5), "ne: one word, both together under -0.8");
+        check(AsrDoubt.marksNepali(more, -0.45, -0.4) && !AsrDoubt.marksNepali(more, -0.4, -0.4), "ne: longer, under -0.6");
+        check(!AsrDoubt.marksNepali(one, -3, Double.NaN) && !AsrDoubt.skipsNepali(one, -3, Double.NaN) && !AsrDoubt.marksNepali("", -3, -3), "ne: CTC head not known, or nothing written: left alone");
+        check(AsrDoubt.skipsNepali(one, -0.8, -1) && !AsrDoubt.skipsNepali(one, -0.7, -1) && !AsrDoubt.skipsNepali(more, -3, -3), "ne: one or two words under -1.2 are not translated");
+        for (String t : new String[]{"पाँच", "औषधि", "छैन", "मद्दत", "नखानुहोस्", "सास"})
+            check(!AsrDoubt.skipsNepali(t, -3, -3) && AsrDoubt.marksNepali(t, -3, -3), "ne: marked, translated all the same: " + t);
+        AsrDoubt.recordNepali(one, -0.8, -1);
+        check(AsrDoubt.isMarked("किताब।") && !AsrDoubt.isMarked("यो मेरो किताब हो"), "ne: a short mark is known only as a whole");
+        check(AsrDoubt.takeSkip("किताब।") && !AsrDoubt.takeSkip(one) && !AsrDoubt.takeSkip(null) && AsrDoubt.isMarked(one), "ne: left out once, the mark stays");
+        AsrDoubt.recordNepali(one, -0.8, -1);
+        AsrDoubt.recordNepali(one, -0.1, -0.1);
+        check(!AsrDoubt.isMarked(one) && !AsrDoubt.takeSkip(one), "ne: heard well afterwards: both go");
+        AsrDoubt.recordNepali(more, -0.6, -0.5);
+        check(AsrDoubt.isMarked(more) && !AsrDoubt.takeSkip(more), "ne: a longer one is marked only");
+    }
+
     public static void main(String[] a) {
         String s = "明日の朝は八時に食堂へ集まってください。";
         check(!AsrDoubt.doubtful(s, -0.05, -0.2), "both sure: not marked");
@@ -38,6 +57,8 @@ public class AsrDoubtTest {
         AsrDoubt.record(s, true);
         for (int i = 0; i < 40; i++) AsrDoubt.record("" + (char) (0x4E00 + 3 * i) + (char) (0x5E00 + 3 * i) + (char) (0x6E00 + 3 * i), true);
         check(!AsrDoubt.isMarked(s), "only the latest are kept");
+        AsrDoubt.clear();
+        nepali();
         AsrDoubt.clear();
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("AsrDoubtTest: all passed");

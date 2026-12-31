@@ -3,11 +3,15 @@ package nie.translator.rtranslator.voice_translation.neural_networks.voice;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.Map;
+
+import nie.translator.rtranslator.tools.StaleQueueDrop;
 
 /**
  * Setting asrDoubt (off by default): Japanese that was probably misheard, although its score looks sure, gets a line
- * under it on the screen. The text, its translation and which recogniser is asked stay as they are.
+ * under it on the screen. The text, its translation and which recogniser is asked stay as they are. Nepali likewise with lines
+ * of its own, and its shortest and least sure texts are not translated ({@link #skipsNepali}).
  *
  * The score is the transducer's own: with other voices beside the speaker it goes on writing fluent Japanese and is sure of
  * it. The CTC head of the same encoder decides each frame on its own; how sure it was of its best path, for each piece
@@ -67,6 +71,57 @@ public final class AsrDoubt {
         return score < UNSURE || score + CTC_WEIGHT * ctcSure < LINE;
     }
 
+    // ---- Nepali
+
+    /** Nepali, score and CTC head together as above. Desk (Parakeet ne v2, public voices as they are and with another voice 5 dB under
+     *  them; lines chosen on half of the clips): one or two words, 85 of 308 misheard ones and 19 of 574 right ones are under
+     *  NE_SHORT, 20 and 1 under NE_SKIP; longer texts, 127 of 539 and 6 of 559 under NE_LONG */
+    static final double NE_SHORT = -0.8, NE_LONG = -0.6, NE_SKIP = -1.2;
+    static final int NE_SHORT_WORDS = 2;
+
+    static int words(String text) {
+        String t = text == null ? "" : text.trim();
+        return t.isEmpty() ? 0 : t.split("\\s+").length;
+    }
+
+    /** with the CTC head not known: never */
+    static boolean marksNepali(String text, double score, double ctcSure) {
+        int n = words(text);
+        return n > 0 && score + CTC_WEIGHT * ctcSure < (n <= NE_SHORT_WORDS ? NE_SHORT : NE_LONG);
+    }
+
+    /** one or two words that are most likely not what was said: shown, not translated. What may be a number, a medicine, a "not" or an
+     *  emergency is translated all the same */
+    static boolean skipsNepali(String text, double score, double ctcSure) {
+        int n = words(text);
+        return n > 0 && n <= NE_SHORT_WORDS && score + CTC_WEIGHT * ctcSure < NE_SKIP && !StaleQueueDrop.keep(text);
+    }
+
+    /** one or two Nepali words that were marked: known again only as a whole, a letter pair of theirs is in many texts */
+    private static final LinkedHashSet<String> SHORT_MARKS = new LinkedHashSet<>();
+    private static final LinkedHashSet<String> SKIPS = new LinkedHashSet<>();
+
+    /** a Nepali text about to be shown */
+    static synchronized void recordNepali(String text, double score, double ctcSure) {
+        boolean marked = marksNepali(text, score, ctcSure);
+        if (words(text) <= NE_SHORT_WORDS) put(SHORT_MARKS, text, marked);
+        else record(text, marked);
+        put(SKIPS, text, skipsNepali(text, score, ctcSure));
+    }
+
+    /** whether this Nepali text is left untranslated; once for each time it was heard, so asking for it again translates it */
+    public static synchronized boolean takeSkip(String text) { return text != null && SKIPS.remove(bare(text)); }
+
+    private static void put(LinkedHashSet<String> set, String text, boolean in) {
+        String t = bare(text);
+        set.remove(t);
+        if (!in) return;
+        if (set.size() >= MAX) set.remove(set.iterator().next());
+        set.add(t);
+    }
+
+    private static String bare(String text) { return text.replaceAll("[\\p{P}\\p{Z}\\s]", ""); }
+
     // ---- the texts marked; in memory only, never logged
 
     private static final int MAX = 32;
@@ -87,13 +142,19 @@ public final class AsrDoubt {
 
     /** whether the recognised text of a row holds one that was marked */
     public static synchronized boolean isMarked(String shown) {
-        if (shown == null || MARKS.isEmpty()) return false;
+        if (shown == null) return false;
+        if (!SHORT_MARKS.isEmpty() && SHORT_MARKS.contains(bare(shown))) return true;
+        if (MARKS.isEmpty()) return false;
         Map<String, Integer> p = pairs(shown);
         for (Map<String, Integer> m : MARKS) if (share(m, p) >= SAME) return true;
         return false;
     }
 
-    public static synchronized void clear() { MARKS.clear(); }
+    public static synchronized void clear() {
+        MARKS.clear();
+        SHORT_MARKS.clear();
+        SKIPS.clear();
+    }
 
     private static double share(Map<String, Integer> of, Map<String, Integer> in) {
         int all = 0, there = 0;

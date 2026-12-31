@@ -980,9 +980,24 @@ public class Recognizer extends NeuralNetworkApi {
         return " ctc_sure=" + (Double.isNaN(r.ctcSure) ? "?" : String.valueOf(Math.round(r.ctcSure * 100) / 100.0));
     }
 
+    private boolean doubtOn() {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrDoubt.KEY, false);
+    }
+
+    /** setting asrDoubt: the same for a Nepali text; one or two words far under the line are not translated either */
+    private void weighNepali(ParakeetJa.Result r) {
+        if (!doubtOn()) {
+            AsrDoubt.clear();
+            return;
+        }
+        AsrDoubt.recordNepali(r.text, r.score, r.ctcSure);
+        android.util.Log.i("asr_doubt", "ne p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r) + " words=" + AsrDoubt.words(r.text)
+                + " doubtful=" + AsrDoubt.marksNepali(r.text, r.score, r.ctcSure) + " translated=" + !AsrDoubt.skipsNepali(r.text, r.score, r.ctcSure));
+    }
+
     /** setting asrDoubt: a Japanese text about to be shown that is probably misheard gets a line under it (AsrDoubt) */
     private void weighDoubt(ParakeetJa.Result r) {
-        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrDoubt.KEY, false)) {
+        if (!doubtOn()) {
             AsrDoubt.clear();
             return;
         }
@@ -1250,6 +1265,7 @@ public class Recognizer extends NeuralNetworkApi {
 
     private void reportNepali(DataContainer data, ParakeetJa.Result r) {
         dumpAudio(data);
+        if (!r.text.isEmpty() && data.gen == generation.get()) weighNepali(r);
         //stopped meanwhile: still answered, with nothing
         emitNeResult(data, r.text.isEmpty() || data.gen != generation.get() ? UNDEFINED_TEXT : r.text, r.score);
     }
@@ -1260,6 +1276,7 @@ public class Recognizer extends NeuralNetworkApi {
         long t0 = SystemClock.elapsedRealtime();
         parakeetNeUsedAt = t0;
         ParakeetJa.setCtcCheck(false);   //one switch for both models; the check is made for Japanese
+        ParakeetJa.setCtcSure(doubtOn());
         boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
         if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
         ParakeetJa.Result r;
@@ -1269,6 +1286,7 @@ public class Recognizer extends NeuralNetworkApi {
             if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
             //magi.435: the switch is static and shared; Japanese paths that do not set it again ran without the check after one Nepali part
             ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
+            ParakeetJa.setCtcSure(false);
         }
         if (r == null) return null;
         long ms = SystemClock.elapsedRealtime() - t0, audioMs = data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
