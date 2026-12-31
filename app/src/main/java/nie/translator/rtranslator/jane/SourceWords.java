@@ -772,6 +772,9 @@ final class SourceWords {
             {words("(?<!\\p{L})mạch (?:không (?:còn )?đập(?: nữa)?|ngừng đập)(?= rồi|\\s*(?:[.,!?;]|$))"), "không còn mạch đập"},
             // Phòng 302, hai viên.: two tablets; read as two persons, ba viên as three sheets
             {words("(?<=^|[.!?\\n]\\s?)((?:(?!thịt|kẹo|đá|gạch|bi|pin|thuốc)[^.,!?\\n]){1,30}, (?:" + COUNT + ") viên)(?=(?: ạ| nhé)?\\s*(?:[.!]|$))"), "$1 thuốc"},
+            // Cho bà uống hai viên thuốc huyết áp: with a dose it may be a report; hãy made a report into "give her two" (a second dose), nothing into "gave her two";
+            // sẽ is read as either by both models (2026-12-31)
+            {words("(?<=^|[.!?\\n]\\s?)cho ((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) (?:uống|ăn)" + W + ")(?![^.!?\\n]*(?<!\\p{L})(?:đã|rồi|chưa|xong|hết|được|với|mà|thì|nên|là|vừa|mới|nhé|nha|đi|giúp|giùm|(?:sáng|trưa|chiều|tối) nay|hôm qua|hồi|lúc nãy)" + W + ")(?=[^.!?\\n]*(?<!\\p{L})(?:\\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|nửa) (?:viên|gói|ml|đơn vị|giọt|muỗng|thìa|ống|vỉ|liều)" + W + ")(?=[^.!?\\n]*(?:[.!\\n]|$))"), "sẽ cho $1"},
             // Cho bà uống thuốc sau khi ăn: what to do; read as "gave her the medicine" (public model, 2026-12-29)
             {words("(?<=^|[.!?\\n]\\s?)cho ((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) (?:uống|ăn|nằm|ngồi|nghỉ|thở|súc miệng)" + W + ")(?![^.!?\\n]*(?<!\\p{L})(?:đã|rồi|chưa|xong|hết|được|với|mà|thì|nên|là|vừa|mới|(?:sáng|trưa|chiều|tối) nay|hôm qua|hồi|lúc nãy)" + W + ")(?=[^.!?\\n]*(?:[.!\\n]|$))"), "hãy cho $1"},
             // Đừng đứng dậy, té bây giờ: or you will fall; read as "roll now", Uống từ từ thôi, sặc bây giờ as "drink now" (the phone's own model, 6 of 7 made-up sentences, 2026-12-30)
@@ -917,6 +920,10 @@ final class SourceWords {
             {words("(" + OPEN + "(?:" + ELDER + "|anh|chị|cô|chú|em|cháu|con)" + NAMED + ") ((?:(?!(?:không|chưa|đã|đang|sẽ|vừa|mới|muốn|cần|thích|phải|nên|được|bị|hãy|khi|lúc|có|thì|là)" + W + ")\\p{L}+ ){1,5}?(?:lên|xuống|dậy|ra|vào|lại|nữa|sang|qua)) nào" + CLOSE), "$1 hãy $2 nhé"},
             // lấy cho bà ly nước: a glass of water; read as "pour the sake"
             {words("(?<=" + B + "(?:cho|giúp) (?:ông|bà|cụ|bác|cô|chú|anh|chị|em|tôi|mẹ|bố|cháu|con) )(?=(?:ly|cốc|chén|tô|bát|tách) (?:nước|trà|sữa|cháo|cà phê|cơm|canh|súp|phở)" + W + ")"), "một "},
+            // Đưa bà cốc nước: give her the glass; read as コップの水を運んでください, the one it goes to lost (2026-12-30). Only things, not Đưa bà đi tắm (take her)
+            {words("(" + OPEN + ")(?:hãy )?đưa (" + ELDER + ") (?=(?:cái |chiếc |một )?(?:cốc|ly|tách|chén|bát|tô|gói|viên|chai|hộp|khăn|gối|chăn|mền|áo|kính|điện thoại|nước|thuốc|sữa|trà|cháo|bánh|muỗng|thìa|đũa|giấy|bút|điều khiển|remote)" + W + ")"), "$1hãy đưa cho $2 "},
+            // đi bộ một cây rưỡi: a kilometre and a half (cây = cây số when walking); read as 1.5メートル (2026-12-30)
+            {words("(" + B + "(?:đi bộ|chạy|tập đi)(?: được)? (?:" + COUNT + ") cây)(?! số" + W + ")(?=(?: rưỡi)?" + W + ")"), "$1 số"},
             // sao vậy?: what is wrong; read as "how was it"
             {words(OPEN + "(?:" + OTHERS + " |em |con |cháu )?(?:bị )?sao (?:vậy|thế)(?: " + OTHERS + "| ạ)?(?=\\s*\\?)"), "có chuyện gì vậy"},
             {words(OPEN + "(?:" + OTHERS + " |em |con |cháu )?(?:đang )?làm (?:cái )?gì (?:vậy|thế|đó|đấy)(?: " + OTHERS + "| ạ)?(?=\\s*\\?)"), "đang làm gì vậy"},
