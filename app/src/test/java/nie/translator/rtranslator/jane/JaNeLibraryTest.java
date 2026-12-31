@@ -154,6 +154,20 @@ public class JaNeLibraryTest {
             eq("पन्जा लगाउनुहोस्।", ReadyPhrase.ne(two, "手袋をつけてください。"), "shown ahead as it will be");
             two.add("いいえ、違います。", "होइन।", true);
             for (String l : new String[]{"大丈夫です。", "いいえ、違います。", "手袋を外してください。", ""}) yes(ReadyPhrase.ne(two, l) == null, "waits for its turn: " + l);
+            // 必ず is an order's strength: a line that says it is not the answer to one that does not, nor the other way round
+            two.add("介助の前に必ず声をかけてください", "M", true);
+            two.add("車椅子のブレーキをかけてください", "B", true);
+            eq("M", two.lookupJaNe("えっと、介助の前に、必ず声をかけてもらえますか"), "said as strongly");
+            for (String l : new String[]{"介助の前に声をかけてください", "車椅子のブレーキを必ずかけてください", "車椅子のブレーキをちゃんとかけてください", "車椅子のブレーキをできればかけてください", "車椅子のブレーキをなるべくかけてください", "車椅子のブレーキはかけなくてもいいです"})
+                yes(two.lookupJaNe(l) == null, "not as strongly: " + l);
+            // short orders wait for nothing; one that may tell of something done does
+            for (String l : new String[]{"止めて", "離さないで", "座って", "看護師を呼んでください"}) two.add(l, "S", true);
+            for (String l : new String[]{"止めて！", "離さないで。", "看護師を呼んでください。"}) yes(String.valueOf(ReadyPhrase.ne(two, l)).startsWith("S"), "a short order at once: " + l);
+            yes(ReadyPhrase.ne(two, "座って") == null, "may go on: 座って");
+            yes(two.lookupJaNe("止めないで") == null && two.lookupJaNe("離して") == null, "the opposite is not in the book");
+            // two things changed, words in another order, a word misheard: the model's
+            for (String l : new String[]{"車椅子のブレーキを外さないでください", "ブレーキを車椅子にかけてください", "車椅子のブレーキを開けてください", "食後に車椅子のブレーキを必ず外してください", "介護の前に必ず声をかけてください", "介助の後に必ず声をかけないでください"})
+                yes(two.lookupJaNe(l) == null, "not the line: " + l);
             ViPhrases tv = ViPhrases.load(new java.io.StringReader("手袋をつけてください\tHãy đeo găng tay\n薬は飲みましたか？\tBạn đã uống thuốc chưa?\n"));
             eq("Bạn đã uống thuốc chưa? Hãy đeo găng tay", ReadyPhrase.vi(tv, "薬は飲みましたか？手袋をつけてください。"), "Vietnamese, both");
             System.setProperty("jane.exampleContains", "false");
