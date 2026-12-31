@@ -93,6 +93,8 @@ public final class JaNumberPhrases {
             {"(?:お腹|おなか)が下って(?=い|て|しま)", "下痢をして"},
             // 容体は峠を越えました: "crossed the mountain pass" (Vietnamese)
             {"((?:容体|容態|病状|症状)は)峠を越え", "$1危ない時期を越え"},
+            // 今夜が峠だそうです: "it ends tonight" (PC thread, 2026-12-31); of work or the weather it stays
+            {"^(?![^。！!？?]*(?:仕事|作業|工事|試験|残業|渋滞|雨|雪|風|暑さ|寒さ|猛暑|選挙|交渉))([^。！!？?]*?(?:今夜|今晩|今日|明日|明朝|今週|ここ数日|ここ2、3日|ここ二、三日|この数日))が峠(?=です|だ|でしょう|かも|と(?:言|い)われ)", "$1が命に関わる一番危ない時"},
             // 一命を取り留めました: "I escaped death" (Vietnamese), with 利用者さんが "the resident succeeded in saving a life" (Nepali); 命が助かりました is right in both
             {"^一命を取り留めました(?=[。！!]|$)", "利用者さんの命が助かりました"},
             // 利用者さんが瞳孔が開いています: "the pupils are swollen" (Nepali, the phone's model); with の right in both
