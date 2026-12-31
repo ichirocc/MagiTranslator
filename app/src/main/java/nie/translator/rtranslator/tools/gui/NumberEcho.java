@@ -37,6 +37,11 @@ public final class NumberEcho {
     /** kanji numbers before a counter in a Japanese translation (三時, 二錠) */
     private static final Pattern JA_KANJI = Pattern.compile("[〇一二三四五六七八九十百千]+(?=時|分|錠|個|号|番|度|円|日|月|回|人|歳|階|週|年|つ|枚|本)");
 
+    /** Vietnamese number words before a counter (hai viên, mười phút); năm, ba alone are also "year" and "father", một người is "a person" */
+    private static final String[] VI_WORDS = {"một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười"};
+    private static final Pattern VI_WORD = Pattern.compile("(?<![\\p{L}\\p{M}])(mười )?(" + String.join("|", VI_WORDS) + ")(?: giờ| phút| ngày| tuần| tháng| tuổi| viên| giọt| gói| ống| lần| người| ly| cốc| cái| chai| miếng| độ| tầng| phòng)(?![\\p{L}\\p{M}]| nữa)(?<!(?<!mười )một (?:giờ|phút|ngày|tuần|tháng|người|ly|cốc|cái|chai|miếng|phòng))",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     /** "🔢 9時 1錠 → 9 1", or null when the original has no number */
     public static String line(String original, String translation) {
         if (original == null || translation == null) return null;
@@ -77,6 +82,8 @@ public final class NumberEcho {
         while (m.find()) for (String[] w : NE_WORDS) if (w[0].equals(m.group(1))) at.put(m.start(), w[1]);
         m = JA_KANJI.matcher(s);
         while (m.find()) at.put(m.start(), kanji(m.group()));
+        m = VI_WORD.matcher(java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC));
+        while (m.find()) at.put(m.start(), String.valueOf((m.group(1) == null ? 0 : 10) + java.util.Arrays.asList(VI_WORDS).indexOf(m.group(2).toLowerCase(java.util.Locale.ROOT)) + 1));
         return new ArrayList<>(at.values());
     }
 

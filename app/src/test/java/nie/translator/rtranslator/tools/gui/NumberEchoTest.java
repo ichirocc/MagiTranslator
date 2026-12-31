@@ -14,6 +14,12 @@ public class NumberEchoTest {
         eq("🔢 1年 → 1", NumberEcho.line("今年も1年間ありがとう", "यो वर्षभरि सहयोग गर्नुभएकोमा धन्यवाद"));
         eq("🔢 3日 → ?", NumberEcho.line("3日ごとに", "प्रत्येक दिन"));
         eq(null, NumberEcho.line("おはようございます", "शुभ प्रभात"));
+        eq("🔢 9時 2錠 → 2 9", NumberEcho.line("9時に2錠飲んでください", "Uống hai viên lúc 9 giờ"));
+        eq("🔢 15分 → 15", NumberEcho.line("15分後に来ます", "15 phút nữa tôi đến"));
+        eq("🔢 1回 → 1", NumberEcho.line("1回だけです", "Chỉ một lần thôi"));
+        eq("🔢 12分 → 12", NumberEcho.line("12分です", "mười hai phút"));
+        eq("🔢 3人 → 3", NumberEcho.line("3人です", "Ba người ạ, một người nói một lần nữa"));
+        eq("🔢 5年 → ?", NumberEcho.line("5年です", "Năm nay bà khỏe"));
         eq("🔢 3 → 3", NumberEcho.line("३ बजे आउँछु", "3時に来ます"));
         eq("🔢 10:30 → 10:30", NumberEcho.line("１０：３０に", "10:30 मा"));
         eq("🔢 2 → 2", NumberEcho.line("パッドは2枚重ねないで", "प्याड दुईवटा नखप्ट्याउनुहोस्"));

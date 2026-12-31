@@ -43,6 +43,7 @@ public class TalkStageTest {
 
         check(TalkWords.numbers("37.5度、150ml").size() == 2 && TalkWords.numbers("१५० ml").get(0)[1] == 3 && TalkWords.numbers(null).isEmpty(), "the numbers of a text");
         check(TalkWords.important("お茶を150ml飲みました", "") && TalkWords.important("三時に来ます", "") && TalkWords.important("頭が痛いです", ""), "a number, a number in kanji, a word about health");
+        check(TalkWords.important("漂白剤を飲み込みました", "") && TalkWords.important("危篤です", "") && TalkWords.important("", "Bà nuốt pin rồi."), "the words of an emergency");
         check(TalkWords.important("こんにちは", "Tôi bị sốt") && !TalkWords.important("おはようございます", "शुभ प्रभात") && !TalkWords.important(null, null), "on either side; a greeting is neither");
         for (String l : new String[]{"ja", "ne", "vi", "en", null}) check(!TalkWords.side(l).speak.isEmpty() && !TalkWords.side(l).check.isEmpty(), "words for " + l);
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }

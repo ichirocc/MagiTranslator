@@ -29,8 +29,14 @@ final class TalkWords {
     /** 数値・医療: a number, or a word about health, on either side */
     static boolean important(String source, String text) {
         for (String s : new String[]{source, text})
-            if (s != null && (NUMBER.matcher(s).find() || JA_KANJI.matcher(s).find() || CARE.matcher(s).find())) return true;
+            if (s != null && (NUMBER.matcher(s).find() || JA_KANJI.matcher(s).find() || CARE.matcher(s).find() || urgent(s))) return true;
         return false;
+    }
+
+    /** the words a late sentence is kept for (swallowed bleach, a dying person): one list for both */
+    private static boolean urgent(String s) {
+        String kept = nie.translator.rtranslator.tools.StaleQueueDrop.kept(s);
+        return "medicine".equals(kept) || "emergency".equals(kept);
     }
 
     /** what a person's half of the 対面 screen says, in that person's language */
