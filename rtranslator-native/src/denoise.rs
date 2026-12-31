@@ -24,6 +24,14 @@ const NOISY_DB: f64 = 25.0;
 const LOUD_DB: f64 = 16.0;
 /// The loudest pieces lose more than this when the noise is taken out: there was no voice.
 const NO_VOICE_DB: f64 = -20.0;
+/// Loudest pieces softer than this (dBFS, noise included): the network hears the sound [`SOFT_GAIN`] louder, and what it
+/// gives back is made as much softer. It takes a soft voice in loud noise for noise: public voices at -62 dBFS (the
+/// UNPROCESSED microphone, a soft radio) at 10, 0 and -5 dB over noise, 450 recordings: 93 -> 15 called no voice, kana
+/// errors 33.3% -> 23.4%, words written for noise alone 3 -> 3 of 120; 100 other voices at -50 dBFS: 18.5% -> 15.8%. Not for louder sound: at -36 dBFS, 10 dB over
+/// the noise, 3.4% -> 4.2%.
+const SOFT_DB: f64 = -42.0;
+/// +24 dB
+const SOFT_GAIN: f32 = 15.85;
 /// A sample this loud is at the top of the recording: the voice was cut off there. Below 0.99 because the recorder's
 /// high-pass filter (HighPass.java, 80 Hz) takes a little off the flat tops before the sound comes here.
 const LIMIT: f32 = 0.97;
@@ -75,6 +83,8 @@ pub struct Stream {
     frames: usize,
     /// feeds that worked on it
     feeds: usize,
+    /// how much louder the network hears it ([`gain_for`]): one value for the recording, as its state goes on
+    gain: f32,
 }
 
 impl Stream {
@@ -110,6 +120,9 @@ fn mean(v: &[f64]) -> f64 { v.iter().sum::<f64>() / v.len() as f64 }
 
 /// Mean power of the loudest fifth of the pieces.
 fn loudest(pieces: &[f64]) -> f64 { mean(&pieces[pieces.len() - (pieces.len() / 5).max(1)..]) }
+
+/// How much louder the network should hear this sound ([`SOFT_DB`]).
+fn gain_for(x: &[f32]) -> f32 { if 10.0 * loudest(&pieces(x)).log10() < SOFT_DB { SOFT_GAIN } else { 1.0 } }
 
 /// Whether the voice stands out little from the quietest tenth of the sound.
 pub fn noisy(x: &[f32]) -> bool { above_noise_db(x) < NOISY_DB }
@@ -182,14 +195,14 @@ impl Denoiser {
     }
 
     /// Frame number `frames` (its middle at `frames * HOP`), added to the output.
-    fn advance(&self, raw: &[f32], state: &mut Vec<f32>, out: &mut Vec<f32>, frames: &mut usize) -> Result<(), String> {
+    fn advance(&self, raw: &[f32], gain: f32, state: &mut Vec<f32>, out: &mut Vec<f32>, frames: &mut usize) -> Result<(), String> {
         let first = (*frames * HOP) as isize - HOP as isize;
-        let frame: Vec<f32> = (first..first + N as isize).map(|i| if i < 0 { 0.0 } else { raw.get(i as usize).copied().unwrap_or(0.0) }).collect();
+        let frame: Vec<f32> = (first..first + N as isize).map(|i| if i < 0 { 0.0 } else { raw.get(i as usize).map_or(0.0, |v| v * gain) }).collect();
         let back = self.step(&frame, state)?;
         let at = first - LATE as isize;
         if at + N as isize > 0 { out.resize((at + N as isize) as usize, 0.0); }
         for (i, v) in back.iter().enumerate() {
-            if at + i as isize >= 0 { out[(at + i as isize) as usize] += v; }
+            if at + i as isize >= 0 { out[(at + i as isize) as usize] += v / gain; }
         }
         *frames += 1;
         Ok(())
@@ -201,10 +214,15 @@ impl Denoiser {
 
     /// As [`Denoiser::feed`], but it ends early, between two frames, once `stop` says so; the rest is worked out by the next call.
     fn feed_until(&self, s: &mut Stream, pcm: &[f32], stop: impl Fn() -> bool) -> Result<usize, String> {
-        let mut at = s.find(pcm).unwrap_or_else(|| { *s = Stream { state: self.start(), ..Stream::default() }; 0 });
+        let mut at = s.find(pcm).unwrap_or_else(|| {
+            // a new stream of an Ear has its gain already: pcm may be only the silence before the voice
+            let gain = if s.raw.is_empty() && s.gain > 0.0 { s.gain } else { gain_for(pcm) };
+            *s = Stream { state: self.start(), gain, ..Stream::default() };
+            0
+        });
         if at + pcm.len() > s.raw.len() { let known = s.raw.len() - at; s.raw.extend_from_slice(&pcm[known..]); }
         while s.waiting() > 0 && !stop() {
-            if let Err(e) = self.advance(&s.raw, &mut s.state, &mut s.out, &mut s.frames) { *s = Stream::default(); return Err(e); }
+            if let Err(e) = self.advance(&s.raw, s.gain, &mut s.state, &mut s.out, &mut s.frames) { *s = Stream::default(); return Err(e); }
         }
         if s.raw.len() > 2 * KEEP { at -= s.forget(at.min(s.raw.len() - KEEP)); }
         Ok(at)
@@ -216,7 +234,7 @@ impl Denoiser {
         let end = at + pcm.len();
         // the last frames, with silence behind the sound; the stream itself stays where it is
         let (mut state, mut out, mut frames) = (s.state.clone(), s.out.clone(), s.frames);
-        while frames * HOP < end + LATE + HOP { self.advance(&s.raw, &mut state, &mut out, &mut frames)?; }
+        while frames * HOP < end + LATE + HOP { self.advance(&s.raw, s.gain, &mut state, &mut out, &mut frames)?; }
         Ok(out[at..end].to_vec())
     }
 
@@ -288,7 +306,7 @@ impl Ear {
     fn stream(&mut self, pcm: &[f32]) -> Stream {
         if let Some(i) = self.streams.iter().position(|s| s.find(pcm).is_some()) { return self.streams.remove(i); }
         if self.streams.len() > 1 { self.streams.remove(0); }
-        Stream::default()
+        Stream { gain: gain_for(pcm), ..Stream::default() }
     }
 
     /// The recording so far, while the person speaks: worked out to its end, unless the end of a recording comes
@@ -443,5 +461,29 @@ mod tests {
         assert!(worked(ear.heard(&some).unwrap()));
         ear.loud_only = true;
         assert!(!worked(ear.heard(&some).unwrap()) && worked(ear.heard(&loud).unwrap()));
+    }
+
+    #[test]
+    fn a_soft_sound_is_heard_louder_and_given_back_as_soft() {
+        let file = std::fs::read("../app/src/main/resources/denoise/dpdfnet4.onnx").expect("the model");
+        let soft: Vec<f32> = sound(0.05).iter().map(|v| v * 0.05).collect();
+        let loud: Vec<f32> = soft.iter().map(|v| v * SOFT_GAIN).collect();
+        assert!(gain_for(&soft) == SOFT_GAIN && gain_for(&loud) == 1.0);
+        let mut ear = Ear::load(&file).unwrap();
+        let want = ear.denoiser.clean(&mut Stream::default(), &loud).unwrap();
+        // fed while it goes on, and at its end
+        assert!(ear.feed(&soft[..32000]).is_ok());
+        ear.pace = 0.0;
+        assert!(!matches!(ear.heard(&soft).unwrap(), Heard::Raw | Heard::Late));
+        let got = ear.denoiser.clean(&mut ear.streams.pop().unwrap(), &soft).unwrap();
+        let peak = want.iter().fold(0f32, |m, v| m.max(v.abs()));
+        assert!(peak > 0.0 && got.iter().zip(&want).all(|(a, b)| (a * SOFT_GAIN - b).abs() < 0.01 * peak));
+
+        // more than a second of silence before the voice: the first step hears only the silence, the voice decides
+        let late: Vec<f32> = [vec![0.005; 24000], sound(0.05).iter().map(|v| v * 0.3).collect()].concat();
+        assert!(noisy(&late) && gain_for(&late[..AT_ONCE]) == SOFT_GAIN);
+        ear.pace = 0.0;
+        assert!(ear.feed(&late).is_ok());
+        assert_eq!(ear.streams.last().unwrap().gain, 1.0);
     }
 }
