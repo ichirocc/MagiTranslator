@@ -554,7 +554,8 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})[Bb]ác ấy(?!\\p{L})", "あの方"),   // read as "my husband"
             // ô: the umbrella, not the car (ô tô); kéo: the scissors, elsewhere "to pull"
             new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Cc]ái|[Mm]ang|[Cc]he|[Cc]ây|[Qq]uên|[Cc]ầm|[Cc]hiếc|[Mm]ở|[Mm]ượn|[Xx]ếp|[Gg]ấp) )ô(?!\\p{L}| tô)", "傘"),
-            new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Đđ]ể|[Ll]ấy|[Đđ]ưa|[Cc]ất|[Cc]ái|[Cc]ây|[Cc]hiếc|[Dd]ùng|[Bb]ằng|[Mm]ượn) )kéo(?=(?: (?:trên|ở|cho|đây|vào|ra đây|trong|cắt|của|này|kia)(?!\\p{L}))|\\s*(?:[.,?!]|$))", "はさみ"),
+            new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Đđ]ể|[Cc]ái|[Cc]ây|[Cc]hiếc|[Dd]ùng|[Bb]ằng|[Mm]ượn) )kéo(?=(?: (?:trên|ở|cho|đây|vào|ra đây|trong|cắt|của|này|kia|xa|ngoài)(?!\\p{L}))|\\s*(?:[.,?!]|$))"
+                    + "|(?<=(?<!\\p{L})(?:[Ll]ấy|[Đđ]ưa|[Cc]ất|[Cc]ầm|[Mm]ang|[Gg]iấu|[Tt]rả|số|dao (?:và|với)|dao,?) )kéo(?!\\p{L}| (?:tay|chân|người|ông|bà|cụ|áo|quần|chăn|ga|rèm|cửa|khóa|khoá|dây|ghế|giường|xe|bàn|co|dài|lê|theo)(?!\\p{L}))", "はさみ"),
             // 日本語の決まった動きの言い方。直し方を並べて試し、本番が正しく読めた訳だけを書いた（2026-12-23）
             new Rule("ja", "ne", "意識が(?:もうろう|朦朧)", "होस राम्रोसँग नभएको"), new Rule("ja", "ne", "(?<=を)さす(?:る|り(?=ま|な))|(?<!\\p{IsHan}|か|ほ)さすって", "सुमसुम्याउनु"),
             new Rule("ja", "ne", "口を(?:ゆす|すす|濯|漱)(?:い|ぎ|ぐ)", "कुल्ला गर्नु"), new Rule("ja", "ne", "息を(?:吐|は)(?:い|く|き)", "सास फाल्नु"),

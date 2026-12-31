@@ -153,7 +153,7 @@ viin	Tôi buồn quá.	Tôi buồn quá.
 own	vi	ja	Tôi buồn quá.	
 viin	Bà ngừng thở rồi.	Bà ngừng thở rồi.
 own	vi	ja	Bà ngừng thở rồi.	ngừng thở=呼吸が止まった
-viin	Mau lên, bà không thở được.	Mau lên, bà không thở được.
+viin	Mau lên, bà không thở được.	Mau lên! Bà không thở được.
 own	vi	ja	Mau lên, bà không thở được.	Mau lên=急いで
 viin	Bà gọi không trả lời.	Bà gọi không trả lời.
 own	vi	ja	Bà gọi không trả lời.	gọi không trả lời=呼んでも返事がない
@@ -4083,7 +4083,7 @@ viin	Đừng di chuyển xe.	Đừng di chuyển xe.
 own	vi	ja	Ông ngã rồi, đến nhanh lên!	đến nhanh lên=早く来てください
 viin	Ông ngã rồi, đến nhanh lên!	Ông ngã rồi, đến nhanh lên!
 own	vi	ja	Đến nhanh lên, ông bị hóc rồi!	bị hóc=のどに詰まった|Đến nhanh lên=早く来てください
-viin	Đến nhanh lên, ông bị hóc rồi!	Đến nhanh lên, ông bị hóc rồi!
+viin	Đến nhanh lên, ông bị hóc rồi!	Đến nhanh lên! Ông bị hóc rồi!
 own	vi	ja	Anh ấy đến nhanh lên được không?	
 viin	Anh ấy đến nhanh lên được không?	Anh ấy đến nhanh lên được không?
 own	vi	ja	Có mỗi mình em, ai đến giúp với.	mỗi mình em=私一人だけ
@@ -4956,7 +4956,7 @@ whone	お風呂で一人にしないでください。	お風呂で一人にし�
 whovi	お風呂で一人にしないでください。	お風呂で利用者さんを一人きりにしないでください。
 whone	一人にしないでください。	一人にしないでください。
 whovi	一人にしないでください。	一人にしないでください。
-viin	Ông bị ngã, gọi điều dưỡng ngay.	Ông bị ngã, hãy gọi điều dưỡng ngay.
+viin	Ông bị ngã, gọi điều dưỡng ngay.	Ông ấy bị ngã, hãy gọi điều dưỡng ngay.
 viin	Tôi thấy bà ngã, gọi điều dưỡng ngay.	Tôi thấy bà ngã, gọi điều dưỡng ngay.
 viin	Tôi đưa nhầm thuốc của người khác cho ông.	Tôi đưa nhầm thuốc của người khác cho ông ấy.
 viin	Em cho bà uống nhầm thuốc của ông rồi.	Em cho bà ấy uống nhầm thuốc của ông ấy rồi.
@@ -10240,7 +10240,7 @@ viin	Tôi đã gọi bác sĩ khi ông Kato ngã.	Tôi đã gọi bác sĩ khi �
 viin	Khóa cửa lại kẻo bà ra ngoài.	Hãy khóa cửa lại để bà không ra ngoài.
 viin	Để thuốc xa tầm tay kẻo bà uống nhầm.	Hãy để thuốc xa tầm tay để bà không uống nhầm.
 own	vi	ja	Hãy để thuốc xa tầm tay để bà không uống nhầm.	xa tầm tay=手の届かないところ
-viin	Để thuốc xa tầm tay trẻ em.	Để thuốc xa tầm tay trẻ em.
+viin	Để thuốc xa tầm tay trẻ em.	Hãy để thuốc xa tầm tay trẻ em.
 own	vi	ja	Để thuốc xa tầm tay trẻ em.	xa tầm tay=手の届かないところ
 viin	Thuốc này để ngoài tầm với của bà Yamada nhé.	Thuốc này để ngoài tầm với của bà Yamada nhé.
 own	vi	ja	Thuốc này để ngoài tầm với của bà Yamada nhé.	ngoài tầm với=手の届かないところ
@@ -10256,3 +10256,86 @@ own	vi	ja	Bà hãy ngậm miệng lại để nước không chảy ra.	ngậm m
 viin	Đóng cổng lại kẻo ông Kato đi lạc.	Hãy đóng cổng lại để ông Kato không đi lạc.
 viin	Giữ tay bà kẻo bà rút kim.	Hãy giữ tay bà để bà không rút kim.
 viin	Nó cứ hăm dọa mãi.	Nó cứ hăm dọa mãi.
+own	vi	ja	Mặt và môi bà Yamada đã chuyển sang màu tím, không thở!	môi=唇
+own	vi	ja	Môi ông Kato có chuyển sang màu tím không?	Môi=唇
+own	vi	ja	Mặt và môi bà Yamada không còn tím nữa.	môi=唇
+own	vi	ja	Môi bà Yamada không chuyển sang màu tím.	Môi=唇
+own	vi	ja	Hãy để thuốc xa tầm tay trẻ em.	xa tầm tay=手の届かないところ
+viin	Bà không thở gọi cấp cứu	Bà không thở. Hãy gọi cấp cứu
+viin	Bà yamada không thở gọi cấp cứu	Bà Yamada không thở. Hãy gọi cấp cứu
+viin	Bà ngất rồi gọi bác sĩ đi	Bà ngất rồi. Hãy gọi bác sĩ đi
+viin	Bà ngất mau gọi bác sĩ	Bà ngất. Hãy mau gọi bác sĩ
+viin	Bà co giật gọi cấp cứu đi	Bà co giật. Hãy gọi cấp cứu đi
+own	vi	ja	Bà co giật. Hãy gọi cấp cứu đi	co giật=けいれん
+viin	Bà ngã rồi gọi bác sĩ giúp em	Bà ngã rồi. Hãy gọi bác sĩ giúp em
+viin	Bà không thở được gọi cấp cứu ngay	Bà không thở được. Hãy gọi cấp cứu ngay
+viin	Bà không thở chị gọi cấp cứu đi	Bà không thở. Hãy gọi cấp cứu đi
+viin	Bà ngất năm phút rồi gọi cấp cứu	Đã 5 phút kể từ khi bà ngất. Hãy gọi cấp cứu
+viin	Nếu bà không thở gọi cấp cứu	Nếu bà không thở, hãy gọi cấp cứu
+viin	Khi bà đau gọi y tá nhé	Khi bà đau, hãy gọi y tá nhé
+viin	Ông hóc gọi một một chín	Ông ấy hóc. Hãy gọi 119
+own	vi	ja	Ông ấy hóc. Hãy gọi 119	hóc=のどに詰まる
+viin	Bà bất tỉnh gọi cấp cứu rồi ép tim đi	Bà bất tỉnh. Hãy gọi cấp cứu rồi ép tim đi
+own	vi	ja	Bà bất tỉnh. Hãy gọi cấp cứu rồi ép tim đi	ép tim=心臓マッサージ
+viin	Bà hóc rồi gọi điều dưỡng nhanh lên	Bà hóc rồi. Hãy gọi điều dưỡng nhanh lên
+own	vi	ja	Bà hóc rồi. Hãy gọi điều dưỡng nhanh lên	hóc=のどに詰まる
+viin	Đi nhanh lên, bà ngã rồi!	Hãy đi nhanh lên! Bà ngã rồi!
+own	vi	ja	Hãy đi nhanh lên! Bà ngã rồi!	đi nhanh lên=急いで行く
+viin	Đưa bà vào nhà kẻo lạnh.	Hãy đưa bà vào nhà để không bị lạnh.
+viin	Để dao và kéo xa tầm tay của bà.	Hãy để dao và kéo xa tầm tay của bà.
+own	vi	ja	Hãy để dao và kéo xa tầm tay của bà.	kéo=はさみ|xa tầm tay=手の届かないところ
+viin	Chị Mai đẩy xe lăn từ từ kẻo bà ngã.	Chị Mai hãy đẩy xe lăn từ từ để bà ấy không bị ngã.
+own	vi	ja	Chị Mai hãy đẩy xe lăn từ từ để bà ấy không bị ngã.	Chị Mai=マイさん
+viin	Cất kéo đi kẻo bà lấy.	Hãy cất kéo đi để bà không lấy.
+own	vi	ja	Hãy cất kéo đi để bà không lấy.	kéo=はさみ
+viin	Đếm lại số kéo nhé.	Đếm lại số kéo nhé.
+own	vi	ja	Đếm lại số kéo nhé.	kéo=はさみ
+viin	Bà leo lên ghế kìa!	Bà đang leo lên ghế kìa!
+viin	Bà cầm kéo kìa!	Bà đang cầm kéo kìa!
+own	vi	ja	Bà đang cầm kéo kìa!	kéo=はさみ
+viin	Cất dao với kéo vào tủ.	Hãy cất dao và kéo vào tủ.
+own	vi	ja	Hãy cất dao và kéo vào tủ.	kéo=はさみ
+viin	Bà không thở tôi gọi cấp cứu	Bà không thở tôi gọi cấp cứu
+own	vi	ja	Bà không thở tôi gọi cấp cứu	
+viin	Hôm qua bà ngất gọi cấp cứu	Hôm qua bà ngất gọi cấp cứu
+own	vi	ja	Hôm qua bà ngất gọi cấp cứu	
+viin	Bà đau quá bà gọi y tá	Bà đau quá bà gọi y tá
+own	vi	ja	Bà đau quá bà gọi y tá	
+viin	Khi bà gọi y tá	Khi bà gọi y tá
+own	vi	ja	Khi bà gọi y tá	
+viin	Bà ngất mà không gọi cấp cứu	Bà ngất mà không gọi cấp cứu
+own	vi	ja	Bà ngất mà không gọi cấp cứu	
+viin	Bà ngã không gọi được y tá	Bà ngã không gọi được y tá
+own	vi	ja	Bà ngã không gọi được y tá	
+viin	Bà khó thở muốn gọi bác sĩ	Bà khó thở muốn gọi bác sĩ
+own	vi	ja	Bà khó thở muốn gọi bác sĩ	
+viin	Hôm nay bà đi nhanh lên hẳn.	Hôm nay bà đi nhanh lên hẳn.
+own	vi	ja	Hôm nay bà đi nhanh lên hẳn.	
+viin	Em cầm kéo tay bà lên.	Em cầm kéo tay bà lên.
+own	vi	ja	Em cầm kéo tay bà lên.	
+viin	Bà đứng dậy được rồi kìa!	Bà đứng dậy được rồi kìa!
+own	vi	ja	Bà đứng dậy được rồi kìa!	đứng dậy được=立てる
+viin	Cất đồ vào tủ rồi.	Cất đồ vào tủ rồi.
+own	vi	ja	Cất đồ vào tủ rồi.	
+viin	Bài toán này hóc búa quá.	Bài toán này hóc búa quá.
+own	vi	ja	Bài toán này hóc búa quá.	
+viin	Cắt nhỏ ra không là bà hóc đấy.	Hãy cắt nhỏ ra để bà không bị hóc.
+own	vi	ja	Hãy cắt nhỏ ra để bà không bị hóc.	bị hóc=のどに詰まった
+viin	Trông bà không là bà ngã đấy.	Hãy trông bà để bà không bị ngã.
+viin	Khóa bánh xe lại không là bà trượt đấy.	Hãy khóa bánh xe lại để bà không bị trượt.
+viin	Bà hóc rồi!	Bà hóc rồi!
+own	vi	ja	Bà hóc rồi!	hóc=のどに詰まる
+viin	Canh nóng, bỏng đấy.	Canh nóng, bỏng đấy.
+own	vi	ja	Canh nóng, bỏng đấy.	Canh=スープ
+viin	Trông ông xanh lắm, ngã đấy.	Trông ông xanh lắm, ngã đấy.
+own	vi	ja	Trông ông xanh lắm, ngã đấy.	
+viin	Bà ăn được không là do bà.	Bà ăn được không là do bà.
+own	vi	ja	Bà ăn được không là do bà.	
+viin	Để dao xa tầm tay của bà chưa?	Để dao xa tầm tay của bà chưa?
+own	vi	ja	Để dao xa tầm tay của bà chưa?	xa tầm tay=手の届かないところ
+viin	Để dao xa tầm tay của bà rồi.	Để dao xa tầm tay của bà rồi.
+own	vi	ja	Để dao xa tầm tay của bà rồi.	xa tầm tay=手の届かないところ
+viin	Bà không thở đừng gọi cấp cứu	Bà không thở đừng gọi cấp cứu
+own	vi	ja	Bà không thở đừng gọi cấp cứu	
+viin	Bà ngất gọi bác sĩ rồi nhưng chưa đến	Bà ngất gọi bác sĩ rồi nhưng chưa đến
+own	vi	ja	Bà ngất gọi bác sĩ rồi nhưng chưa đến	
