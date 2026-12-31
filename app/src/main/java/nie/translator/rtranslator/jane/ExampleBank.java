@@ -54,6 +54,68 @@ public final class ExampleBank {
         for (String g : grams) idx.computeIfAbsent(g, x -> new ArrayList<>()).add(id);
     }
 
+    // ----- an example that says something else in the same words -----
+
+    private static final java.util.regex.Pattern NOT = Patterns.of("な(?:い|く(?!な)|か[っろ]|けれ|きゃ)|ません|ず(?!つ)|禁止|だめ|ダメ");
+    private static final String[] APART = {"右左", "上下", "前後", "朝昼夕夜晩", "内外", "男女", "高低", "強弱", "多少", "早遅", "開閉", "増減", "熱冷", "0123456789一二三四五六七八九十半"};
+
+    /**
+     * Whether a Japanese example can stand beside a sentence it is much alike: a thing was changed, not what is said of it.
+     * 雪を下ろしてから運転してください made "do not drive" into "drive", 飲まなかったとき made "could not" into "did not" (own sentences,
+     * 2026-12-31): the negations, sides, times and numbers must be the same, and the letters that differ may not be the ending of a verb.
+     */
+    static boolean sameSense(String a, String b) {
+        if (count(a) != count(b)) return false;
+        for (String set : APART) {
+            String x = only(a, set), y = only(b, set);
+            if (!x.isEmpty() && !y.isEmpty() && !x.equals(y)) return false;
+        }
+        int from = 0, end = 0, most = Math.min(a.length(), b.length());
+        while (from < most && a.charAt(from) == b.charAt(from)) from++;
+        while (end < most - from && a.charAt(a.length() - 1 - end) == b.charAt(b.length() - 1 - end)) end++;
+        String x = a.substring(from, a.length() - end), y = b.substring(from, b.length() - end);
+        return !(x + y).matches("[\\u3041-\\u3096]+") || (x + y).matches("[をがはもにへ]{1,2}");
+    }
+
+    private static int count(String s) {
+        java.util.regex.Matcher m = NOT.matcher(s);
+        int n = 0;
+        while (m.find()) n++;
+        return n;
+    }
+
+    private static String only(String s, String set) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) if (set.indexOf(s.charAt(i)) >= 0) out.append(s.charAt(i));
+        return out.toString();
+    }
+
+    private static final java.util.regex.Pattern NOT_NE = Patterns.of("(?:दैन|छैन|होइन|एन|हुन्न|ैनन्|इनँ|िनँ|दिन)$");
+    private static final String[][] APART_NE = {{"दायाँ", "बायाँ"}, {"अघि", "पछि"}, {"पहिले", "पछि"}, {"बिहान", "बेलुका"}, {"बिहान", "राति"}, {"माथि", "तल"}, {"भित्र", "बाहिर"}};
+
+    /** The same for a Nepali one: खुवाउनुहोस् / नखुवाउनुहोस्, छ / छैन, left / right. */
+    static boolean sameSenseNe(String a, String b) {
+        Set<String> x = words(a), y = words(b), both = new HashSet<>(x);
+        both.retainAll(y);
+        x.removeAll(both);
+        y.removeAll(both);
+        boolean not = false, notY = false;
+        for (String w : x) {
+            if (y.contains("न" + w) || w.startsWith("न") && y.contains(w.substring(1))) return false;
+            not |= NOT_NE.matcher(w).find();
+        }
+        for (String w : y) notY |= NOT_NE.matcher(w).find();
+        if (not != notY) return false;
+        for (String[] p : APART_NE) if (x.contains(p[0]) && y.contains(p[1]) || x.contains(p[1]) && y.contains(p[0])) return false;
+        return true;
+    }
+
+    private static Set<String> words(String ne) {
+        Set<String> out = new HashSet<>();
+        for (String w : ne.split("[\\s।,.?!]+")) if (!w.isEmpty()) out.add(w);
+        return out;
+    }
+
     static Set<String> grams(String key) {
         Set<String> out = new HashSet<>();
         for (int i = 0; i + 2 <= key.length(); i++) out.add(key.substring(i, i + 2));
@@ -116,7 +178,7 @@ public final class ExampleBank {
             if (!seen.add(pk)) continue;
             // magi.666: and the closest one when it is very much alike (one word of it changed), its end the same: 飲みますか is not shown 飲みましたか
             boolean alike = taken == 0 && s[0] >= NEAR && pk.endsWith(key.substring(key.length() - 4));
-            if (!within || key.contains(pk) || alike) out.add(p);
+            if (ja ? !within || key.contains(pk) || alike && sameSense(key, pk) : sameSenseNe(text, p[0])) out.add(p);
             if (++taken >= k) break;
         }
         return out;

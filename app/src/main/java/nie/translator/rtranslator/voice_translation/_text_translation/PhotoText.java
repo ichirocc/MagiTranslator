@@ -135,9 +135,15 @@ final class PhotoText {
     private static final String[][] NO_WORDS = {{"血庄", "血圧"}, {"幅吐", "嘔吐"}, {"誤燕", "誤嚥"}, {"再人居", "再入居"}, {"惠化", "悪化"},
             {"恵化", "悪化"}, {"移秉", "移乗"}, {"体干(?![しすさせそ])", "体幹"}};
 
+    /** 飲まれす。 認めす、: a ず that lost its two dots, "not" gone with them. No verb ends so (です and ます do); the same as the Windows version's negation.rs */
+    private static final Pattern LOST_DOTS = Pattern.compile("(?:(?<=[\\u4E00-\\u9FA5々][れめけせえげべねじきちにびみり])|(?<=[\\u4E00-\\u9FA5々][ぁ-ん][れめけせえげべねじきちにびみり])"
+            + "|(?<=でき)|(?<=召し上がら)|(?<=[分わ]から))す(?=[ \\u3000]*(?:[。.、，,]|$))");
+    private static final Pattern LOST_DOTS_NI = Pattern.compile("(?:(?<=[\\u4E00-\\u9FA5々]わ)|(?<=つかまら))(?<![合交]わ)すに(?![はも])");
+
     static String sureWords(String s) {
         for (String[] w : NO_WORDS) s = s.replaceAll(w[0], w[1]);
-        return s;
+        s = LOST_DOTS.matcher(s).replaceAll("ず");
+        return LOST_DOTS_NI.matcher(s).replaceAll("ずに");
     }
 
     // ----- the number of a member of staff with the name in kana -----

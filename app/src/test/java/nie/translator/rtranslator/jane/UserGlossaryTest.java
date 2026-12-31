@@ -60,6 +60,13 @@ public class UserGlossaryTest {
         eq("会=सभा;", hints("ja", "ne", "会は中止です。"), "one kanji as a word");
         eq("", hints("vi", "ja", "Tôi thấy rời giường1."), "vi: part of a longer word");
 
+        // short words in hiragana are not found inside other words
+        List<UserGlossary.Row> hadRows = UserGlossary.rows();
+        UserGlossary.set(java.util.List.of(new UserGlossary.Row("はな", "", "नाक", ""), new UserGlossary.Row("かゆ", "", "जाउलो", ""), new UserGlossary.Row("たん", "", "खकार", ""), new UserGlossary.Row("はし", "", "चपस्टिक", "")));
+        for (String[] c : new String[][]{{"手をはなしてください。", ""}, {"はなをかんでください。", "はな=नाक;"}, {"背中がかゆいです。", ""}, {"お昼は、かゆです。", "かゆ=जाउलो;"}, {"たんすの上です。", ""}, {"たんが出ます。", "たん=खकार;"}, {"おはなし、いいですか。", ""}, {"廊下をはしらないで。", ""}})
+            eq(c[1], hints("ja", "ne", c[0]), c[0]);
+        UserGlossary.set(hadRows);
+
         // over the built-in hints for the same words
         eq("離床=ओछ्यानबाट उठाउने;車椅子=ह्वीलचेयर;",
                 hints("ja", "ne", "離床して車椅子に移ります。", Glossary.Term.hint("離床", "अर्को"), Glossary.Term.hint("離床し", "अर्को"), Glossary.Term.hint("車椅子", "ह्वीलचेयर")), "the user's row wins");

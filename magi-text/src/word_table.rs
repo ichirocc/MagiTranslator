@@ -246,7 +246,7 @@ fn places(src: &str, text: &[char], word: &str) -> Vec<(usize, usize)> {
                 .flatten()
                 .any(|c| c.len_utf16() == 1 && c.is_alphanumeric())
         } else {
-            inside_word(&w, before, after)
+            inside_word(&w, before, &hay[end..])
         };
         if !inside {
             out.push((i, end));
@@ -273,14 +273,38 @@ fn places_ne(text: &[char], word: &str) -> Vec<(usize, usize)> {
 
 /// One kanji inside a compound (目 in 目標) and katakana inside a longer katakana word (レク in
 /// レクサス) are other words.
-fn inside_word(word: &[char], before: Option<char>, after: Option<char>) -> bool {
+fn inside_word(word: &[char], before: Option<char>, rest: &[char]) -> bool {
+    let after = rest.first().copied();
     let kanji = |c: char| matches!(c, '\u{4E00}'..='\u{9FFF}');
     let katakana = |c: char| matches!(c, '\u{30A1}'..='\u{30FE}') && c != '・';
     let (first, last) = (word[0], word[word.len() - 1]);
     if word.len() == 1 && kanji(first) {
         return before.is_some_and(kanji) || after.is_some_and(kanji);
     }
+    // a short word in hiragana only where a particle or nothing follows: はな is not in はなして, かゆ
+    // not in かゆい, たん not in たんす
+    let hiragana = |c: char| ('ぁ'..='ゖ').contains(&c);
+    if word.len() <= 3 && word.iter().all(|&c| hiragana(c)) {
+        return after.is_some_and(hiragana) && !particle(rest)
+            || before.is_some_and(|c| {
+                hiragana(c) && !"をがはのにでともへやおごなたるいくうんりねよだ".contains(c)
+            });
+    }
     katakana(first) && before.is_some_and(katakana) || katakana(last) && after.is_some_and(katakana)
+}
+
+fn particle(rest: &[char]) -> bool {
+    match rest {
+        ['を' | 'が' | 'は' | 'の' | 'に' | 'で' | 'と' | 'も' | 'へ' | 'や' | 'だ' | 'よ'
+        | 'ね', ..] => true,
+        ['か', 'ら', ..] | ['ま', 'で' | 'す' | 'し' | 'せ', ..] | ['な', 'ら', ..] => {
+            true
+        }
+        ['さ', 'ん' | 'ま', ..] => true,
+        ['か', n, ..] => !('ぁ'..='ゖ').contains(n),
+        ['か'] => true,
+        _ => false,
+    }
 }
 
 fn bare(s: &str) -> String {
