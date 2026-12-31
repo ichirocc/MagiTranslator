@@ -67,9 +67,9 @@ pub fn key(ja: &str) -> String {
     if j::is_match(&ORDER_END, ja) {
         t.push_str("ください");
     }
-    let t = ROWS.iter().fold(t, |t, (r, with)| {
-        j::replace_java(r, &t, with, 0)
-    });
+    let t = ROWS
+        .iter()
+        .fold(t, |t, (r, with)| j::replace_java(r, &t, with, 0));
     match len16(&t) < MIN_CHARS {
         true => String::new(),
         false => t,
