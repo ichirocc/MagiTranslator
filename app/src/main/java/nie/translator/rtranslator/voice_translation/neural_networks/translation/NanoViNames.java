@@ -1,5 +1,6 @@
-package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+package nie.translator.rtranslator.voice_translation.neural_networks.translation;
 
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;

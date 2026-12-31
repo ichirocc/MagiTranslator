@@ -8,7 +8,7 @@ on:
       - 'tools/golden/**'
       - 'app/src/main/java/nie/translator/rtranslator/jane/**'
       - 'app/src/main/java/nie/translator/rtranslator/plamo/**'
-      - 'app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java'
+      - 'app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViCheck.java'
       - 'app/src/main/resources/jane/**'
       - 'app/src/main/assets/jane/**'
       - 'rtranslator-native/src/plamo/**'

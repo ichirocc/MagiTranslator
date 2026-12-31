@@ -157,3 +157,27 @@ fn whole(s: &str) -> String {
         each(s)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// Every plain number stays as it was said (九十錠 was read as "9 or 10 tablets").
+    #[test]
+    fn plain_numbers_stay() {
+        for n in 1..1000u32 {
+            let mut said = String::new();
+            for (place, name) in [(100, "百"), (10, "十"), (1, "")] {
+                let d = n / place % 10;
+                if d > 1 || (d == 1 && place == 1) {
+                    said.extend("〇一二三四五六七八九".chars().nth(d as usize));
+                }
+                if d > 0 {
+                    said += name;
+                }
+            }
+            for unit in ["錠", "分", "日間", "回", "ミリグラム", "単位", "度", "歳"] {
+                let text = format!("薬は{said}{unit}です。");
+                assert_eq!(super::to_digits(&text), text);
+            }
+        }
+    }
+}

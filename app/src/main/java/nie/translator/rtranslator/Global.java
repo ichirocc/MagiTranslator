@@ -175,7 +175,7 @@ public class Global extends Application {
             android.util.Log.i("app", c.toString());
             //load the Gemini models at start when switched on (the first part would otherwise go the usual path)
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
-            nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.init(this);   //magi.229: power save state
+            nie.translator.rtranslator.voice_translation.neural_networks.AiCoreGate.init(this);   //magi.229: power save state
             java.util.function.Predicate<String> isOn = k -> sp.getBoolean(k, false);
             String idle = nie.translator.rtranslator.settings.TrialOverlap.line(isOn);
             if (idle != null) android.util.Log.i("app", "on without effect: " + idle);
@@ -184,13 +184,13 @@ public class Global extends Application {
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.enabled(this, "vi"))   //not loaded when VietASR hears Vietnamese
                 nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
             if (sp.getBoolean("androidJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.prepare(this);   //magi.183: ja-JP on the device
-            if (sp.getBoolean("nanoJaNe", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
+            if (sp.getBoolean("nanoJaNe", false)) nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe.prepare();
             //magi.320: A/B evaluations (AbCompare): their Gemini models are loaded at start too
             if (sp.getBoolean("abCompareAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
-            if (sp.getBoolean("abCompareTranslation", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
+            if (sp.getBoolean("abCompareTranslation", false)) nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe.prepare();
             if (sp.getBoolean("nanoJaVi", false)   //not loaded while Vietnamese is not chosen (its first sentence loads it then)
                     && nie.translator.rtranslator.settings.SettingsFragment.vietnameseChosen(getSharedPreferences("default", Context.MODE_PRIVATE)))
-                nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare();
+                nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.prepare();
             if (sp.getBoolean("jaFixDraft", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.prepare();   //magi.176
         }
         nie.translator.rtranslator.tools.CpuSplit.init(this);  //settings trial: native worker lanes

@@ -1,5 +1,6 @@
-package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+package nie.translator.rtranslator.voice_translation.neural_networks.translation;
 
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFix;
 import java.util.List;
 
 /** NeNames (magi.211): names of the Japanese text checked in Nano's Nepali answer (device magi.172). */
