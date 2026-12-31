@@ -107,6 +107,12 @@ final class JaRequests {
     private static final Pattern UNITS_ARE = Patterns.of("(?<=インスリン)[はが]、?(?=約?(?:何|[0-9０-９〇一二三四五六七八九十]{1,3})単位(?:です|でした|だ|に|で|[。？?]|$))"),
             HOW_MANY_GIVEN = Patterns.of("(?<=何(?:錠|包|滴|個|カプセル)(?:ずつ|を)?飲ませ)(?:れば|たら|ると)いい(?=です|の|でしょ|[？?]|$)");
 
+    /** 薬だけ飲んでいません, 水だけ飲みませんでした: "not only the medicine", "not even water" in Vietnamese (training thread's and own sentences on both models,
+     *  2027-01-01). Things to take, measure, write or close; a person (田中さんだけ), a bath and a question are right as they are */
+    static final String THING_LEFT = "(?:薬|くすり|クスリ|錠|剤|湿布|軟膏|インスリン|サプリ|水|お茶|牛乳|ジュース|汁|スープ|おかず|ご飯|ごはん|お粥|おかゆ|パン|野菜|魚|肉|果物|デザート|おやつ|主食|副食|主菜|副菜|血圧|体温|熱|脈|脈拍|体重|血糖値|名前|日付|時刻|記録|窓|ドア|鍵|カーテン)";
+    private static final String NOT_DONE = "(?=(?:まだ|今日は|今朝は|昨日は)?、?(?:飲[んまみ]|食べ|さし|入れ|塗[っらり]|貼[っらり]|打[っちた]|測[っらり]|計[っらり]|はか[っらり]|書[いかき]|記入し|閉め|開け|かけ)(?:[てで](?:い|き)?)?(?:ません(?:でした)?|ない|なかった)(?:です|んです|の(?=で))?(?:[。！!よね]|が、|けど|ので|から|$))";
+    private static final Pattern ONLY_NOT = Patterns.of("(?:(?<=[はが]、?)([^。、！!？?はがをもに]{0,8}" + THING_LEFT + ")だけは?、?|(?<=" + THING_LEFT + ")だけは?、?)" + NOT_DONE);
+
     /** Vietnamese only (Nepali reads these right): the one who acts in an offer, "let us", warnings with ないと, whom to help, what one may do. */
     static String forVietnamese(String ja) {
         String t = ja.contains("ましょ") ? OFFER.matcher(TOGETHER.matcher(ja).replaceAll(m -> m.group().endsWith("？") || m.group().endsWith("?") ? "ましょう。" : "ましょう")).replaceAll("私が") : ja;
@@ -134,6 +140,7 @@ final class JaRequests {
         if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
+        if (t.contains("だけ")) t = ONLY_NOT.matcher(t).replaceAll(m -> m.group(1) == null ? "だけは、" : "ただ" + m.group(1) + "だけは");
         if (t.contains("エアコンを")) t = AIRCON.matcher(t).replaceAll(m -> "エアコンの温度を" + ("一1１".indexOf(m.group(1)) >= 0 ? 1 : "二2２".indexOf(m.group(1)) >= 0 ? 2 : 3) + "度" + m.group(2));
         if (t.contains("ないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
         if (t.contains("酸素")) t = OXYGEN_NOW.matcher(OXYGEN_SET.matcher(t).replaceAll("酸素の流量は毎分$1リットルにしてください")).replaceAll("酸素の流量は毎分$1リットルです");
@@ -240,6 +247,10 @@ final class JaRequests {
     private static final String PLACE = "(?:会社|職場|事務所|家|自宅|実家|病院|部屋|居室|寮|車|店|食堂|トイレ|お?風呂場?|浴室|脱衣所|ロッカー|更衣室|休憩室|玄関|駅|バス|電車|タクシー|施設|学校|デイ|デイサービス|どこか)",
             THING = "(?!(?:お?歌|漢字|お?名前|言葉|顔|道|住所|場所|約束|番号|暗証番号|予定|時間|話|連絡|報告|予約|返事|相談|申請|申し送り)を)[\\p{IsHan}ァ-ヶーA-Za-z]{1,8}";
     private static final Object[][] WORDS = {
+            // まだ飲んでいないのは、夜の薬だけです: "only the evening medicine was taken" (the plain forms: SourceWords)
+            {Patterns.of("(?<=^|[。、！!？?])([^。、！!？?はがをもに]{1,10}(?:さん|さま|様|くん|君|ちゃん))が、?まだ(飲んで|食べて|さして|塗って|貼って|打って|測って|計って|はかって|書いて|記入して|閉めて|開けて)(?:い)?ない(?:の|もの)は、?" + SourceWords.LEFT_ONE), "$1は、$3だけまだ$2いません"},
+            {Patterns.of("(?<=^|[。、！!？?])まだ(飲んで|食べて|さして|塗って|貼って|打って|測って|計って|はかって|書いて|記入して|閉めて|開けて)(?:い)?ない(?:の|もの)は、?" + SourceWords.LEFT_ONE), "$2だけまだ$1いません"},
+            {Patterns.of("(?<=^|[。、！!？?])(飲め|食べられ)なかった(?:の|もの)は、?" + SourceWords.LEFT_ONE), "$2だけ$1ませんでした"},
             // Words of written care records (own sentences, both models, 2026-12-31). 体動はあるも協力得られず lost its "not": "no activity without
             // help"; 上肢 came out as the face, 腸骨 as the gut, 踵部 as the armpit
             {Patterns.of("(?<=[はが])あるも、?(?=協力|同意|了承|理解|拒否|返答|返事|意欲|指示|自力|自発|発語|疎通|全介助)"), "ありますが、"},
