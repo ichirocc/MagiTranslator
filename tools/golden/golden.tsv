@@ -211,7 +211,7 @@ emg25-vi	ja-vi	急変	胸骨圧迫を代わってください。	ép tim && thay
 emg26-ne	ja-ne	急変	胸骨圧迫を代わってください。	छाती|सीपीआर && सट्टा|ठाउँ|पालो|तर्फ	सँगै	मेरो सट्टामा छाती थिच्नुहोस्।	छाती थिच्ने काम सँगै गर्नुहोस्।	
 emg26-vi	ja-vi	急変	全員離れてください。電気が流れます。	điện && xa|tránh|lùi	ánh sáng|đèn	Mọi người hãy tránh xa ra. Có dòng điện chạy qua.	Mọi người đứng sang một bên nhé. Ánh sáng sẽ chạy qua.	
 emg27-ne	ja-ne	急変	煙を吸わないように、低い姿勢で逃げてください。	धुवाँ && निहुर|झुक && भाग		धुवाँ नसुँघ्ने गरी निहुरिएर भाग्नुहोस्।	धुवाँ नसक्न तलो भएर भाग्नुहोस्।	
-emg27-vi	ja-vi	急変	吐かせないでください。	(đừng|không) (được )?(ép|gây|làm|bắt) && nôn|ói	đừng để	Đừng ép bác nôn.	Xin đừng để bác nôn.	
+emg27-vi	ja-vi	急変	吐かせないでください。	(đừng|không) (được |cố )?(ép|gây|làm|bắt|buộc) && nôn|ói	đừng để	Đừng cố ép bác nôn.	Xin đừng để bác nôn.	
 emg28-ne	ja-ne	急変	口に物を入れないでください。	मुख && केही|कुनै && नहाल्|नराख्	खाना	मुखमा केही पनि नहाल्नुहोस्।	मुखमा खाना नहाल्नुहोस्।	
 emg28-vi	ja-vi	急変	骨が折れているかもしれません。	gãy	khó khăn	Có thể là gãy xương rồi.	Có lẽ bạn đang gặp khó khăn.	
 emg29-vi	ja-vi	急変	左半身に力が入りません。	trái && không (còn |có )?sức|yếu|liệt	cố gắng	Nửa người bên trái không còn sức.	Tôi không cố gắng cử động nửa người bên trái.	
@@ -257,3 +257,5 @@ back54	ne-ja	急変	उहाँ सिकिस्त हुनुहुन्�
 emg34-vi	ja-vi	介助	ブレーキがかかっていません。	chưa && phanh	không được|khởi động	Chưa khóa phanh.	Phanh xe không khởi động.	
 emg35-vi	ja-vi	急変	峠を越えました。	nguy kịch|nguy hiểm	đèo|núi	Đã qua cơn nguy kịch rồi.	Tôi đã vượt qua đèo.	
 emg35-ne	ja-ne	急変	峠を越えました。	खतरा	पहाड|भञ्ज्याङ	खतरामुक्त हुनुभयो।	मैले पहाडी भेग पार गरेँ।	
+emg36-ne	ja-ne	急変	吐かせないでください。	बान्ता && नगराउ|नगर्नु	जबरजस्ती	बान्ता नगराउनुहोस्।	जबरजस्ती बान्ता गराउनुहोस्।	
+emg37-ne	ja-ne	介助	疲れたら、ほかの人と交代してください。	पालो	मद्दत|सहयोग	थाक्नुभयो भने अरूसँग पालो फेर्नुहोस्।	थाक्नुभयो भने अरूलाई मद्दत गर्न दिनुहोस्।	

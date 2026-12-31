@@ -8836,7 +8836,7 @@ whone	動かさずに、そのまま待ってください。	動かさないで�
 own	ja	ne	動かさないで、そのまま待ってください。	動かさないで=नचलाईकन
 whone	口に物を入れないでください。	口に物を入れないでください。
 own	ja	ne	口に物を入れないでください。	口に物=मुखमा केही पनि|入れないでください=नहाल्नुहोस्
-whone	吐かせないでください。	無理に吐かせないでください。
+whone	吐かせないでください。	吐かせようとしないでください。
 whone	吸引器を持ってきてください。	吸引器を持ってきてください。
 own	ja	ne	吸引器を持ってきてください。	吸引器=सक्सन मेसिन
 whone	回復体位にしてください。	回復体位にしてください。
@@ -8866,14 +8866,14 @@ own	ja	ne	水ぶくれをつぶさないでください。	つぶさないで=�
 whone	水ぶくれを潰さないでください。	水ぶくれを潰さないでください。
 own	ja	ne	水ぶくれを潰さないでください。	潰さないで=नफुटाउनुहोस्|水ぶくれ=पानी भरिएको फोका
 whone	水を少しずつ飲ませてください。	水を少しずつ飲ませてください。
-own	ja	ne	水を少しずつ飲ませてください。	少しずつ飲ませて=अलि अलि गरी पिलाउनु
+own	ja	ne	水を少しずつ飲ませてください。	少しずつ飲ませて=अलि अलि गरी खुवाउनु
 whone	煙を吸わないで、姿勢を低くして逃げてください。	煙を吸わないで、姿勢を低くして逃げてください。
 own	ja	ne	煙を吸わないで、姿勢を低くして逃げてください。	煙を吸わない=धुवाँ नसुँघ्ने|姿勢を低くして=निहुरिएर
 whone	煙を吸わないように、低い姿勢で逃げてください。	煙を吸わないように、低い姿勢で逃げてください。
 own	ja	ne	煙を吸わないように、低い姿勢で逃げてください。	煙を吸わない=धुवाँ नसुँघ्ने|低い姿勢で=निहुरिएर
 whone	玄関で救急車を待って、案内してください。	玄関で救急車を待って、案内してください。
 own	ja	ne	玄関で救急車を待って、案内してください。	案内して=बाटो देखाउनु|救急車=एम्बुलेन्स
-whone	疲れる前に、ほかの人と交代してください。	疲れる前に、ほかの人に代わってもらってください。
+whone	疲れる前に、ほかの人と交代してください。	疲れる前に、ほかの人と交代してください。
 whone	瞳の大きさが左右で違います。	瞳の大きさが左右で違います。
 own	ja	ne	瞳の大きさが左右で違います。	瞳=आँखाको नानी
 whone	背中を強く叩いてください。	背中を強く叩いてください。
@@ -8942,7 +8942,7 @@ whovi	動かさずに、そのまま待ってください。	動かさないで�
 own	ja	vi	動かさないで、そのまま待ってください。	動かさないで=đừng di chuyển bác ấy
 whovi	右足に力が入らないと言っています。	右足に力が入らないと言っています。
 own	ja	vi	右足に力が入らないと言っています。	右足に力が入らない=chân phải không có sức
-whovi	吐かせないでください。	無理に吐かせないでください。
+whovi	吐かせないでください。	吐かせようとしないでください。
 whovi	左半身が動きません。	左半身が動きません。
 own	ja	vi	左半身が動きません。	左半身=nửa người bên trái
 whovi	左半身に力が入りません。	左半身に力が入りません。
@@ -8972,7 +8972,7 @@ whovi	添え木を当ててください。	添え木を当ててください。
 own	ja	vi	添え木を当ててください。	添え木=nẹp
 whovi	無理に起こさないでください。	無理に起こさないでください。
 own	ja	vi	無理に起こさないでください。	無理に起こさないで=đừng cố dựng dậy
-whovi	疲れたら、交代してください。	疲れたら、ほかの人に代わってもらってください。
+whovi	疲れたら、交代してください。	疲れたら、ほかの人と交代してください。
 whovi	瞳の大きさが左右で違います。	瞳の大きさが左右で違います。
 own	ja	vi	瞳の大きさが左右で違います。	瞳=đồng tử
 whovi	瞳孔が開いています。	瞳孔が開いています。
@@ -9598,7 +9598,7 @@ own	vi	ja	Bà đã sốt suốt hai giờ đồng hồ, giờ đỡ rồi.	đỡ
 viin	Bà đau bụng hai tiếng rồi, giờ hết đau rồi.	Bà đã đau bụng suốt hai giờ đồng hồ, giờ hết đau rồi.
 viin	Bà co giật hai phút rồi, giờ hết rồi.	Bà đã co giật suốt hai phút, giờ hết rồi.
 own	vi	ja	Bà đã co giật suốt hai phút, giờ hết rồi.	Bà=おばあさん|co giật=けいれん
-viin	Bà ngất năm phút rồi, giờ tỉnh rồi.	Đã 5 phút kể từ khi bà ngất, giờ tỉnh rồi.
+viin	Bà ngất năm phút rồi, giờ tỉnh rồi.	Bà ngất 5 phút rồi, giờ tỉnh rồi.
 viin	Bà chảy máu mũi mười phút rồi, giờ cầm rồi.	Bà đã chảy máu mũi suốt mười phút, giờ máu đã ngừng chảy rồi.
 own	vi	ja	Bà đã chảy máu mũi suốt mười phút, giờ máu đã ngừng chảy rồi.	Bà=おばあさん
 viin	Ông khó thở nửa tiếng rồi, giờ thở được rồi.	Ông đã khó thở suốt 30 phút, giờ thở được rồi.
@@ -9930,3 +9930,76 @@ viin	Con gái bà ngã hai tiếng rồi mới có người thấy.	Con gái bà
 own	vi	ja	Con gái bà ngã hai tiếng rồi mới có người thấy.	Con gái bà=娘さん
 viin	Con gái bà ngừng thở ba phút rồi.	Con gái bà ngừng thở ba phút rồi.
 own	vi	ja	Con gái bà ngừng thở ba phút rồi.	Con gái bà=娘さん|ngừng thở=呼吸が止まった
+nenum	उहाँ रक्सी खाएर लठ्ठ पर्नुभयो।	उहाँ रक्सी खाएर लठ्ठ पर्नुभयो।
+nereq	उहाँ रक्सी खाएर लठ्ठ पर्नुभयो।	उहाँ रक्सी खाएर लठ्ठ पर्नुभयो।
+nenum	गीत सुनेर लठ्ठ पर्नुभयो।	गीत सुनेर लठ्ठ पर्नुभयो।
+nereq	गीत सुनेर लठ्ठ पर्नुभयो।	गीत सुनेर लठ्ठ पर्नुभयो।
+own	ja	ne	吐かせようとしないでください。	吐かせようとしないで=बान्ता नगराउनुहोस्
+own	ja	ne	疲れる前に、ほかの人と交代してください。	交代して=पालो फेर्नु
+viin	Hôm qua bà nôn, cho bà nằm nghiêng là đỡ.	Hôm qua bà nôn, cho bà nằm nghiêng là đỡ.
+own	vi	ja	Hôm qua bà nôn, cho bà nằm nghiêng là đỡ.	đỡ=楽になる
+viin	Bà nôn, cho bà nằm nghiêng là đỡ.	Bà nôn, cho bà nằm nghiêng là đỡ.
+own	vi	ja	Bà nôn, cho bà nằm nghiêng là đỡ.	đỡ=楽になる
+viin	Bà nôn rồi, cho bà nằm nghiêng đi.	Bà nôn rồi, hãy cho bà nằm nghiêng sang một bên đi.
+viin	Bà rớt xuống giường lúc ba giờ sáng.	Bà rơi khỏi giường lúc 3 giờ sáng.
+viin	Coi chừng bà rớt xuống giường!	Coi chừng bà rơi khỏi giường!
+viin	Đêm qua bà rơi xuống giường.	Đêm qua bà rơi khỏi giường.
+viin	Đừng để bà lăn xuống giường.	Đừng để bà lăn khỏi giường.
+viin	Chị ơi, bà cụ rớt xuống giường rồi.	Chị ơi, bà cụ rơi khỏi giường rồi.
+own	vi	ja	Chị ơi, bà cụ rơi khỏi giường rồi.	Chị ơi=すみません|bà cụ=おばあさん
+viin	Bà hôn mê hai ngày rồi, hôm qua mới tỉnh.	Bà hôn mê hai ngày rồi, hôm qua mới tỉnh.
+own	vi	ja	Bà hôn mê hai ngày rồi, hôm qua mới tỉnh.	hôn mê=昏睡状態
+viin	Bà hôn mê hai ngày rồi, giờ đã tỉnh.	Bà hôn mê hai ngày rồi, giờ đã tỉnh.
+own	vi	ja	Bà hôn mê hai ngày rồi, giờ đã tỉnh.	hôn mê=昏睡状態
+whone	口に指を入れて吐かせないでください。	口に指を入れて吐かせようとしないでください。
+own	ja	ne	口に指を入れて吐かせようとしないでください。	吐かせようとしないで=बान्ता नगराउनुहोस्
+whovi	口に指を入れて吐かせないでください。	口に指を入れて吐かせようとしないでください。
+whone	漂白剤を飲んだときは、吐かせないで、すぐに救急車を呼んでください。	漂白剤を飲んだときは、吐かせようとしないで、すぐに救急車を呼んでください。
+own	ja	ne	漂白剤を飲んだときは、吐かせようとしないで、すぐに救急車を呼んでください。	吐かせようとしないで=बान्ता नगराईकन|救急車=एम्बुलेन्स
+whovi	漂白剤を飲んだときは、吐かせないで、すぐに救急車を呼んでください。	漂白剤を飲んだときは、吐かせようとしないで、すぐに救急車を呼んでください。
+whone	疲れたら、ほかの人と交代してください。	疲れたら、ほかの人と交代してください。
+own	ja	ne	疲れたら、ほかの人と交代してください。	交代して=पालो फेर्नु
+whone	疲れたら交代してください。	疲れたらほかの人と交代してください。
+own	ja	ne	疲れたらほかの人と交代してください。	交代して=पालो फेर्नु
+whovi	疲れたら交代してください。	疲れたらほかの人と交代してください。
+whone	疲れる前に、代わってください。	疲れる前に、ほかの人と交代してください。
+whovi	疲れる前に、代わってください。	疲れる前に、ほかの人と交代してください。
+viin	Bà nằm trên giường, hôm qua bà ngã, đỡ bà ngồi dậy rồi.	Bà nằm trên giường, hôm qua bà ngã, đỡ bà ngồi dậy rồi.
+own	vi	ja	Bà nằm trên giường, hôm qua bà ngã, đỡ bà ngồi dậy rồi.	ngồi dậy=起き上がる|đỡ bà ngồi dậy=体を起こしてあげる
+viin	Bà ngất, đặt bà nằm nghiêng!	Bà ngất, hãy đặt bà nằm nghiêng!
+viin	Uống thuốc là đỡ.	Uống thuốc là đỡ.
+own	vi	ja	Uống thuốc là đỡ.	đỡ=楽になる
+viin	Bà uống nước ấm thì đỡ.	Bà uống nước ấm thì đỡ.
+own	vi	ja	Bà uống nước ấm thì đỡ.	nước ấm=お湯|đỡ=楽になる
+viin	Em sẽ đỡ bà ngồi dậy nhé.	Em sẽ đỡ bà ngồi dậy nhé.
+viin	Nghỉ một lát là đỡ ngay.	Nghỉ một lát là đỡ ngay.
+own	vi	ja	Nghỉ một lát là đỡ ngay.	đỡ=楽になる
+viin	Bà sốt hai ngày rồi, giờ đỡ rồi.	Bà đã sốt suốt hai ngày, giờ đỡ rồi.
+own	vi	ja	Bà đã sốt suốt hai ngày, giờ đỡ rồi.	đỡ=良くなる|Bà=おばあさん
+viin	Lúc nãy bà ngất, đỡ bà nằm xuống là tỉnh lại.	Lúc nãy bà ngất, đỡ bà nằm xuống là tỉnh lại.
+own	vi	ja	Lúc nãy bà ngất, đỡ bà nằm xuống là tỉnh lại.	tỉnh lại=意識が戻る
+viin	Sáng nay bà nôn, cho bà nằm nghiêng.	Sáng nay bà nôn, cho bà nằm nghiêng.
+own	vi	ja	Sáng nay bà nôn, cho bà nằm nghiêng.	
+viin	Hôm qua bà ngất. Đặt bà nằm nghiêng.	Hôm qua bà ngất. Đặt bà nằm nghiêng.
+own	vi	ja	Hôm qua bà ngất. Đặt bà nằm nghiêng.	
+viin	Nước mắt bà rơi xuống giường.	Nước mắt bà rơi xuống giường.
+viin	Mồ hôi bà rơi xuống giường.	Mồ hôi bà rơi xuống giường.
+own	vi	ja	Mồ hôi bà rơi xuống giường.	
+viin	Mệt quá, bà lăn xuống giường ngủ luôn.	Mệt quá, bà lăn xuống giường ngủ luôn.
+own	vi	ja	Mệt quá, bà lăn xuống giường ngủ luôn.	
+viin	Kính bà rơi xuống giường.	Kính bà rơi xuống giường.
+own	vi	ja	Kính bà rơi xuống giường.	
+viin	Bà ngất hai tiếng rồi, vừa mới tỉnh.	Bà ngất hai tiếng rồi, vừa mới tỉnh.
+own	vi	ja	Bà ngất hai tiếng rồi, vừa mới tỉnh.	
+whovi	疲れたら、ほかの人と交代してください。	疲れたら、ほかの人と交代してください。
+own	ja	vi	疲れたら、ほかの人と交代してください。	
+own	ne	ja	उहाँ रक्सी खाएर लठ्ठ पर्नुभयो।	
+own	ne	ja	गीत सुनेर लठ्ठ पर्नुभयो।	
+whovi	無理に吐かせないでください。	無理に吐かせないでください。
+own	ja	vi	無理に吐かせないでください。	
+whone	無理に吐かせないでください。	無理に吐かせないでください。
+own	ja	ne	無理に吐かせないでください。	
+viin	Nếu bà ngã thì đỡ bà nhé.	Nếu bà ngã thì đỡ bà nhé.
+own	vi	ja	Nếu bà ngã thì đỡ bà nhé.	
+viin	Việc của em là đỡ bà dậy.	Việc của em là đỡ bà dậy.
+own	vi	ja	Việc của em là đỡ bà dậy.	đỡ bà dậy=おばあさんを起こす

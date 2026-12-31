@@ -767,15 +767,17 @@ final class SourceWords {
             HOW_LONG_AGO = "(?: rồi)?,? (?:cũng |đã |được |mới |tới |đến )*(" + SOME_TIME + ")(?: đồng hồ)?",
             SINCE_ENDS = "(?=\\s*(?:[,.!…]|$)|,? (?:mà|nhưng) (?:" + PATIENT + " )?(?:vẫn |còn )*(?:chưa|không) )",
             TO_DO = "(?:đo|cho|uống|thay|kiểm tra|xem|gọi|trở|tiêm|chích|rút|tháo|đổi|lật|xoay|đỡ|dìu|đưa|làm|hâm|bật|tắt)",
-            NOT_COME_TO = "(?:vẫn |cũng |còn )*(?:không|chưa) tỉnh(?: lại| dậy)?(?: được)?(?=\s*(?:[,.!…]|$))",
+            NOT_AWAKE_NOW = "(?![^.!?\\n]{0,30}(?<!\\p{L})(?:mới|đã|vừa|giờ|nay) (?:mới |đã )?tỉnh" + W + ")",
+            NOT_COME_TO = "(?:vẫn |cũng |còn )*(?:không|chưa) tỉnh(?: lại| dậy)?(?: được)?(?=\\s*(?:[,.!…]|$))",
             OVER_BY_NOW = "(?=,? (?:mà |nhưng )?(?:giờ|bây giờ|nay|hiện giờ|hiện)(?: thì)? (?:đã |mới |cũng |thấy )*(?:hết|đỡ|khỏi|cầm|hạ|bớt|ổn|ngừng|ngưng|thở được|dứt|khỏe|khoẻ)" + W + ")",
             UNDONE_YET = "(?:đi tiểu|tiểu|đi tè|đi ngoài|đi cầu|đi vệ sinh|ăn(?: gì| uống gì)?|uống(?: gì| nước)?|ngủ)";
     /** gọi: by name, not by telephone */
     private static final String CALLED_NOT_PHONED = W + "(?=[^.!?\\n]*(?<!\\p{L})(?:thở|mạch|tỉnh|mở mắt|ngất|xỉu|lay|lắc|phản ứng|mê)" + W + ")";
     private static final String URGENT = "(?:không thở|khó thở|ngừng thở|ngừng tim|ngừng đập|nghẹn|hóc|sặc|ngất|xỉu|ý thức|bất tỉnh|co giật|động kinh|nôn|ói|chảy máu|máu chảy|ra máu|ngã|té|bỏng|phỏng|tụt|thấp quá|lơ mơ|tím tái|choáng|chóng mặt|trúng gió)";
     private static final String FIRST_AID = "(?:(?:cho|đỡ|đặt|dìu|giúp) " + PATIENT + " (?:nằm|ngồi|uống|thở|ngửa|ra|vào|xuống)|(?:kê|nâng|gác) (?:cao|chân|đầu|gối)|vỗ (?:mạnh )?(?:vào )?lưng|ép (?:tim|chặt)|ấn (?:chặt|mạnh|tim)|(?:đi )?lấy (?:khăn|băng|bông|gạc|xe|máy|nước|đường|đá|chăn|thuốc|oxy)|mang (?:khăn|băng|bông|gạc|xe|máy|nước|chăn|oxy)|xả nước|dội nước|nới (?:lỏng )?(?:quần|áo|cúc|thắt)|cởi (?:cúc|áo|bớt)|hút đờm|giữ (?:ấm|yên)|chườm|đo (?:huyết áp|đường huyết|nhiệt độ|oxy))(?!\\p{L})";
-    private static final String AID_HEAD = "(?<=^|[.!?\\n]\\s?)";
-    private static final String NOT_DONE = "(?![^.!?\\n]{0,80}(?<!\\p{L})(?:đã|xong|thì|mà|nên|vẫn|nhưng|được|không|chưa|hôm qua|lúc nãy|hồi nãy|vừa|tôi|em|cháu|con)" + W + ")(?![^.!?,\\n]{0,60}(?<!\\p{L})rồi" + W + ")";
+    private static final String TOLD_OF = "(?:hôm (?:qua|kia|trước|nọ|bữa)|(?:tối|đêm|chiều|trưa|sáng) (?:qua|nay)|(?:lúc|hồi|ban|vừa) (?:nãy|sáng|trưa|chiều|tối|đêm|đó|ấy)|vừa rồi|bữa (?:trước|qua|hổm)|(?:tuần|tháng|lần|năm) (?:trước|rồi|ngoái))";
+    private static final String AID_HEAD = "(?<=^|[.!?\\n]\\s?)(?<!(?<!\\p{L})" + TOLD_OF + "(?!\\p{L})[^\\n]{0,80})";
+    private static final String NOT_DONE = "(?![^.!?\\n]{0,80}(?<!\\p{L})(?:đã|xong|thì|mà|nên|vẫn|nhưng|được|không|chưa|vừa|tôi|em|cháu|con|là (?:đỡ|hết|ổn|khỏi|khỏe|khoẻ|ngủ|ngừng|ngưng|hạ|giảm|bớt|xong|tỉnh)|" + TOLD_OF + ")" + W + ")(?![^.!?,\\n]{0,60}(?<!\\p{L})rồi" + W + ")";
     private static final Object[][] VI = {
             // Em ơi, chị ra ngoài một lát nhé: read as ちょっと外に出てください, để chị làm cho as お願いします, chị cho bà uống thuốc rồi nhé as 飲ませてあげますね (the phone's own model, 13 of 46 made-up sentences, with tôi 1, 2026-12-31)
             {words("(?<=" + YOUNGER + "[^\\n]{0,90}[^\\p{L}\\n])" + HERSELF + " (?=(?:" + ACTS + ")" + W + "(?: (?!" + UNDONE + ")[^ ,.!?\\n]+){0,9} nhé" + CLOSE + ")"), "tôi sẽ "},
@@ -951,16 +953,16 @@ final class SourceWords {
             {words("(?<=^|[.!?,\\n]\\s?)(?:vẫn |còn )?chưa (?:khóa|khoá|gạt|kéo|bóp) (?:phanh|thắng) xe lăn" + W), "phanh xe lăn vẫn chưa được khóa"}, {words("(?<=^|[.!?,\\n]\\s?)(?:vẫn |còn )?chưa (?:khóa|khoá|gạt|kéo|bóp) (?:phanh|thắng)(?: xe)?" + W), "phanh xe vẫn chưa được khóa"},
             {words(AID_HEAD + "(khóa|khoá) (?=(?:chặt )?(?:bánh xe|phanh|thắng)" + W + ")" + NOT_DONE), "hãy $1 "},
             // bà sắp rớt xuống giường: off the bed; read as onto it (ベッドに倒れそう)
-            {words("(?<=(?<!\\p{L})(?<!của )(?<!của \\p{L}{1,5} )(?:ông|bà|cụ|bác|cô|chú|anh|chị|nhân|bệnh|ấy|em|tôi|con|cháu|mẹ|bố|bé) (?:bị |đã |vừa |mới |sắp |suýt |muốn |đang )?(?:bị |mới |vừa )?(?:rơi|rớt|lăn|lọt) )xuống giường" + W), "khỏi giường"},
+            {words("(?<=(?:^|[.!?,\\n]\\s?|(?<!\\p{L})(?:rồi|là|thì|mà|nên|vì|nếu|khi|lúc|để|chừng|thận|kẻo|sợ|thấy|nghe|có|qua|nay|nãy|giờ|báo|nói|như|nhỡ|lỡ|suýt|làm) )(?:bệnh nhân|người bệnh|(?:ông|bà)(?: cụ)?|cụ|bác|cô|chú|anh|chị|em|tôi|con|cháu|mẹ|bố|bé)(?: ấy)? (?:bị |đã |vừa |mới |sắp |suýt |đang )?(?:bị |mới |vừa )?(?:rơi|rớt|lăn|lọt) )xuống giường" + W + "(?!,? (?:mà |rồi |để )?(?:ngủ|nằm|nghỉ|khò|chợp))"), "khỏi giường"},
             // tay bà bị kẹt vào bánh xe: read as おばあさんは車輪に挟まっています
             {words(B + "((?:bàn |ngón )?(?:tay|chân)) (" + PATIENT + ") (?=(?:bị |đang |sắp )*kẹt" + W + ")"), "$1 của $2 "},
             // bà co giật được hai phút rồi, bà ngừng thở ba phút rồi: since then; read as over (2分間続きました, 3分間止まっていました), 15分間転び続けました
-            {words("(?<=^|[.!?\\n]\\s?)(" + SOMEONE + ") ((?:bị |lên cơn |đột ngột )*(?:" + STRUCK + "|ngã|té))" + HOW_LONG_AGO + "(?: rồi| nay)?" + SINCE_ENDS), "đã $3 kể từ khi $1 $2"},
-            {words("(?<=^|[.!?\\n]\\s?)((?:bị |lên cơn )*(?:" + STRUCK + "))" + HOW_LONG_AGO + "(?: rồi| nay)?" + SINCE_ENDS), "đã $2 kể từ khi $1"},
+            {words("(?<=^|[.!?\\n]\\s?)(" + SOMEONE + ") ((?:bị |lên cơn |đột ngột )*(?:" + STRUCK + "|ngã|té))" + HOW_LONG_AGO + "(?: rồi| nay)?" + SINCE_ENDS + NOT_AWAKE_NOW), "đã $3 kể từ khi $1 $2"},
+            {words("(?<=^|[.!?\\n]\\s?)((?:bị |lên cơn )*(?:" + STRUCK + "))" + HOW_LONG_AGO + "(?: rồi| nay)?" + SINCE_ENDS + NOT_AWAKE_NOW), "đã $2 kể từ khi $1"},
             // bà sốt được hai tiếng rồi, bà khó thở mười phút rồi, bà nôn được một tiếng rồi: read as もう二回熱を出しました, 息ができなくなって, 一度吐きました
             {words("(?<=^|[.!?\\n]\\s?)(" + SOMEONE + ") (?:bị |đang |cứ |bắt đầu )*(" + SYMPTOM + ")" + HOW_LONG_AGO + "(?: rồi| nay)" + SINCE_ENDS), "đã $3 kể từ khi $1 bắt đầu $2"},
             {words("(?<=^|[.!?\\n]\\s?)(?:bị |đang |cứ |bắt đầu )*(" + SYMPTOM + ")" + HOW_LONG_AGO + "(?: rồi| nay)" + SINCE_ENDS), "đã $2 kể từ khi bắt đầu $1"},
-            {words("(?<=^|[.!?\\n]\\s?)(" + SOMEONE + ") (?:bị |đang |vẫn |đã )*(hôn mê|mê man|bất tỉnh)(?: rồi)?,? (?:cũng |đã |được |mới |tới |đến )*(" + COUNT_SAID + " (?:ngày|hôm|tuần))(?: rồi| nay)" + SINCE_ENDS), "đã $3 kể từ khi $1 $2"},
+            {words("(?<=^|[.!?\\n]\\s?)(" + SOMEONE + ") (?:bị |đang |vẫn |đã )*(hôn mê|mê man|bất tỉnh)(?: rồi)?,? (?:cũng |đã |được |mới |tới |đến )*(" + COUNT_SAID + " (?:ngày|hôm|tuần))(?: rồi| nay)" + SINCE_ENDS + NOT_AWAKE_NOW), "đã $3 kể từ khi $1 $2"},
             // bà sốt mấy tiếng rồi?: read as 熱は何度でしたか, bà uống thuốc mấy tiếng rồi? as 何時間飲んだんですか
             {words("(?<=^|[.!?\\n]\\s?)(" + SOMEONE + ") ((?:bị |lên cơn |đột ngột )*(?:" + STRUCK + "|ngã|té)|uống thuốc(?: (?:hạ sốt|giảm đau|ngủ|an thần))?)" + HOW_LONG_NOW), "đã $3 kể từ khi $1 $2?"},
             {words("(?<=^|[.!?\\n]\\s?)(" + SOMEONE + ") (?:bị |đang |cứ |bắt đầu )*(" + SYMPTOM + ")" + HOW_LONG_NOW), "đã $3 kể từ khi $1 bắt đầu $2?"},
@@ -1000,7 +1002,7 @@ final class SourceWords {
             {words("(?<=(?<!\\p{L})tác dụng )((?:trong |khoảng |được |tới |đến )*" + COUNT_SAID + ") tiếng(?! đồng hồ)" + W), "$1 tiếng đồng hồ"},
             {words("(?<=(?<!\\p{L})(?:bà|ông|cụ|bác|cô|chú|nhân|bệnh|ấy) )lịm(?: hẳn)?(?: đi| người)?(?: rồi)?" + W + "(?! ngủ)"), "mất ý thức rồi"},
             // an order after what has happened: read as done (飲ませました, 押さえました) or said to the patient (横になってください)
-            {words("(?<=^|[.!?\\n]\\s?)((?=[^.!?\\n]{0,60}(?<!\\p{L})" + URGENT + W + ")(?:(?!(?<!\\p{L})(?:tôi|em|mình|cháu|con|đã|sẽ|nên|để|nếu|khi|lúc|hãy|vừa|được)" + W + ")[^.!?,\\n]){2,60}, ?)(?=" + FIRST_AID + ")" + NOT_DONE), "$1hãy "},
+            {words(AID_HEAD + "((?=[^.!?\\n]{0,60}(?<!\\p{L})" + URGENT + W + ")(?:(?!(?<!\\p{L})(?:tôi|em|mình|cháu|con|đã|sẽ|nên|để|nếu|khi|lúc|hãy|vừa|được|" + TOLD_OF + ")" + W + ")[^.!?,\\n]){2,60}, ?)(?=" + FIRST_AID + ")" + NOT_DONE), "$1hãy "},
             {words(AID_HEAD + "đặt (?=" + PATIENT + " (?:nằm|ngồi))" + NOT_DONE), "hãy đặt "}, {words(AID_HEAD + "đỡ (?=" + PATIENT + " (?:nằm|ngồi))" + NOT_DONE), "hãy đỡ "}, {words(AID_HEAD + "dìu (?=" + PATIENT + " (?:nằm|ngồi|vào|ra))" + NOT_DONE), "hãy dìu "},
             {words(AID_HEAD + "ép tim" + W + NOT_DONE), "hãy ép tim"}, {words(AID_HEAD + "hô hấp nhân tạo" + W + NOT_DONE), "hãy hô hấp nhân tạo"}, {words(AID_HEAD + "nới (?=(?:lỏng )?(?:quần|áo|cúc|thắt)" + W + ")" + NOT_DONE), "hãy nới "},
             {words(AID_HEAD + "(?:đi )?lấy (?=[^.!?,\\n]{2,20} ra khỏi miệng" + W + ")" + NOT_DONE), "hãy lấy "}, {words(AID_HEAD + "(?:(?:đi )?lấy|mang|đem) (?=(?:(?!(?:ra|cho|khỏi)" + W + ")\\p{L}+ ){1,4}(?:lại|qua|tới|đến) đây(?=\\s*(?:(?:nhanh|ngay|giúp|giùm|hộ|cho|đi|với|nhé|nha|liền|gấp|mau|ạ)" + W + "|[.!,]|$)))" + NOT_DONE), "hãy mang "}, {words(AID_HEAD + "há miệng (" + PATIENT + ") ra(?= (?:xem|coi|kiểm tra)" + W + ")"), "hãy mở miệng $1 ra"},
