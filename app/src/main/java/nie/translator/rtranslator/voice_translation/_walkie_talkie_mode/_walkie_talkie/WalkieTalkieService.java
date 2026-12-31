@@ -996,6 +996,16 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 instantAnswered();   //magi.414
                 people.recognised(utterances.recognised(instantNow(), answeredUtterance(), answerEngine(), notMeta(text)), notMeta(text));
                 tellUnheard();
+                if (secondVoices.remove(answeredUtterance())) {   //it belongs to no recording and ends none
+                    CustomLocale language = currentLanguageFor(languageCode);
+                    if (language != null && !isMetaText(text)) translateIn(text, language);
+                    else {
+                        partDone();
+                        utterances.notTranslated(text, instantNow(), "language");
+                        skipResult();
+                    }
+                    return;
+                }
                 //this result belongs to the recording its number was handed on with. Only the result of the current
                 //recording clears its flag: the result of an earlier one (A) arriving
                 //while the same button records B used to clear B's flag, and B was then never recognised
@@ -1189,6 +1199,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             if (speechRecognizer != null) {
                 speechRecognizer.clearHeardAheadListener(heardAheadListener);   //magi.414
                 speechRecognizer.clearVoiceLanguage(voiceLanguage);
+                speechRecognizer.clearSecondVoiceListener(secondVoiceListener);
                 speechRecognizer.removeMultiCallback(speechRecognizerCallback);
                 speechRecognizer.removeCallback(speechRecognizerSingleCallback);
                 attach = true;
@@ -1210,6 +1221,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         speechRecognizer.setHeardAheadListener(heardAheadListener);   //magi.414 (the current recognizer; set again is the same)
         speechRecognizer.setVoiceLanguage(voiceLanguage);
         speechRecognizer.setLostListener(lostListener);
+        speechRecognizer.setSecondVoiceListener(secondVoiceListener);
         if (!keeping) {
             keeping = true;
             nie.translator.rtranslator.tools.ScreenOffKeeper.Saved saved = nie.translator.rtranslator.tools.ScreenOffKeeper.takeSaved(this);
@@ -1266,6 +1278,32 @@ public class WalkieTalkieService extends VoiceTranslationService {
         Log.i("walkieTalkie", "conversation read back: " + saved.rows.size() + " rows (" + open.size() + " to translate), " + saved.parts.size() + " parts to hear");
     }
 
+    /** answers that are another voice of an earlier part: rows of their own, not joined with the parts around them */
+    private final java.util.Set<Integer> secondVoices = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** the voice left out where two people spoke at once, heard on the recogniser's thread while nothing else is to be done */
+    private final Recognizer.SecondVoiceListener secondVoiceListener = new Recognizer.SecondVoiceListener() {
+        @Override
+        public boolean free() {
+            Translator t = translator;
+            return !destroyed && t != null && !t.isTranslating() && utterances.openId() == 0 && buttonQueue.get() == 0 && speakerQueue.get() == 0
+                    && screenIsOn() && !nie.translator.rtranslator.tools.ThermalControl.easing() && !nie.translator.rtranslator.tools.NoiseGuard.othersRest();
+        }
+
+        @Override
+        public void heard(Recognizer.HeardSecond second) {
+            Recognizer recognizer = speechRecognizer;
+            if (destroyed || recognizer == null) return;
+            recognitionStarted();
+            int said = utterances.handedPart(instantNow(), second.utterance);
+            if (second.language2 == null) {
+                secondVoices.add(said);
+                partStarted();
+            }
+            recognizer.answerSecond(second, said);
+        }
+    };
+
     private final java.util.function.DoubleConsumer lostListener = seconds -> mainHandler.post(() -> showLost(seconds));
     private long lostRowId = 0;
     private double lostSeconds = 0;
@@ -1299,6 +1337,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             recognizer.clearHeardAheadListener(heardAheadListener);
             recognizer.clearVoiceLanguage(voiceLanguage);
             recognizer.setLostListener(null);
+            recognizer.clearSecondVoiceListener(secondVoiceListener);
             recognizer.removeMultiCallback(speechRecognizerCallback);
             recognizer.removeCallback(speechRecognizerSingleCallback);
             recognizer.stop();
