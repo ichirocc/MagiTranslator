@@ -14,6 +14,10 @@ public class JaNeLibraryTest {
     static void yes(boolean c, String what) { eq(true, c, what); }
 
     public static void main(String[] args) throws Exception {
+        // why the phrase book did not answer: counts for the log
+        String[] left = {"田中さんが来ました", "トイレ行くの？", "手を洗ってください", "利用者さんを呼んで。", "今日は寒いです。外に出ないでください。"};
+        int[] why = {1, 2, 4, 2, 0};
+        for (int i = 0; i < left.length; i++) eq(String.valueOf(why[i]), String.valueOf(PhraseCount.why(left[i], false)), "phrase book miss: " + left[i]);
         // normaliser
         eq("駅はどこですか？", JaNormalizer.normalize("えーと、駅はどこですか?"), "filler + ascii ?");
         // literary forms rewritten for the model

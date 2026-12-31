@@ -806,7 +806,9 @@ public class Translator extends NeuralNetworkApi {
             {   //counts and times only, no text: logged in release builds too (a 71 s translation on the device could not be explained)
                 long[] st = plamoEngine.lastStats();
                 //magi.279: a phrase-book hit ran no PLaMo: lastStats() is the previous call's (device 12-12: the preload's figures)
-                if (!r.candidates.isEmpty() && "phrase".equals(r.candidates.get(0).label)) Log.i("plamo", "phrase: phrase book, PLaMo not run");
+                boolean fromBook = !r.candidates.isEmpty() && "phrase".equals(r.candidates.get(0).label);
+                if ("ja".equals(in.getCode()) && "ne".equals(out.getCode())) nie.translator.rtranslator.jane.PhraseCount.ne(janePhraseBook, text, fromBook);
+                if (fromBook) Log.i("plamo", "phrase: phrase book, PLaMo not run");
                 else Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                         + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                         + allCalls(plamoEngine.sinceMark())
@@ -2875,6 +2877,7 @@ public class Translator extends NeuralNetworkApi {
             if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())) {
                 nie.translator.rtranslator.jane.ViPhrases vp = builtinViPhrases();
                 String hit = vp == null ? null : vp.lookupJaVi(textToTranslate);
+                nie.translator.rtranslator.jane.PhraseCount.vi(textToTranslate, hit != null);
                 if (hit != null) {
                     if (nanoViJob != null) nanoViJob.cancel(true);
                     nanoViJob = null;
