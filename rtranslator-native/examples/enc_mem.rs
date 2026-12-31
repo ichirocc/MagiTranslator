@@ -7,6 +7,10 @@ fn main() {
     let dir = std::env::args().nth(1).expect("model dir");
     println!("start: RSS {} MB", rss());
     let t = std::time::Instant::now();
+    let light = Parakeet::load_with(&dir, false).unwrap();
+    println!("without the encoder in {} ms: RSS {} MB, encoder there: {}", t.elapsed().as_millis(), rss(), light.has_encoder());
+    drop(light);
+    let t = std::time::Instant::now();
     let p = Parakeet::load(&dir).unwrap();
     println!("loaded in {} ms: RSS {} MB", t.elapsed().as_millis(), rss());
     for _ in 0..2 {

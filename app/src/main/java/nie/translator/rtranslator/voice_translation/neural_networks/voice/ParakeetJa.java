@@ -230,6 +230,7 @@ final class ParakeetJa {
     }
 
     private static native long nativeLoad(String dir);
+    private static native long nativeLoadNoEncoder(String dir);
     private static native long nativeSetNames(long handle, String[] names, String[] terms);
     private static native String nativeTranscribe(long handle, float[] pcm, int valid, double[] stats);
     private static native void nativeSetCtcCheck(boolean on);
@@ -494,6 +495,18 @@ final class ParakeetJa {
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before: it stays
     }
 
+    /** loaded without the CPU encoder, and the TPU's is not open yet */
+    boolean waitsForTpu() { return cpuEncoderGone && tpu == null; }
+
+    /** left out when loading, and the TPU's did not open: read now, not when somebody has spoken */
+    private void readCpuEncoder() {
+        long h = nativeHandle;
+        if (h == 0 || !cpuEncoderGone) return;
+        try {
+            if (nativeCpuEncoder(h, true)) cpuEncoderGone = false;
+        } catch (UnsatisfiedLinkError ignored) { }
+    }
+
     /** before the first part, which looks again (cpuEncoderAt stays): one begun on the CPU just now may read it back */
     private void letCpuEncoderGo(ParakeetTpu t) {
         long h = nativeHandle;
@@ -517,7 +530,10 @@ final class ParakeetJa {
                 synchronized (this) { if (released) return; }
             }
             ParakeetTpu t = ParakeetTpu.open(app, nepali);
-            if (t == null) return;
+            if (t == null) {
+                readCpuEncoder();
+                return;
+            }
             Boolean alike = nepali && !t.trusted() ? writesSamples(t) : null;
             if (alike != null) t.judged(alike);
             boolean used = false;
@@ -621,24 +637,30 @@ final class ParakeetJa {
     /** A model of the same file form in another folder ({@link ParakeetNe}): no names, no CTC check. null when it cannot
      *  be loaded (logged) */
     @Nullable
-    static ParakeetJa loadNative(File d, String tag) {
+    static ParakeetJa loadNative(File d, String tag) { return loadNative(d, tag, true); }
+
+    /** {@code encoder} false: without the CPU encoder (about 640 MB), which the first part that needs it reads */
+    @Nullable
+    private static ParakeetJa loadNative(File d, String tag, boolean encoder) {
         long t0 = System.currentTimeMillis();
         ParakeetJa p = new ParakeetJa();
         p.tag = tag;
         try {
-            if (split(d) && nie.translator.rtranslator.tools.NativeLibs.available()) p.nativeHandle = nativeLoad(d.getPath());
+            if (split(d) && nie.translator.rtranslator.tools.NativeLibs.available()) p.nativeHandle = encoder ? nativeLoad(d.getPath()) : nativeLoadNoEncoder(d.getPath());
         } catch (UnsatisfiedLinkError e) {
             p.nativeHandle = 0;
         }
         if (p.nativeHandle == 0) { Log.w(tag, "not loaded (native decoder)"); return null; }
-        Log.i(tag, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call)");
+        p.cpuEncoderGone = !encoder;
+        Log.i(tag, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call"
+                + (encoder ? ")" : "; CPU encoder left out: the TPU's was found alike before)"));
         return p;
     }
 
     @Nullable
     static ParakeetJa load(Context c) {
         File d = dir(c);
-        ParakeetJa p = loadNative(d, TAG);
+        ParakeetJa p = loadNative(d, TAG, !(SpeakerTpu.chip() && ParakeetTpu.proved(c)));
         if (p == null) return null;
         p.noiseReduced = c.getApplicationContext();
         Log.i(TAG, modelVersion(d));

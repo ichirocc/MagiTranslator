@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator 90f92f94; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator feaa7fe0; do not edit by hand.
 # name	kind (p: pattern, w: words, m: key => value)	value(s)
 SourceWords.NOT_SURELY_NOT	p	(?:(?<=\p{IsHan}\p{IsHiragana}?)([かがさたなばまわら])|(し)|(?<=[べれけげせてでめえねび見出寝着起]))ないとは限ら?(りません|ないです|ない)
 HintWords.VI_NOT_BEFORE	m	bình thủy => tinh	bằng kéo => nhạc|đàn|vĩ|dài|lưới|xe	bị phù => phép|thủy|hiệu	cởi tất => cả|bật|nhiên|yếu	dịch truyền => nhiễm	lão thị => trấn|xã|dân	mang tất => cả|bật|nhiên|yếu	mang xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	măng => tô|sét|sông	mắc tiểu => đường	người sử dụng => thuốc|nó|biện pháp|những|chiếc|xe|ma túy|mạng|điện thoại|internet|sản phẩm|phần mềm|ứng dụng|thực hiện|duy nhất	nhíp => cuộn|xe	tháo tất => cả|bật|nhiên|yếu	vàng da => cam|bò|trời|đất	đem xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	đi tất => cả|bật|nhiên|yếu
@@ -219,7 +219,7 @@ JaAmounts.DECIMAL	p	(?<![〇零一二三四五六七八九十百千万0-9０-９
 JaAmounts.DECIMAL_VALUE	p	(?<=血圧[^。！!？?]{0,20}[上下][がは]|(?:血糖値?|体温|検温|熱|体重|CRP|クレアチニン|カリウム|ヘモグロビン)[^。！!？?、〇零一二三四五六七八九十百千万0-9０-９]{0,6})([0-9０-９]{1,4}|[〇零一二三四五六七八九十百]{1,7})(点|コンマ)([〇零一二三四五六七八九0-9０-９]{1,2})(?![〇零一二三四五六七八九十百千万0-9０-９点])
 JaAmounts.POINT_ONLY	p	(?<=^|[、。\s]|[はをがで])(?:小数点|点|コンマ)([〇零一二三四五六七八九0-9０-９]{1,3})(?=\s*(?:ミリ|㎎|㎖|mg|ｍｇ|ml|mL|ｍｌ|cc|CC|ｃｃ|シーシー|マイクロ|グラム|キロ|㎏|kg|ｋｇ|リットル|リッター|L(?![A-Za-z])|錠|包|度|℃|センチ|㎝|cm|ｃｍ|メートル|パーセント|％|%|単位|倍|割|時間))
 JaAmounts.FEVER	p	(?<![〇零一二三四五六七八九十百千万0-9０-９])(三[四五六七八九]|四[〇零一二])度(?:([一二三四五六七八九])分(?![間後前お]|ごと)|(半))
-JaAmounts.FEVER_SHORT	p	^(?![^\n]*(?:角度|傾|勾配|緯度|経度|北緯|南緯|東経|西経|冷蔵|冷凍|室温|水温|気温|湯温|お湯|室内|部屋の温度|地震))([^\n]*?)(?<![〇零一二三四五六七八九十百千万0-9０-９.．第])([六七八九6-9６-９])度([一二三四五六七八九1-9１-９])分(?![間後前おほ]|ごと|くらい[待休]|休|待|かか|[〇零一二三四五六七八九十百千万0-9０-９])
+JaAmounts.FEVER_SHORT	p	^(?![^\n]*(?:角度|傾|勾配|緯度|経度|北緯|南緯|東経|西経|冷蔵|冷凍|室温|水温|気温|湯温|お湯|室内|部屋の温度|地震|ベッドを|ベッドの|背もた|風呂[はのがを]|湯船|シャワーの|ミルク|エアコン|暖房|冷房|設定|(?<!体の)温度は))([^\n]*?)(?<![〇零一二三四五六七八九十百千万0-9０-９.．第])([六七八九6-9６-９])度([一二三四五六七八九1-9１-９])分(?![間後前おほ]|ごと|くらい[待休]|休|待|かか|[〇零一二三四五六七八九十百千万0-9０-９])
 JaAmounts.FEVER_WHOLE	p	(?<![〇零一二三四五六七八九十百千万0-9０-９])(三[六七八九]|四[〇零一])度(?![目線])
 JaAmounts.HALF	p	(?<![〇零一二三四五六七八九十百千万0-9０-９.．])([一二三四五六七八九1-9１-９])(ミリグラム|ミリリットル|ミリ|グラム|リットル|センチ)半(?![分額身日年月時錠])
 JaAmounts.PAIR_BARE	p	(?<![〇零一二三四五六七八九十百千万0-9０-９.．、,・時度月第和成正治])(一二|二三|三四|四五|五六|六七|七八|八九)(?=日(?![本曜])|時間|回|錠|人|名|週|[かヶカヵケ箇]月|分(?!の)|秒|口|杯|個|枚|歩|割|種類|件|本(?![人当])|包|滴|年(?=前|間|ほど|くらい|ぐらい))
