@@ -550,7 +550,7 @@ public class Recognizer extends NeuralNetworkApi {
         boolean ja = "ja".equals(bareLanguage(data.languageCode)) || "ja".equals(bareLanguage(data.languageCode2));
         data.choice = RustChoice.create(CutRule.on());
         final boolean ahead = speculated != null;
-        if (data.choice != null && RustChoice.leads() && loaded(data)) {
+        if (data.choice != null && RustChoice.leads()) {
             Boolean answered = leadTwo(data, ahead);
             if (answered != null) return answered;
             data.choice = null;   //Rust failed: Java goes on with what was heard
@@ -560,7 +560,7 @@ public class Recognizer extends NeuralNetworkApi {
         return done;
     }
 
-    /** the models of the part's languages that are on are loaded; else Java's way, which loads one when it needs it */
+    /** the models of the part's languages that are on are loaded */
     private boolean loaded(DataContainer d) {
         for (String l : new String[]{bareLanguage(d.languageCode), bareLanguage(d.languageCode2)}) {
             if ("ja".equals(l) && ParakeetJa.enabled(global) && parakeet == null || "ne".equals(l) && ParakeetNe.enabled(global) && parakeetNe == null
@@ -583,7 +583,7 @@ public class Recognizer extends NeuralNetworkApi {
         d.choice = null;
     }
 
-    /** setting rustFlow, once Rust has answered as Java did: Rust says what is found out next, and the answer. Null: Java goes on */
+    /** setting rustFlow: Rust says what is found out next, and the answer. Null: Java goes on */
     private Boolean leadTwo(DataContainer d, boolean ahead) {
         describe(d, ahead);
         for (int step = 0; step < 20; step++) {
@@ -593,6 +593,7 @@ public class Recognizer extends NeuralNetworkApi {
             if (need < RustChoice.NEED) return give(d, need);
             switch (need - RustChoice.NEED) {
                 case 0:
+                    if (!ensureParakeet()) { d.choice.skip(RustChoice.JA); d.japaneseFailed = true; break; }
                     long t0 = SystemClock.elapsedRealtime(), audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
                     noteHeard(d, d.parakeetFirst = hearJapaneseInDual(d), RustChoice.JA);
                     d.japaneseFailed = d.parakeetFirst == null;
@@ -601,10 +602,10 @@ public class Recognizer extends NeuralNetworkApi {
                     if (d.parakeetFirst != null) android.util.Log.i("metrics", "asr engine=parakeet lang=ja first=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
                             + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(d.parakeetFirst.score * 100) / 100.0 + " taken=by_rust");
                     break;
-                case 1: noteHeard(d, d.nepaliFirst = hearNepali(d.data), RustChoice.NE); break;
-                case 2: d.vietnameseFirst = noted(d, hearVietnamese(d)); break;
+                case 1: noteHeard(d, d.nepaliFirst = ensureParakeetNe() ? hearNepali(d.data) : null, RustChoice.NE); break;
+                case 2: d.vietnameseFirst = noted(d, ensureVietAsr() ? hearVietnamese(d) : null); break;
                 case 3:
-                    ParakeetJa.Result start = hearNepali(java.util.Arrays.copyOf(d.data, d.choice.startMs * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000)));
+                    ParakeetJa.Result start = ensureParakeetNe() ? hearNepali(java.util.Arrays.copyOf(d.data, d.choice.startMs * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000))) : null;
                     d.choice.fact(RustChoice.NEPALI_START, start == null || !start.text.isEmpty());
                     break;
                 case 4: speaksOnly(d, "ja"); break;

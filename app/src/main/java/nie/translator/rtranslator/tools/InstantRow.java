@@ -57,12 +57,15 @@ public final class InstantRow {
 
     public InstantRow(Ids ids) { this.ids = ids; }
 
-    /** the caller's next number for a row; kept for {@link #twin} */
-    private long newId;
-    private long nextId() { return newId = ids.next(); }
+    /** the number of the next row, taken before it is known whether there will be one: 0, taken anew */
+    private long spare;
+    private long spareId() { return spare != 0 ? spare : (spare = ids.next()); }
 
-    // ---- setting rustFlow: the same in Rust beside it (RustTwin); the numbers are flow::row's calls
+    // ---- setting rustFlow: the same in Rust (RustTwin), whose answers are used; the numbers are flow::row's calls
     private RustTwin twin;
+    /** what the row is after the last call */
+    private long rowId;
+    private boolean rowText;
 
     /** from now on, in its first state only */
     public synchronized void withRust(boolean on) {
@@ -70,34 +73,41 @@ public final class InstantRow {
         twin = on ? RustTwin.create(RustTwin.ROW) : null;
     }
 
-    private Change beside(int what, long now, long arg, Change c, long answer) {
-        if (twin != null) twin.compare(what, now, arg, 0, 0, c.remove, c.show, c.again ? 1 : 0, answer, id, text ? 1 : 0, 0, 0);
-        return c;
+    /** the answer besides a Change */
+    private long said;
+
+    private Change settled(int what, long now, long arg, Change c, long answer) {
+        long[] r = {c.remove, c.show, c.again ? 1 : 0, answer, id, text ? 1 : 0, 0, 0};
+        if (twin != null) r = twin.ask(what, now, arg, 0, 0, r);
+        said = r[3];
+        rowId = r[4];
+        rowText = r[5] != 0;
+        if (rowId == spare || id == spare) spare = 0;
+        return r[0] == 0 && r[1] == 0 ? NONE : new Change(r[0], r[1], r[2] != 0);
     }
 
-    public synchronized long id() { return id; }
+    public synchronized long id() { return rowId; }
 
-    public synchronized boolean showsText() { return text; }
+    public synchronized boolean showsText() { return rowText; }
 
     /** a voice started: the row is made unless there is one */
     public synchronized Change voiceStarted(long now) {
-        newId = 0;
-        Change c = inVoiceStarted(now);
-        return beside(0, now, newId, c, 0);
+        long number = spareId();
+        return settled(0, now, number, inVoiceStarted(now), 0);
     }
 
     private Change inVoiceStarted(long now) {
         voice = true;
         voiceSince = now;
         if (id != 0) return NONE;
-        id = nextId();
+        id = spareId();
         text = false;
         return new Change(0, id);
     }
 
     /** the voice ended (handed on or not) */
     public synchronized Change voiceEnded(long now) {
-        return beside(1, now, 0, inVoiceEnded(now), 0);
+        return settled(1, now, 0, inVoiceEnded(now), 0);
     }
 
     private Change inVoiceEnded(long now) {
@@ -108,7 +118,7 @@ public final class InstantRow {
     /** a recording was handed to the recogniser */
     public synchronized void handed(long now) {
         inHanded(now);
-        beside(2, now, 0, NONE, 0);
+        settled(2, now, 0, NONE, 0);
     }
 
     private void inHanded(long now) {
@@ -120,7 +130,7 @@ public final class InstantRow {
     /** the recogniser answered a recording: its result is on its way to translation, or to nothing */
     public synchronized void answered(long now) {
         inAnswered(now);
-        beside(3, now, 0, NONE, 0);
+        settled(3, now, 0, NONE, 0);
     }
 
     private void inAnswered(long now) {
@@ -133,7 +143,7 @@ public final class InstantRow {
 
     /** an answer came to nothing (noise, an unsure row, a held part...): the row goes unless more is expected */
     public synchronized Change dropped(long now) {
-        return beside(4, now, 0, inDropped(now), 0);
+        return settled(4, now, 0, inDropped(now), 0);
     }
 
     private Change inDropped(long now) {
@@ -152,8 +162,8 @@ public final class InstantRow {
      */
     public synchronized long takeOver(long now) {
         long taken = inTakeOver(now);
-        beside(5, now, 0, NONE, taken);
-        return taken;
+        settled(5, now, 0, NONE, taken);
+        return said;
     }
 
     private long inTakeOver(long now) {
@@ -166,15 +176,14 @@ public final class InstantRow {
 
     /** after {@link #takeOver}: a new row when more speech is on its way (a voice going on, a recording not answered) */
     public synchronized Change afterTakeOver(long now) {
-        newId = 0;
-        Change c = inAfterTakeOver(now);
-        return beside(6, now, newId, c, 0);
+        long number = spareId();
+        return settled(6, now, number, inAfterTakeOver(now), 0);
     }
 
     private Change inAfterTakeOver(long now) {
         expire(now);
         if (id != 0 || !(voice || !pending.isEmpty())) return NONE;
-        id = nextId();
+        id = spareId();
         text = false;
         return new Change(0, id);
     }
@@ -186,8 +195,8 @@ public final class InstantRow {
      */
     public synchronized boolean provisionalText(long now) {
         boolean yes = inProvisionalText(now);
-        beside(7, now, 0, NONE, yes ? 1 : 0);
-        return yes;
+        settled(7, now, 0, NONE, yes ? 1 : 0);
+        return said != 0;
     }
 
     private boolean inProvisionalText(long now) {
@@ -198,7 +207,7 @@ public final class InstantRow {
 
     /** nothing is expected any more (recording cancelled, languages changed, service stopped) */
     public synchronized Change reset() {
-        return beside(8, 0, 0, inReset(), 0);
+        return settled(8, 0, 0, inReset(), 0);
     }
 
     private Change inReset() {
@@ -211,7 +220,7 @@ public final class InstantRow {
 
     /** the row alone is taken away; what is expected stays counted (the languages changed: its side may be wrong) */
     public synchronized Change removeOnly() {
-        return beside(9, 0, 0, inRemoveOnly(), 0);
+        return settled(9, 0, 0, inRemoveOnly(), 0);
     }
 
     private Change inRemoveOnly() {
@@ -220,7 +229,7 @@ public final class InstantRow {
 
     /** called regularly while there is a row: the limits, then {@link #settle} */
     public synchronized Change tick(long now, boolean recorderHearsVoice) {
-        return beside(10, now, recorderHearsVoice ? 1 : 0, inTick(now, recorderHearsVoice), 0);
+        return settled(10, now, recorderHearsVoice ? 1 : 0, inTick(now, recorderHearsVoice), 0);
     }
 
     private Change inTick(long now, boolean recorderHearsVoice) {
@@ -232,8 +241,8 @@ public final class InstantRow {
 
     public synchronized boolean expected(long now) {
         boolean yes = inExpected(now);
-        beside(11, now, 0, NONE, yes ? 1 : 0);
-        return yes;
+        settled(11, now, 0, NONE, yes ? 1 : 0);
+        return said != 0;
     }
 
     private boolean inExpected(long now) {

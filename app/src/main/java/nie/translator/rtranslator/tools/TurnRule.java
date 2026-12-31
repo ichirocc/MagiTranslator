@@ -5,7 +5,7 @@ import nie.translator.rtranslator.jane.PlamoTranslator;
 /**
  * How a sentence is translated when its turn in the queue comes, by how long it waited and how many wait behind it: the
  * rules of {@link StaleQueueDrop} and PlamoTranslator.busy in the order Translator asks them. With the setting rustFlow
- * the same in Rust (flow::turn) beside it, counted; Java's answer is used. Translation worker only.
+ * (always on) by Rust (flow::turn); the same here is compared, and answers when Rust fails. Translation worker only.
  */
 public final class TurnRule {
     /** on, of {@link #turn} */
@@ -20,15 +20,14 @@ public final class TurnRule {
     /** @param keep asked only when the sentence would be left out for being late (it reads the whole text): it must be translated however late */
     public int turn(long waitedMs, int behind, String text, int flags, java.util.function.BooleanSupplier keep, boolean rust) {
         String t = text == null ? "" : text;
-        boolean kept = java(waitedMs, behind, t, flags) == STALE && keep.getAsBoolean();
-        return turn(waitedMs, behind, t, kept ? flags | KEEP : flags, rust);
+        int answer = turn(waitedMs, behind, t, flags, rust);
+        return answer == STALE && keep.getAsBoolean() ? turn(waitedMs, behind, t, flags | KEEP, rust) : answer;
     }
 
     public synchronized int turn(long waitedMs, int behind, String text, int flags, boolean rust) {
         int answer = java(waitedMs, behind, text, flags);
         if (rust && twin == null) twin = RustTwin.create(RustTwin.TURN);
-        if (rust && twin != null) twin.compare(0, waitedMs, behind, (long) text.length() << 32 | text.trim().length(), flags, answer, 0, 0, 0, 0, 0, 0, 0);
-        return answer;
+        return rust && twin != null ? (int) twin.ask(0, waitedMs, behind, (long) text.length() << 32 | text.trim().length(), flags, answer, 0, 0, 0, 0, 0, 0, 0)[0] : answer;
     }
 
     private static int java(long waitedMs, int behind, String text, int flags) {
