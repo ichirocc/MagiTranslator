@@ -114,6 +114,13 @@ public class JaNeLibraryTest {
             for (String l : new String[]{"床に落ちた薬は、飲ませてください。", "手袋は、二人ずつ替えてください。", "食べた後に、しっかり目が覚めているか見てください。", "転んだ人が、すぐに起こさないでください。",
                     "転んだ人、すぐに起こさないでください。", "めまいがないか聞いてから、立ってください。", "手袋は、一人ずつ替えてくれる", "手袋は、一人ずつ替えて", "手袋は、一人ずつ替えないでください。"})
                 yes(np.lookupJaNe(l) == null, "not near: " + l);
+            // magi.670: 場合は / ときは / たら, の前に / 前に, ようにしてください, もらっていいですか; ときも, ときだけ, the other order or the opposite is another sentence
+            PhraseBook wn = new PhraseBook();
+            for (String l : new String[]{"皮膚が赤いときは、すぐに看護師へ報告してください。", "転倒した場合は、動かさずに人を呼んでください。", "食事の前に、姿勢を整えてください。", "無理に立たせないでください。", "排泄介助の後は、手袋を外してから手指衛生をしてください。", "意識がない場合は、すぐに救急車を呼んでください。"}) wn.add(l, l, true);
+            for (String l : new String[]{"皮膚が赤い場合、すぐ看護師に報告してもらっていいですか？", "転倒したときは動かさずに人を呼んでください", "転倒したら、動かさずに人を呼んでくださいね", "食事前に姿勢を整えてもらってもいいですか", "無理に立たせないようにしてください", "排泄介助後は、手袋を外してから手指衛生をしてください", "意識がないときは、すぐに救急車を呼んでもらえますか"})
+                yes(wn.lookupJaNe(l) != null, "near: " + l);
+            for (String l : new String[]{"皮膚が赤いときも、すぐに看護師へ報告してください。", "皮膚が赤いときだけ、看護師に報告してください。", "転倒していた場合は、動かさずに人を呼んでください。", "食後に、姿勢を整えてください。", "無理に立たせてください。", "排泄介助の後は、手指衛生をしてから手袋を外してください。", "排泄介助の前は、手袋を外してから手指衛生をしてください。", "意識がある場合は、すぐに救急車を呼んでください。"})
+                yes(wn.lookupJaNe(l) == null, "not near: " + l);
             // magi.667: several sentences of the book in one breath; one that is not there or stands for an answer leaves all to the model
             PhraseBook two = new PhraseBook();
             two.add("手袋をつけてください。", "पन्जा लगाउनुहोस्", true);
