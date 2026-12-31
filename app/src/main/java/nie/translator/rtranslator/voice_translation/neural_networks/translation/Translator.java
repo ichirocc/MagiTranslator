@@ -1991,6 +1991,17 @@ public class Translator extends NeuralNetworkApi {
      * translate() whenever proofreading cannot run (setting off, not ready, background, other language pair).
      */
     public void translateDraftFirst(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
+        //a hum or a sigh heard as Japanese (んー。): an empty success, no bubble, as for fillers
+        if (rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE && "ja".equals(languageInput.getCode())
+                && nie.translator.rtranslator.jane.PlamoTranslator.humOnly(textToTranslate)) {
+            final long id = incrementCurrentResultID();
+            Log.i("plamo", "a hum on the Japanese side: not translated");
+            mainHandler.post(() -> {
+                if (responseListener != null) responseListener.onTranslatedText(textToTranslate, "", null, id, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
+                else notifyResult(textToTranslate, "", null, id, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
+            });
+            return;
+        }
         //magi.318: Latin-only text on the Japanese side (English speech): shown as it is, not translated
         if (rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE && "ja".equals(languageInput.getCode())
                 && nie.translator.rtranslator.jane.PlamoTranslator.latinOnly(textToTranslate)) {

@@ -41,6 +41,14 @@ public final class SafetyCheck {
     // quên chưa khóa = 鍵をかけ忘れた: the "not yet" belongs to the forgetting
     private static final Pattern VI_FORGOT = Patterns.of("(?<![\\p{L}\\p{M}])quên (?:mất )?(?:vẫn )?(?:chưa|không)(?![\\p{L}\\p{M}])");
 
+    /** letters neither language is written with: a misheard sentence came back as one Hebrew word (device, 2026-12-31) */
+    private static final Pattern OTHER_SCRIPT = Patterns.of("[\u0400-\u1CFF\uA8E0-\uA8FF\uAC00-\uD7AF\uFB1D-\uFDFF\uFE70-\uFEFC]");
+
+    /** letters of a third script that the source does not have: never shown, another engine translates */
+    static boolean otherScript(String text, String out) {
+        return text != null && out != null && OTHER_SCRIPT.matcher(out).find() && !OTHER_SCRIPT.matcher(text).find();
+    }
+
     /** ja <-> vi: the number whose unit changed, "not" when a prohibition or a "not yet" was lost, or null */
     public static String wrong(String src, String tgt, String text, String out) {
         return enabled() ? find(src, tgt, text, out) : null;
@@ -51,6 +59,7 @@ public final class SafetyCheck {
         if (text == null || out == null || out.trim().isEmpty()) return null;
         boolean fromJa = "ja".equals(src) && "vi".equals(tgt);
         if (!fromJa && !("vi".equals(src) && "ja".equals(tgt))) return null;
+        if (otherScript(text, out)) return "script";
         String unit = UnitCheck.wrong(text, out);
         if (unit != null) return unit;
         String vi = Normalizer.normalize(fromJa ? out : text, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);

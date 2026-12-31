@@ -216,6 +216,11 @@ public final class PlamoTranslator {
         return t != null && !t.trim().isEmpty() && t.replaceAll("[\\p{P}\\p{S}\\s।॥]", "").isEmpty();
     }
 
+    private static final java.util.regex.Pattern JA_HUM = Patterns.of("(?![\\s\\S]*[んン][ー〜～っ]*[んン])[\\s、。…・]*(?:(?:[うふむえ]?[ー〜～]+[んンー〜～]*|[んン]+[ー〜～っ]*[んン]*|は[ぁー]+)[\\s、。…・]*)+");
+
+    /** んー。 うーん。 ふーん。 alone: a hum or a sigh, no word (device, 2026-12-31). うん, ううん, んーん (no), え? and はい answer: translated */
+    public static boolean humOnly(String t) { return t != null && !t.trim().isEmpty() && JA_HUM.matcher(t).matches(); }
+
     /** magi.318: text with Latin letters and no Japanese (kana/kanji) or Devanagari: e.g. English heard as Japanese
      *  (device 12-14 13:29 「I know you love them…」). Shown as it is, not translated. */
     public static boolean latinOnly(String t) {
