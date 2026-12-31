@@ -2890,6 +2890,7 @@ public class FixedExpressionsTest {
             {"ja", "ne", "ふらつきがないか見てください。", "ふらつき=लरखराउने समस्या"}, {"ja", "ne", "立ち上がるとふらつきました。", "ふらつ=लरखराउनु"},
             {"ja", "ne", "転んだことを隠さずに看護師に伝えてください。", "隠さずに=नलुकाईकन"},
             {"ja", "ne", "中央自動車道で雪が降っています。", "中央自動車道=चुओ राजमार्ग"}, {"ja", "ne", "このグループは結成20周年です。", "結成20周年=गठन भएको 20 वर्ष"},
+            {"ja", "ne", "意識がはっきりしません。", "意識がはっきりしません=होस राम्रोसँग नभएको"}, {"ja", "ne", "記憶がはっきりしません。", ""},
             {"ja", "ne", "薬のことは介護職だけで決めないでください。", "介護職=केयरगिभर"}, {"ja", "ne", "避難経路を確認しましょう。", "避難経路=निकासी बाटो"}, {"ja", "ne", "車の揺れで気分が悪くなりました。", ""},
             {"ja", "ne", "朝なのに起きません。", "起きません=ब्युँझिनुहुन्न"}, {"ja", "ne", "地震は起きません。", ""},
             {"ja", "ne", "むせたら、前かがみにしてください。", "むせたら=सर्कियो भने"},
@@ -4147,7 +4148,7 @@ public class FixedExpressionsTest {
         // a word of the table is no hint where it means something else
         String[][] sense = {
             {"vi", "ja", "Nhớ mở khóa phanh rồi mới đẩy nhé.", "mở khóa phanh=ブレーキを外す"}, {"vi", "ja", "Bác đã khóa phanh chưa?", "khóa phanh=ブレーキをかける"},
-            {"vi", "ja", "Trời hôm nay ẩm ướt.", ""}, {"vi", "ja", "Anh cũng đầy tàn nhang.", ""}, {"vi", "ja", "Tôi được chẩn đoán mắc tiểu đường.", ""}, {"vi", "ja", "Tôi ngứa ngáy suốt.", ""}, {"vi", "ja", "Mẹ cho nó uống thuốc hạ sốt rồi.", "thuốc hạ sốt=解熱剤"}, {"vi", "ja", "Vì sợ bị phù phép.", ""}, {"vi", "ja", "Đừng đứng gần tôi, tôi mắc tiểu quá.", "mắc tiểu=おしっこがしたい"}, {"ja", "vi", "まだ痰が切れていません。", "痰が切れていません=đờm không ra được"}, {"ja", "vi", "痰が切れなくて苦しそうです。", "苦しそう=trông khó chịu 痰が切れなく=đờm không ra được"}, {"ja", "vi", "痰が切れて楽になりました。", "痰が切れて=đờm long ra"}, {"ja", "vi", "痰がきれなくて困っています。", "痰がきれなく=đờm không ra được"}, {"vi", "ja", "Ông uống cồn rồi.", "cồn=消毒用アルコール"}, {"vi", "ja", "Bia này có cồn không?", ""}, {"vi", "ja", "Bụng đói cồn cào quá.", ""}, {"vi", "ja", "Cho cháu uống thuốc tẩy giun.", ""}, {"vi", "ja", "Cháu nuốt cục pin rồi.", "cục pin=電池"}, {"vi", "ja", "Điện thoại hết pin rồi.", ""}, {"vi", "ja", "Bà ăn thuốc lá rồi.", "ăn thuốc lá=たばこを食べる"}, {"vi", "ja", "Ông hút thuốc lá ngoài sân.", ""}, {"ja", "vi", "看板が目に入りました。", ""}, {"ja", "vi", "サイズがマッチしています。", ""}, {"ja", "vi", "早く食べるとむせます。", "むせます=bị sặc"}, {"vi", "ja", "Quần áo ướt hết rồi.", "ướt hết=濡れる"}, {"vi", "ja", "Mọi người sử dụng thang máy.", ""}, {"vi", "ja", "Hôm nay có 5 người sử dụng.", "người sử dụng=利用者さん"},
+            {"vi", "ja", "Trời hôm nay ẩm ướt.", ""}, {"vi", "ja", "Anh cũng đầy tàn nhang.", ""}, {"vi", "ja", "Tôi được chẩn đoán mắc tiểu đường.", ""}, {"vi", "ja", "Tôi ngứa ngáy suốt.", ""}, {"vi", "ja", "Mẹ cho nó uống thuốc hạ sốt rồi.", "thuốc hạ sốt=解熱剤"}, {"vi", "ja", "Vì sợ bị phù phép.", ""}, {"vi", "ja", "Đừng đứng gần tôi, tôi mắc tiểu quá.", "mắc tiểu=おしっこがしたい"}, {"ja", "vi", "まだ痰が切れていません。", "痰が切れていません=đờm không ra được"}, {"ja", "vi", "痰が切れなくて苦しそうです。", "苦しそう=trông khó chịu 痰が切れなく=đờm không ra được"}, {"ja", "vi", "痰が切れて楽になりました。", "痰が切れて=đờm long ra"}, {"ja", "vi", "痰がきれなくて困っています。", "痰がきれなく=đờm không ra được"}, {"vi", "ja", "Ông uống cồn rồi.", "cồn=消毒用アルコール"}, {"vi", "ja", "Bia này có cồn không?", ""}, {"vi", "ja", "Bụng đói cồn cào quá.", ""}, {"vi", "ja", "Cho cháu uống thuốc tẩy giun.", ""}, {"vi", "ja", "Cháu nuốt cục pin rồi.", "cục pin=電池"}, {"vi", "ja", "Điện thoại hết pin rồi.", ""}, {"vi", "ja", "Bà ăn thuốc lá rồi.", "ăn thuốc lá=たばこを食べる"}, {"vi", "ja", "Ông hút thuốc lá ngoài sân.", ""}, {"ja", "vi", "看板が目に入りました。", ""}, {"ja", "vi", "サイズがマッチしています。", ""}, {"ja", "vi", "早く食べるとむせます。", "むせます=bị sặc"}, {"ja", "vi", "痰を出しにくかったです。", "痰を出しにく=khó khạc đờm ra"}, {"vi", "ja", "Quần áo ướt hết rồi.", "ướt hết=濡れる"}, {"vi", "ja", "Mọi người sử dụng thang máy.", ""}, {"vi", "ja", "Hôm nay có 5 người sử dụng.", "người sử dụng=利用者さん"},
             {"vi", "ja", "Ủy ban cũng nói vậy.", ""}, {"vi", "ja", "Tôi lên ủy ban làm giấy.", "ủy ban=役所"}, {"vi", "ja", "Tôi đến ủy ban nhân dân quận.", "ủy ban nhân dân quận=区役所"}, {"vi", "ja", "Ủy ban thành phố ở đâu ạ?", "Ủy ban thành phố=市役所"}, {"vi", "ja", "Tôi lên ủy ban xã.", "ủy ban xã=役場"}, {"vi", "ja", "Tôi hạ phần tựa lưng xuống.", "tựa lưng=背もたれ"}, {"vi", "ja", "Bác tựa lưng vào ghế nhé.", "tựa lưng=もたれる"},
             {"ne", "ja", "भोलि जापानी कक्षा छ।", ""}, {"ne", "ja", "छोरा कक्षा छमा पढ्छ।", "कक्षा छमा=6年生"}, {"ne", "ja", "जुवामा गोरु नार्नुहोस्।", "जुवा=くびき"}, {"ne", "ja", "जुवा नखेल्नुहोस्।", "जुवा=賭け事"},
             {"ne", "ja", "कोरोनाको टीका लगाएँ।", "टीका=ワクチン"}, {"ne", "ja", "टीका र जमरा लगाएँ।", "टीका=ティカ जमरा=大麦の若芽"}, {"ne", "ja", "कामी-इनामा हिउँ पर्छ।", ""}, {"ne", "ja", "यसबाट छुटकारा पाएँ।", ""}, {"ne", "ja", "आज छुट छ।", "छुट=割引"},
@@ -4204,6 +4205,26 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][]{{"可愛いです。", "धेरै राम्रो छ"}, {"かわいいです。", "प्यारो छ"}}) eq(mine.lookupJaNe(p[0]), p[1], "each of two spellings has its own line: " + p[0]);
         try { ViPhrases viBook = ViPhrases.load(new java.io.StringReader("こんにちは\tXin chào\nよろしくお願いします\tRất mong được giúp đỡ\n")); eq(viBook.lookupJaVi("こんにちわ！よろしくおねがいします。"), "Xin chào. Rất mong được giúp đỡ", "Vietnamese phrase after a greeting"); } catch (java.io.IOException e) { eq(e.toString(), "", "Vietnamese phrases"); }
         nepaliAsSpoken();
+    }
+
+    /** care and emergency words in English or Japanese inside Nepali talk; the last list must stay as it is */
+    private static void careLoans1231() {
+        eq(SourceWords.ne("ब्रिदिङ छैन"), "breathing छैन", "loan words");
+        eq(SourceWords.ne("पेसेन्टले मेडिसिन खानुभएन"), "बिरामीले औषधि खानुभएन", "loan words");
+        eq(SourceWords.ne("मेडिसिन स्टप नगर्नुहोस्"), "औषधि नरोक्नुहोस्", "loan words");
+        eq(SourceWords.ne("डोज इन्क्रिज नगर्नुहोस्"), "मात्रा नबढाउनुहोस्", "loan words");
+        eq(SourceWords.ne("सिजर आएको छैन"), "seizure आएको छैन", "loan words");
+        eq(SourceWords.ne("सिजर दिनुहोस्"), "कैँची दिनुहोस्", "loan words");
+        eq(SourceWords.ne("राति फल भएर उठ्न सक्नुभएन"), "राति fall भएर उठ्न सक्नुभएन", "loan words");
+        eq(SourceWords.ne("यस वर्ष धेरै फल भयो"), "यस वर्ष धेरै फल भयो", "loan words");
+        eq(SourceWords.ne("हातमा पेन छ लेख्नुहोस्"), "हातमा पेन छ लेख्नुहोस्", "loan words");
+        eq(SourceWords.ne("सोल्डरमा पेन छ"), "shoulder मा pain छ", "loan words");
+        eq(SourceWords.ne("रङ पेसेन्टलाई औषधि दिइयो"), "अर्कै बिरामीलाई औषधि दिइयो", "loan words");
+        eq(SourceWords.ne("रातो रङको औषधि दिनुहोस्"), "रातो रङको औषधि दिनुहोस्", "loan words");
+        eq(SourceWords.ne("तेन्तो भएको छैन"), "転倒 भएको छैन", "loan words");
+        eq(SourceWords.ne("अर्थक्वेक आयो"), "भूकम्प आयो", "loan words");
+        for (String s : new String[]{"तानाका जीको बायाँ हात", "मलाई फल मन पर्छ", "फल खानुभयो कि", "फलको जुस दिनुहोस्", "मेहनतको फल पाइयो", "रूखमा फल लाग्यो", "पेन दिनुहोस्", "पेनले नाम लेख्नुहोस्", "रातो पेन छ", "मेरो पेन हरायो", "यो रङ राम्रो छ", "कुन रङ मन पर्छ", "रातो रङको लुगा लगाउनुभयो", "म आफैं गर्न सक्छु", "उहाँ हिँड्न सक्नुहुन्न", "स्टूलमा बस्नुहोस्", "फ्यान बन्द गर्नुहोस्", "कट्टु फेर्नुहोस्", "डेटमा जान्छु", "बस स्टपमा छु", "यो खानाको टेस्ट राम्रो छ", "परीक्षामा पास भयो", "भरे कल गर्छु", "पानीको कल बिग्रियो", "लक राम्रो छ", "ढोका लक गर्नुहोस्", "फूल फुल्यो", "पुस महिनामा जाडो हुन्छ", "मलाई शङ्का छ", "आमासँग कुरा गरेँ", "कोदाली दिनुहोस्", "बल छैन", "सास फेर्न गाह्रो छ", "नून कम हाल्नुहोस्", "दिन दिनै आउनुहुन्छ", "उहाँ नेक काम गर्नुहुन्छ", "यी सबै फल हुन्", "राम्रो फल भयो", "फल भएको बोट हेर्नुहोस्", "इजो गरेको काम", "जुत्ता फिट आयो", "यो लुगा फिट छ", "भेट गर्न आउँछु", "रेलको लिक", "बसको स्टपमा झर्छु", "देवताको वास गर्ने ठाउँ", "त्यो कपडाको रङ हेर्नुहोस्", "पेनको मसी सकियो", "एक विक छुट्टी छ"})
+            eq(SourceWords.ne(s), s, "loan words");
     }
 
     /** English words in Nepali talk, and the sentences they must leave alone (2026-12-31) */
@@ -4513,6 +4534,7 @@ public class FixedExpressionsTest {
         eq(SourceWords.ne("अहिले नुहाउनुहोस्।"), "अहिले नुहाउनुहोस्।", "bathe now: no negation");
         eq(SourceWords.ne("हजुरआमाको पानी नदिनुहोस्।"), "हजुरआमालाई पानी नदिनुहोस्।", "do not give grandmother water");
         loanWords1231();
+        careLoans1231();
         eq(SourceWords.ne("उहाँको हार्ड रेट धेरै छ।"), "उहाँको हार्ट रेट धेरै छ।", "heart rate misheard");
         eq(SourceWords.ne("हार्ड अट्याक भयो।"), "हार्ट अट्याक भयो।", "heart attack misheard");
         eq(SourceWords.ne("हार्ड कपी दिनुहोस्।"), "हार्ड कपी दिनुहोस्।", "hard copy stays");

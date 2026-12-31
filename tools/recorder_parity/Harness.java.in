@@ -107,7 +107,6 @@ public class Harness {
     boolean shouldVirtualMuteMic() { return isSystemSpeaking; }
     boolean clientSilenced() { return false; }
     int amplitudeThreshold() { return 0; }
-    void secondLook() {}
 
     boolean holdForVoice(boolean heard, long now) {
         cutInVoice = !isManualMode && heard;

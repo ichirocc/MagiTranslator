@@ -137,7 +137,7 @@ final class ParakeetJa {
                 boolean said = r != null && AsrDoubt.wellHeard(r.text, r.score, r.ctcSure);
                 if (r != null) android.util.Log.i("part_voice", "a pitch without a voice, heard as it came: " + (said ? "sure, taken" : r.text.isEmpty() ? "nothing written" : "not sure, left out"));
                 if (said) return r;
-                Result nobody = new Result("", 0, 0, 0, 0, 0, 0);
+                Result nobody = new Result("", 0, r == null ? 0 : r.featMs, r == null ? 0 : r.encMs, r == null ? 0 : r.decMs, 0, 0);
                 nobody.noVoice = true;
                 return nobody;
             }
@@ -488,6 +488,17 @@ final class ParakeetJa {
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before: it stays
     }
 
+    /** before the first part, which looks again (cpuEncoderAt stays): one begun on the CPU just now may read it back */
+    private void letCpuEncoderGo(ParakeetTpu t) {
+        long h = nativeHandle;
+        if (h == 0 || t.longest <= TpuWindows.T) return;   //the Nepali one stays, as in cpuEncoder
+        try {
+            if (!nativeCpuEncoder(h, false)) return;
+            cpuEncoderGone = true;
+            Log.i(tag, "CPU encoder let go: the TPU's is open and was found alike before");
+        } catch (UnsatisfiedLinkError ignored) { }
+    }
+
     /** opened after the translation model: the parts before it is open are recognised as before */
     void openTpu(Context app, boolean nepali) {
         if (!SpeakerTpu.chip() || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
@@ -503,12 +514,18 @@ final class ParakeetJa {
             if (t == null) return;
             Boolean alike = nepali && !t.trusted() ? writesSamples(t) : null;
             if (alike != null) t.judged(alike);
+            boolean used = false;
             synchronized (this) {
                 if (!released && (alike == null || alike)) {
                     tpu = t;
                     cpuEncoderAt = 1;   //let go at the first part the TPU has done, not before it proved itself
-                    return;
+                    used = true;
                 }
+            }
+            if (used) {
+                //proved in an earlier run, and it ran just now: until somebody spoke both encoders stayed (device 12-30: 18 minutes, 968 MB free)
+                if (t.trusted()) letCpuEncoderGo(t);
+                return;
             }
             t.close();
         }, "parakeetTpu").start();

@@ -337,12 +337,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
             HeldPart held = heldPartLocked();
             if (held.text() == null) return;
             boolean partComing = handedParts.waits(-held.recording()) || handedParts.waits(held.recording());
-            HeldPart.Out o = held.due(partComing, firstLanguage, secondLanguage, android.os.SystemClock.uptimeMillis());
+            HeldPart.Out o = held.due(partComing, mVoiceRecorder != null && mVoiceRecorder.mayMissVoice(), firstLanguage, secondLanguage, android.os.SystemClock.uptimeMillis());
             if (o.look != 0) {
                 mainHandler.postAtTime(this::heldWaitEnded, HELD_FLUSH, o.look);
                 return;
             }
             heldLeft();
+            String longer = HeldPart.longerLine();
+            if (!longer.isEmpty()) Log.i("walkieTalkie", longer);
             heldAloneLocked(o);
         }
     }

@@ -194,7 +194,7 @@ public class SettingsScreensTest {
         Matcher h = Pattern.compile("\\{\\s*\"([^\"]+)\"\\s*,\\s*(null|true|false)\\s*\\}").matcher(hb);
         while (h.find()) held.add(h.group(1));
         //12-25 settings review (owner's card): +14 always on, +8 held off, +4 rows taken off with their stored values
-        check(alwaysOn.size() == 67 && held.size() == 101, "AdoptedFlags holds 67 always-on and 34 retired keys: " + held.size());
+        check(alwaysOn.size() == 68 && held.size() == 102, "AdoptedFlags holds 68 always-on and 34 retired keys: " + held.size());
         List<String> shown = new ArrayList<>(), gone = new ArrayList<>();
         for (String k : held) if (where.containsKey(k)) shown.add(k);
         for (String k : MAGI_415) if (!where.containsKey(k) && !held.contains(k)) gone.add(k);
@@ -227,7 +227,7 @@ public class SettingsScreensTest {
         //12-30 settings review: measuring and the switches tried one at a time, nothing else
         check(trials.keySet().equals(new LinkedHashSet<>(java.util.Arrays.asList("tpuBench", "speedBench", "nanoCompare", "gpuEncoderBench",
                 "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "plamoTpuRead", "speakerTpu", "photoSecond", "thermalProfile",
-                "rustTextCompare", "rustPlamo", "rustPhoto", "rustFlowShadow", "rustFlow"))) && first.containsKey("openBigTr"), "the developer screen has its 17 rows: " + trials.keySet());
+                "rustTextCompare", "rustPlamo", "rustPhoto", "rustFlowShadow"))) && first.containsKey("openBigTr"), "the developer screen has its 16 rows: " + trials.keySet());
         check(sf.contains("openScreenOnClick(\"openTrials\", SCREEN_TRIALS)"), "the trial screen is opened from its row");
         String advXml = read(XML_DIR + "/preferences_advanced.xml");
         int g0 = advXml.indexOf("settings_section_gemini"), g1 = advXml.indexOf("settings_section_hearing");

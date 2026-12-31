@@ -550,17 +550,21 @@ public class Recognizer extends NeuralNetworkApi {
         boolean ja = "ja".equals(bareLanguage(data.languageCode)) || "ja".equals(bareLanguage(data.languageCode2));
         data.choice = RustChoice.create(CutRule.on());
         final boolean ahead = speculated != null;
-        if (data.choice != null && RustChoice.leads() && loaded(data)) {
+        if (data.choice != null && RustChoice.leads()) {
             Boolean answered = leadTwo(data, ahead);
             if (answered != null) return answered;
-            data.choice = null;   //Rust failed: Java goes on with what was heard
+            //Rust failed: Java's way from the beginning, as if the part had not been heard
+            data.choice = null;
+            data.parakeetFirst = data.nepaliFirst = null;
+            data.vietnameseFirst = null;
+            data.japaneseFailed = false;
         }
         boolean done = ja && ParakeetJa.enabled(global) && ensureParakeet() && parakeetFirstInDual(data) || data.gen == generation.get() && decideTwo(data);
         if (data.choice != null && done && data.gen == generation.get()) compareChoice(data, ahead);
         return done;
     }
 
-    /** the models of the part's languages that are on are loaded; else Java's way, which loads one when it needs it */
+    /** the models of the part's languages that are on are loaded */
     private boolean loaded(DataContainer d) {
         for (String l : new String[]{bareLanguage(d.languageCode), bareLanguage(d.languageCode2)}) {
             if ("ja".equals(l) && ParakeetJa.enabled(global) && parakeet == null || "ne".equals(l) && ParakeetNe.enabled(global) && parakeetNe == null
@@ -583,7 +587,7 @@ public class Recognizer extends NeuralNetworkApi {
         d.choice = null;
     }
 
-    /** setting rustFlow, once Rust has answered as Java did: Rust says what is found out next, and the answer. Null: Java goes on */
+    /** setting rustFlow: Rust says what is found out next, and the answer. Null: Java goes on */
     private Boolean leadTwo(DataContainer d, boolean ahead) {
         describe(d, ahead);
         for (int step = 0; step < 20; step++) {
@@ -593,6 +597,7 @@ public class Recognizer extends NeuralNetworkApi {
             if (need < RustChoice.NEED) return give(d, need);
             switch (need - RustChoice.NEED) {
                 case 0:
+                    if (!ensureParakeet()) { d.choice.skip(RustChoice.JA); d.japaneseFailed = true; break; }
                     long t0 = SystemClock.elapsedRealtime(), audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
                     noteHeard(d, d.parakeetFirst = hearJapaneseInDual(d), RustChoice.JA);
                     d.japaneseFailed = d.parakeetFirst == null;
@@ -601,10 +606,10 @@ public class Recognizer extends NeuralNetworkApi {
                     if (d.parakeetFirst != null) android.util.Log.i("metrics", "asr engine=parakeet lang=ja first=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
                             + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(d.parakeetFirst.score * 100) / 100.0 + " taken=by_rust");
                     break;
-                case 1: noteHeard(d, d.nepaliFirst = hearNepali(d.data), RustChoice.NE); break;
-                case 2: d.vietnameseFirst = noted(d, hearVietnamese(d)); break;
+                case 1: noteHeard(d, d.nepaliFirst = ensureParakeetNe() ? hearNepali(d.data) : null, RustChoice.NE); break;
+                case 2: d.vietnameseFirst = noted(d, ensureVietAsr() ? hearVietnamese(d) : null); break;
                 case 3:
-                    ParakeetJa.Result start = hearNepali(java.util.Arrays.copyOf(d.data, d.choice.startMs * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000)));
+                    ParakeetJa.Result start = ensureParakeetNe() ? hearNepali(java.util.Arrays.copyOf(d.data, d.choice.startMs * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000))) : null;
                     d.choice.fact(RustChoice.NEPALI_START, start == null || !start.text.isEmpty());
                     break;
                 case 4: speaksOnly(d, "ja"); break;
@@ -1015,15 +1020,19 @@ public class Recognizer extends NeuralNetworkApi {
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
             //setting ctcEndTrim (device magi.624): a doubtful text whose last clause the CTC head has no letter of loses that
             //clause. Not when a CTC tail was just added: that text ends with the CTC head's own words
-            if (add == null && !r.text.isEmpty() && endTrim && capCut) {
+            boolean trimmed = false;
+            if (add == null && !r.text.isEmpty() && endTrim && CtcCheck.trimsTail(capCut, r.ctcSure)) {
                 //the same setting (device magi.642): a part cut at the cap stops inside a word, and the transducer finishes
-                //the word and the sentence on its own. Whatever its score: the next part hears those sounds again
+                //the word and the sentence on its own. Whatever its score: the next part hears those sounds again.
+                //Also a part that seemed to end in a pause (device magi.677: the voice was lost, not over)
                 String kept = CtcCheck.withoutTailAfterCut(r.text, r.ctcText);
                 if (!kept.equals(r.text)) {
-                    android.util.Log.i("asr_ctc", "cap cut: " + (r.text.length() - kept.length()) + " chars only the transducer wrote taken off");
+                    android.util.Log.i("asr_ctc", (capCut ? "cap cut: " : "end cut: ") + (r.text.length() - kept.length()) + " chars only the transducer wrote taken off");
                     r = r.withText(kept);
+                    trimmed = true;
                 }
-            } else if (add == null && !r.text.isEmpty() && endTrim && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)) {
+            }
+            if (!trimmed && !capCut && add == null && !r.text.isEmpty() && endTrim && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)) {
                 String kept = CtcCheck.withoutUnheardEnd(r.text, r.ctcText);
                 if (!kept.equals(r.text)) {
                     android.util.Log.i("asr_ctc", "end trimmed: " + (r.text.length() - kept.length()) + " chars only the transducer wrote");
@@ -1080,8 +1089,10 @@ public class Recognizer extends NeuralNetworkApi {
         ParakeetJa.Result ahead = mid ? midResult : aheadResult;
         if (mid) midResult = null; else aheadResult = null;
         ParakeetJa.Result r;
+        boolean ours = ahead != null && !ahead.text.isEmpty() && (mid || token != 0 && token == aheadToken && aheadGen == data.gen);
+        if (ours && !mid && goesOnAfter(data.data, aheadSamples)) ours = false;
         //nothing written ahead: the whole part is heard, nobody waits for a text that is not there
-        if (ahead != null && !ahead.text.isEmpty() && (mid || token != 0 && token == aheadToken && aheadGen == data.gen)) {
+        if (ours) {
             r = ahead;
             android.util.Log.i("speculate", PhraseSplit.isMidToken(token) ? "mid-speech: the text heard is used; " + PhraseSplit.countMid(2, token, 0, 0) : "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
         } else {
@@ -1400,9 +1411,22 @@ public class Recognizer extends NeuralNetworkApi {
         if (audio == null || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
         if (!PhraseSplit.automatic(audio) && (PhraseSplit.partVoicing(audio) == null || PhraseSplit.spoken(audio))) return false;
         synchronized (noiseAskedLock) {
-            if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio); noiseAsked = audio; }
+            //the reducer's word counts too: of 683 public voices in noise as loud as them (desk) the check alone took 42 for noise, both
+            //together 7; of 240 noises 4 more go on to the recogniser, which wrote nothing for them
+            if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio) && !reducerHearsVoice(audio); noiseAsked = audio; }
             return noiseAnswer;
         }
+    }
+
+    private boolean reducerHearsVoice(float[] audio) {
+        boolean voice = false;
+        try {
+            voice = NoiseReducer.leavesVoice(global, audio);
+        } catch (RuntimeException | LinkageError e) {
+            android.util.Log.w("part_voice", "the noise reducer was not asked: " + e);
+        }
+        if (voice) android.util.Log.i("part_voice", "noise to the check, but a voice was left by the noise reduction: heard");
+        return voice;
     }
 
     /** the text heard ahead of this part was surely spoken: it stays, although the part check found no voice (device magi.653: three
@@ -1410,7 +1434,9 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean wellHeardAhead(DataContainer d) {
         long token = PhraseSplit.speculationToken(d.data);
         ParakeetJa.Result r = token == 0 ? null : token == midResultToken && midResultGen == d.gen ? midResult
-                : token == aheadToken && aheadGen == d.gen ? aheadResult : null;
+                : token == aheadToken && aheadGen == d.gen ? aheadResult
+                //an automatic recording (speculate): its result was not looked at here, a sure sentence was dropped (device magi.677)
+                : token == speculatedToken && speculatedGen == d.gen ? speculated : null;
         if (r == null || !AsrDoubt.wellHeard(r.text, r.score, r.ctcSure)) return false;
         android.util.Log.i("part_voice", "no voice, but the text heard ahead is sure (" + Math.round(r.ctcSure * 100) / 100.0 + "): it stays");
         return true;
@@ -1666,7 +1692,7 @@ public class Recognizer extends NeuralNetworkApi {
     @Nullable
     private ParakeetJa.Result speculated;
     private long speculatedToken, speculatedAt, speculatedMs;
-    private int speculatedGen;
+    private int speculatedGen, speculatedSamples;
     /** magi.413 (setting speculateStabilityLog, log only): the texts heard ahead since the last recording handed on;
      *  null until the setting is first on, emptied without a log once it is off (recognizer thread) */
     @Nullable
@@ -1775,6 +1801,7 @@ public class Recognizer extends NeuralNetworkApi {
                 speculatedAt = SystemClock.elapsedRealtime();
                 speculated = r;
                 speculatedToken = token;
+                speculatedSamples = data.length;
                 speculatedGen = gen;
                 //magi.413: kept for the stability log (the text itself is compared later and never logged)
                 if (r != null && ParakeetJa.speculateStabilityLog(global)) {
@@ -1796,6 +1823,26 @@ public class Recognizer extends NeuralNetworkApi {
         });
     }
 
+    /** a part with a text heard ahead: asked, and heard again because the voice went on (lock) */
+    private int afterAsked, afterFound;
+
+    /** PartVoice.goesOnAfter; false when it cannot be checked */
+    private boolean goesOnAfter(float[] part, int heard) {
+        long t0 = SystemClock.elapsedRealtime();
+        try {
+            boolean on = PartVoice.goesOnAfter(part, heard);
+            afterAsked++;
+            if (on) afterFound++;
+            android.util.Log.i("speculate", "the voice " + (on ? "goes on" : "ends") + " in the " + (part.length - heard) * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]
+                    + " ms after the sound heard ahead" + (on ? ": heard again" : "") + " (" + afterFound + " of " + afterAsked + ", check "
+                    + (SystemClock.elapsedRealtime() - t0) + " ms)");
+            return on;
+        } catch (Exception | LinkageError e) {
+            android.util.Log.w("speculate", "the end after it not checked: " + e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
     private volatile String brakedFor = null;
 
     /** logged when the reason changes only: a talk comes here several times a second */
@@ -1809,7 +1856,7 @@ public class Recognizer extends NeuralNetworkApi {
     /** conversation mode: Parakeet's result for the Japanese part heard ahead, its token and generation (lock) */
     private ParakeetJa.Result aheadResult;
     private long aheadToken;
-    private int aheadGen;
+    private int aheadGen, aheadSamples;
     /** the same for the first sentence of the part heard mid-speech */
     private ParakeetJa.Result midResult;
     private long midResultToken;
@@ -1843,6 +1890,7 @@ public class Recognizer extends NeuralNetworkApi {
                 ParakeetJa.Result r = transcribeSpeculation(data, token);
                 aheadResult = r;
                 aheadToken = token;
+                aheadSamples = data.length;
                 aheadGen = gen;
                 android.util.Log.i("speculate", "conversation: " + data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0] + " ms of audio in "
                         + (SystemClock.elapsedRealtime() - t0) + " ms" + (r == null ? ", no result" : "") + "; " + PhraseSplit.countAhead(0));
@@ -2035,13 +2083,13 @@ public class Recognizer extends NeuralNetworkApi {
             if (ParakeetJa.speculateStabilityLog(global)) ahead = new java.util.ArrayList<>(heardAhead);
             heardAhead.clear();
         }
-        if (spec != null && token != 0 && token == speculatedToken && speculatedGen == d.gen) {
+        if (spec != null && token != 0 && token == speculatedToken && speculatedGen == d.gen && !goesOnAfter(d.data, speculatedSamples)) {
             if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
             r = spec;
             android.util.Log.i("speculate", "hit: the result heard " + (SystemClock.elapsedRealtime() - speculatedAt)
                     + " ms ago used (" + speculatedMs + " ms of recognition saved)");
         } else {
-            if (spec != null) android.util.Log.i("speculate", "miss: " + (token == speculatedToken ? "stopped meanwhile" : "voice came after it") + ", heard again");
+            if (spec != null) android.util.Log.i("speculate", "miss: " + (token == speculatedToken ? "stopped meanwhile, or the voice went on" : "voice came after it") + ", heard again");
             try {
                 ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
                 r = parakeet.transcribeTail(d.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));

@@ -77,6 +77,30 @@ public final class PartVoice {
         return highest;
     }
 
+    /** a voice in this many frames after the sound heard ahead: the text of it is not the whole part */
+    static final int AFTER_FRAMES = 4;
+    private static final float AFTER_VOICE = 0.5f;
+    private static final int AFTER_CONTEXT = 32, AFTER_LEVEL = 24000;
+    private static final double AFTER_SOFTER_DB = 10;
+
+    /**
+     * Whether the voice goes on after the first {@code heard} samples of this part. The recorder's detector says that nobody
+     * spoke there, but it loses soft voices, and the text heard ahead then ends in made-up words (device magi.677: 5 of 7 such
+     * parts lost up to 1.2 s). The detector is given the second before it too, and a soft sound louder. A sound much softer than
+     * the last 1.5 s before it is somebody else farther away. 70 public clips at -23 and -58 dBFS: found in 825 of 840 cuts in the
+     * speech (0.5 s after it: 96%, 0.9 s: all), in none of 420 that had ended, in none of 140 with another voice 20 dB softer
+     * behind, in half of those 12 dB softer.
+     */
+    static boolean goesOnAfter(float[] part, int heard) throws IOException, OrtException {
+        if (heard <= 0 || part.length - heard < AFTER_FRAMES * STEP) return false;
+        float[] after = java.util.Arrays.copyOfRange(part, heard, part.length);
+        if (loudDb(after) < loudDb(java.util.Arrays.copyOfRange(part, Math.max(0, heard - AFTER_LEVEL), heard)) - AFTER_SOFTER_DB) return false;
+        int before = Math.min(AFTER_CONTEXT, heard / STEP), voiced = 0;
+        float[] v = voices(forCheck(java.util.Arrays.copyOfRange(part, heard - before * STEP, part.length)));
+        for (int i = before; i < v.length; i++) if (v[i] > AFTER_VOICE) voiced++;
+        return voiced >= AFTER_FRAMES;
+    }
+
     /** the voice probability of each 32 ms of this 16 kHz sound */
     static synchronized float[] voices(float[] pcm) throws IOException, OrtException {
         OrtEnvironment env = OrtEnvironment.getEnvironment();

@@ -100,8 +100,9 @@ public class Harness {
 
     class VoiceLanguage { boolean anybody(String l) { return said("anybody" + l, () -> r.nextInt(3) == 0); } String only(float[] d) { return said("only", () -> new String[]{"ja", "ne", "vi", null}[r.nextInt(4)]); } }
     final VoiceLanguage voiceLanguage = new VoiceLanguage();
-    final Object parakeetNe = "", vietAsr = "";
-    final ParakeetJa parakeet = new ParakeetJa();
+    /** null: not loaded, as its ensure method says for this part */
+    Object parakeetNe, vietAsr;
+    ParakeetJa parakeet;
     long parakeetUsedAt, speculatedToken, speculatedAt, speculatedMs;
     int speculatedGen;
     ParakeetJa.Result speculated;
@@ -113,9 +114,9 @@ public class Harness {
     /** all of the answer: the texts, scores and languages told */
     String told;
 
-    boolean ensureParakeet() { return true; }
-    boolean ensureParakeetNe() { return true; }
-    boolean ensureVietAsr() { return true; }
+    boolean ensureParakeet() { return said("load", () -> r.nextInt(40) != 0); }
+    boolean ensureParakeetNe() { return said("loadNe", () -> r.nextInt(40) != 0); }
+    boolean ensureVietAsr() { return said("loadVi", () -> r.nextInt(40) != 0); }
     ParakeetJa.Result transcribeJapanesePart(float[] d) { return made(JA); }
     int length;
     ParakeetJa.Result hearNepali(float[] d) { return d.length == length ? made(NE) : said("start" + d.length, () -> madeNow(NE)); }
@@ -166,11 +167,15 @@ public class Harness {
             ParakeetJa.Result ahead = r.nextInt(5) == 0 ? made(JA) : null;
             boolean hit = r.nextInt(6) != 0;
             boolean failed = false, done = false;
-            String[] told = new String[2];
-            // Java's way first, then (after the first parts were all the same) the way Rust says
-            for (int way = 0; way < 2; way++) {
-                RustChoice.led(way == 1);
+            String[] told = new String[3];
+            // Java's way first, then the way Rust says, then Rust failing at one of its questions
+            for (int way = 0; way < 3; way++) {
+                RustChoice.led(way > 0);
+                RustChoice.failsForTest = way == 2 ? i % 5 : -1;
                 h.answers = 0; h.told = null; h.answerEngine = null; h.length = pcm.length;
+                h.parakeet = h.ensureParakeet() ? new ParakeetJa() : null;
+                h.parakeetNe = h.ensureParakeetNe() ? "" : null;
+                h.vietAsr = h.ensureVietAsr() ? "" : null;
                 h.speculated = ahead; h.speculatedToken = i + 1;
                 if (ahead != null && hit) PhraseSplit.putSpeculationToken(pcm, i + 1);
                 done = h.hearTwo(new DataContainer(pcm, codes[one], codes[two]));
@@ -179,6 +184,7 @@ public class Harness {
                 for (int l = 0; l < 3; l++) failed |= SAID.containsKey("model" + l) && SAID.get("model" + l) == null;
             }
             if (!failed && !java.util.Objects.equals(told[0], told[1])) { System.out.println("java " + told[0] + "\nrust " + told[1]); System.exit(1); }
+            if (!failed && !java.util.Objects.equals(told[0], told[2])) { System.out.println("java " + told[0] + "\nafter a failure of rust " + told[2]); System.exit(1); }
             kinds.merge(done ? h.last : 5, 1, Integer::sum);
             if (RustChoice.line().contains("(")) break;
         }

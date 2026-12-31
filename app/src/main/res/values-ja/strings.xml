@@ -232,6 +232,7 @@
     <string name="word_choice_again">戻る</string>
     <string name="word_choice_stored">用語集に残しました</string>
     <string name="word_choice_not_stored">用語集に残せませんでした</string>
+    <string name="translation_draft">仮訳（母語話者は未確認）</string>
     <string name="translation_needs_review">⚠ この訳は間違っているかもしれません</string>
     <string name="open_models_manager">モデル管理を開く</string>
     <string name="toast_ne_tts_unavailable">この端末ではネパール語の読み上げができません。翻訳は文字で表示されます。</string>
@@ -450,8 +451,6 @@
     <string name="vi_both_doubtful">（聞き取りが不確かなため、訳を出しません）</string>
     <string name="preference_title_rust_flow_shadow">会話の流れを Rust でも数えて比べる（試し）</string>
     <string name="preference_description_rust_flow_shadow">聞き取りに渡した声の一つ一つに番号を付け、答えが無い・二重に来た・別の発話に付いた・訳まで届かなかった、を Rust で数えて記録に残します。アプリの動きは変わりません。文は記録しません</string>
-    <string name="preference_title_rust_flow">会話の流れを Rust で動かす（試し）</string>
-    <string name="preference_description_rust_flow">次の録音から、録音をどこで切るか・終えるかを Rust が決めます。切れる所は今と同じです。今までの決め方も並べて動かし、違いがあればログに数えます。会話の流れのほかの部分は、これから順に移します。</string>
     <string name="preference_title_rust_text_compare">訳の前後の規則を Rust でも計算して比べる（試し）</string>
     <string name="preference_description_rust_text_compare">訳の前後の規則（数字・言い換え・つづりなど）と、聞き違い・名前の直しを Java と Rust の両方で計算し、違ったら記録に規則の名前だけを残します。使う結果は Java のままです。下の「Rust で計算する」もオンなら、使う結果は Rust で、比べた数も記録します。文は記録しません</string>
     <string name="preference_title_rust_plamo">訳を Rust で組み立てる（試し）</string>

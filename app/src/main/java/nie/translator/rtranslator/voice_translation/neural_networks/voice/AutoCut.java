@@ -58,8 +58,10 @@ public final class AutoCut {
      * the rest of the sentence. True when the last 0.3 s holds a voice (PartVoice) and is at least half as loud
      * as the louder part of the speech before it. Desk, 120 public clips with noise 5 to 20 dB under the voice: in the middle of
      * speech true in 92 to 93%, 0.7 s after the end never; another voice after the speaker, 8 dB softer 7%, as loud 41%.
+     * The voice detector depends on the level, so it hears a soft end louder (PartVoice.forCheck): 200 public clips at
+     * -57 dBFS, in the middle of speech 72% -> 97%, 0.7 s after the end 0% -> 3.5%.
      *
-     * @param voices PartVoice.voices of the last TAIL_HEARD_MILLIS
+     * @param voices PartVoice.voices of PartVoice.forCheck of the last TAIL_HEARD_MILLIS
      */
     static boolean goesOn(float[] part, float[] voices, int sampleRate) {
         boolean java = stillVoice(part, voices, sampleRate);

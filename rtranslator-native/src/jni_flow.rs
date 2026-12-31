@@ -295,7 +295,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let _ = catch_unwind(|| crate::handles::remove(holder));
 }
 
-/// One event (`what`: HeldPart.HEARD, VOICE, DUE, FLUSH; `input`: see HeldPart.ask); `out`: see HeldPart.Out; the texts
+/// One event (`what`: 0 heard, 1 voice, 2 due, 3 flush, 4 only the state; `input`: see HeldPart.ask); `out`: see HeldPart.Out; the texts
 /// {alone, text, held}; null after a panic.
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_HeldPart_nativeAsk<'a>(
@@ -328,8 +328,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
                 r.before
             }
             1 => { h.voice(on(0), now); None }
-            2 => h.due(on(0), selected, now).unwrap_or_else(|look| { o[5] = look; None }),
-            _ => h.flush(selected),
+            2 => h.due(on(0), on(1), selected, now).unwrap_or_else(|look| { o[5] = look; None }),
+            3 => h.flush(selected),
+            _ => None,
         };
         if let Some((end, lang)) = before { (o[0], texts[0]) = split(end); o[1] = lang.id as i64; }
         if let Some(held) = h.held() {
