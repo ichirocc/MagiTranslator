@@ -138,6 +138,7 @@ public class DownloaderTools {
                     e.printStackTrace();
                 }
                 if (folder.exists()) ok = false;
+                nie.translator.rtranslator.downloader.ModelVersions.forget(new File(downloadGroup.downloadsInfo[i].getDestinationPath(), internalFolder));
             }
         }
         return ok;

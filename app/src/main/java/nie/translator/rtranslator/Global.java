@@ -597,6 +597,20 @@ public class Global extends Application {
         });
     }
 
+    /** the untrained model Parakeet_ne comes from: unpacks to files/Parakeet_ne_base/, which hears a long Nepali number again.
+     *  Fetched only by a tap on the models screen until it is measured on a phone (not in AutoModels) */
+    public DownloadGroupInfo getParakeetNeBaseDownloadInfo(){
+        return new DownloadGroupInfo(new DownloadInfo[]{
+                new DownloadInfo(
+                        "Parakeet_ne_base_v1.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.directUrl("Parakeet_ne_base_v1.zip"),
+                        getFilesDir().getAbsolutePath() + "/",
+                        149530,
+                        true,
+                        true)
+        });
+    }
+
     /** Vietnamese speech recognition by VietASR (Apache-2.0, trained further): VietASR_v4.zip unpacks to
      *  files/VietASR_v4/VietASR/, beside v3 and v2 (files/VietASR_v3/VietASR/, files/VietASR_v2/VietASR/) and the publisher's model in files/VietASR/
      *  (VietAsr.dir tells which one is used) */

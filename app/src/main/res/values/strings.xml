@@ -317,6 +317,8 @@
     <string name="preference_description_parakeet_ne_first_dual">With Japanese and Nepali, a voice that is not clearly Japanese is heard by the Nepali model too: the language heard clearly is taken</string>
     <string name="title_viet_asr">Vietnamese speech recognition</string>
     <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0), trained further on medical talk, on talk with human subtitles and on short replies of 1 to 3 words (v4). In tests it got 6.1% of the words wrong in read speech, 11.8% in medical talk and 8.1% in dialects. It writes no punctuation and no capitals. Vietnamese is heard by this model; without it, only where the device\'s Gemini can hear it. On a phone that still has the earlier model (v3), "Use the newest Vietnamese model" in the advanced settings switches back to it.</string>
+    <string name="title_parakeet_ne_base">Nepali numbers heard again</string>
+    <string name="description_parakeet_ne_base">Hears long numbers, such as phone numbers, a second time (IndicConformer-120M of AI4Bharat, MIT). Everything else is heard the same without it.</string>
     <string name="title_speaker_split">Voices of a conversation</string>
     <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the settings "Split the talk by speaker" and "A colour for each speaker": it finds where another person begins to speak, and whose voice it is. Voices are not stored and do not leave the phone.</string>
     <string name="preference_title_speaker_colors">A colour for each speaker</string>
@@ -824,4 +826,10 @@
     <string name="face_close">Leave face to face</string>
     <string name="preference_title_talk_stage">New conversation screen</string>
     <string name="preference_description_talk_stage">Shows the sentence of now large, and few buttons: each appears only when it is of use. Laid flat, the screen splits for the person opposite. Conversations and photo translations are kept encrypted on this device until you clear the history, also after this is turned off. Takes effect when the conversation is opened again</string>
+    <string name="speech_version">Version in use: %1$s</string>
+    <string name="speech_version_unknown">Version in use: older one</string>
+    <string name="speech_version_other">Tap to use the other version kept on this phone</string>
+    <string name="speech_version_confirm">Use the other version? The app closes. Open it again, and it hears with that version.</string>
+    <string name="speech_version_ok">Change and close</string>
+    <string name="speech_version_failed">Could not change the version</string>
 </resources>

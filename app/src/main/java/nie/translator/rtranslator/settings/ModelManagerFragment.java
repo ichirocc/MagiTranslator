@@ -75,6 +75,7 @@ public class ModelManagerFragment extends Fragment {
     private ResourceManagerView parakeetJaManagerView;   //magi.240
     private ResourceManagerView parakeetNeManagerView;
     private ResourceManagerView vietAsrManagerView;
+    private ResourceManagerView parakeetNeBaseManagerView;
     private ResourceManagerView speakerManagerView;
     private Button applyButton;
     private SegmentProgressBar barRam;
@@ -109,6 +110,7 @@ public class ModelManagerFragment extends Fragment {
         parakeetJaManagerView = view.findViewById(R.id.resourceParakeetJa);
         parakeetNeManagerView = view.findViewById(R.id.resourceParakeetNe);
         vietAsrManagerView = view.findViewById(R.id.resourceVietAsr);
+        parakeetNeBaseManagerView = view.findViewById(R.id.resourceParakeetNeBase);
         speakerManagerView = view.findViewById(R.id.resourceSpeaker);
         applyButton = view.findViewById(R.id.buttonApply);
         barRam = view.findViewById(R.id.barRam);
@@ -124,6 +126,52 @@ public class ModelManagerFragment extends Fragment {
         hideRow(switchTranslationDict);
         switchMozillaForVoiceModes.setChecked(false);
         switchTranslationDict.setChecked(false);
+    }
+
+    /**
+     * The version of each speech model on the phone, under its row. While another version is kept on the phone, a tap goes
+     * to that one: the app closes, and hears with it from the next start.
+     */
+    private void showSpeechVersions() {
+        View view = getView();
+        if (view == null || activity == null) return;
+        java.io.File files = activity.getFilesDir();
+        showVersion(view.findViewById(R.id.versionParakeetJa), new java.io.File(files, "Parakeet_ja"), global.getParakeetJaDownloadInfo());
+        showVersion(view.findViewById(R.id.versionParakeetNe), new java.io.File(files, "Parakeet_ne"), global.getParakeetNeDownloadInfo());
+        java.io.File vi = nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFiles.newest(files);
+        showVersion(view.findViewById(R.id.versionVietAsr), nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFiles.version(files),
+                vi, nie.translator.rtranslator.downloader.ModelVersions.canSwap(vi) || nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFiles.bothTrained(files));
+    }
+
+    private void showVersion(TextView row, java.io.File dir, DownloadGroupInfo latest) {
+        String version = nie.translator.rtranslator.downloader.ModelVersions.version(dir);
+        boolean swap = nie.translator.rtranslator.downloader.ModelVersions.canSwap(dir);
+        //unpacked before versions were noted: the download that is complete tells it
+        if (version == null && !swap && downloadManager.checkDownloadCompleted(latest)) {
+            version = nie.translator.rtranslator.downloader.ModelVersions.of(latest.downloadsInfo[0].getName());
+        }
+        showVersion(row, version, dir, swap);
+    }
+
+    private void showVersion(TextView row, @Nullable String version, java.io.File dir, boolean swap) {
+        if (version == null && !swap) {
+            row.setVisibility(View.GONE);
+            return;
+        }
+        row.setVisibility(View.VISIBLE);
+        String now = version == null ? getString(R.string.speech_version_unknown) : getString(R.string.speech_version, version);
+        row.setText(swap ? now + "\n" + getString(R.string.speech_version_other) : now);
+        row.setClickable(swap);
+        row.setFocusable(swap);
+        row.setOnClickListener(!swap ? null : v -> new MaterialAlertDialogBuilder(activity)
+                .setMessage(R.string.speech_version_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.speech_version_ok, (dialog, which) -> {
+                    if (nie.translator.rtranslator.downloader.ModelVersions.swap(dir)) nie.translator.rtranslator.tools.AppExit.exit(activity);
+                    else android.widget.Toast.makeText(activity, R.string.speech_version_failed, android.widget.Toast.LENGTH_LONG).show();
+                })
+                .show());
+        if (!swap) row.setClickable(false);
     }
 
     /** hides the row (the parent layout) a control sits in */
@@ -152,6 +200,7 @@ public class ModelManagerFragment extends Fragment {
         resourceManagers.put("parakeetJaManager", new ResourceManager(activity, global.getParakeetJaDownloadInfo(), parakeetJaManagerView, downloadManager));
         resourceManagers.put("parakeetNeManager", new ResourceManager(activity, global.getParakeetNeDownloadInfo(), parakeetNeManagerView, downloadManager));
         resourceManagers.put("vietAsrManager", new ResourceManager(activity, global.getVietAsrDownloadInfo(), vietAsrManagerView, downloadManager));
+        resourceManagers.put("parakeetNeBaseManager", new ResourceManager(activity, global.getParakeetNeBaseDownloadInfo(), parakeetNeBaseManagerView, downloadManager));
         resourceManagers.put("speakerManager", new ResourceManager(activity, global.getSpeakerDownloadInfo(), speakerManagerView, downloadManager));
 
         // initialize GUI based on shared preferences
@@ -189,6 +238,7 @@ public class ModelManagerFragment extends Fragment {
                         manager.setState(ResourceManagerView.State.DOWNLOADED);
                     }
                 }
+                showSpeechVersions();
             }
 
             @Override
@@ -304,6 +354,7 @@ public class ModelManagerFragment extends Fragment {
     }
 
     private void restoreGuiDownloadState(ArrayList<DownloadGroupInfo> downloadStatus){
+        showSpeechVersions();
         // we change the GUI based on current download status
         if(downloadStatus != null){
             guiStateRestored = true;
