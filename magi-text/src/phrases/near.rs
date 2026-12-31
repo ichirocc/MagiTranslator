@@ -58,9 +58,16 @@ static ROWS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
     .collect()
 });
 
+/// 体温を測って。 is an order; 体温を測って without its end may go on (測ってから)
+static ORDER_END: LazyLock<Regex> = LazyLock::new(|| p(r"[てで][。！!]\s*$"));
+
 /// The key, or "" when the sentence is too short for one.
 pub fn key(ja: &str) -> String {
-    let t = ROWS.iter().fold(phrase_key(ja), |t, (r, with)| {
+    let mut t = phrase_key(ja);
+    if j::is_match(&ORDER_END, ja) {
+        t.push_str("ください");
+    }
+    let t = ROWS.iter().fold(t, |t, (r, with)| {
         j::replace_java(r, &t, with, 0)
     });
     match len16(&t) < MIN_CHARS {
@@ -203,6 +210,7 @@ mod tests {
             "利用者の腰を支えてください",
             "ゆっくりと立ち上がってください",
             "傷の様子を見てください",
+            "利用者さんの腰を支えて。",
         ] {
             assert!(b.lookup_ja_ne(t).is_some(), "{t}");
         }
@@ -212,6 +220,7 @@ mod tests {
             "内容を確認してから必ず記録してください",
             "利用者家族の腰を支えてください",
             "内容を確認した後も記録してください",
+            "利用者さんの腰を支えて",
         ] {
             assert_eq!(b.lookup_ja_ne(t), None, "{t}");
         }

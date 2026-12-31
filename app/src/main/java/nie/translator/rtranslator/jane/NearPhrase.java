@@ -44,11 +44,15 @@ final class NearPhrase {
     };
     private static final Pattern[] P = java.util.Arrays.stream(ROWS).map(r -> Patterns.of(r[0])).toArray(Pattern[]::new);
 
+    // 体温を測って。 is an order; 体温を測って without its end may go on (測ってから)
+    private static final Pattern ORDER_END = Patterns.of("[てで][。！!]\\s*$");
+
     /** The key, or "" when the sentence is too short for one. */
     static String key(String ja) { return MagiText.pick("near", () -> keyJava(ja), ja); }
 
     private static String keyJava(String ja) {
         String t = PhraseBook.phraseKeyJava(ja);
+        if (ORDER_END.matcher(ja).find()) t += "ください";
         for (int i = 0; i < P.length; i++) t = P[i].matcher(t).replaceAll(ROWS[i][1]);
         return t.length() < MIN_CHARS ? "" : t;
     }
