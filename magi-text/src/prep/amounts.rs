@@ -24,6 +24,9 @@ struct Table {
     litre: Regex,
     pressure: Regex,
     pressure_run: Regex,
+    counted: Regex,
+    measured: Regex,
+    room: Regex,
 }
 
 static T: LazyLock<Table> = LazyLock::new(|| {
@@ -43,6 +46,9 @@ static T: LazyLock<Table> = LazyLock::new(|| {
         litre: of("LITRE"),
         pressure: of("PRESSURE"),
         pressure_run: of("PRESSURE_RUN"),
+        counted: of("COUNTED"),
+        measured: of("MEASURED"),
+        room: of("ROOM"),
     }
 });
 
@@ -96,11 +102,16 @@ pub fn to_digits(text: &str) -> String {
     let t = j::replace_all_with(&T.half, &t, |c| {
         format!("{}.5{}", each(j::group(c, 1)), j::group(c, 2))
     });
-    if !t.contains("血圧") {
-        return t;
-    }
-    let t = j::replace_all_with(&T.pressure, &t, pressure);
-    j::replace_all_with(&T.pressure_run, &t, pressure)
+    let t = if t.contains("血圧") {
+        let t = j::replace_all_with(&T.pressure, &t, pressure);
+        j::replace_all_with(&T.pressure_run, &t, pressure)
+    } else {
+        t
+    };
+    // 百五歳 came out as 15, 二百四号室 as 24
+    let t = j::replace_all_with(&T.counted, &t, |c| whole(j::group(c, 1)));
+    let t = j::replace_all_with(&T.measured, &t, |c| whole(j::group(c, 1)));
+    j::replace_all_with(&T.room, &t, |c| each(j::group(c, 1)))
 }
 
 /// 四五, 四、五: 4〜5, each with `tens` before it or `times` after it
@@ -151,7 +162,7 @@ fn each(s: &str) -> String {
 fn whole(s: &str) -> String {
     if s == "ゼロ" || s == "れい" {
         "0".to_string()
-    } else if s.contains('十') || s.contains('百') {
+    } else if s.contains(['十', '百', '千']) {
         numbers::parse(s).to_string()
     } else {
         each(s)
@@ -176,7 +187,11 @@ mod tests {
             }
             for unit in ["錠", "分", "日間", "回", "ミリグラム", "単位", "度", "歳"] {
                 let text = format!("薬は{said}{unit}です。");
-                assert_eq!(super::to_digits(&text), text);
+                let got = super::to_digits(&text);
+                assert!(
+                    got == text || got == format!("薬は{n}{unit}です。"),
+                    "{text} -> {got}"
+                );
             }
         }
     }
