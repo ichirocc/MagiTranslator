@@ -46,6 +46,16 @@ public class TextPartsTest {
         eq(sent(p) + p.translation(List.of("नुहाउने")), "[入浴]「नुहाउने」", "marks around the whole line");
         eq(sent(TextParts.lines("体温36→37に").get(0)) + sent(TextParts.lines("麦茶2圓mlとプリン").get(0)), "[体温36→37に][麦茶（量は不明）とプリン]", "numbers beside an arrow, an amount not read");
         eq(TextParts.nepali("ठीक छ।").get(0).translation(List.of(" x ")), " x ", "a Nepali sentence as the model gave it");
+        for (String m : new String[]{"・", "□ ", "※", "①", "1. ", "(2) ", "３）", "□①", "→"}) {
+            p = TextParts.lines(m + "手を洗ってください").get(0);
+            eq(sent(p) + p.translation(List.of("", "x")), "[null, 手を洗ってください]" + m.trim() + " x", "the mark of an item " + m);
+        }
+        eq(sent(TextParts.lines("・窓を閉める", s -> false).get(0)) + sent(TextParts.lines("① 窓を閉める", s -> false).get(0)), "[・窓を閉める][null, 窓を閉める]", "a sentence of no phrase book keeps ・, not ①");
+        eq(sent(TextParts.lines("①の薬").get(0)), "[①の薬]", "a number that is a word");
+        StringBuilder words = new StringBuilder();
+        for (TextParts.Part w : TextParts.lines("1.5倍\n2)と3)の薬\n①②の部屋\n15分後\n7. 30 入浴\n○さん\n-2度")) words.append(sent(w));
+        eq(words.toString(), "[1.5倍][2)と3)の薬][①②の部屋][15分後][7. 30 入浴][○さん][-2度]", "numbers and signs that are words");
+        eq(sent(TextParts.lines("①もう一度").get(0)) + show(TextParts.lines("・ 128/76")), "[null, もう一度]=・ 128/76=", "words that begin like a particle, no words after the mark");
         eq(show(TextParts.lines("申し送り\n\n03-1234\n入浴は中止です。明日です。")), "<申し送り>/=03-1234=/<入浴は中止です。明日です。>", "a photo goes by line");
         if (failed > 0) throw new AssertionError(failed + " failed");
     }

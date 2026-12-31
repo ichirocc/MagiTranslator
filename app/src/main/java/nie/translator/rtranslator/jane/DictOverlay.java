@@ -92,7 +92,7 @@ public final class DictOverlay {
                     int eq = l.indexOf('=');
                     return eq > 0 ? l.substring(0, eq) : null;
                 }
-                case PERSON: {   // PersonNames: kind TAB spellings TAB katakana [TAB word]
+                case PERSON: {   // PersonNames: kind TAB spellings TAB katakana [TAB word or heard]
                     String[] f = line.split("\t");
                     if (f.length < 3) return null;
                     return f[0] + "\t" + Normalizer.normalize(f[1], Normalizer.Form.NFC);
@@ -265,7 +265,7 @@ public final class DictOverlay {
     public static final Dict PHRASES_JA_VI = new Dict("phrases_ja_vi", "決まった文（日本語→ベトナム語）", true, "jane/phrases_ja_vi.tsv", TAB, 2, null, "日本語", "ベトナム語");
     public static final Dict SURNAMES = new Dict("surnames", "名字の読み方", false, "jane/surnames.txt", SURNAME, 2, null, "名字（漢字）", "読み（カタカナ）");
     public static final Dict PERSON_NAMES = new Dict("person_names", "ネパール・ベトナムの人の名前", false, "jane/person_names.tsv", PERSON, 3, null,
-            "種類（ne / ne-family / vi / vi-family / vi-word）", "つづり（| で区切る）", "カタカナ", "印（word = ふつうの言葉でもある）");
+            "種類（ne / ne-family / vi / vi-family / vi-word）", "つづり（| で区切る）", "カタカナ", "印（word = ふつうの言葉でもある、heard = ネパール語で読むだけ）");
     public static final Dict ASR_CARE_FIX = new Dict("asr_care_fix", "介護の言葉の聞き違い直し", false, "jane/asr_care_fix.tsv", REGEX, 2, null, "聞き違い（正規表現）", "直し（$1 などで括弧の中身）");
     public static final Dict GIVEN_NAMES = new Dict("given_names", "下の名前の読み方", false, "jane/given_names.txt", SURNAME, 2, null, "名前（漢字）", "読み（カタカナ）");
     public static final Dict NAME_KANJI = new Dict("name_kanji", "聞き取った名字を漢字にする", false, "jane/name_kanji.tsv", READING, 2, null,

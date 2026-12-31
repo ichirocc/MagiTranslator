@@ -1492,6 +1492,9 @@ public class JaNeLibraryTest {
         // NePunctuation: restore the final mark speech recognition drops
         eq("तपाईं कहाँ जानुहुन्छ?", NePunctuation.restore("तपाईं कहाँ जानुहुन्छ"), "wh-word -> ?");
         eq("के तपाईं आउनुहुन्छ?", NePunctuation.restore("के तपाईं आउनुहुन्छ"), "initial के -> ?");
+        eq("तपाईंले बिहानको औषधि खानुभयो?", NePunctuation.restore("तपाईंले बिहानको औषधि खानुभयो"), "asked of the person cared for");
+        eq("तपाईंले गलत औषधि खानुभयो।", NePunctuation.restore("तपाईंले गलत औषधि खानुभयो"), "told, not asked");
+        eq("तपाईंले बिहानको औषधि खानुभएन।", NePunctuation.restore("तपाईंले बिहानको औषधि खानुभएन"), "not taken: left as told");
         eq("म घर जान्छु।", NePunctuation.restore("म घर जान्छु"), "statement -> danda");
         eq("म घर जान्छु।", NePunctuation.restore("म घर जान्छु।"), "already ended: unchanged");
         eq("यो कति हो?", NePunctuation.restore("यो कति हो?"), "already a question: unchanged");

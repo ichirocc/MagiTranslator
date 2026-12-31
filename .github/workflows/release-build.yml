@@ -282,6 +282,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaint.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoShapes.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPhrases.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoSecond.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTiles.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOverlay.java \
@@ -301,6 +302,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStripTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGuideTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoShapesTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPhrasesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoSecondTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTilesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOverlayTest.java \
@@ -405,6 +407,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoTextTest   # what a photo's line becomes before the model (as MPtranslation)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoLinesTest   # the lines of a photo (magi.441)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFixTest   # the misreadings offered for a photo (magi.442)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoPhrasesTest   # a sentence misread by a few letters that is a phrase of the books
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoShapesTest   # times without their colon, values no body has, half-width katakana
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoSecondTest   # where a second reading of a photo differs in a number, a unit or a negation
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoTilesTest   # small print of a large photo read once more in tiles, lines cut by an edge put together

@@ -102,6 +102,14 @@ public final class PhraseBook {
 
     public int size() { return jaNe.size(); }
 
+    /** the Japanese of every line that is asked by it, the fallback's too: what a misread sentence of a photo may be */
+    public java.util.List<String> japanese() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (PhraseBook p = this; p != null; p = p.fallback)
+            synchronized (p.lines) { for (Object[] l : p.lines) if (!(Boolean) l[3]) out.add((String) l[0]); }
+        return out;
+    }
+
     /** every accepted line as written: {ja, ne, jaToNeOnly, neToJaOnly}, for the example bank */
     private final java.util.List<Object[]> pairs = new java.util.ArrayList<>();
     private final java.util.concurrent.ConcurrentHashMap<String, Double> jaShare = new java.util.concurrent.ConcurrentHashMap<>();
