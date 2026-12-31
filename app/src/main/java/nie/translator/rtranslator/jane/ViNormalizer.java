@@ -573,7 +573,7 @@ public final class ViNormalizer {
                 if (a.equals("ngày") && k > 0 && joined[k] && (DIGIT.containsKey(tok[k - 1]) || tok[k - 1].equals("mười") || tok[k - 1].equals("mươi") || digit(tok[k - 1].charAt(0)))) return false;
                 int d = small(k + 1, 31), e = next;
                 if (d == 0 || (a.equals("ngày") && !at(e).equals("tháng"))) return false;   // ngày ba lần: three times a day
-                String t = "ngày " + d;
+                String t = (!a.equals("ngày") && before(k).equals("ngày") ? "" : "ngày ") + d;   // ngày mùng 3
                 if (at(e).equals("tháng")) {
                     int m = small(e + 1, 12);
                     if (m > 0 && !AMOUNT.contains(at(next))) { put(k, next - 1, t + " tháng " + m); return true; }

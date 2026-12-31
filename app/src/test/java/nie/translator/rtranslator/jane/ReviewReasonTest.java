@@ -30,6 +30,10 @@ public class ReviewReasonTest {
         eq(show("ja", "ne", "150ml飲みました。", "पानी पिउनुभयो।"), "NUMBER|150ml|-", "a number that is not there");
         eq(ReviewReason.marked("ja", "vi", "お茶を飲みました。", "Đã uống trà.").kind.toString(), "OTHER", "marked for something these checks do not see");
         eq(show("ja", "ne", "", "x"), "none", "nothing said");
+        eq(show("ne", "ja", "मेरो तलब अठार मान हो।", "私の給料は18万円です。"), "none", "right, an amount said in words: read as the translator reads it");
+        eq(show("ne", "ja", "प्रेसर डेढ सय बाइ एक सय दुई छ।", "血圧は150/102です。"), "none", "right, a blood pressure said in words");
+        eq(show("ne", "ja", "प्रेसर डेढ सय बाइ एक सय दुई छ।", "血圧は100/52です。"), "NUMBER|-|100", "another blood pressure");
+        eq(show("ne", "ja", "मेरो तलब अठार मान हो।", "私の給料は1800円です。"), "NUMBER|-|1800", "another amount");
 
         //訳し直す: the first drawn translation without a fault, never one with it
         final String[] drawn = {"खानापछिको औषधि 2 दिन खानुभयो।", "खानापछिको औषधि 2 दिन खानुभएको छ।", "खानापछिको औषधि 2 चक्की खानुभयो।"};
