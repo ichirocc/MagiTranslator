@@ -1,4 +1,4 @@
-package nie.translator.rtranslator.jane;
+package nie.translator.rtranslator.downloader;
 
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -12,7 +12,7 @@ import java.util.Locale;
  * Downloads a user dictionary / PLaMo adapter from GitHub (a Releases asset or a raw file). Only https on
  * github.com / raw.githubusercontent.com is accepted, redirects are followed only to GitHub's download hosts,
  * and the body is capped (the adapter limit), so a wrong address cannot fill the storage. Plain Java (no
- * Android classes): unit-tested in JaNeLibraryTest.
+ * Android classes): unit-tested in GitHubAddressTest.
  */
 public final class GitHubFiles {
     private GitHubFiles() {}
