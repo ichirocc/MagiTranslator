@@ -29,6 +29,10 @@ final class ViStops {
     private static final Set<String> IN_NUMBER = words("lăm nhăm mốt mươi chục rưỡi rưởi phẩy phảy linh lẻ ngàn"),
             COUNTED = words("tư chấm phết đơn mi mili mililít mililit miligam miligram microgam micro xi cc ml mg mcg gam gram li lít ly ký kí ki kg cân tạ độ phần xăng centimet cm mm mét phân viên giọt gói ống lọ muỗng thìa cốc chén bát tô miếng cái chiếc mũi liều bước vòng cây tấm lần lượt người tuổi tiếng giờ phút giây ngày tuần tháng đồng triệu tỷ phòng giường nhịp yên đô xê gờ trên hộp vỉ chai túi lon ca lượt ngụm bữa");
     private static final Set<String> MEAL = words("trước sau giữa mỗi từng các"), MEDICINE = words("hạ giảm kháng an nhỏ bổ xịt huyết tiểu");
+    private static final Set<String> READ = words("mạch spo2 oxy huyết nhịp đường nhiệt thân cân"), WHEN = words("hôm sáng trưa chiều tối đêm bây lúc"), WHOSE = words("của áp huyết tim thở độ nhiệt nặng ấy này kia nội ngoại"),
+            HOW_IT_IS = words("cao thấp tốt ổn tăng giảm tụt bình yếu nhanh chậm hơi rồi vẫn xuống lên đo đều đẹp kém được có không chưa đã đang");
+    private static final Set<String> BED = words("phòng giường");
+    private static final Set<String> SPAN = words("ngày tuần tháng năm"), NOT_PER = words("nay qua trước sau nữa rồi này tới đầu");
     private static byte[] table;
 
     private static Set<String> words(String s) { return new HashSet<>(Arrays.asList(s.split(" "))); }
@@ -64,7 +68,7 @@ final class ViStops {
     private static boolean mayEnd(String[] w, int i, int last) {
         int left = i - last, right = w.length - i;
         if (left < 2 || right < 2 || GOES_ON_AFTER.contains(w[i - 1]) || GOES_ON_WITH.contains(w[i])) return false;
-        if (goesOn(w, i, last)) return false;
+        if (goesOn(w, i, last) || perWeek(w, i, last) || valueToCome(w, i, last)) return false;
         // tiêm hai mươi | lăm đơn vị insulin: 25 units came out as "the 20th injection"
         if (w[i].equals("tư") && (w[i - 1].equals("tháng") || w[i - 1].equals("thứ"))) return false;   // hẹn khám ngày mười hai tháng | tư có hẹn: April, Wednesday
         if (IN_NUMBER.contains(w[i]) || COUNTED.contains(w[i]) && (NUMBER.contains(w[i - 1]) || IN_NUMBER.contains(w[i - 1]) || w[i - 1].equals("tư") || Character.isDigit(w[i - 1].charAt(0)))) return false;
@@ -80,6 +84,8 @@ final class ViStops {
         if (w[i - 1].equals("nào") && Arrays.asList(w).subList(i, w.length).contains("thì")) return false;
         // năm hai nghìn không trăm mười bà bị ngã
         if (DATE.contains(w[last]) && (NUMBER.contains(w[i - 1]) || Character.isDigit(w[i - 1].charAt(0)))) return false;
+        // phòng 2 | hôm nay có khách: the room alone is no sentence; phòng 3 | bác Lan bị ngã is
+        if (BED.contains(w[last]) && left <= 3 && number(w[i - 1]) && !PERSON.contains(w[i])) return false;
         // gọi cấp cứu rồi ép tim: call, then press
         if (w[i - 1].equals("rồi") && Arrays.asList(w).subList(Math.min(last + 2, i), i).contains("gọi")) return false;
         // bà ăn rồi uống thuốc: "and then"
@@ -94,6 +100,32 @@ final class ViStops {
     private static boolean toldTo(String[] w, int i) {
         return HELPER.contains(w[i]) && !w[i - 1].equals("ơn") && (at(w, i + 1).equals("hãy") || DO.contains(at(w, i + 1)) && REQUEST_ENDS.contains(w[w.length - 1]));
     }
+
+    /** một tuần đi | bệnh viện 3 lần: three times a week, cut behind đi it came out as "a week in hospital" */
+    private static boolean perWeek(String[] w, int i, int last) {
+        int k = PERSON.contains(w[last]) ? last + 1 : last;
+        if (!at(w, k).equals("một") && !at(w, k).equals("1") || !SPAN.contains(at(w, k + 1)) || NOT_PER.contains(at(w, k + 2))) return false;
+        for (int j = i; j + 1 < w.length && j < last + 12; j++)
+            if (w[j + 1].equals("lần") && (NUMBER.contains(w[j]) || w[j].equals("mấy") || Character.isDigit(w[j].charAt(0)))) return true;
+        return false;
+    }
+
+    /** huyết áp của bác | hôm nay trăm hai, đường huyết | bác Hà 180, mạch | bác giường 3 82: the reading's number is still to come. Not huyết áp bác ổn rồi | hôm nay hai người nghỉ */
+    private static boolean valueToCome(String[] w, int i, int last) {
+        int k = last + 1;
+        if (!READ.contains(w[last])) return false;
+        while (k < w.length && (WHOSE.contains(w[k]) || PERSON.contains(w[k]) || PERSON.contains(w[k - 1]) && !HOW_IT_IS.contains(w[k]) && !WHEN.contains(w[k]) && !BED.contains(w[k]))) k++;
+        if (k - last > 6) return false;
+        if (BED.contains(at(w, k))) {
+            k += at(w, k + 1).equals("số") ? 3 : 2;
+            while (IN_NUMBER.contains(at(w, k)) && !at(w, k).equals("trăm")) k++;   // giường mười lăm | một trăm tám
+        }
+        else if (WHEN.contains(at(w, k))) k += 2;
+        if (at(w, k).equals("là")) k++;
+        return i <= k && number(at(w, k)) && !at(w, k + 1).equals("người");
+    }
+
+    private static boolean number(String x) { return NUMBER.contains(x) || Character.isDigit(x.charAt(0)); }
 
     /** The two words around the gap belong together. */
     private static boolean goesOn(String[] w, int i, int last) {
