@@ -72,13 +72,7 @@ public final class NoiseReducer {
                 if (!enabled(c) || !ParakeetJa.enabled(c) || !ensureLoaded(c)) return;
                 boolean guard = guarded(c);
                 long wall = SystemClock.elapsedRealtime(), cpu = SystemClock.currentThreadTimeMillis();
-                boolean fast;
-                nie.translator.rtranslator.plamo.PlamoEngine.noiseReduction(true);   //a translation leaves it a core
-                try {
-                    fast = first(guard, () -> nativeFeed(handle, pcm));
-                } finally {
-                    nie.translator.rtranslator.plamo.PlamoEngine.noiseReduction(false);
-                }
+                boolean fast = first(guard, () -> nativeFeed(handle, pcm));
                 wall = SystemClock.elapsedRealtime() - wall;
                 cpu = SystemClock.currentThreadTimeMillis() - cpu;
                 float pace = nativePace(handle);
@@ -137,7 +131,15 @@ public final class NoiseReducer {
     /** with {@code guard} the work on this thread goes before the others; afterwards the thread is as it was (threads
      *  made by a thread take its priority over: the native workers must not) */
     private static <T> T first(boolean guard, java.util.function.Supplier<T> work) {
-        if (!guard) return work.get();
+        nie.translator.rtranslator.plamo.PlamoEngine.noiseReduction(true);   //a translation leaves it a core
+        try {
+            return guard ? raised(work) : work.get();
+        } finally {
+            nie.translator.rtranslator.plamo.PlamoEngine.noiseReduction(false);
+        }
+    }
+
+    private static <T> T raised(java.util.function.Supplier<T> work) {
         int me = Process.myTid(), before = Process.getThreadPriority(me);
         try { Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO); } catch (SecurityException ignored) { }   //not allowed: as it is
         try {
