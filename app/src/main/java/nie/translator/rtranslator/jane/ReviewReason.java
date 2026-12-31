@@ -38,7 +38,8 @@ public final class ReviewReason {
         }
         boolean toNe = "ja".equals(src) && "ne".equals(tgt), fromNe = "ne".equals(src) && "ja".equals(tgt);
         if (!toNe && !fromNe) return SafetyCheck.wrong(src, tgt, text, out) == null ? null : new ReviewReason(Kind.NOT, not(src, text), null);
-        List<TranslationValidator.Issue> issues = toNe ? TranslationValidator.validateJaToNe(text, out, null) : TranslationValidator.validateNeToJa(text, out);
+        // the Nepali as the translator reads it: with the words as said, 18万円 for अठार मान and 150/102 for डेढ सय बाइ एक सय दुई were marked (44 of 161 sentences, 2026-12-31)
+        List<TranslationValidator.Issue> issues = toNe ? TranslationValidator.validateJaToNe(text, out, null) : TranslationValidator.validateNeToJa(NeNumberNormalizer.forNeJa(text), out);
         boolean other = false, not = false;
         for (TranslationValidator.Issue i : issues) {
             if (!i.hard) continue;

@@ -251,7 +251,47 @@ public class NeNumberNormalizerTest {
             {"बिहान 7, दिउँसो 12, बेलुका 6 बजे खाना हुन्छ।", "बिहान 7 बजे, दिउँसो 12 बजे, बेलुका 6 बजे खाना हुन्छ।"},
             {"बिहान 2, बेलुका 3 गिलास पानी पिउनुहोस्।", "बिहान 2 गिलास, बेलुका 3 गिलास पानी पिउनुहोस्।"}
         };
-        eq(NeNumberNormalizer.normalize("इन्सुलिन बिहान दस, बेलुका आठ बजे छ युनिट।"), "इन्सुलिन बिहान दस, बेलुका आठ बजे छ युनिट।", "the ten may be units: no hour is written");
+        eq(NeNumberNormalizer.normalize("इन्सुलिन बिहान दस, बेलुका आठ बजे छ युनिट।"), "इन्सुलिन बिहान दस, बेलुका आठ बजे 6 युनिट।", "the ten may be units: no hour is written");
+        eq(NeNumberNormalizer.normalize("सैँतीस दशमलव पाँचभन्दा माथि भए भन्नुहोस्।"), "37.5 डिग्रीभन्दा माथि भए भन्नुहोस्।", "a decimal with an ending: read as 37 degrees 500");
+        eq(NeNumberNormalizer.normalize("ज्वरो अठतीस दशमलव दुईमा पुग्यो।"), "ज्वरो 38.2 डिग्रीमा पुग्यो।", "a decimal with an ending: read as 37 degrees 500");
+        eq(NeNumberNormalizer.normalize("37 दशमलव 5भन्दा माथि।"), "37.5 डिग्रीभन्दा माथि।", "a decimal with an ending: read as 37 degrees 500");
+        eq(NeNumberNormalizer.normalize("तौल पचास दशमलव दुईको थियो।"), "तौल 50.2को थियो।", "a decimal with an ending: read as 37 degrees 500");
+        eq(NeNumberNormalizer.normalize("सैँतीस दशमलव शून्यभन्दा माथि।"), "37.0 डिग्रीभन्दा माथि।", "a decimal with an ending: read as 37 degrees 500");
+        eq(NeNumberNormalizer.normalize("सैँतीस दशमलव पाँच छ।"), "37.5 डिग्री छ।", "a decimal with an ending: read as 37 degrees 500");
+        eq(NeNumberNormalizer.normalize("प्रेसर डेढ सय बाइ एक सय दुई छ।"), "प्रेसर 150/102 छ।", "a pressure told with डेढ सय");
+        eq(NeNumberNormalizer.normalize("रक्तचाप सवा सय बाइ अस्सी छ।"), "रक्तचाप 125/80 छ।", "a pressure told with डेढ सय");
+        eq(NeNumberNormalizer.normalize("प्रेसर पौने दुई सय बाइ सय छ।"), "प्रेसर 175/100 छ।", "a pressure told with डेढ सय");
+        eq(NeNumberNormalizer.normalize("प्रेसर डेढ सय छ।"), "प्रेसर 150 छ।", "a pressure told with डेढ सय");
+        eq(NeNumberNormalizer.normalize("डेढ सय जना आए।"), "150 जना आए।", "a pressure told with डेढ सय");
+        eq(NeNumberNormalizer.normalize("एक हजार डेढ सय रुपैयाँ।"), "1150 रुपैयाँ।", "a half hundred behind a thousand");
+        eq(NeNumberNormalizer.normalize("दुई हजार सवा तीन सय येन।"), "2325 येन।", "a half hundred behind a thousand");
+        eq(NeNumberNormalizer.normalize("एक हजार सवा सय।"), "1125।", "a half hundred behind a thousand");
+        eq(NeNumberNormalizer.normalize("एक हजार दुईसय।"), "1200।", "a half hundred behind a thousand");
+        eq(NeNumberNormalizer.normalize("दुई सय डेढ सय।"), "200 150।", "a half hundred behind a thousand");
+        eq(NeNumberNormalizer.normalize("छ किलोमिटर हिँड्नुभयो।"), "6 किलोमिटर हिँड्नुभयो।", "six of a measure, or \"is\"");
+        eq(NeNumberNormalizer.normalize("छ तलामा जानुहोस्।"), "6 तलामा जानुहोस्।", "six of a measure, or \"is\"");
+        eq(NeNumberNormalizer.normalize("नुन छ ग्राम मात्र।"), "नुन 6 ग्राम मात्र।", "six of a measure, or \"is\"");
+        eq(NeNumberNormalizer.normalize("छ दिनमा तीन पटक।"), "छ दिनमा तीन पटक।", "six of a measure, or \"is\"");
+        eq(NeNumberNormalizer.normalize("भात छ चम्चा छैन।"), "भात छ चम्चा छैन।", "six of a measure, or \"is\"");
+        eq(NeNumberNormalizer.normalize("सुगर दुई सय छ।"), "सुगर 200 छ।", "six of a measure, or \"is\"");
+        eq(NeNumberNormalizer.normalize("मेरो तलब अठार मान हो।"), "मेरो तलब 180000 येन हो।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("महिनामा चार पाँच मान बचत हुन्छ।"), "महिनामा 40000 देखि 50000 येन बचत हुन्छ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("महिनामा बीस पच्चीस मान कमाउँछु।"), "महिनामा 200000 देखि 250000 येन कमाउँछु।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("महिनामा २०-२५ मान कमाउँछु।"), "महिनामा 200000 देखि 250000 येन कमाउँछु।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("साढे पाँच मान भाडा तिर्छु।"), "55000 येन भाडा तिर्छु।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("साढे सत्र मान पाउँछु।"), "175000 येन पाउँछु।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("पौने दुई मान लाग्यो।"), "17500 येन लाग्यो।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("डेढ मान लाग्छ।"), "15000 येन लाग्छ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("तीन मान पाँच हजार तिरेँ।"), "35000 येन तिरेँ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("तीन मान पाँच सेन तिरेँ।"), "35000 येन तिरेँ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("पाँच सेन दिनुहोस्।"), "5000 येन दिनुहोस्।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("एक सय बीस मान चाहिन्छ।"), "1200000 येन चाहिन्छ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("पाँच मानभन्दा बढी लाग्छ।"), "50000 येनभन्दा बढी लाग्छ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("पाँच मान येनको टिकट किनेँ।"), "50000 येनको टिकट किनेँ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("उहाँको मान राख्नुपर्छ।"), "उहाँको मान राख्नुपर्छ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("सुगरको मान १२० छ।"), "सुगरको मान 120 छ।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("एक मान बहादुर नामको मान्छे आयो।"), "एक मान बहादुर नामको मान्छे आयो।", "ten thousands of yen");
+        eq(NeNumberNormalizer.normalize("पाँच मानिस छन्।"), "पाँच मानिस छन्।", "ten thousands of yen");
         for (String[] p : amount) eq(NeNumberNormalizer.normalize(p[0]), p[1], p[0]);
         // a room to go to, values that are no temperature and no clock, words that only look like numbers, and a countdown
         String[][] meant = {
