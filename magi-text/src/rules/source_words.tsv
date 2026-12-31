@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator 66b5240a; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator 6748dd23; do not edit by hand.
 # language	pattern	replacement
 ja	(我慢|がまん|辛抱)(?:しないで|せずに)[、,]?(すぐに?|早めに|遠慮なく)?(?:言って|いって|教えて|おしえて|伝えて)(?=(?:ください|下さい|ね|[。！!]|$))	$1しないで$2知らせて
 ja	((?:トイレ|お手洗い|おしっこ|お小水)[はを]?(?:我慢|がまん))(?:しないで|せずに)(?=(?:すぐ)?(?:声を(?:かけ|掛け)|呼んで|よんで|ナースコール))	$1しないで、
@@ -1032,7 +1032,7 @@ ja-modern	油を売っ	さぼっ
 ja-modern	油を売る	さぼる
 ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])こん身	渾身
 ja-modern	誤えん	誤嚥
-ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])えん下	嚥下
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])えん下(?![さろりが])	嚥下
 ja-modern	(?<=脳|心筋)こうそく	梗塞
 ja-modern	褥そう	褥瘡
 ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])じょくそう	褥瘡
@@ -1046,11 +1046,11 @@ ja-modern	脱きゅう	脱臼
 ja-modern	打ぼく	打撲
 ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])おう吐	嘔吐
 ja-modern	嘔と	嘔吐
-ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])とう痛	疼痛
-ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])そう痒	瘙痒
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])とう痛(?![みいくかむめ])	疼痛
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])そう痒(?![いくかみ])	瘙痒
 ja-modern	進ちょく	進捗
 ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])ひっ迫	逼迫
-ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])ばん回	挽回
+ja-modern	(?<![ぁ-ゖ&&[^のをはがもにでとへや]])ばん回(?!数)	挽回
 ja-modern	改ざん	改竄
 ja-modern	漏えい	漏洩
 ja-modern	破たん	破綻

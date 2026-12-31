@@ -1454,6 +1454,10 @@ public class FixedExpressionsTest {
                 {"主治医の指示で、明日の朝食は抜きです。", "主治医の指示で、明日の朝食はなしです。"}, {"検査なので、昼食は抜きになります。", "検査なので、昼食はなしになります。"},
                 {"私は朝ごはん抜きです。"}, {"夜だけ抜きですね。"}, {"微熱は下がりません。"}})
             eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "fever, skipped meal " + p[0]);
+        // the one replaced is the one named; a door is not the resident; 半泣き is no half day
+        for (String[] p : new String[][] {{"佐藤さんの夜勤を代わってください。", "佐藤さんの代わりに夜勤をしてください。"}, {"私の夜勤を代わってください。", "私の代わりに夜勤をしてください。"},
+                {"ドアが閉まろうとしたら、知らせてください。"}, {"1日半泣きでした。"}})
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "desk check " + p[0]);
         // words written half in kana (交ぜ書き): the kanji; not inside other words (から致します, いちばん回って)
         for (String[] p : new String[][] {{"こん身の選曲でした。", "渾身の選曲でした。"},
                 {"食事のとき誤えんに注意してください。", "食事のとき誤嚥に注意してください。"},
@@ -1464,6 +1468,8 @@ public class FixedExpressionsTest {
                 {"点数をばん回しました。", "点数を挽回しました。"},
                 {"こちらから致します。"},
                 {"いちばん回ってます。"},
+                {"ありがとう痛みが取れました。"}, {"背中がそう痒くないです。"}, {"一ばん回数が多いのは朝です。"}, {"応えん下さい。"},
+                {"とう痛の訴えがあります。", "疼痛の訴えがあります。"}, {"そう痒感があります。", "瘙痒感があります。"},
                 {"急こうそくで走る。"}})
             eq(JaNormalizer.modernize(p[0]), p[p.length - 1], "mazegaki " + p[0]);
         // なると as an item of a list of foods was read as "then": なると巻き; not a clause (そうなると, なると、大変。)
