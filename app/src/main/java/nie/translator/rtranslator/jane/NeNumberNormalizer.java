@@ -185,7 +185,7 @@ public final class NeNumberNormalizer {
     }
 
     /** the value of a number word, null for any other word */
-    private static Integer word(String t) {
+    static Integer word(String t) {
         Integer v = NUM.get(t);
         if (v != null || t.length() > 20) return v;
         String f = fold(t);
@@ -229,7 +229,7 @@ public final class NeNumberNormalizer {
     /** The ne->ja hook of both engines: normalised unless -Djane.neNumbers=false, the raw text on any failure. */
     public static String forNeJa(String t) {
         if (t == null || !Boolean.parseBoolean(System.getProperty("jane.neNumbers", "true"))) return t;
-        return normalize(t);
+        return NeEnglishNumbers.units(normalize(NeNumberPairs.write(NeEnglishNumbers.toDigits(t))));
     }
 
     /** Never throws: on any failure the text comes back as it was. */

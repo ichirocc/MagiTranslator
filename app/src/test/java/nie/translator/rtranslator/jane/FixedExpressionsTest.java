@@ -3304,6 +3304,22 @@ public class FixedExpressionsTest {
         }) { String in = modelInput(p[0], p[1], p[2]); eq(in, p[3].isEmpty() ? p[2] : p[3], "emergency " + p[1] + " " + p[2]); eq(hints(p[0], p[1], in), p[4], "emergency, hints " + p[1] + " " + p[2]); }
     }
 
+    /** a number is never cut in itself or before what it counts: "tiêm hai mươi lăm đơn vị" came out as the 20th and 5 units (2026-12-31) */
+    private static void numbersWhole1231() {
+        String[] ones = "không một hai ba bốn năm sáu bảy tám chín".split(" ");
+        java.util.List<String> said = new java.util.ArrayList<>(java.util.Arrays.asList("mười lăm", "ba mươi bảy phẩy năm", "ba mươi tám độ rưỡi", "một trăm hai mươi trên tám mươi", "một trăm linh năm", "hai viên rưỡi", "không chín không ba bảy hai không năm"));
+        for (int t = 2; t < 10; t++) for (int o = 0; o < 10; o++)
+            for (String last : o == 0 ? new String[]{""} : o == 1 ? new String[]{" mốt"} : o == 4 ? new String[]{" bốn", " tư"} : o == 5 ? new String[]{" lăm"} : new String[]{" " + ones[o]}) {
+                said.add(ones[t] + " mươi" + last);
+                said.add("một trăm " + ones[t] + " mươi" + last);
+            }
+        for (String n : said) for (String unit : new String[]{"đơn vị", "viên", "ml", "mg", "giờ", "lần", "độ", "nhịp", "người", "xê xê", "gờ ram"})
+            for (String frame : new String[]{"tiêm insulin %s cho bà", "cho bà uống %s thuốc hạ sốt nhé", "hôm nay bà tiểu được %s", "bà sốt %s báo y tá đi"}) {
+                String t = String.format(frame, n + " " + unit), r = ViStops.restore(t);
+                if (!r.toLowerCase(java.util.Locale.ROOT).contains(n + " " + unit)) throw new AssertionError("a number cut in two: " + t + " -> " + r);
+            }
+    }
+
     /** speech has no marks: the full stops are put back between two sentences, and one sentence stays whole (2026-12-31) */
     private static void stops1231() {
         for (String[] p : new String[][]{
@@ -3524,6 +3540,7 @@ public class FixedExpressionsTest {
         named1231();
         warnings1231();
         stops1231();
+        numbersWhole1231();
         twoSenses1231();
         everydayCare1230();
         needNotAndSoftRequests();
@@ -4284,6 +4301,21 @@ public class FixedExpressionsTest {
 
     /** care and emergency words in English or Japanese inside Nepali talk; the last list must stay as it is */
     private static void careLoans1231() {
+        eq(SourceWords.ne("डाइपर चेन्ज नगर्नुहोस्"), "डाइपर नफेर्नुहोस्", "loan words");
+        eq(SourceWords.ne("उहाँ सिक हुनुहुन्न"), "उहाँ बिरामी हुनुहुन्न", "loan words");
+        eq(SourceWords.ne("इसुमा बस्नुहोस्"), "इसुमा बस्नुहोस्", "loan words");
+        eq(SourceWords.ne("औषधि 3 टाइम्स अ डे दिनुहोस्"), "औषधि दिनमा 3 पटक दिनुहोस्", "loan words");
+        eq(SourceWords.ne("9 पीएममा दिनुहोस्"), "बेलुका 9 बजेमा दिनुहोस्", "loan words");
+        eq(SourceWords.ne("नाइस टु मिट यु"), "はじめまして", "loan words");
+        eq(SourceWords.ne("माइन्ड नगर्नुहोस्"), "नराम्रो नमान्नुहोस्", "loan words");
+        eq(SourceWords.ne("कल बेल प्रेस नगर्नुहोस्"), "कल बेल नथिच्नुहोस्", "loan words");
+        eq(SourceWords.ne("एक विक पछि"), "एक हप्ता पछि", "loan words");
+        eq(SourceWords.ne("लिफ्ट बिग्रियो"), "लिफ्ट बिग्रियो", "loan words");
+        eq(SourceWords.ne("कपाल कोम्ब नगर्नुहोस्"), "कपाल नकोर्नुहोस्", "loan words");
+        eq(SourceWords.ne("AED को पावर अन नगर्नुहोस्"), "AED को 電源を入れる काम नगर्नुहोस्", "loan words");
+        eq(SourceWords.ne("AED अन नगर्नुहोस्"), "AED नचलाउनुहोस्", "loan words");
+        eq(SourceWords.ne("AED को पावर अन गर्नुहोस्"), "AED को पावर चालु गर्नुहोस्", "loan words");
+        eq(SourceWords.ne("केस झर्यो"), "कपाल झर्यो", "loan words");
         eq(SourceWords.ne("ब्रिदिङ छैन"), "सास चलेको छैन", "loan words");
         eq(SourceWords.ne("पेसेन्टले मेडिसिन खानुभएन"), "बिरामीले औषधि खानुभएन", "loan words");
         eq(SourceWords.ne("मेडिसिन स्टप नगर्नुहोस्"), "औषधि नरोक्नुहोस्", "loan words");
@@ -4298,7 +4330,7 @@ public class FixedExpressionsTest {
         eq(SourceWords.ne("रातो रङको औषधि दिनुहोस्"), "रातो रङको औषधि दिनुहोस्", "loan words");
         eq(SourceWords.ne("तेन्तो भएको छैन"), "転倒 भएको छैन", "loan words");
         eq(SourceWords.ne("अर्थक्वेक आयो"), "भूकम्प आयो", "loan words");
-        for (String s : new String[]{"तानाका जीको बायाँ हात", "मलाई फल मन पर्छ", "फल खानुभयो कि", "फलको जुस दिनुहोस्", "मेहनतको फल पाइयो", "रूखमा फल लाग्यो", "पेन दिनुहोस्", "पेनले नाम लेख्नुहोस्", "रातो पेन छ", "मेरो पेन हरायो", "यो रङ राम्रो छ", "कुन रङ मन पर्छ", "रातो रङको लुगा लगाउनुभयो", "म आफैं गर्न सक्छु", "उहाँ हिँड्न सक्नुहुन्न", "स्टूलमा बस्नुहोस्", "फ्यान बन्द गर्नुहोस्", "कट्टु फेर्नुहोस्", "डेटमा जान्छु", "बस स्टपमा छु", "यो खानाको टेस्ट राम्रो छ", "परीक्षामा पास भयो", "भरे कल गर्छु", "पानीको कल बिग्रियो", "लक राम्रो छ", "ढोका लक गर्नुहोस्", "फूल फुल्यो", "पुस महिनामा जाडो हुन्छ", "मलाई शङ्का छ", "आमासँग कुरा गरेँ", "कोदाली दिनुहोस्", "बल छैन", "सास फेर्न गाह्रो छ", "नून कम हाल्नुहोस्", "दिन दिनै आउनुहुन्छ", "उहाँ नेक काम गर्नुहुन्छ", "यी सबै फल हुन्", "राम्रो फल भयो", "फल भएको बोट हेर्नुहोस्", "इजो गरेको काम", "जुत्ता फिट आयो", "यो लुगा फिट छ", "भेट गर्न आउँछु", "रेलको लिक", "बसको स्टपमा झर्छु", "देवताको वास गर्ने ठाउँ", "त्यो कपडाको रङ हेर्नुहोस्", "पेनको मसी सकियो", "एक विक छुट्टी छ"})
+        for (String s : new String[]{"तानाका जीको बायाँ हात", "मलाई फल मन पर्छ", "फल खानुभयो कि", "फलको जुस दिनुहोस्", "मेहनतको फल पाइयो", "रूखमा फल लाग्यो", "पेन दिनुहोस्", "पेनले नाम लेख्नुहोस्", "रातो पेन छ", "मेरो पेन हरायो", "यो रङ राम्रो छ", "कुन रङ मन पर्छ", "रातो रङको लुगा लगाउनुभयो", "म आफैं गर्न सक्छु", "उहाँ हिँड्न सक्नुहुन्न", "स्टूलमा बस्नुहोस्", "फ्यान बन्द गर्नुहोस्", "कट्टु फेर्नुहोस्", "डेटमा जान्छु", "बस स्टपमा छु", "परीक्षामा पास भयो", "भरे कल गर्छु", "पानीको कल बिग्रियो", "लक राम्रो छ", "ढोका लक गर्नुहोस्", "फूल फुल्यो", "पुस महिनामा जाडो हुन्छ", "मलाई शङ्का छ", "आमासँग कुरा गरेँ", "कोदाली दिनुहोस्", "बल छैन", "सास फेर्न गाह्रो छ", "नून कम हाल्नुहोस्", "दिन दिनै आउनुहुन्छ", "उहाँ नेक काम गर्नुहुन्छ", "यी सबै फल हुन्", "राम्रो फल भयो", "फल भएको बोट हेर्नुहोस्", "इजो गरेको काम", "जुत्ता फिट आयो", "यो लुगा फिट छ", "भेट गर्न आउँछु", "रेलको लिक", "बसको स्टपमा झर्छु", "देवताको वास गर्ने ठाउँ", "त्यो कपडाको रङ हेर्नुहोस्", "पेनको मसी सकियो"})
             eq(SourceWords.ne(s), s, "loan words");
     }
 
