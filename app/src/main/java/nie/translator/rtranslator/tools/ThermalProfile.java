@@ -12,13 +12,16 @@ import java.util.Locale;
  */
 public final class ThermalProfile {
     public enum Level {
-        PERFORMANCE(6, 4), BALANCED(4, 3), COOL(3, 3);   //2 threads translate 2.3 times slower than 3 (speed test, magi.625): the cores would only be warm for longer
+        PERFORMANCE(6, 6), BALANCED(4, 3), COOL(3, 3);   //2 threads translate 2.3 times slower than 3 (speed test, magi.625): the cores would only be warm for longer
 
         /** threads of recognition and translation together, and of the translation alone */
         public final int threads, translation;
 
         Level(int threads, int translation) { this.threads = threads; this.translation = translation; }
     }
+
+    /** the most for a decoder's step, and for a translation while the screen is off: nobody waits for it */
+    private static final int FEW = 4;
 
     static final float BALANCED_FROM = 0.85f, COOL_FROM = 0.95f;
     static final long HOLD_MS = 60_000;
@@ -82,9 +85,10 @@ public final class ThermalProfile {
      * recognition with the larger half; {@code standsStill}: the translation waits while speech is encoded (screen off).
      */
     public static int[] share(Level l, boolean hearing, boolean translating, boolean standsStill, int set, int auto, int setSteps) {
-        int translation = hearing ? Math.min(l.translation, Math.max(1, l.threads / 2)) : l.translation;
+        int translation = hearing ? Math.min(l.translation, Math.max(1, l.threads / 2)) : standsStill ? Math.min(l.translation, FEW) : l.translation;
         int room = hearing && translating && !standsStill ? l.threads - translation : l.threads;
         int hear = set > 0 ? Math.min(set, room) : auto <= room ? 0 : room;
-        return new int[]{hear, translation, setSteps > 0 ? Math.min(setSteps, l.translation) : l.translation};
+        int steps = Math.min(l.translation, FEW);
+        return new int[]{hear, translation, setSteps > 0 ? Math.min(setSteps, steps) : steps};
     }
 }

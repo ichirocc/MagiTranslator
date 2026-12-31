@@ -85,6 +85,8 @@ public class ThermalProfileTest {
         check(one, "nobody is left without a thread");
         check(settings, "a smaller number in the settings is kept");
         check(java.util.Arrays.equals(ThermalProfile.share(Level.PERFORMANCE, true, false, false, 0, 5, 0), new int[]{0, 3, 4}), "performance, recognition alone: its own count");
+        check(java.util.Arrays.equals(ThermalProfile.share(Level.PERFORMANCE, false, true, false, 0, 5, 0), new int[]{0, 6, 4}), "performance, translation alone: 6");
+        check(ThermalProfile.share(Level.PERFORMANCE, false, true, true, 0, 5, 0)[1] == 4, "performance, screen off: 4");
         check(java.util.Arrays.equals(ThermalProfile.share(Level.BALANCED, true, true, false, 0, 5, 0), new int[]{2, 2, 3}), "balanced, both: 2 and 2");
         check(java.util.Arrays.equals(ThermalProfile.share(Level.COOL, true, true, false, 0, 5, 0), new int[]{2, 1, 3}), "cool, both: 2 and 1");
         check(java.util.Arrays.equals(ThermalProfile.share(Level.COOL, true, true, true, 0, 5, 0), new int[]{3, 1, 3}), "cool, screen off: recognition has all 3 while the translation waits");

@@ -928,7 +928,7 @@ public class Translator extends NeuralNetworkApi {
     public int speedThreads() {
         if (!speedLock()) return -1;
         try {
-            return speedPlamo() ? plamoEngine.threads() : 0;
+            return speedPlamo() ? plamoEngine.threadsAlone() : 0;
         } finally {
             translationLock.unlock();
         }
