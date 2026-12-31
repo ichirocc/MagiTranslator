@@ -50,6 +50,7 @@ public class TextPartsTest {
             p = TextParts.lines(m + "手を洗ってください").get(0);
             eq(sent(p) + p.translation(List.of("", "x")), "[null, 手を洗ってください]" + m.trim() + " x", "the mark of an item " + m);
         }
+        eq(sent(TextParts.lines("・窓を閉める", s -> false).get(0)) + sent(TextParts.lines("① 窓を閉める", s -> false).get(0)), "[・窓を閉める][null, 窓を閉める]", "a sentence of no phrase book keeps ・, not ①");
         eq(sent(TextParts.lines("①の薬").get(0)), "[①の薬]", "a number that is a word");
         StringBuilder words = new StringBuilder();
         for (TextParts.Part w : TextParts.lines("1.5倍\n2)と3)の薬\n①②の部屋\n15分後\n7. 30 入浴\n○さん\n-2度")) words.append(sent(w));

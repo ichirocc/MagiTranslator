@@ -64,10 +64,12 @@ public final class TextParts {
     }
 
     /** The part for a line of a photo: cut at its arrows, marks around a piece taken off, an amount that was not read said to be unknown. */
-    private static Part photo(String lead, String text) {
+    private static Part photo(String lead, String text, java.util.function.Predicate<String> phrase) {
         List<Ask> asks = new ArrayList<>();
         boolean any = false;
         int mark = markEnd(text);
+        //without its ・ the model took one instruction for "I do"; ① it gets as the number 1
+        if (mark > 0 && !text.substring(0, mark).matches(".*[①-⑳].*") && !phrase.test(text.substring(mark).trim())) mark = 0;
         if (mark > 0) asks.add(new Ask(null, text.substring(0, mark).trim(), "", ""));
         for (String piece : PhotoLines.hasJapanese(text) && PhotoText.staffNumber(text) == null ? PhotoText.atArrows(text.substring(mark)) : new ArrayList<String>()) {
             char[] around = PhotoText.around(piece);
@@ -99,6 +101,11 @@ public final class TextParts {
      * (17:0口) is copied, one whose minutes can only be 00 (10:圓) is written so. A line that starts with a time misread otherwise (17:0口 入浴) is two parts, the second with a space as its lead.
      */
     public static List<Part> lines(String text) {
+        return lines(text, s -> true);
+    }
+
+    /** @param phrase whether the phrase book has the words after the mark of an item: the mark is then taken off */
+    public static List<Part> lines(String text, java.util.function.Predicate<String> phrase) {
         List<Part> out = new ArrayList<>();
         List<String> lines = PhotoLines.split(text);
         lines.replaceAll(l -> PhotoText.sureWords(PhotoText.sureTimes(l)));
@@ -109,8 +116,8 @@ public final class TextParts {
             String rest = line.substring(time).trim();
             if (time > 0 && !rest.isEmpty()) {
                 out.add(new Part(lead, line.substring(0, time), true));
-                out.add(photo(" ", rest));
-            } else out.add(time > 0 ? new Part(lead, line, true) : photo(lead, line));
+                out.add(photo(" ", rest, phrase));
+            } else out.add(time > 0 ? new Part(lead, line, true) : photo(lead, line, phrase));
         }
         return out;
     }

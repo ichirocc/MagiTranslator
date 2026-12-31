@@ -1822,7 +1822,7 @@ public class Translator extends NeuralNetworkApi {
      * grows line by line (isFinal with the last one). Call on the main thread; cancelled as any text translation.
      */
     public void translateLines(final String text, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize) {
-        translateParts(text, nie.translator.rtranslator.voice_translation._text_translation.TextParts.lines(text), languageInput, languageOutput, beamSize);
+        translateParts(text, nie.translator.rtranslator.voice_translation._text_translation.TextParts.lines(text, s -> inPhrases(s, languageOutput)), languageInput, languageOutput, beamSize);
     }
 
     /** A text in parts (the lines of a photo, the sentences of a Nepali text), each translated by itself: see translateLines. */
@@ -1877,6 +1877,12 @@ public class Translator extends NeuralNetworkApi {
                 }
             });
         }
+    }
+
+    private boolean inPhrases(String ja, CustomLocale out) {
+        if ("vi".equals(out.getLanguage())) return builtinViPhrases() != null && builtinViPhrases().lookupJaVi(ja) != null;
+        nie.translator.rtranslator.jane.PhraseBook ne = janePhraseBook != null ? janePhraseBook : builtinPhrases();
+        return "ne".equals(out.getLanguage()) && ne != null && ne.lookupJaNe(ja) != null;
     }
 
     /** The Japanese of the phrase books, for the sentences of a photo misread by a few letters. */
