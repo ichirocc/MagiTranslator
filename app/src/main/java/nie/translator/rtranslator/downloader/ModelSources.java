@@ -74,6 +74,10 @@ public final class ModelSources {
         m.put("Parakeet_ne_v2.zip", new String[]{
                 "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ne-v2/Parakeet_ne_v2.zip",
                 "3c49b35f1414f6959679ce454dc3475e432a10fc7538800b0ff967772df348e4"});
+        //the same model as published, not trained further (MIT, 8 bit): hears a long number again, which the trained one drops digits of
+        m.put("Parakeet_ne_base_v1.zip", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ne-base-v1/Parakeet_ne_base_v1.zip",
+                "9056b85841d4be86b29c585fc978c32319c343fb51a1c7c1379c8d4d4e58cbe9"});
         //Japanese speech (DeNA parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0, trained further on words of care work): published by
         //the same repository, its license and sources in the model file
         m.put("Parakeet_ja_v5.zip", new String[]{
