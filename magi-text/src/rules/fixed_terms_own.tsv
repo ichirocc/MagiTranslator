@@ -320,7 +320,7 @@ ja	vi	かいせん(?=の)	bệnh ghẻ
 ja	vi	(?<=(?:と|は|、))部屋を分けて	cho ở phòng riêng	
 ja	vi	袋を二重にして	bọc hai lớp túi	
 ja	vi	使ったおむつ|使用済みのおむつ	tã đã dùng	
-vi	ja	(?<!\p{L})thuốc tẩy(?!\p{L})	漂白剤	
+vi	ja	(?<!\p{L})[Tt]huốc tẩy(?! (?:giun|sán|ruột|xổ))(?!\p{L})	漂白剤	
 vi	ja	(?<=(?:[Đđ]ừng|[Kk]hông được) )(?:pha|trộn)(?= thuốc tẩy[^.]* với)	混ぜる	
 vi	ja	(?<!\p{L})phải cách ly(?!\p{L})	隔離しなければなりません	
 # 窒息 came out as "is breathing" (सास फेरिरहनुभएको), "must be" in Nepali; a feeding tube, a urinary catheter and the blood sugar as 食道, 窓, 尿道, 砂糖; 2026-12-28
@@ -1092,3 +1092,32 @@ ne	ja	(?<=वटा |एउटा )दिनको दुई पटक	1日2回
 ne	ja	(?<=वटा |एउटा )दिनको तीन पटक	1日3回	
 ne	ja	(?<=वटा |एउटा )दिनको चार पटक	1日4回	
 ja	ne	(?<=(?:朝|昼|お昼|時間|時)なのに(?:利用者さんが)?(?:、?まだ)?)起きません	ब्युँझिनुहुन्न	
+# 誤飲と「むせる」（高精度モードの担当の記録の型、2026-12-31。2 つのモデルで確かめた）：cồn が「お酒」、虫下しが「漂白剤」、漂白剤が目に入ったのが「目に注射」、電池が「痰」、たばこを食べたのが「吸った」、とろみ・むせの否定が崩れる
+vi	ja	(?<=(?:uống|nuốt|uống nhầm|uống phải|nuốt phải) )cồn(?! (?:cào|cát))(?!\p{L})	消毒用アルコール	
+vi	ja	(?<!\p{L})dầu gội(?: đầu)?(?!\p{L})	シャンプー	
+vi	ja	(?<!\p{L})(?:[Tt]huốc|[Nn]ước) tẩy(?: trắng)? (?:bắn|văng|dính|rơi|vào) (?:vào )?mắt(?!\p{L})	漂白剤が目に入った	
+vi	ja	(?<!\p{L})(?:bắn|văng) vào mắt(?!\p{L})	目に入った	
+vi	ja	(?<!\p{L})(?:[Tt]huốc|[Nn]ước) tẩy trắng(?!\p{L})	漂白剤	
+vi	ja	(?<!\p{L})gói (?:hút|chống) ẩm(?!\p{L})	乾燥剤	
+vi	ja	(?<!\p{L})(?:cục|viên|quả) pin(?! cúc)(?!\p{L})	電池	
+vi	ja	(?<!\p{L})(?:(?:cục|viên|quả) )?pin cúc(?: áo)?(?!\p{L})	ボタン電池	
+vi	ja	(?<!\p{L})vỏ (?:vỉ )?thuốc(?! con nhộng)(?!\p{L})	薬の包装	
+vi	ja	(?<!\p{L})nước xả vải(?!\p{L})	柔軟剤	
+vi	ja	(?<!\p{L})bột giặt(?!\p{L})	洗濯洗剤	
+vi	ja	(?<!\p{L})ăn (?:phải |nhầm )?(?:thuốc lá|tàn thuốc|đầu lọc thuốc lá)(?!\p{L})	たばこを食べる	
+vi	ja	(?<!\p{L})(?:thuốc|bình|chai) xịt (?:muỗi|côn trùng|kiến|gián)(?!\p{L})	殺虫スプレー	
+vi	ja	(?<!\p{L})(?:viên|thuốc) (?:làm sạch|rửa) răng giả(?!\p{L})	入れ歯洗浄剤	
+vi	ja	(?<!\p{L})(?:hộp quẹt|quẹt ga)(?!\p{L})	ライター	
+vi	ja	(?<!\p{L})(?:rút|giật|tháo) ống thở(?: oxy)?(?!\p{L})	呼吸の管を抜く	
+vi	ja	(?<!\p{L})[Nn]ói nhỏ (?:thôi|lại|chút)(?!\p{L})	小さい声で話す	
+ja	vi	ハイター	thuốc tẩy Haiter	
+ja	vi	マッチ(?=を(?:片付|片づ|しま|使|擦|すっ|置|隠)|で火|に火|の火)	diêm	
+ja	vi	(?<=(?:剤|液|ハイター|シャンプー|石けん|せっけん|消毒|水|湯|薬|油|砂|ほこり|ゴミ|ごみ|まつげ|虫)が)目に入(?=り|っ|る)	bị dính vào mắt	
+ja	vi	乾燥剤	gói hút ẩm	
+ja	vi	口をゆす(?:が|ぎ|ぐ|い)	súc miệng	
+ja	vi	(?:はさみ|ハサミ)を(?:片付け|片づけ|しまっ|しまい|しまう|しまって)	cất kéo đi	
+ja	vi	包丁を(?:片付け|片づけ|しまっ|しまい|しまう)	cất dao đi	
+ja	vi	マッチを(?:片付け|片づけ|しまっ|しまい|しまう)	cất diêm đi	
+ja	vi	むせないように	để không bị sặc	
+ja	vi	むせ(?:ます|る)(?=[。！!よねのかんので]|から|$)	bị sặc	
+ja	vi	(?:体|上体|上半身)を起こして(?=から)	đỡ ngồi dậy	
