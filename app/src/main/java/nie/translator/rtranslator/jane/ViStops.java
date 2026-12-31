@@ -28,6 +28,7 @@ final class ViStops {
     /** never the first word of a sentence, and what a number counts */
     private static final Set<String> IN_NUMBER = words("lăm nhăm mốt mươi chục rưỡi rưởi phẩy phảy linh lẻ ngàn"),
             COUNTED = words("tư chấm phết đơn mi mili mililít mililit miligam miligram microgam micro xi cc ml mg mcg gam gram li lít ly ký kí ki kg cân tạ độ phần xăng centimet cm mm mét phân viên giọt gói ống lọ muỗng thìa cốc chén bát tô miếng cái chiếc mũi liều bước vòng cây tấm lần lượt người tuổi tiếng giờ phút giây ngày tuần tháng đồng triệu tỷ phòng giường nhịp yên đô xê gờ trên hộp vỉ chai túi lon ca lượt ngụm bữa");
+    private static final Set<String> MEAL = words("trước sau giữa mỗi từng các"), MEDICINE = words("hạ giảm kháng an nhỏ bổ xịt huyết tiểu");
     private static byte[] table;
 
     private static Set<String> words(String s) { return new HashSet<>(Arrays.asList(s.split(" "))); }
@@ -66,6 +67,8 @@ final class ViStops {
         if (goesOn(w, i, last)) return false;
         // tiêm hai mươi | lăm đơn vị insulin: 25 units came out as "the 20th injection"
         if (IN_NUMBER.contains(w[i]) || COUNTED.contains(w[i]) && (NUMBER.contains(w[i - 1]) || IN_NUMBER.contains(w[i - 1]) || w[i - 1].equals("tư") || Character.isDigit(w[i - 1].charAt(0)))) return false;
+        // trước | bữa ăn, thuốc | hạ sốt
+        if (w[i].equals("bữa") && MEAL.contains(w[i - 1]) || w[i - 1].equals("thuốc") && MEDICINE.contains(w[i])) return false;
         // năm xê | xê, năm gờ | ram; a telephone number: ba | không năm
         if (w[i].equals("xê") && w[i - 1].equals("xê") || w[i].equals("ram") && w[i - 1].equals("gờ")
                 || w[i].equals("không") && NUMBER.contains(w[i - 1]) && NUMBER.contains(at(w, i + 1))) return false;

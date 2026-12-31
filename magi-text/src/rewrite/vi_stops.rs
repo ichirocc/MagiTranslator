@@ -26,6 +26,8 @@ const LAID: &str = "nằm ngồi uống ăn đi dậy đứng nghỉ mặc xuố
 const HARM: &str = "ngã té cảm sặc nghẹn trượt bỏng";
 const SIDED: &str = "ngực tay chân mắt tai bên vai hông mông đùi sườn";
 const HEARD: &str = "hiểu rõ nghe thấy";
+const MEAL: &str = "trước sau giữa mỗi từng các";
+const MEDICINE: &str = "hạ giảm kháng an nhỏ bổ xịt huyết tiểu";
 
 fn is(set: &str, w: &str) -> bool {
     set.split(' ').any(|x| x == w)
@@ -90,6 +92,10 @@ fn may_end(w: &[&str], i: usize, last: usize) -> bool {
         || before == "tư"
         || before.starts_with(char::is_numeric);
     if is(IN_NUMBER, next) || is(COUNTED, next) && number {
+        return false;
+    }
+    // trước | bữa ăn, thuốc | hạ sốt
+    if next == "bữa" && is(MEAL, before) || before == "thuốc" && is(MEDICINE, next) {
         return false;
     }
     // năm xê | xê, năm gờ | ram; a telephone number: ba | không năm
