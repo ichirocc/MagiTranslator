@@ -33,10 +33,12 @@ methods = [block(m) for m in (
     'private boolean speechLately(', 'public void midHeard(')]
 loop = block('if (mAudioRecord != null) {\n                        int prevVoiceLength')
 loop = loop.replace('Recorder.this::readAudio', 'this::readAudio')
+loop = loop.replace('long[] found = midCutFound;', 'mCallback.later();\n                        long[] found = midCutFound;', 1)
+assert 'mCallback.later();' in loop
 hearing = block('private boolean isHearingVoice(')
 automatic = between('            boolean confirmed = noiseGate.startConfirmed(nearSpeech);', '        }else{\n            // the recording runs until', hearing)
 button = between('            long nowMillis = System.currentTimeMillis();', '\n        }\n    }', hearing)
-names = '''soFarMillis soFarSkip soFarPart speculatedVoice endAtSentence midSentenceCut speculate midToken midStartIndex midBusy midCutFound midLead sentenceSaid
+names = '''soFarMillis soFarSkip soFarPart speculatedVoice endAtSentence midSentenceCut speculate midToken midStartIndex midBusy midCutFound midLead sentenceSaid sentenceNow
 aheadToken aheadHandedAt mVoiceStartedMillis manualLastSpeechMillis partSpeechReads partVoicedReads partMaxVoicing partCarried partLeadSpoken phraseCutMillis
 partSpeechStartMillis phraseSplitting keepListening manualSessionStartMillis lastRecognisedSpeechMillis silenceDroppedMs lastReopenMillis deadWindows nsHeldOff
 DEAD_LEVEL reopenRecord recordBroken autoSpeechReads autoMaxVoicing autoCounting autoSpeechStartMillis lastVoiceUnvoiced silenceLoggedMillis windowMaxLevel
