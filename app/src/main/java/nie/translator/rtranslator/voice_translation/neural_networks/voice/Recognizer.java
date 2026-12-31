@@ -650,6 +650,7 @@ public class Recognizer extends NeuralNetworkApi {
             case RustChoice.VI:
                 dumpAudio(d);
                 answerEngine = "vietasr";
+                weighVietnamese(d.vietnameseFirst);
                 if (first) notifyMultiResult(d.vietnameseFirst.text, d.languageCode, d.vietnameseFirst.score, UNDEFINED_TEXT, d.languageCode2, d.vietnameseFirst.score - 1);
                 else notifyMultiResult(UNDEFINED_TEXT, d.languageCode, d.vietnameseFirst.score - 1, d.vietnameseFirst.text, d.languageCode2, d.vietnameseFirst.score);
                 return true;
@@ -703,6 +704,7 @@ public class Recognizer extends NeuralNetworkApi {
             weighDoubt(d.parakeetFirst);
             rememberJa(JaCareAsrFix.fix(pick == 1 ? ta : tb));
         }
+        if ("vi".equals(language)) weighVietnamese(d.vietnameseFirst);
         answerEngine = "ja".equals(language) ? "parakeet" : "vietasr";
         //the row left out scores lower, so that the service takes the other one
         notifyMultiResult(pick == 1 ? ta : UNDEFINED_TEXT, d.languageCode, pick == 1 ? sa : sb - 1,
@@ -993,6 +995,18 @@ public class Recognizer extends NeuralNetworkApi {
         AsrDoubt.recordNepali(r.text, r.score, r.ctcSure);
         android.util.Log.i("asr_doubt", "ne p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r) + " words=" + AsrDoubt.words(r.text)
                 + " doubtful=" + AsrDoubt.marksNepali(r.text, r.score, r.ctcSure) + " translated=" + !AsrDoubt.skipsNepali(r.text, r.score, r.ctcSure));
+    }
+
+    /** setting asrDoubt: the same for a Vietnamese text, by its score alone; it is translated as before */
+    private void weighVietnamese(@Nullable VietAsr.Result r) {
+        if (r == null || r.text.isEmpty()) return;
+        if (!doubtOn()) {
+            AsrDoubt.clear();
+            return;
+        }
+        AsrDoubt.recordVietnamese(r.text, r.score);
+        android.util.Log.i("asr_doubt", "vi score=" + Math.round(r.score * 100) / 100.0 + " words=" + AsrDoubt.words(r.text)
+                + " doubtful=" + AsrDoubt.marksVietnamese(r.text, r.score));
     }
 
     /** setting asrDoubt: a Japanese text about to be shown that is probably misheard gets a line under it (AsrDoubt) */
@@ -1343,7 +1357,10 @@ public class Recognizer extends NeuralNetworkApi {
         }
         answerEngine = "vietasr";
         if (UNDEFINED_TEXT.equals(text)) answerUnheard(data, r.score);
-        else notifyResult(text, data.languageCode, r.score, true);
+        else {
+            weighVietnamese(r);
+            notifyResult(text, data.languageCode, r.score, true);
+        }
         return true;
     }
 
@@ -1378,6 +1395,7 @@ public class Recognizer extends NeuralNetworkApi {
         dumpAudio(d);
         answerEngine = "vietasr";
         String text = d.gen != generation.get() ? UNDEFINED_TEXT : r.text;   //stopped meanwhile: still answered, with nothing
+        weighVietnamese(r);
         if (first) notifyMultiResult(text, d.languageCode, r.score, UNDEFINED_TEXT, d.languageCode2, r.score - 1);
         else notifyMultiResult(UNDEFINED_TEXT, d.languageCode, r.score - 1, text, d.languageCode2, r.score);
         return true;

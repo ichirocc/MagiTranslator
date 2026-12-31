@@ -11,7 +11,7 @@ import nie.translator.rtranslator.tools.StaleQueueDrop;
 /**
  * Setting asrDoubt (off by default): Japanese that was probably misheard, although its score looks sure, gets a line
  * under it on the screen. The text, its translation and which recogniser is asked stay as they are. Nepali likewise with lines
- * of its own, and its shortest and least sure texts are not translated ({@link #skipsNepali}).
+ * of its own, and its shortest and least sure texts are not translated ({@link #skipsNepali}). Vietnamese by its score alone.
  *
  * The score is the transducer's own: with other voices beside the speaker it goes on writing fluent Japanese and is sure of
  * it. The CTC head of the same encoder decides each frame on its own; how sure it was of its best path, for each piece
@@ -97,7 +97,7 @@ public final class AsrDoubt {
         return n > 0 && n <= NE_SHORT_WORDS && score + CTC_WEIGHT * ctcSure < NE_SKIP && !StaleQueueDrop.keep(text);
     }
 
-    /** one or two Nepali words that were marked: known again only as a whole, a letter pair of theirs is in many texts */
+    /** a few Nepali or Vietnamese words that were marked: known again only as a whole, a letter pair of theirs is in many texts */
     private static final LinkedHashSet<String> SHORT_MARKS = new LinkedHashSet<>();
     private static final LinkedHashSet<String> SKIPS = new LinkedHashSet<>();
 
@@ -121,6 +121,23 @@ public final class AsrDoubt {
     }
 
     private static String bare(String text) { return text.replaceAll("[\\p{P}\\p{Z}\\s]", ""); }
+
+    // ---- Vietnamese (VietASR has no second head: the score alone)
+
+    /** Desk (VietASR v4, public voices, line chosen on half of the clips), texts under it: one to three words, 43 of 85 misheard ones and
+     *  8 of 55 right ones; longer ones, none of 250 right ones and 1 of 1127 with a word wrong, so there it finds
+     *  only other sounds that got a text (Japanese in noise: 6 of 6) */
+    static final double VI_LINE = -0.5;
+    static final int VI_SHORT_WORDS = 3;
+
+    static boolean marksVietnamese(String text, double score) { return words(text) > 0 && score < VI_LINE; }
+
+    /** a Vietnamese text about to be shown */
+    static synchronized void recordVietnamese(String text, double score) {
+        boolean marked = marksVietnamese(text, score);
+        if (words(text) <= VI_SHORT_WORDS) put(SHORT_MARKS, text, marked);
+        else record(text, marked);
+    }
 
     // ---- the texts marked; in memory only, never logged
 

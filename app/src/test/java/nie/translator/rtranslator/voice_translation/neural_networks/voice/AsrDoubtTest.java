@@ -28,6 +28,19 @@ public class AsrDoubtTest {
         check(AsrDoubt.isMarked(more) && !AsrDoubt.takeSkip(more), "ne: a longer one is marked only");
     }
 
+    static void vietnamese() {
+        String one = "Đây", more = "Mẹ tính cho các con rõ ràng để con biết";
+        check(AsrDoubt.marksVietnamese(one, -0.51) && !AsrDoubt.marksVietnamese(one, -0.5) && !AsrDoubt.marksVietnamese("", -3), "vi: under -0.5");
+        AsrDoubt.recordVietnamese(one, -1.2);
+        check(AsrDoubt.isMarked("Đây.") && !AsrDoubt.isMarked("Thuốc của bà đây") && !AsrDoubt.takeSkip(one), "vi: a short mark is known only as a whole, and translated");
+        AsrDoubt.recordVietnamese(one, -0.1);
+        check(!AsrDoubt.isMarked(one), "vi: heard well afterwards: the mark goes");
+        AsrDoubt.recordVietnamese(more, -0.15);
+        check(!AsrDoubt.isMarked(more), "vi: a sure sentence is not marked");
+        AsrDoubt.recordVietnamese(more, -0.75);
+        check(AsrDoubt.isMarked(more), "vi: an unsure one is");
+    }
+
     public static void main(String[] a) {
         String s = "明日の朝は八時に食堂へ集まってください。";
         check(!AsrDoubt.doubtful(s, -0.05, -0.2), "both sure: not marked");
@@ -59,6 +72,8 @@ public class AsrDoubtTest {
         check(!AsrDoubt.isMarked(s), "only the latest are kept");
         AsrDoubt.clear();
         nepali();
+        AsrDoubt.clear();
+        vietnamese();
         AsrDoubt.clear();
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("AsrDoubtTest: all passed");
