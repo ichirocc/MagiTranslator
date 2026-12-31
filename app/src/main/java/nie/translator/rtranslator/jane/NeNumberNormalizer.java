@@ -364,6 +364,11 @@ public final class NeNumberNormalizer {
         return null;
     }
 
+    private static boolean sixOf(String t) {
+        for (String u : SIX_OF) if (t.startsWith(u)) return true;
+        return false;
+    }
+
     private static boolean unitOrScale(String t) {
         if (t == null) return false;
         if (scale(t) > 0) return true;
@@ -629,7 +634,7 @@ public final class NeNumberNormalizer {
             if (r != null) { repl[k] = r; runEnd[k] = last[0]; k = last[0]; continue; }
             if (last[0] >= k) { k = last[0]; continue; }   // a run of scale words that is not a number: left as written
             Integer v = word(tok[k]);
-            if (tok[k].equals("छ") && next != null) for (String u : SIX_OF) if (next.startsWith(u)) { repl[k] = "6"; runEnd[k] = k; }
+            if (tok[k].equals("छ") && next != null && sixOf(next)) { repl[k] = "6"; runEnd[k] = k; }
             if (v == null || v < 11 || (tok[k].equals("सत्र") && !unitOrScale(next))) continue;
             repl[k] = String.valueOf(v); runEnd[k] = k;
         }
@@ -921,7 +926,7 @@ public final class NeNumberNormalizer {
                     attached = attachedScale(t);
                 }
                 if (lastNum) break;   // two numbers in a row: the number ended before
-                if (k > at && t.equals("छ") && !unitOrScale(k + 1 < tok.length && joined[k + 1] ? tok[k + 1] : null)) break;   // सुगर दुई सय छ = 200 (is), not 206
+                if (k > at && t.equals("छ") && !unitOrScale(at(tok, joined, k + 1)) && !sixOf(at(tok, joined, k + 1))) break;   // सुगर दुई सय छ = 200 (is), not 206; तीन सय छ एमएल = 306
                 if (cur.signum() != 0) {
                     if (!hundred || units || v.compareTo(HUNDRED) >= 0) break;
                     cur = cur.add(v);

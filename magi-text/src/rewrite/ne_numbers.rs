@@ -250,6 +250,10 @@ fn half_word(t: &str) -> Option<Num> {
     }
 }
 
+fn six_of(t: &str) -> bool {
+    T.six_of.iter().any(|u| t.starts_with(u))
+}
+
 fn unit_or_scale(t: &str) -> bool {
     !t.is_empty() && (scale(t) > 0 || T.units.iter().any(|u| t.starts_with(u)))
 }
@@ -821,7 +825,8 @@ impl Run {
                 if last_num {
                     break; // two numbers in a row: the number ended before
                 }
-                if k > at && t == "छ" && !unit_or_scale(self.at(k + 1)) {
+                if k > at && t == "छ" && !unit_or_scale(self.at(k + 1)) && !six_of(self.at(k + 1))
+                {
                     break; // सुगर दुई सय छ = 200 (is), not 206
                 }
                 if cur.m != 0 {
@@ -1105,7 +1110,7 @@ impl Run {
             }
             Big::Left(end) => end,
             Big::None => {
-                if t == "छ" && T.six_of.iter().any(|u| next.starts_with(u)) {
+                if t == "छ" && six_of(&next) {
                     self.put(k, k, "6".to_string());
                 }
                 // सत्र is also "session": a number only before a unit

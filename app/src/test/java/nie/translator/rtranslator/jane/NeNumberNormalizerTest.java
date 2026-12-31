@@ -124,7 +124,7 @@ public class NeNumberNormalizerTest {
             // 2026-12-23: छ after a number is "is", not a six to add (a blood sugar of 200 became 206)
             {"सुगर दुई सय छ।", "सुगर 200 छ।"},
             {"प्रेसर एक सय चालीस छ।", "प्रेसर 140 छ।"},
-            {"दुई सय छ जना", "206 जना"},
+            {"दुई सय छ जना", "206 जना"}, {"तीन सय छ एमएल", "306 एमएल"}, {"छ सय छ युनिट", "606 युनिट"},
             {"एक हजार छ सय", "1600"},
             // other ways to say a number that the models misread
             {"आठ बज्न दस मिनेट बाँकी छ।", "7:50 बजे छ।"},
