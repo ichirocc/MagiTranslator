@@ -187,10 +187,10 @@ final class JaSubject {
             + "|[^。、！!？?はがを]{1,16}たい(?:と|って)(?:何度も|何回も|しきりに|繰り返し|ずっと)(?:言って|訴えて)(?:い|おられ)ます(?!か)"
             // how much of a meal was eaten (own sentences, 2026-12-29): おかゆ、八割食べました came out as "I ate" in 100 of 160 (Nepali)
             // and 140 of 160 (Vietnamese); with 利用者さんが right in both. A sentence that names who ate (私は…) does not start with the meal; no bare ご飯 (朝ごはん would be cut after 朝)
-            + "|(?:朝食|昼食|夕食|(?:朝|昼|夕|晩)(?:ご飯|ごはん)|お昼|おやつ|汁物|主食|副食|おかず|おかゆ|お粥|みそ汁|味噌汁|スープ|ゼリー|果物|牛乳|お茶|パン|デザート)"
+            + "|(?:食事|朝食|昼食|夕食|(?:朝|昼|夕|晩)(?:ご飯|ごはん)|お昼|おやつ|汁物|主食|副食|おかず|おかゆ|お粥|みそ汁|味噌汁|スープ|ゼリー|果物|牛乳|お茶|パン|デザート)"
             + "(?:は|、|を)(?:半分|全部|[一二三四五六七八九十0-9０-９]+割|少し(?:だけ)?|ほとんど|三分の一|[0-9０-９一二三四]分の[0-9０-９一二三]|一口も|1口も|おかわり)"
             // the eater's own taste (おいしかった, お腹いっぱい) says it is the speaker
-            + "(?:くらい|ぐらい|ほど)?(?![^。！!？?]*(?:おいしかった|美味しかった|うまかった|まずかった|お腹いっぱい|おなかいっぱい|満腹))(?=食べ|飲み|飲ん|残し|召し上が|し(?:ました|た)))");
+            + "(?:くらい|ぐらい|ほど)?(?:しか)?(?![^。！!？?]*(?:おいしかった|美味しかった|うまかった|まずかった|お腹いっぱい|おなかいっぱい|満腹))(?=(?:ご自分で|ご自身で)?(?:食べ|飲み|飲ん|残し|召し上が)|し(?:ました|た)))");
 
     /**
      * What staff watch in a resident: 薬を飲むのを嫌がっています came out as "I do not like taking medicine", お茶でむせていました as "I was choking"
@@ -202,7 +202,7 @@ final class JaSubject {
 
     /** what is given, up to the verb: 昼の薬を, 薬を2錠; what stands before it (食後に, 起きたら) is no part of it */
     static final String AMOUNT = "[0-9０-９.．]{1,6}(?:mg|ｍｇ|ミリグラム|ml|mL|ｍｌ|cc|ｃｃ|ミリリットル|ミリ)(?:ずつ)?";
-    private static final String THING = "(?:[^。、！!？?にはでがもら]{0,10}を[^。、！!？?にて]{0,14})?";
+    private static final String THING = "(?:[^。、！!？?にはでがもら]{0,10}を(?:(?![たなだ]ら)[^。、！!？?にて]){0,14})?";
     private static final Pattern GIVEN = Patterns.of("(?<=^|[。！!？?])([^。！!？?]*?)(" + THING + ")(飲ませて(?:あげて)?(?=ください|下さい)|飲ませましたか"
             + "|食べさせて(?:あげて)?(?=ください|下さい)|(?<=薬を|軟膏を|湿布を)(?:さして|差して|塗って|貼って)あげて(?=ください|下さい))");
     /** only what the staff say to one another: a medicine, an amount (200ml, 5mg), or a meal with the care it takes; 水を飲ませてください may be the resident's own wish */
