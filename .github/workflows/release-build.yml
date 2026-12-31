@@ -115,9 +115,11 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/downloader/ModelSources.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ModelSourcesTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelStore.java \
+            app/src/main/java/nie/translator/rtranslator/downloader/ModelVersions.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ParallelDownload.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ManifestSignature.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ModelStoreTest.java \
+            app/src/test/java/nie/translator/rtranslator/downloader/ModelVersionsTest.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ParallelDownloadTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/NativeLibs.java \
             app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java \
@@ -493,6 +495,7 @@ jobs:
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelSourcesTest   # pinned model hashes, no upstream URL
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelStoreTest     # atomic install, rollback, manifest signature
+          java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelVersionsTest  # speech model versions, the way back
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ParallelDownloadTest   # several connections: broken, stopped, resumed, cancelled
           python3 -I tools/eval/test_metrics.py   # eval metrics must stay in sync with the Java validator
           python3 -I tools/eval/test_eval_dataset.py   # eval dataset tools (build_candidates, review_sheet, run_eval extensions)

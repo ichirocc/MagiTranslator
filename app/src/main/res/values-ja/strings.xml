@@ -760,4 +760,10 @@
     <string name="face_close">対面をやめる</string>
     <string name="preference_title_talk_stage">いまの文を大きく出す画面</string>
     <string name="preference_description_talk_stage">いまの文を大きく出し、ボタンは要るときだけ出します。平らに置くと、向かいの人にも読める対面の画面になります。会話と写真の訳は、暗号化してこの端末に残します。自動では消えません。消すときは、オフにする前に履歴の画面で消してください。会話を開き直すと切り替わります</string>
+    <string name="speech_version">使っている版：%1$s</string>
+    <string name="speech_version_unknown">使っている版：前の版</string>
+    <string name="speech_version_other">タップすると、残してあるもう一つの版に替えます</string>
+    <string name="speech_version_confirm">もう一つの版に替えますか？ アプリを閉じます。もう一度開くと、その版で聞き取ります。</string>
+    <string name="speech_version_ok">替えて閉じる</string>
+    <string name="speech_version_failed">版を替えられませんでした</string>
 </resources>

@@ -78,6 +78,17 @@ public final class VietAsrFiles {
         return there(files).size() >= 2;
     }
 
+    /** the folder of the newest trained model this app knows, there or moved aside (downloader/ModelVersions) */
+    public static File newest(File files) {
+        return v4(files);
+    }
+
+    /** the version of the trained model in use, null when none is there */
+    public static String version(File files) {
+        java.util.List<File> got = there(files);
+        return got.isEmpty() ? null : nie.translator.rtranslator.downloader.ModelVersions.of(got.get(0).getParentFile().getName());
+    }
+
     /** the folder of a trained model when one is wanted or only trained ones are there, else of the earlier one */
     static File choose(File files, boolean trainedWanted, boolean newestWanted) {
         File t = trained(files, newestWanted);
