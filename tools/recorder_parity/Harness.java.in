@@ -151,7 +151,7 @@ public class Harness {
             if (r.nextInt(900) == 0) { executeDismiss(); if (rustRecorder != null) rustRecorder.dismiss(); }
             if (r.nextInt(300) == 0) isSystemSpeaking = !isSystemSpeaking;
             clock += readSize / 16 + r.nextInt(20);
-            mCallback.later();
+            if (r.nextInt(4) != 0) mCallback.later();   //else the answers of the recogniser come in the middle of the read (gen.py)
             reads++;
             if (speaking) spoken++;
 /*LOOP*/

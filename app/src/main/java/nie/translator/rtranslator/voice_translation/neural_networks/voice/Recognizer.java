@@ -592,7 +592,15 @@ public class Recognizer extends NeuralNetworkApi {
             if (need < 0) return null;
             if (need < RustChoice.NEED) return give(d, need);
             switch (need - RustChoice.NEED) {
-                case 0: noteHeard(d, d.parakeetFirst = hearJapaneseInDual(d), RustChoice.JA); d.japaneseFailed = d.parakeetFirst == null; break;
+                case 0:
+                    long t0 = SystemClock.elapsedRealtime(), audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+                    noteHeard(d, d.parakeetFirst = hearJapaneseInDual(d), RustChoice.JA);
+                    d.japaneseFailed = d.parakeetFirst == null;
+                    long ms = SystemClock.elapsedRealtime() - t0;
+                    //the line of parakeetFirstInDual; what is taken is said by the line of give
+                    if (d.parakeetFirst != null) android.util.Log.i("metrics", "asr engine=parakeet lang=ja first=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
+                            + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(d.parakeetFirst.score * 100) / 100.0 + " taken=by_rust");
+                    break;
                 case 1: noteHeard(d, d.nepaliFirst = hearNepali(d.data), RustChoice.NE); break;
                 case 2: d.vietnameseFirst = noted(d, hearVietnamese(d)); break;
                 case 3:
