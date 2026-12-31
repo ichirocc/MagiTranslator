@@ -121,6 +121,8 @@ final class ViDialect {
             {words(B + "rờ" + W), "sờ"},
             {words(B + "cột(?= (?:dây|tóc|giày|lại|chặt)" + W + ")"), "buộc"},
             {words(OPEN + "kiếm(?= (?:giúp|giùm|dùm|hộ|cho|cái|coi|xem)" + W + ")"), "tìm"},
+            // kêu em mở cửa: told me to; as "called me" it was read 事務所に呼び出してください
+            {words(B + "kêu(?= " + PEOPLE + " (?:(?:đi|lên|xuống|ra|vào|vô|về|qua|sang) \\p{L}|(?:ở lại|mua|dọn|rửa|lau|mở|đóng|lấy|mang|đem|làm|viết|nấu|giặt|quét|trực|chờ|đợi|nghỉ|uống|ăn|ngồi|nằm|ngủ|thay|đo|đẩy|giúp|tắt|bật)" + W + "))"), "bảo"},
             {words(B + "kêu(?= (?:" + PEOPLE + "|bác sĩ|bác sỹ|y tá|điều dưỡng|xe|cứu thương|cấp cứu|người|ai)" + W + "(?! (?:đau|mệt|khó|nhức|rên)" + W + "))(?<!(?:tiếng|bị) kêu)"), "gọi"},
             {words(B + "(?<!(?:bị|chịu|thua|phần|hơn|lợi) )thiệt(?! (?:hại|thòi|mạng|thân|hơn|đơn|kép|chứ|thì|nhất|lợi)" + W + ")" + W), "thật"},
             {words("(?:" + OPEN + "|(?<=(?:đến|tới) ))chừng nào(?=[^.!?]*\\?)(?![^.!?]*chừng (?:đó|nấy|ấy)" + W + ")"), "khi nào"},

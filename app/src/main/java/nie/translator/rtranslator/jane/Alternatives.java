@@ -171,7 +171,7 @@ public final class Alternatives {
             return "vi".equals(tgt) ? JaNumberPhrases.forVietnamese(t)
                     : JaNumberPhrases.forNepali(JaBelowZero.apply(JaIdioms.rewrite(JaNormalizer.modernize(JaNormalizer.normalize(t)))));
         }
-        if ("vi".equals(src)) return ViNormalizer.forViJa(t);
+        if ("vi".equals(src)) return JaViTranslator.read(t, src);
         if ("ne".equals(src)) return NeQuotes.mark(SourceWords.neInput(NeNumberNormalizer.forNeJa(PlamoTranslator.written(JaIdioms.hindiToNe(t)))));
         return t;
     }
