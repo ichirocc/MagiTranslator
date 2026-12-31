@@ -213,6 +213,8 @@ public class Recorder {
     private volatile int midLead;
     /** the voice time (voiceToken) after which a whole sentence had been said; 0: none */
     private volatile long sentenceSaid = 0;
+    /** sentenceSaid as it is for the whole of this read (audio thread): the recogniser may answer in the middle of one */
+    private long sentenceNow = 0;
     /** conversation mode: the token of the part heard ahead (speechToken) */
     private volatile long aheadToken = 0;
     /** when a part so far was last handed on to be heard ahead (kept when somebody speaks after it) */
@@ -546,7 +548,7 @@ public class Recorder {
         s.lastRecognised = lastRecognisedSpeechMillis;
         s.sessionStart = manualSessionStartMillis;
         s.aheadAt = aheadToken;
-        s.sentenceFor = sentenceSaid;
+        s.sentenceFor = sentenceNow;
         s.partSpeechStart = partSpeechStartMillis;
         s.lastMid = midToken;
         s.midBusy = midBusy;
@@ -891,6 +893,7 @@ public class Recorder {
                         notifyVolumeLevel(mBuffer, oldTailIndex, tailIndex);
                         //we do the rest of voice processing
                         final long now = System.currentTimeMillis();
+                        sentenceNow = sentenceSaid;
                         boolean voice = isHearingVoice(mBufferShort, oldTailIndex, tailIndex);
                         final boolean heardVoice = voice, held = holdForVoice(voice, now);
                         if (held) {
@@ -971,7 +974,7 @@ public class Recorder {
                                 default:
                             }
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
-                            boolean whole = !isManualMode && endAtSentence && sentenceSaid == mLastVoiceHeardMillis;
+                            boolean whole = !isManualMode && endAtSentence && sentenceNow == mLastVoiceHeardMillis;
                             if (whole) Log.d(TAG, "automatic recording: a whole sentence, ended after " + (now - mLastVoiceHeardMillis) + " ms of quiet");
                             int timeout = global.getSpeechTimeout();
                             int wait = isManualMode || !steadyCut ? timeout
@@ -1050,7 +1053,7 @@ public class Recorder {
         int bits = (heardVoice ? RustRecorder.VOICE : 0) | (held ? RustRecorder.HOLD : 0) | (cutInVoice ? RustRecorder.IN_VOICE : 0)
                 | (cutState.midBusy ? RustRecorder.MID_BUSY : 0) | (shouldVirtualMuteMic() ? RustRecorder.MUTED : 0);
         rustRecorder.compare(size, cutFlags() | (speculate ? RustRecorder.SPECULATE : 0) | (steadyCut ? RustRecorder.STEADY : 0), global.getPrevVoiceDuration(),
-                global.getSpeechTimeout(), now, bits, isManualMode ? cutState.sentenceFor : sentenceSaid, midFound,
+                global.getSpeechTimeout(), now, bits, sentenceNow, midFound,
                 rec ? 1 : 0, rec ? getMBufferRangeSize(startVoiceIndex, tailIndex) : 0, rec ? mVoiceStartedMillis : 0, mLastVoiceHeardMillis,
                 manualLastSpeechMillis, partSpeechStartMillis, phraseCutMillis, lastRecognisedSpeechMillis,
                 !rec ? 0 : isManualMode ? partSpeechReads : autoSpeechReads, !rec ? 0 : isManualMode ? partVoicedReads : autoVoicedReads,
@@ -1137,7 +1140,7 @@ public class Recorder {
             if (!PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis) || quiet <= PhraseSplit.PAUSE_MILLIS || quiet > 2 * PhraseSplit.PAUSE_MILLIS) return false;
         } else {
             int timeout = global.getSpeechTimeout();
-            if (heard || endAtSentence && sentenceSaid == mLastVoiceHeardMillis
+            if (heard || endAtSentence && sentenceNow == mLastVoiceHeardMillis
                     || now - mLastVoiceHeardMillis <= (steadyCut ? AutoCut.waitMillis(held * 1000L / sampleRate, timeout) : timeout)) return false;
         }
         int size = Math.min(held, 10 * sampleRate);

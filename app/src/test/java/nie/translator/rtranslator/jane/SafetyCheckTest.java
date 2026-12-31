@@ -116,6 +116,7 @@ public class SafetyCheckTest {
             {"ja", "vi", "今日はお風呂に入らなくてもいいです。", "Hôm nay bác tắm đi ạ."},
     };
     private static final String[][] NOT_KEPT = {
+            {"ja", "vi", "うがい薬は飲み込まないで、吐き出してください。", "Hãy nhổ nước súc miệng ra thay vì nuốt vào."},
             {"ja", "vi", "利用者さんに薬を飲ませないでください。", "Đừng cho người được chăm sóc uống thuốc."},
             {"ja", "vi", "すみません、遅くなりました。", "Xin lỗi, tôi đến muộn."},
             {"ja", "vi", "お変わりありませんか？", "Mọi việc vẫn bình thường chứ ạ?"},

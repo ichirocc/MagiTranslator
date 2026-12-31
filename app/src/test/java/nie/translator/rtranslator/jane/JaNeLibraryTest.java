@@ -99,6 +99,26 @@ public class JaNeLibraryTest {
             eb.add("ベッドの柵を上げてください。", "ओछ्यानको रेलिङ माथि उठाउनुहोस्।", true, false);
             yes(eb.similar("車椅子の横に荷物を置いてください。", "ja", 2, 0.2).isEmpty(), "from Japanese an example that only shares some words is left out");
             eq("お茶をどうぞ。", eb.similar("お茶をどうぞ、熱いです。", "ja", 2, 0.4).get(0)[0], "one that stands in the utterance is shown");
+            // the same words, another meaning: not shown (own sentences, 2026-12-31: "do not drive" came out as "drive")
+            for (String[] c : new String[][]{{"朝、車の雪を下ろしてから運転しないでください。", "朝、車の雪を下ろしてから運転してください", "0"},
+                    {"薬を飲めなかったときは看護師に報告してください。", "薬を飲まなかったときは看護師に報告してください", "0"},
+                    {"行動の後に、痛みや尿意がないか確認してください。", "行動の前に、痛みや尿意がないか確認してください", "0"},
+                    {"夜からずっと眠そうにしています。", "朝からずっと眠そうにしています。", "0"},
+                    {"移乗するときは、2人で支えてください。", "移乗するときは、3人で支えてください。", "0"},
+                    {"お風呂の前に、痛みや尿意がないか確認してください。", "行動の前に、痛みや尿意がないか確認してください", "1"},
+                    {"家族は面会に来ませんでしたか。", "家族が面会に来ませんでしたか。", "1"}}) {
+                ExampleBank one = new ExampleBank();
+                one.add(c[1], "ठीक छ।", true, false);
+                eq(c[2], String.valueOf(one.similar(c[0], "ja", 3, 0.3).size()), c[0] + " beside " + c[1]);
+            }
+            for (String[] c : new String[][]{{"यो औषधि अहिले नखुवाउनुहोस्।", "यो औषधि अहिले खुवाउनुहोस्।", "0"},
+                    {"उहाँलाई अहिले ज्वरो छैन।", "उहाँलाई अहिले ज्वरो छ।", "0"},
+                    {"कृपया दायाँ हात उठाउनुहोस्।", "कृपया बायाँ हात उठाउनुहोस्।", "0"},
+                    {"कृपया दायाँ हात उठाउनुहोस्।", "कृपया दायाँ खुट्टा उठाउनुहोस्।", "1"}}) {
+                ExampleBank one = new ExampleBank();
+                one.add("はい。", c[1], false, true);
+                eq(c[2], String.valueOf(one.similar(c[0], "ne", 3, 0.3).size()), c[0] + " beside " + c[1]);
+            }
             // magi.666: the closest one is shown when only a word of it differs
             ExampleBank al = new ExampleBank();
             al.add("お尻が赤くなっていないか、毎回見てください。", "नितम्ब रातो भएको छ कि छैन, हरेक पटक हेर्नुहोस्।", true, false);

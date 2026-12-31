@@ -41,6 +41,8 @@ public final class JaNumberPhrases {
             {"(?<=[0-9０-９](?:[、,，]|[ 　])?)水(?=[0-9０-９]{3,4}(?![0-9０-９時:：]))", "水分"},
             // 胸骨圧迫を代わってください: "do it together" (Nepali), "change it" (Vietnamese), 動かさずに、そのまま待って: "wait for the water there" (Nepali), "do not move" said to the
             // one who helps (Vietnamese), 吐かせないで: "do not let him vomit" (Vietnamese) (made-up sentences, the phone's own model and the public one, 2026-12-31)
+            // 佐藤さんの夜勤を代わってください: the one replaced is 佐藤さん, not the speaker
+            {"(さん|様|さま|先生|主任|リーダー|私|わたし|僕)の(夜勤|早番|遅番|日勤|当直)を(?:代|替)わって(?=ください|下さい)", "$1の代わりに$2をして"},
             {"((?:[^。、！!？?\\s]{1,10}の)?(?:胸骨圧迫|心臓マッサージ|心マ|人工呼吸|吸引|見守り|夜勤|早番|遅番|日勤|当直))を(?:代|替)わって(?=ください|下さい)", "私の代わりに$1をして"},
             {"(?<=^|[。、！!？?])動かさずに(?=、?[^。、！!？?]{0,10}待)", "動かさないで"},
             {"(?<!無理に|無理やり|むりに)吐かせないで(?=ください|下さい|ね|[、。!！]|$)", "吐かせようとしないで"},
@@ -82,19 +84,21 @@ public final class JaNumberPhrases {
             // Only as a whole item among bare nouns (no particle or verb ending), so 大人になると、… and なると、大変。 stay
             // 熱は下がりましたが、…: "I brought the fever down" (Vietnamese, fix_1, made-up sentences, 2026-12-31); 熱が is right in both
             {"(?<=^|[。、！!？?\\s])熱は(?=下がり)", "熱が"},
-            // 一命を取り留めました: "I escaped death" (Vietnamese), with 利用者さんが "the resident succeeded in saving a life" (Nepali); 命が助かりました is right in both
-            {"(?<=^|[。！!？?])一命を取り留めました(?=[。！!]|$)", "利用者さんの命が助かりました"},
             // a word with two senses, chosen by the words around it (own sentences, 2026-12-31): 薬が切れて…痛がって came out as "ran out of medicine",
             // 痛み止めが切れる時間 as "expires" (Vietnamese); ran out (もらって, 注文, 処方 ... in the sentence) stays
             {"(?<!\\p{IsHan})((?:お?薬|痛み止め|鎮痛剤|眠剤|睡眠薬|眠り薬|座薬|坐薬))が切れ(?=(?:て|る|た|かけ|そう)[^。！!？?]*(?:痛|眠れ|苦し|効|うなって|うなされ|唸)|(?:る|た)(?:時間|頃|ころ))(?![^。！!？?]*(?:もら|取りに|とりに|買|注文|処方|補充|受診|足りな|在庫|薬局|頼ん|届))", "$1の効き目が切れ"},
             // 痰が切れません, 切れなかったので: "phlegm comes out" (Vietnamese, the negation lost); お腹が下っています: "the stomach is empty" (Nepali), "overflowing" (Vietnamese)
-            {"痰が切れません", "痰を出しにくいです"}, {"痰が切れ(?:ない(?!よう)|にくい)", "痰を出しにくい"},
-            {"痰が切れなかった", "痰が出せなかった"},
+            {"痰が切れません(?!でした)", "痰を出しにくいです"}, {"痰が切れ(?:ない(?!よう|で)|にくい)", "痰を出しにくい"},
+            {"痰が切れなかった", "痰が出せなかった"}, {"痰が(?:切れ|出せ)ませんでした", "痰を出しにくかったです"},
             {"(?:お腹|おなか)が下って(?=い|て|しま)", "下痢をして"},
             // 容体は峠を越えました: "crossed the mountain pass" (Vietnamese)
             {"((?:容体|容態|病状|症状)は)峠を越え", "$1危ない時期を越え"},
+            // 今夜が峠だそうです: "it ends tonight" (PC thread, 2026-12-31); of work or the weather it stays
+            {"^(?![^。！!？?]*(?:仕事|作業|工事|試験|残業|渋滞|雨|雪|風|暑さ|寒さ|猛暑|選挙|交渉))([^。！!？?]*?(?:今夜|今晩|今日|明日|明朝|今週|ここ数日|ここ2、3日|ここ二、三日|この数日))が峠(?=です|だ|でしょう|かも|と(?:言|い)われ)", "$1が命に関わる一番危ない時"},
+            // 一命を取り留めました: "I escaped death" (Vietnamese), with 利用者さんが "the resident succeeded in saving a life" (Nepali); 命が助かりました is right in both
+            {"^一命を取り留めました(?=[。！!]|$)", "利用者さんの命が助かりました"},
             // 利用者さんが瞳孔が開いています: "the pupils are swollen" (Nepali, the phone's model); with の right in both
-            {"(?<=^|[。！!？?])(急に|突然|今|いま)?、?瞳孔が(?=(?:開いて|散大して)います(?:[。！!]|$))", "利用者さんの瞳孔が$1"},
+            {"^(急に|突然|今|いま)?、?瞳孔が(?=(?:開いて|散大して)います(?:[。！!]|$))", "利用者さんの瞳孔が$1"},
             // 主治医の指示で、明日の朝食は抜きです: "the doctor will skip breakfast" (Vietnamese), おかず抜き "need not skip" (Nepali); なし is right
             // in both. Only with an order or a test: 朝ごはん抜きです of one's own habit stays
             {"(?<=(?:指示|検査|絶食|手術|医師|先生)[^。！!？?]{0,20}(?:朝食|昼食|夕食|食事|おやつ|朝ご飯|昼ご飯|夕ご飯|朝ごはん|昼ごはん|夕ごはん|ご飯|ごはん|おかず|主食)は)抜き(?=です|になります|でお願いします|で[。、])", "なし"},
@@ -128,7 +132,7 @@ public final class JaNumberPhrases {
     // 薬を3錠半: "3 टोक एक चक्की", 1時間半 "1 hour 3 minutes" in Nepali, 粉薬を1包半 "some packs", お茶を1杯半 "wine" in Vietnamese; 3.5錠 is right
     // (own sentences, the phone's own model, 2026-12-31). Not 1日半錠 (half a tablet a day), 2個半額, 明日半休
     private static final String SOME = "(?<![0-9０-９〇一二三四五六七八九十百千.．,，:：/／\\-])([0-9０-９]{1,3}|[一二三四五六七八九])";
-    private static final String HALF = "(?:半|と半分)(?![錠袋杯枚分量額年月日粥端数袖角期周切丁玉ばズ]|包(?!帯)|休(?![みんもむま憩])|減(?![りっらるれ少])|本(?![をが人])|個(?![室人])"
+    private static final String HALF = "(?:半|と半分)(?!泣き(?!続|ま)|[錠袋杯枚分量額年月日粥端数袖角期周切丁玉ばズ]|包(?!帯)|休(?![みんもむま憩])|減(?![りっらるれ少])|本(?![をが人])|個(?![室人])"
             + "|熟(?!睡)|身(?!体)|生(?![き活])|焼(?![いきく])|煮(?![てこまる込])|世(?!話)|透(?!析)|開(?![けい始])|面(?![会談倒])|カップ|コップ|パック)";
     private static final Pattern HALVED = Patterns.of(SOME + "((?<=[二三四五六七八九])錠|包|杯|袋|本|枚|合|キロ(?:グラム|メートル)?|単位)" + HALF);
     private static final Pattern HALVED_NE = Patterns.of(SOME + "(錠|個|粒|切れ|カプセル|時間|日間?|週間|(?:か|ヶ|カ|ケ|ヵ|箇)月間?|年間?|分)" + HALF);

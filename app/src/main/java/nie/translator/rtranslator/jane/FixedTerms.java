@@ -554,7 +554,8 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})[Bb]ác ấy(?!\\p{L})", "あの方"),   // read as "my husband"
             // ô: the umbrella, not the car (ô tô); kéo: the scissors, elsewhere "to pull"
             new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Cc]ái|[Mm]ang|[Cc]he|[Cc]ây|[Qq]uên|[Cc]ầm|[Cc]hiếc|[Mm]ở|[Mm]ượn|[Xx]ếp|[Gg]ấp) )ô(?!\\p{L}| tô)", "傘"),
-            new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Đđ]ể|[Ll]ấy|[Đđ]ưa|[Cc]ất|[Cc]ái|[Cc]ây|[Cc]hiếc|[Dd]ùng|[Bb]ằng|[Mm]ượn) )kéo(?=(?: (?:trên|ở|cho|đây|vào|ra đây|trong|cắt|của|này|kia)(?!\\p{L}))|\\s*(?:[.,?!]|$))", "はさみ"),
+            new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Đđ]ể|[Cc]ái|[Cc]ây|[Cc]hiếc|[Dd]ùng|[Bb]ằng|[Mm]ượn) )kéo(?=(?: (?:trên|ở|cho|đây|vào|ra đây|trong|cắt|của|này|kia|xa|ngoài)(?!\\p{L}))|\\s*(?:[.,?!]|$))"
+                    + "|(?<=(?<!\\p{L})(?:[Ll]ấy|[Đđ]ưa|[Cc]ất|[Cc]ầm|[Mm]ang|[Gg]iấu|[Tt]rả|số|dao (?:và|với)|dao,?) )kéo(?!\\p{L}| (?:tay|chân|người|ông|bà|cụ|áo|quần|chăn|ga|rèm|cửa|khóa|khoá|dây|ghế|giường|xe|bàn|co|dài|lê|theo)(?!\\p{L}))", "はさみ"),
             // 日本語の決まった動きの言い方。直し方を並べて試し、本番が正しく読めた訳だけを書いた（2026-12-23）
             new Rule("ja", "ne", "意識が(?:もうろう|朦朧)", "होस राम्रोसँग नभएको"), new Rule("ja", "ne", "(?<=を)さす(?:る|り(?=ま|な))|(?<!\\p{IsHan}|か|ほ)さすって", "सुमसुम्याउनु"),
             new Rule("ja", "ne", "口を(?:ゆす|すす|濯|漱)(?:い|ぎ|ぐ)", "कुल्ला गर्नु"), new Rule("ja", "ne", "息を(?:吐|は)(?:い|く|き)", "सास फाल्नु"),
@@ -580,7 +581,7 @@ public final class FixedTerms {
             new Rule("ja", "ne", INSULIN + "(?!って(?:ください|下さい)|たないで|ち(?:忘れ|合|身|切))(?=[たちつてっと])", "सुई लगाउनु"),
             // 水を200ml飲ませてください came out as "let me drink" (मलाई पिउन दिनुहोस्). Only with an amount or a name:
             // 水を飲ませてください alone may be the resident's own wish, and there the hint made the model leave out the water
-            new Rule("ja", "ne", "(?:(?<=(?:水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を[0-9０-９.]{1,6}(?:ml|mL|ｍｌ|cc|ミリリットル|ミリ))|(?<=(?:さん|さま|様|くん|君|ちゃん)に(?:水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を))飲ませて(?=ください|下さい)", "पियाउनुहोस्", "私に|わたしに|僕に|自分で"),
+            new Rule("ja", "ne", "(?:(?<=(?:水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を[0-9０-９.]{1,6}(?:ml|mL|ｍｌ|cc|ミリリットル|ミリ))|(?<=(?:さん|さま|様|くん|君|ちゃん)に(?:水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を))飲ませて(?=ください|下さい)", "पिउन दिनुहोस्", "私に|わたしに|僕に|自分で"),
             // mmHg came out as मिलीहाइटर in a conversation
             new Rule("ja", "ne", "mmHg", "mmHg"),
             // 腰を打ちました, どこか打ちましたか after a fall: "hit (somebody)", "typed"; not 注射を打ちました, 手を打ちました
@@ -678,7 +679,7 @@ public final class FixedTerms {
             new Rule("ja", "vi", "薬を出してお(?=い)", "lấy sẵn thuốc ra"), new Rule("ja", "vi", "(?<!さん(?:が|は)[^。]{0,8})帰りたがって", "bác ấy muốn về"), new Rule("ja", "vi", "来なくて(?:も)?(?:いい|良い|大丈夫)(?:です|でしょう)か", "tôi không đến có được không"),
             new Rule("ja", "vi", "お?風呂を(?:沸か|わか)", "chuẩn bị nước tắm nóng"), new Rule("ja", "vi", "飲まない(?:ほう|方)がいいですか", "không nên uống"),
             new Rule("ja", "ne", "口を(?:大きく|おおきく)(?:開|あ)け", "मुख ठूलो गरी खोल्नु"), new Rule("ja", "ne", "(?:ごっくん|ゴックン)(?=し|と|$)", "निल्नु"), new Rule("ja", "ne", "(?:もぐもぐ|モグモグ)し", "चपाउनु"), new Rule("ja", "vi", "(?:もぐもぐ|モグモグ)し", "nhai"),
-            new Rule("ja", "ne", "せーの(?!で)", "एक, दुई, तीन"), new Rule("ja", "vi", "せーの(?!っ?で)", "một, hai, ba"), new Rule("ja", "ne", "ボタンを押(?=[しすさそ])", "बटन थिच्नु"),
+            new Rule("ja", "ne", "せーの(?!で)", "एक, दुई, तीन"), new Rule("ja", "vi", "せーの(?!っ?で)", "một, hai, ba"), new Rule("ja", "ne", "ボタンを押(?=[しすさそ])(?!さないで)", "बटन थिच्नु"),
             new Rule("ja", "ne", "かぶれて", "रातो भएर चिलाउनु", "外国|西洋"), new Rule("ja", "ne", "かぶれ(?=ま|た|や)", "छालामा बिबिरा आउनु", "外国|西洋"),
             // いつから痛みますか: since when does it hurt; came out as "since when does it NOT hurt"
             // staff to staff: leaving early, paid leave, how it is done, somebody in one's place, the wrong person's medicine, unconscious
@@ -953,11 +954,13 @@ public final class FixedTerms {
     private static List<Glossary.Term> addFixed(String src, String tgt, String text, List<Glossary.Term> terms) {
         if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.fixedTerms", "true"))) return terms;
         if (src.equals("vi")) text = Normalizer.normalize(text, Normalizer.Form.NFC);   // họ in two characters is not "ho"
+        ViNames.Unnamed bare = src.equals("vi") ? ViNames.unnamed(text) : null;
         List<Glossary.Term> out = null;
         for (Rule[] rules : new Rule[][]{RULES, More.RULES}) for (Rule r : rules) {
             if (!r.src.equals(src) || !r.tgt.equals(tgt)) continue;
+            String in = text;
             Matcher m = r.in(text);
-            if (!m.find() || !r.applies(text)) continue;
+            if (!m.find() && (bare == null || !bare.find(m = r.in(in = bare.text))) || !r.applies(in)) continue;
             boolean known = false;   // a glossary entry for the same words is kept instead
             if (terms != null) for (Glossary.Term t : terms) if (t.source.contains(m.group())) known = true;
             if (known) continue;

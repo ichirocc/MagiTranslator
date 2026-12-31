@@ -183,7 +183,13 @@ final class JaSubject {
             + "|(?:転んだ|転倒した|倒れた|落ちた)瞬間(?=[はを]見て)"
             // a wish said again and again (ne reading, own sentences, 2026-12-30): 家に帰りたいと何度も言っています came out as "I keep saying"
             // what staff must watch for (own sentences, 2026-12-30): 起き上がろうとしたら、声をかけてください came out as "if you get up, call me" in Vietnamese
-            + "|[^。、！!？?は]{1,16}(?<=[おこそとのほもよろごぞどぼぽ])うとしたら、?(?=(?:止めて|とめて|制止して|声をかけて|知らせて|教えて|呼んで)(?:ください|下さい|ね))"
+            + "|(?:[^。、！!？?はが]|(?<=[上下曲転広嫌脱あさまろ]|つな)が(?=[ろっりるせさ])){1,16}(?<=[おこそとのほもよろごぞどぼぽ])うとしたら、?(?=(?:止めて|とめて|制止して|声をかけて|知らせて|教えて|呼んで)(?:ください|下さい|ね))"
+            // what is no food, swallowed (high-precision thread, 2026-12-31): 漂白剤を飲んでしまいました came out as "I drank bleach" in both languages
+            + "|(?:間違えて|まちがえて|誤って)?、?(?:塩素系|台所用|洗濯用|食器用|消毒用)?(?:漂白剤|洗剤|消毒液|消毒薬|アルコール消毒液|ハイター|柔軟剤|殺虫剤|除菌剤|シャンプー|リンス|石けん|石鹸|せっけん|(?:ボタン|乾)?電池|(?:紙)?(?:おむつ|オムツ)"
+            + "|尿取りパッド|ティッシュ(?:ペーパー)?|入れ歯(?!を(?:間違えて|まちがえて|誤って|少し|全部|たくさん)?口に入れ)|保冷剤|乾燥剤|芳香剤|入浴剤|化粧水|除光液|灯油|農薬|タバコ|たばこ|煙草|吸い殻|吸殻|ビニール袋?|消しゴム|クレヨン|絵の具)を"
+            + "(?=(?:間違えて|まちがえて|誤って|少し|全部|たくさん)?(?:(?:飲んで|飲み込んで|のみこんで|食べて|口に入れて|なめて|かじって)(?:しまい|い)(?:ました|ます)(?!か|、[^、。]{1,8}が(?:[。！!]|$))"
+            + "|(?:飲んで|飲み込んで|のみこんで|食べて|口に入れて|なめて|かじって)(?:しまった|いた|いる)(?=[。！!]|$|ので|んです|のです|みたい|よう(?:です|だ)|かもしれ)"
+            + "|(?:飲んで|飲み込んで|のみこんで|食べて|口に入れて|なめて|かじって)しまって(?=、)|(?:飲み|飲み込み|のみこみ|食べ|口に入れ|なめ|かじり)ました(?!か|、[^、。]{1,8}が(?:[。！!]|$))))"
             // a state nobody reports about oneself (own sentences, 2026-12-31): 危篤です, 息をし始めました came out as "I" in Nepali or Vietnamese
             + "|(?:急に|突然|今|いま)?、?(?:危篤(?:状態)?です|重体です|蘇生しました|(?:心臓|心拍)が(?:再び|また)?動き(?:始め|出し)ました|息をし始めました"
             + "|白目をむいて、?泡を吹いて(?:います|いました)|容体が急変しました|うわごとを言って(?:います|いました))(?=[。！!]|$)"
@@ -200,7 +206,8 @@ final class JaSubject {
      * (public model, 2026-12-27). Only at the head of a sentence that names nobody.
      */
     static String watched(String ja) {
-        return WATCHED.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
+        // 祖父のことです。危篤です: the one named before is meant, not the resident
+        return WATCHED.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() || OTHERS.matcher(ja.substring(0, m.start())).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
     }
 
     /** what is given, up to the verb: 昼の薬を, 薬を2錠; what stands before it (食後に, 起きたら) is no part of it */

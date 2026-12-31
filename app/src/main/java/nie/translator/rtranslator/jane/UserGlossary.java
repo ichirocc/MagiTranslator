@@ -317,9 +317,15 @@ public final class UserGlossary {
     private static boolean insideWord(String t, String word, int start, int end) {
         char first = word.charAt(0), last = word.charAt(word.length() - 1);
         if (word.length() == 1 && kanji(first)) return start > 0 && kanji(t.charAt(start - 1)) || end < t.length() && kanji(t.charAt(end));
+        // a short word in hiragana only where a particle or nothing follows: はな is not in はなして, かゆ not in かゆい, たん not in たんす
+        if (word.length() <= 3 && word.chars().allMatch(c -> c >= 0x3041 && c <= 0x3096))
+            return end < t.length() && hiragana(t.charAt(end)) && !PARTICLE.matcher(t.substring(end)).lookingAt()
+                    || start > 0 && hiragana(t.charAt(start - 1)) && "をがはのにでともへやおごなたるいくうんりねよだ".indexOf(t.charAt(start - 1)) < 0;
         return katakana(first) && start > 0 && katakana(t.charAt(start - 1)) || katakana(last) && end < t.length() && katakana(t.charAt(end));
     }
 
+    private static final Pattern PARTICLE = Patterns.of("[をがはのにでともへやだよね]|から|まで|より|なら|か(?![ぁ-ゖ])|さ[んま]|ま[すし]|ませ");
+    private static boolean hiragana(char c) { return c >= '\u3041' && c <= '\u3096'; }
     private static boolean kanji(char c) { return c >= '\u4E00' && c <= '\u9FFF'; }
     private static boolean katakana(char c) { return c >= '\u30A1' && c <= '\u30FE' && c != '\u30FB'; }
     private static boolean letterAt(String t, int i) { return i >= 0 && i < t.length() && Character.isLetterOrDigit(t.charAt(i)); }

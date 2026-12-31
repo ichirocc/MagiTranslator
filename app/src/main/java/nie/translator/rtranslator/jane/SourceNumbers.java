@@ -44,6 +44,14 @@ public final class SourceNumbers {
         return false;
     }
 
+    /** 1回1滴: the 1滴 is the amount and 1回 only "each time", which "nhỏ một giọt" leaves out rightly (PC thread, 2026-12-31). Not before 2 or more */
+    private static final Pattern EACH_TIME = Pattern.compile("回(?:に|に?つき|あたり)?、?(?=1(?![0-9.,/〜~～]))");
+
+    private static boolean eachTime(String src, int at, String out) {
+        Matcher m = EACH_TIME.matcher(src).region(at, src.length()).useTransparentBounds(true);
+        return m.lookingAt() && oneInWords(src, m.end() + 1, out);
+    }
+
     /** the first number written in digits in the source that is not in the answer, null: all are there */
     public static String lost(String src, String out) {
         String o = halfDigits(out);
@@ -53,7 +61,7 @@ public final class SourceNumbers {
         Matcher m = DIGITS.matcher(read);
         String joined = GROUPED.matcher(o).replaceAll("");   //32.500 yên, 1,000,000円
         while (m.find()) if (!o.contains(m.group()) && !joined.contains(m.group()) && !joined.contains(inMan(m.group()))
-                && !(m.group().equals("1") && oneInWords(read, m.end(), o))) return m.group();
+                && !(m.group().equals("1") && (oneInWords(read, m.end(), o) || eachTime(read, m.end(), o)))) return m.group();
         return null;
     }
 }
