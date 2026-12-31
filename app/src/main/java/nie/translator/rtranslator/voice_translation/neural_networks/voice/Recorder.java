@@ -1147,7 +1147,7 @@ public class Recorder {
         float[] part = copyVoice((tailIndex - size + mBuffer.length) % mBuffer.length, tailIndex);
         try {
             float[] end = java.util.Arrays.copyOfRange(part, Math.max(0, part.length - AutoCut.TAIL_HEARD_MILLIS * sampleRate / 1000), part.length);
-            cutInVoice = AutoCut.goesOn(part, PartVoice.voices(end), sampleRate);
+            cutInVoice = AutoCut.goesOn(part, PartVoice.voices(PartVoice.forCheck(end)), sampleRate);   //a soft voice is heard louder here
         } catch (Exception | LinkageError | OutOfMemoryError e) {
             Log.w(TAG, "end of the part not looked at: " + e.getClass().getSimpleName());
         }
