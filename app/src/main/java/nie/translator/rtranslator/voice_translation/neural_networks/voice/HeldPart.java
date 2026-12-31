@@ -10,8 +10,9 @@ import nie.translator.rtranslator.jane.SentenceEnd;
  * A recognised part of a language-button recording before its translation: a Japanese part that stops in the middle of a
  * sentence waits for the next part of its recording (PhraseSplit.jaContinues: translated alone, 「窓を」 comes out as
  * nonsense), words heard twice are dropped, and a sentence ending alone says nothing. Decides only: WalkieTalkieService
- * does what comes back. Plain Java, every method synchronized. With the setting rustFlow the same in Rust (flow::held)
- * beside it; what differs is counted, and Java's answer is the one used.
+ * does what comes back. Plain Java, every method synchronized. With the setting rustFlow
+ * (always on) the answers of Rust (flow::held) are used; the same here is compared until the first difference, and answers
+ * when Rust fails.
  */
 public final class HeldPart {
     /** a held part is translated on its own this long after speech ended (the speaker stopped there) */
@@ -78,9 +79,9 @@ public final class HeldPart {
     }
 
     /** the text held now, or null */
-    public synchronized String text() { return text; }
-    public synchronized int recording() { return recording; }
-    public synchronized Object language() { return language; }
+    public synchronized String text() { return rust != 0 ? rustText : text; }
+    public synchronized int recording() { return rust != 0 ? rustRecording : recording; }
+    public synchronized Object language() { return rust != 0 ? rustLanguage : language; }
 
     /**
      * A part was recognised.
@@ -96,9 +97,8 @@ public final class HeldPart {
     public synchronized Out heard(String heard, Object language, boolean ja, Object first, Object second, int recording, boolean capCut, boolean leadSpoken,
                                   boolean goesOn, boolean capJoin, boolean wholeNow, long now) {
         Out o = hear(heard, language, ja, first, second, recording, capCut, leadSpoken, goesOn, capJoin, wholeNow, now);
-        if (rust != 0) compare(0, heard, now, first, second, language, recording,
+        return rust == 0 ? o : ask(0, heard, now, first, second, language, recording,
                 (ja ? 1 : 0) | (capCut ? 2 : 0) | (leadSpoken ? 4 : 0) | (goesOn ? 8 : 0) | (capJoin ? 16 : 0) | (wholeNow ? 32 : 0), o);
-        return o;
     }
 
     private Out hear(String heard, Object language, boolean ja, Object first, Object second, int recording, boolean capCut, boolean leadSpoken,
@@ -187,7 +187,7 @@ public final class HeldPart {
     public synchronized void voice(boolean on, long now) {
         speaking = on;
         if (!on) speechEnded = now;
-        if (rust != 0) compare(1, null, now, null, null, null, 0, on ? 1 : 0, new Out());
+        if (rust != 0) ask(1, null, now, null, null, null, 0, on ? 1 : 0, new Out());
     }
 
     /**
@@ -195,6 +195,11 @@ public final class HeldPart {
      * is held when it has been recognised, 0.5 to 1 s after its speaker stopped (device magi.638 12-30).
      */
     public synchronized long at(long now) {
+        if (rust != 0) ask(4, null, now, null, null, null, 0, 0, new Out());
+        return rust != 0 ? rustAt : javaAt(now);
+    }
+
+    private long javaAt(long now) {
         if (text == null) return 0;
         long cap = since + CAP_MILLIS;
         return speaking ? cap : Math.min(Math.max(now, speechEnded + MAX_MILLIS), cap);
@@ -215,16 +220,14 @@ public final class HeldPart {
         } else {
             alone(o, first, second);
         }
-        if (rust != 0) compare(2, null, now, first, second, null, 0, coming ? 1 : 0, o);
-        return o;
+        return rust == 0 ? o : ask(2, null, now, first, second, null, 0, coming ? 1 : 0, o);
     }
 
     /** the held part goes on its own now (its recording ended) */
     public synchronized Out flush(Object first, Object second, long now) {
         Out o = new Out();
         alone(o, first, second);
-        if (rust != 0) compare(3, null, now, first, second, null, 0, 0, o);
-        return o;
+        return rust == 0 ? o : ask(3, null, now, first, second, null, 0, 0, o);
     }
 
     // ---- the same in Rust
@@ -234,6 +237,13 @@ public final class HeldPart {
     private static String firstOne;
 
     private long rust;
+    /** the part Rust holds after the last call */
+    private String rustText;
+    private Object rustLanguage;
+    private int rustRecording;
+    private long rustAt;
+    /** Java was somewhere else once: it is not compared any more */
+    private boolean apart;
     /** the numbers of the languages for Rust: their places here */
     private final ArrayList<Object> languages = new ArrayList<>();
 
@@ -260,31 +270,51 @@ public final class HeldPart {
         return i < 0 ? languages.size() - 1 : i;
     }
 
-    private void compare(int what, String heard, long now, Object first, Object second, Object l, int id, int flags, Out o) {
+    /** the same event in Rust. @return its answer, or {@code o}, Java's, when Rust failed */
+    private Out ask(int what, String heard, long now, Object first, Object second, Object l, int id, int flags, Out o) {
         try {
             long[] r = new long[9];
             String[] t = nativeAsk(rust, what, heard == null ? null : heard.toCharArray(), new long[]{now, number(first), number(second), number(l), id, flags}, r);
-            if (t == null) { rust = 0; fail(); return; }
-            long[] mine = {o.alone, o.aloneLanguage == null ? 0 : number(o.aloneLanguage), o.end, o.held ? 1 : 0, o.dropped, o.look, at(now), text == null ? 0 : since,
-                    text == null ? 0 : number(language)};
-            StringBuilder odd = new StringBuilder();   //numbers only, never a text
-            for (int i = 0; i < r.length; i++) if (r[i] != mine[i]) odd.append(" n").append(i).append(' ').append(mine[i]).append('/').append(r[i]);
-            String[] texts = {o.aloneText, o.text, text};
-            for (int i = 0; i < 3; i++) {
-                if (!Objects.equals(t[i], texts[i])) odd.append(" t").append(i).append(' ').append(texts[i] == null ? -1 : texts[i].length()).append('/').append(t[i] == null ? -1 : t[i].length());
-            }
-            synchronized (HeldPart.class) {
-                asked++;
-                if (odd.length() > 0) {
-                    different++;
-                    if (firstOne == null) firstOne = "what " + what + " flags " + Integer.toHexString(flags) + odd;
-                }
-            }
-            if (odd.length() > 0) close();   //the two are no longer in the same place: until the next start
+            if (t == null) { close(); fail(); return o; }
+            rustText = t[2];
+            rustLanguage = t[2] == null ? null : languages.get((int) r[8]);
+            rustRecording = t[2] == null ? 0 : what == 0 ? Math.abs(id) : rustRecording;
+            rustAt = r[6];
+            if (!apart) compare(what, flags, now, o, r, t);
+            Out a = new Out();
+            a.alone = (int) r[0];
+            a.aloneText = t[0];
+            a.aloneLanguage = r[0] == NONE ? null : languages.get((int) r[1]);
+            a.end = (int) r[2];
+            a.text = t[1];
+            a.held = r[3] != 0;
+            a.dropped = (int) r[4];
+            a.look = r[5];
+            return a;
         } catch (Throwable e) {
-            rust = 0;
+            close();
             fail();
+            return o;
         }
+    }
+
+    private void compare(int what, int flags, long now, Out o, long[] r, String[] t) {
+        long[] mine = {o.alone, o.aloneLanguage == null ? 0 : number(o.aloneLanguage), o.end, o.held ? 1 : 0, o.dropped, o.look, javaAt(now), text == null ? 0 : since,
+                text == null ? 0 : number(language)};
+        StringBuilder odd = new StringBuilder();   //numbers only, never a text
+        for (int i = 0; i < r.length; i++) if (r[i] != mine[i]) odd.append(" n").append(i).append(' ').append(mine[i]).append('/').append(r[i]);
+        String[] texts = {o.aloneText, o.text, text};
+        for (int i = 0; i < 3; i++) {
+            if (!Objects.equals(t[i], texts[i])) odd.append(" t").append(i).append(' ').append(texts[i] == null ? -1 : texts[i].length()).append('/').append(t[i] == null ? -1 : t[i].length());
+        }
+        synchronized (HeldPart.class) {
+            asked++;
+            if (odd.length() > 0) {
+                different++;
+                if (firstOne == null) firstOne = "what " + what + " flags " + Integer.toHexString(flags) + odd;
+            }
+        }
+        apart = odd.length() > 0;
     }
 
     static synchronized String line() {
@@ -294,7 +324,7 @@ public final class HeldPart {
     static native long nativeNew();
     static native void nativeFree(long holder);
     /**
-     * what: 0 heard, 1 voice, 2 due, 3 flush; in: now, first, second, language, recording, flags (heard: ja, capCut,
+     * what: 0 heard, 1 voice, 2 due, 3 flush, 4 only {@link #at}; in: now, first, second, language, recording, flags (heard: ja, capCut,
      * leadSpoken, goesOn, capJoin, wholeNow; voice: on; due: coming); out: alone, its language, end, held, dropped, look,
      * then the time, since and language of the part held now; back: the texts of alone, this part and the part held now
      */

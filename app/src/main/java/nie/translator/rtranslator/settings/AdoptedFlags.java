@@ -66,6 +66,7 @@ public final class AdoptedFlags {
             "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory", "plamoReadAhead", "plamoColdNoHistory",
             "partVoiceCheck", "plamoTightJaCap", "photoGrid", "photoList", "modelSwap", "photoOrder", "photoOverlay",
             "vietAsrV2", "vietAsrV3", "userGlossary", "myWordsSound",
+            "rustFlow",              // 12-31 (owner: "move to Rust completely"): the conversation flow decided by Rust; Java answers when it fails
     };
 
     /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button, or a row
