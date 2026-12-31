@@ -144,6 +144,40 @@ public final class PhraseBook {
      * not there, or is too short to stand alone (大丈夫です。 answers something), leaves the whole to the model, which reads them together.
      */
     static String sentences(String ja, java.util.function.UnaryOperator<String> lookup, String stop) {
+        java.util.List<String> parts = parts(ja);
+        if (parts.size() < 2) return null;
+        StringBuilder out = new StringBuilder();
+        return known(parts, lookup, stop, out) == parts.size() ? out.toString() : null;
+    }
+
+    /**
+     * The first sentences of {@code ja} from the book, as {@link #sentences}, when others follow that are not in it: the model
+     * is given them as the start of its answer. The others alone lost what they are about (昨日は熱すぎました became a fever).
+     */
+    String leading(String ja) {
+        java.util.List<String> parts = parts(ja);
+        StringBuilder out = new StringBuilder();
+        int n = known(parts, this::lookupJaNe, "।", out);
+        if (n == 0 || n == parts.size()) return null;
+        return endsNe(out) ? out.toString() : out + "।";
+    }
+
+    /** the translations of the first sentences that are in the book, into {@code out}; how many */
+    private static int known(java.util.List<String> parts, java.util.function.UnaryOperator<String> lookup, String stop, StringBuilder out) {
+        int n = 0;
+        for (String p : parts) {
+            String v = NearPhrase.key(p).isEmpty() ? null : lookup.apply(p);
+            if (v == null) return n;
+            if (out.length() > 0) out.append(endsNe(out) ? " " : stop + " ");
+            out.append(v);
+            n++;
+        }
+        return n;
+    }
+
+    private static boolean endsNe(CharSequence s) { return "।.?!…".indexOf(s.charAt(s.length() - 1)) >= 0; }
+
+    private static java.util.List<String> parts(String ja) {
         java.util.List<String> parts = new java.util.ArrayList<>();
         int from = 0;
         for (int i = 0; i < ja.length(); i++) {
@@ -152,15 +186,7 @@ public final class PhraseBook {
             from = i + 1;
         }
         if (!ja.substring(from).trim().isEmpty()) parts.add(ja.substring(from).trim());
-        if (parts.size() < 2) return null;
-        StringBuilder out = new StringBuilder();
-        for (String p : parts) {
-            String v = NearPhrase.key(p).isEmpty() ? null : lookup.apply(p);
-            if (v == null) return null;
-            if (out.length() > 0) out.append("।.?!…".indexOf(out.charAt(out.length() - 1)) >= 0 ? " " : stop + " ");
-            out.append(v);
-        }
-        return out.toString();
+        return parts;
     }
 
     private static boolean endsSentence(char c) { return "。！？!?".indexOf(c) >= 0; }

@@ -1543,14 +1543,18 @@ public class TranslationFragment extends Fragment {
         if (translatedText != null && nie.translator.rtranslator.jane.ReviewMarks.isMarked(translatedText)) {
             return translatedText + "\n" + outputText.getContext().getString(R.string.translation_needs_review);
         }
+        if (nie.translator.rtranslator.jane.DraftPhrases.isDraft(translatedText)) return translatedText + "\n" + outputText.getContext().getString(R.string.translation_draft);
         return translatedText;
     }
 
     /** The output without the display-only "要確認" line, for copy / TTS / full screen. */
     private String plainOutputText() {
         String shown = outputText.getText().toString();
-        String marker = "\n" + outputText.getContext().getString(R.string.translation_needs_review);
-        return shown.endsWith(marker) ? shown.substring(0, shown.length() - marker.length()) : shown;
+        for (int mark : new int[]{R.string.translation_needs_review, R.string.translation_draft}) {
+            String marker = "\n" + outputText.getContext().getString(mark);
+            if (shown.endsWith(marker)) return shown.substring(0, shown.length() - marker.length());
+        }
+        return shown;
     }
 
     /** Both fields emptied, with everything that belongs to their texts. */

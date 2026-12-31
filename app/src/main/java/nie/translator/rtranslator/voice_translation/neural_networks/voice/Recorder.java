@@ -1394,9 +1394,14 @@ public class Recorder {
                 Log.i(TAG, "missed voice? frames of the last " + window.length * 1000L / sampleRate + " ms: " + v5 + " (v5), " + v4 + " (v4, louder)");
                 if (v4 < MissedVoice.MIN_FRAMES) return;
                 int voiced = 0;
-                for (int i = 0; i + 1024 <= window.length; i += 1024) if (Voicing.periodicity(window, i, i + 1024, sampleRate) >= Voicing.VOICED) voiced++;
+                double most = 0;
+                for (int i = 0; i + 1024 <= window.length; i += 1024) {
+                    double v = Voicing.periodicity(window, i, i + 1024, sampleRate);
+                    if (v >= Voicing.VOICED) voiced++;
+                    most = Math.max(most, v);
+                }
                 int first = MissedVoice.first(voices) * VAD_FRAME_SIZE;
-                missedFound = new long[]{cut, press, now - (window.length - first) * 1000L / sampleRate, v5 / 2, Math.min(voiced, v5 / 2)};
+                missedFound = new long[]{cut, press, now - (window.length - first) * 1000L / sampleRate, v5 / 2, Math.min(voiced, v5 / 2), Math.round(most * 1000)};
             } catch (Exception | LinkageError | OutOfMemoryError e) {
                 Log.w(TAG, "missed voice not looked for: " + e.getClass().getSimpleName());
             } finally {
@@ -1730,6 +1735,7 @@ public class Recorder {
                 partSpeechStartMillis = Math.max(phraseCutMillis + 1, found[2]); clearPartCounts();
                 partSpeechReads = (int) found[3];
                 partVoicedReads = (int) found[4];
+                partMaxVoicing = found[5] / 1000.0;
                 manualLastSpeechMillis = nowMillis;
                 if (rustRecorder != null) {
                     rustRecorder.missed = true;

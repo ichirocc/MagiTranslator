@@ -7,8 +7,8 @@ import java.util.regex.Pattern;
  * magi.422 (setting voiceQueueDropStale, off by default): a voice sentence that waited more than 45 s in the
  * translation queue with 3 or more behind it, or 20 s with 5 or more, is not translated (its translation would come long after the talk
  * moved on, and every sentence behind it later still). Never the text screen, never a planned translation (a jaFix
- * draft or correction, whose final result must arrive), never a sentence that may tell an amount, a medicine, a "not" or an emergency
- * ({@link #keep}). The sentence stays on the screen with a mark in the place of its translation (magi.530: it used to
+ * draft or correction, whose final result must arrive), never a sentence that may tell an amount, a medicine, a "not", an emergency
+ * or a call to do something now ({@link #keep}). The sentence stays on the screen with a mark in the place of its translation (magi.530: it used to
  * vanish, and nobody saw that something said was lost). Pure Java.
  */
 public final class StaleQueueDrop {
@@ -67,5 +67,13 @@ public final class StaleQueueDrop {
         return null;
     }
 
-    public static boolean keep(String text) { return kept(text) != null; }
+    /** a call to do something now that {@link #kept} does not name; only never dropped */
+    private static final Pattern NOW = words("待っ|待て|まって|逃げ|にげ|止ま|とめて|とまって|離し|離れ|はなして|どいて|気をつけ|気を付け|つかま|掴ま|押さえ|おさえ|支え|早く|はやく|急い|すぐ|今すぐ|呼んで|ストップ|そのまま|ゆっくり|じっと|消して|座って|すわって|(?:^|[、。,.!！\\s])来て(?:$|[、。,.!！?？\\s])|来て(?:ください|下さい|くれ)"
+                    + "|पर्ख|पख्|रुक|होशियार|छाड|थाम|तुरुन्त|बचाउ|गुहार|चाँडै|रोक|भाग|छिटो|चाँडो|होसियार|सावधान|बोलाउ|समात|छोड|अहिले नै",
+            "chờ|đợi|khoan|chạy|mau|nhanh|ngay|gọi|cẩn thận|coi chừng|buông|giữ|đỡ|tránh ra|lẹ|kêu|từ từ|yên|tắt|ráng");
+
+    /** whether it is translated however late: {@link #kept}, or a call to do something now */
+    public static boolean keep(String text) {
+        return text != null && (kept(text) != null || NOW.matcher(Normalizer.normalize(text, Normalizer.Form.NFC)).find());
+    }
 }

@@ -204,6 +204,7 @@ final class TalkStage {
         String numbers = !hasSource || waiting ? null : NumberEcho.line(said, shown);
         if (numbers != null) small.append(numbers);
         if (hasSource && AsrDoubt.isMarked(said)) small.append(small.length() == 0 ? "" : "\n").append(root.getContext().getString(R.string.heard_needs_review));
+        if (!waiting && nie.translator.rtranslator.jane.DraftPhrases.isDraft(shown)) small.append(small.length() == 0 ? "" : "\n").append(root.getContext().getString(R.string.translation_draft));
         notes.setText(small);
         notes.setVisibility(small.length() == 0 ? View.GONE : View.VISIBLE);
 

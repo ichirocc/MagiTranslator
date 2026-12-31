@@ -69,15 +69,15 @@ public class TpuRouteTest {
         }
 
         // the ない that asks back denies nothing; every other one stays
-        check("雨が降るんかと心配です。".equals(TpuRoute.withoutHarmless("雨が降るんじゃないかと心配です。")) && !nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless("そういう話じゃないですか。")), "asked back");
+        check("雨が降るんかと心配です。".equals(TpuRoute.withoutHarmless("雨が降るんじゃないかと心配です。")) && nie.translator.rtranslator.tools.StaleQueueDrop.kept(TpuRoute.withoutHarmless("そういう話じゃないですか。")) == null, "asked back");
         for (String no : new String[]{"食べないんじゃないですか。", "薬じゃないですか。", "それは水じゃないです。", "水ではないので、だめです。", "行かないですか。", "息が苦しいんじゃないですか。",
                 "そういう話じゃないから。", "そういう話ではないですから。", "そういう話じゃないかもしれない。", "そういう話じゃないかぎり。"})
-            check(nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless(no)), "kept: " + no);
+            check(nie.translator.rtranslator.tools.StaleQueueDrop.kept(TpuRoute.withoutHarmless(no)) != null, "kept: " + no);
 
         for (String yes : new String[]{"具体的な対策をしなければならない。", "早く行かないといけません。", "気持ちを受け止めてください。", "一緒に行きましょう。", "一人一人が熱心に聞きました。"})
-            check(!nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless(yes)), "not kept: " + yes);
+            check(nie.translator.rtranslator.tools.StaleQueueDrop.kept(TpuRoute.withoutHarmless(yes)) == null, "not kept: " + yes);
         for (String no : new String[]{"食べてはならない。", "行かなければならないわけではない。", "痛み止めを飲まなければなりません。", "一人で行ってはいけません。", "一緒に二回歩きます。", "行かないといいですね。", "出血を止めなければならない。", "熱中症です。", "一人で来ました。"})
-            check(nie.translator.rtranslator.tools.StaleQueueDrop.keep(TpuRoute.withoutHarmless(no)), "kept: " + no);
+            check(nie.translator.rtranslator.tools.StaleQueueDrop.kept(TpuRoute.withoutHarmless(no)) != null, "kept: " + no);
 
         // trust: compared first; unlike the CPU's or two failures in a row, off for this run
         TpuRoute.Trust t = new TpuRoute.Trust();
