@@ -210,7 +210,7 @@ public final class JaNumberPhrases {
     public static String forVietnamese(String ja) { return MagiText.pick("whovi", () -> forVietnameseJava(ja), ja); }
 
     private static String forVietnameseJava(String ja) {
-        String t = apply(ja);
+        String t = apply(JaAmounts.toDigits(ja));
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
             t = TENTHS.matcher(t).replaceAll(m -> KanjiNumber.toDigits(java.text.Normalizer.normalize(m.group(), java.text.Normalizer.Form.NFKC)));

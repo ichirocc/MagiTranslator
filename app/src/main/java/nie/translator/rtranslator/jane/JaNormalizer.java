@@ -40,7 +40,7 @@ public final class JaNormalizer {
         t = FILLERS.matcher(t).replaceAll("");
         t = LONG_MARKS.matcher(t).replaceAll("ー");
         t = SPACES.matcher(t).replaceAll(" ").trim();
-        t = KanjiNumber.toDigits(t);
+        t = KanjiNumber.toDigits(JaAmounts.toDigits(t));
         // Only fillers / punctuation: there is nothing to translate. Returning the raw input here would
         // feed the filler itself to the NMT, so an empty string is returned instead.
         return ONLY_PUNCT.matcher(t).replaceAll("").isEmpty() ? "" : t;

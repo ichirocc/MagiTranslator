@@ -182,9 +182,11 @@ fn said_by_me(t: String) -> String {
 /// its "yet" in 3 of 7 sentences.
 pub fn ja_input_vi(ja: &str) -> String {
     // 37度5分 came out as "five minutes"; for Nepali the numerals are read before this
-    let t = j::replace_all_with(&TENTHS, &ja_input(ja), |c| {
-        crate::check::numbers::to_digits(&j::nfkc(j::group(c, 0)))
-    });
+    let t = j::replace_all_with(
+        &TENTHS,
+        &ja_input(&crate::prep::amounts::to_digits(ja)),
+        |c| crate::check::numbers::to_digits(&j::nfkc(j::group(c, 0))),
+    );
     let t = subject::takes_medicine(&requests::ja_for_vi(&subject::on_a_round(&t)));
     let t = said_by_me(t);
     j::replace_java(&NOT_YET, &t, "$1今は$2", 0)
