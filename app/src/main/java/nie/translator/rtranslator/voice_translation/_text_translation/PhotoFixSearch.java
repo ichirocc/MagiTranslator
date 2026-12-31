@@ -109,7 +109,14 @@ final class PhotoFixSearch {
         int found = all.size();
         List<Offer> offers = new ArrayList<>();
         int[] places = PhotoFix.places(photo.text, photo.chars);
-        List<PhotoFix.Candidate> shown = new ArrayList<>(all.subList(0, Math.min(found, PhotoFix.MAX_CANDIDATES)));
+        List<String> books = ((nie.translator.rtranslator.Global) context).getTranslator() == null ? new ArrayList<>() : ((nie.translator.rtranslator.Global) context).getTranslator().phrasesJapanese();
+        List<PhotoFix.Candidate> shown = changes("photo_phrases", () -> PhotoPhrases.find(photo.text, books), photo.text, String.join("\n", books));   //also without Gemini Nano
+        int phrases = shown.size();
+        for (PhotoFix.Candidate c : all.subList(0, Math.min(found, PhotoFix.MAX_CANDIDATES))) {
+            boolean known = false;   //the phrase holds the whole of it
+            for (PhotoFix.Candidate p : shown.subList(0, phrases)) known |= c.start < p.start + Math.max(1, p.before.length()) && p.start < c.start + Math.max(1, c.before.length());
+            if (!known) shown.add(c);
+        }
         String[] reads = PhotoSecondTpu.read(context, photo, () -> cancelled);   //trial photoSecond: null when it is off or cannot be used
         if (cancelled) return null;
         List<PhotoFix.Candidate> second = reads == null ? new ArrayList<>()
@@ -142,7 +149,7 @@ final class PhotoFixSearch {
         if (decoder != null) decoder.recycle();
         StringBuilder sure = new StringBuilder();   //whether ML Kit's own doubt points at the misread ones: to be judged from device logs
         for (Offer o : offers) sure.append(sure.length() > 0 ? "," : "").append(o.sure);
-        Log.i("photo_fix", "found=" + found + " offered=" + offers.size() + " second=" + (reads == null ? "-" : second.size()) + " shapes=" + shapes.size() + " doubtful=" + doubtful.size() + " sure=[" + sure + "] page_sure=" + PhotoFix.averageSure(photo.chars)
+        Log.i("photo_fix", "found=" + found + " offered=" + offers.size() + " second=" + (reads == null ? "-" : second.size()) + " phrases=" + phrases + " shapes=" + shapes.size() + " doubtful=" + doubtful.size() + " sure=[" + sure + "] page_sure=" + PhotoFix.averageSure(photo.chars)
                 + " asked=" + asked + "/" + chunks.size() + " answered=" + answered + " in " + (System.currentTimeMillis() - t0) + " ms");
         return answered == 0 && !chunks.isEmpty() && offers.isEmpty() ? null : offers;
     }
