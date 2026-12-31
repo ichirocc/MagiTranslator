@@ -1879,6 +1879,16 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
+    /** The Japanese of the phrase books, for the sentences of a photo misread by a few letters. */
+    public java.util.List<String> phrasesJapanese() {
+        java.util.List<String> out = new ArrayList<>();
+        nie.translator.rtranslator.jane.PhraseBook ne = janePhraseBook != null ? janePhraseBook : builtinPhrases();
+        nie.translator.rtranslator.jane.ViPhrases vi = builtinViPhrases();
+        if (ne != null) out.addAll(ne.japanese());
+        if (vi != null) out.addAll(vi.japanese());
+        return out;
+    }
+
     /** The translation of a part from the answers so far: null while one is missing, the original when one failed; the mark "to be checked" goes on to it. */
     @Nullable
     private static String ofAnswers(nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part part, java.util.Map<String, String> answers, java.util.Set<String> failed) {

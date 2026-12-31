@@ -67,7 +67,9 @@ public final class TextParts {
     private static Part photo(String lead, String text) {
         List<Ask> asks = new ArrayList<>();
         boolean any = false;
-        for (String piece : PhotoLines.hasJapanese(text) && PhotoText.staffNumber(text) == null ? PhotoText.atArrows(text) : new ArrayList<String>()) {
+        int mark = markEnd(text);
+        if (mark > 0) asks.add(new Ask(null, text.substring(0, mark).trim(), "", ""));
+        for (String piece : PhotoLines.hasJapanese(text) && PhotoText.staffNumber(text) == null ? PhotoText.atArrows(text.substring(mark)) : new ArrayList<String>()) {
             char[] around = PhotoText.around(piece);
             String inside = around == null ? piece : piece.substring(1, piece.length() - 1).trim(), send = PhotoText.toTranslate(inside);
             if (!PhotoLines.hasJapanese(send.replace(PhotoText.UNKNOWN, ""))) {
@@ -78,6 +80,16 @@ public final class TextParts {
             asks.add(new Ask(send, inside, around == null ? "" : String.valueOf(around[0]), around == null ? "" : String.valueOf(around[1])));
         }
         return any ? new Part(lead, text, false, asks) : new Part(lead, text, true);
+    }
+
+    /** the mark of an item (・ □ ※ ① 1. (2) 3)); not 1.5, not ①の薬 or 2)と3), where it is a word of the sentence */
+    private static final java.util.regex.Pattern MARK = java.util.regex.Pattern.compile("^(?:[ 　]*(?:[・●■□◆◇▶►※★☆•‣✓✔☑☐→⇒➡]|[-－*＊](?=[ 　])"
+            + "|(?:[①-⑳]|[(（]?[0-9０-９]{1,2}[)）]|[0-9０-９]{1,2}[.．](?![ 　]*[0-9０-９]))(?![、，,~〜～・①-⑳])(?!(?:[をへ]|の(?![どみ])|は(?![いさしじ])|が(?!ん)|に(?![おぎ])|と(?![ろてなん])|で(?!き)|も(?![うしっち])|から|まで|番))))+[ 　]*");
+
+    /** Where the mark of an item before the words of a line ends; 0 without one. With it no phrase of the books was found, and ① became the number 1. */
+    static int markEnd(String line) {
+        java.util.regex.Matcher m = MARK.matcher(line);
+        return m.find() && PhotoLines.hasJapanese(line.substring(m.end())) ? m.end() : 0;
     }
 
     private TextParts() {}

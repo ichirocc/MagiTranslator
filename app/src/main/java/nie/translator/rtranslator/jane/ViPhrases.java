@@ -65,6 +65,13 @@ public final class ViPhrases {
 
     public int size() { return jaVi.size(); }
 
+    /** the Japanese of every line, as {@link PhraseBook#japanese} */
+    public java.util.List<String> japanese() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String l : lines.toString().split("\n")) if (!l.isEmpty()) out.add(l.substring(0, l.indexOf('\t')));
+        return out;
+    }
+
     @Override
     public String toString() { return "ja-vi phrases accepted=" + jaVi.size() + " duplicates=" + duplicates; }
 }

@@ -305,6 +305,7 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "photo_answer" => crate::photo::page::candidates(f(0)?, f(1)?, f(2)?, f(3)?)?,
         "photo_second" => crate::photo::page::second(f(0)?, f(1)?, f(2)?, f(3)?)?,
         "photo_shapes" => crate::photo::page::shapes(f(0)?, f(1)?, f(2)?)?,
+        "photo_phrases" => crate::photo::page::phrases(f(0)?, f(1)?),
         "photo_doubtful" => crate::photo::page::doubtful(f(0)?, f(1)?, f(2)?)?,
         _ => return None,
     })
