@@ -79,8 +79,8 @@ pub struct Output {
 /// each frame on its own, so what it wrote after the transducer's last written frame is what the transducer skipped.
 /// No threshold to tune: the model's own two heads are compared.
 pub static CTC_CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// set while a hearing ahead of the cut is no longer wanted (the part itself waits behind it): the decoding loop
-/// ends with an error at its next frame. The caller clears it before the next part
+/// set while a hearing ahead of the cut is no longer wanted (the part itself waits behind it): the encoder on the CPU
+/// ends with an error at its next operator, the decoding loop at its next frame. The caller clears it before the next part
 pub static STOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn floats(path: &std::path::Path) -> Result<Vec<f32>, String> {
@@ -257,6 +257,9 @@ impl Parakeet {
         Some((x, mask, frames))
     }
 
+    /// whether the CPU encoder's weights are in memory
+    pub fn has_encoder(&self) -> bool { self.encoder.read().unwrap_or_else(|e| e.into_inner()).is_some() }
+
     /// The CPU encoder, loaded again if it was let go.
     pub fn need_encoder(&self) -> Result<std::sync::Arc<Session>, String> {
         if let Some(e) = self.encoder.read().unwrap_or_else(|e| e.into_inner()).as_ref() { return Ok(e.clone()); }
@@ -286,7 +289,8 @@ impl Parakeet {
         inp.insert(pick("audio_signal", 0), Tensor::f32(vec![1, self.features, frames], mel));
         inp.insert(pick("length", 1), Tensor::i64(vec![1], vec![frames as i64]));
         // run_outputs: a run over 300 ms logs its slowest operators (rt_profile), as the sessions did through jni_ort
-        let mut all = crate::onnx::pool::while_hearing(|| encoder.run_outputs(inp))?;
+        // STOP ends it at its next operator: a hearing nobody waits for used to finish its encoder first
+        let mut all = crate::onnx::with_terminate_flag(Some(&STOP), || crate::onnx::pool::while_hearing(|| encoder.run_outputs(inp)))?;
         let g = &encoder.model.graph;
         let out: Vec<Tensor> = g.outputs.iter().map(|o| all.remove(o).or_else(|| g.initializers.get(o).cloned()).ok_or_else(|| format!("output {o} not produced"))).collect::<Result<_, _>>()?;
         drop(all);
