@@ -52,14 +52,14 @@ public final class TpuRoute {
     /**
      * How the phone runs now against the tables: a warm phone in a conversation took more than twice the table's time on
      * the CPU, and the TPU half of it (device magi.642), so prompts stayed on the CPU that the TPU would have read
-     * 0.5 s sooner. Each side is a running mean of measured / table, from what a conversation showed (magi.647: 1.4-2.5
-     * for the CPU): begun at the table itself, the first sentences of every start were estimated too low.
+     * 0.5 s sooner. Each side is a running mean of measured / table, begun at the middle of what conversations showed
+     * (magi.647-676: CPU 1.3-3.1, 33 reads; TPU 0.40-0.54, 41 of 43 reads).
      */
     static final class Pace {
         private static final int LEAST_FRESH = 14;   // under it the time is mostly the call itself
         private float cpu, tpu;
 
-        Pace() { this(1.6f, 0.7f); }
+        Pace() { this(1.75f, 0.5f); }
         Pace(float cpu, float tpu) { this.cpu = cpu; this.tpu = tpu; }
 
         int cpuMs(int fresh, boolean busy) { return Math.round(cpu * TpuRoute.cpuMs(fresh, busy)); }
