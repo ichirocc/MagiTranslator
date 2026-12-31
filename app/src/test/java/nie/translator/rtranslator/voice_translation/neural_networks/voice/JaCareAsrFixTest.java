@@ -223,6 +223,7 @@ public class JaCareAsrFixTest {
         eq("お寿司を…", JaCareAsrFix.stripCaptionTags("お寿司を…(バクの音)"));
         eq("(ドアを開ける音)", JaCareAsrFix.stripCaptionTags("(ドアを開ける音)"));
         eq("(音)", JaCareAsrFix.stripCaptionTags("(音)"));
+        eq("𠮷 日", JaCareAsrFix.stripCaptionTags("𠮷(知事)日"));   // a letter of two UTF-16 units is one letter, as in the Rust
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

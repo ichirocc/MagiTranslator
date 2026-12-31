@@ -87,9 +87,7 @@ public final class JaCareAsrFix {
     public static String stripCaptionTags(String text) {
         if (text == null || (text.indexOf('(') < 0 && text.indexOf('（') < 0)) return text;
         String out = CAPTION_TAG.matcher(text).replaceAll(" ").replaceAll("\\s{2,}", " ").trim();
-        int letters = 0;
-        for (int i = 0; i < out.length(); i++) if (Character.isLetter(out.charAt(i))) letters++;
-        return letters >= 2 ? out : text;
+        return out.codePoints().filter(Character::isLetter).count() >= 2 ? out : text;   //𠮷 is one letter, as in the Rust
     }
 
     private static final java.util.regex.Pattern CAPTION_TAG = java.util.regex.Pattern.compile("[(（][^()（）\\n]{1,10}[)）]");
