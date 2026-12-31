@@ -610,6 +610,12 @@ final class SourceWords {
             // 2 of 111 such sentences on the production model, 12 on a candidate (2026-12-29); with अहिलेलाई all 111 stayed "do not" on both
             // not अहिले नजानुहोस्: with लाई it was read as 今は気にしないでください, 今は見ないで on both models, as it is it is right (2026-12-30)
             {Patterns.of("(?<=^|[।.!?,]\\s?)अहिले(?!\\s+नजानु)(?=(?:\\s+[^\\s।.!?,]+){0,5}\\s+न(?![\\u093E-\\u094D])" + LETTER + "{1,14}नु(?:होस्|होला|स्)" + END + ")"), "अहिलेलाई"},
+            // उहाँको चश्मा अहिले नफुकाल्नुहोस्, लुगा नफेर्नुहोस् है, अहिले: "do not, for now" in the middle or at the end came out as 今すぐ外してください, 今すぐ着替えてください,
+            // the reverse (own sentences, the phone's own model, 2026-12-31)
+            {Patterns.of("(?<=^|[।.!?]\\s?)(कृपया\\s+)?((?!अहिले)(?:[^\\s।.!?,]+\\s+){1,5}?)अहिले\\s+(?=न(?!जानु)(?![\\u093E-\\u094D])" + LETTER + "{1,14}नु(?:होस्|होला|स्)" + END + ")"), "$1अहिलेलाई $2"},
+            {Patterns.of("(?<=^|[।.!?]\\s?)(कृपया\\s+)?((?!अहिले)(?:[^\\s।.!?,]+\\s+){0,5}?न(?!जानु)(?![\\u093E-\\u094D])" + LETTER + "{1,14}नु(?:होस्|होला|स्)(?:\\s+(?:है|ल))?),?\\s+अहिले(?=\\s*(?:[।.!]|$))"), "$1अहिलेलाई $2"},
+            // अहिलेसम्म दिसा भयो: there has been a stool; read as まだ便が出ていません, the reverse (the phone's own model)
+            {Patterns.of("(?<=^|[।.!?]\\s?)(?:उहाँलाई\\s+)?अहिलेसम्म\\s+दिसा\\s+भयो" + END), "अहिलेसम्म दिसा भएको छ"},
             // हजुरआमाको पानी नदिनुहोस् (do not give grandmother water): read as "won't you give me grandmother's water" (おばあさんの水をくれませんか) by
             // candidates without names, 2026-12-29; हजुरआमालाई was right on production and both candidates. Not when somebody else is the one given to (अरूलाई)
             {Patterns.of("(?<=^|[।.!?,]\\s?)((?:(?!(?!अहिलेलाई" + END + ")" + LETTER + "*लाई" + END + ")[^\\s।.!?,]+\\s+){0,3}?)(?!आमाको\\s+दूध)(?!(?:तपाईं|तपाईँ|हजुर|तिमी|मेरो|हाम्रो)को)"
