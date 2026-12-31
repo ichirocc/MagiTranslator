@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * {@link PlamoTranslator}'s way of a sentence through the rules and the model, in Rust (magi-text src/plamo). The conversation
  * stays in PlamoTranslator: it goes in with each sentence and comes back with the answer.
- * Setting {@link #KEY} (a trial, off; with rustText only): the Rust's answer is used. With rustTextCompare the Java's is, and the
+ * Setting {@link #KEY} (always on, with rustText): the Rust's answer is used. With rustTextCompare the Java's is, and the
  * Rust then goes the same way beside it with what the model answered the Java ({@link Tape}), so the model does not run twice.
  */
 final class RustPlamo {

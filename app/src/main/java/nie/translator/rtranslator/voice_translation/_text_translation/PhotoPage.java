@@ -13,7 +13,7 @@ import java.util.TreeMap;
  * {@link #read} takes the same from the Rust (magi-text src/photo), which gets {@link #fields} and answers as {@link #write}.
  */
 final class PhotoPage {
-    /** the setting: this way in Rust (a trial, off) */
+    /** the setting: this way in Rust (always on) */
     static final String KEY = "rustPhoto";
 
     /** What there is to show: the rows, their text, and what was left out. */

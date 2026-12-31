@@ -83,8 +83,8 @@ public class FlagDefaultsTest {
         //or a group of rows lost shows here
         //12-25 settings review: 33 switches and 3 lists in 5 files (the measured ones are held by AdoptedFlags, the CPU lists
         //are held with their stored values)
-        //12-30 settings review: 30 switches and 4 lists (43 rows more are held by AdoptedFlags)
-        check(settingsFiles >= 5 && switches.size() == 30 && lists.size() == 4 && switches.contains("rustMic") && switches.contains("instantRow") && switches.contains("conversationMode"),
+        //12-30 settings review: 28 switches and 4 lists (45 rows more are held by AdoptedFlags)
+        check(settingsFiles >= 5 && switches.size() == 28 && lists.size() == 4 && switches.contains("rustMic") && switches.contains("instantRow") && switches.contains("conversationMode"),
                 "settings files read: " + settingsFiles + " files, " + switches.size() + " switches, " + lists.size() + " lists");
 
         String fd = read("app/src/main/java/nie/translator/rtranslator/settings/FlagDefaults.java");

@@ -66,6 +66,8 @@ public final class AdoptedFlags {
             "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory", "plamoReadAhead", "plamoColdNoHistory",
             "partVoiceCheck", "plamoTightJaCap", "photoGrid", "photoList", "modelSwap", "photoOrder", "photoOverlay",
             "vietAsrV2", "vietAsrV3", "userGlossary", "myWordsSound",
+            "rustPlamo",             // 12-31 (owner): a sentence put together, translated and checked by Rust; Java when it has no answer
+            "rustPhoto",             // 12-31 (owner): a photo's order, crossed-out words and corrections by Rust; Java when it has no answer
             "rustFlow",              // 12-31 (owner: "move to Rust completely"): the conversation flow decided by Rust; Java answers when it fails
     };
 

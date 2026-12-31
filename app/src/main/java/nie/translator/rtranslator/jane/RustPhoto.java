@@ -2,7 +2,7 @@ package nie.translator.rtranslator.jane;
 
 /**
  * The reading order of a photo in Rust (magi-text src/photo): its kinds go through {@link MagiText}, the ruled lines of a
- * picture through {@link #grid}, as their pixels are no text. Setting rustPhoto (a trial, off; with rustText only).
+ * picture through {@link #grid}, as their pixels are no text. Setting rustPhoto (always on, with rustText).
  */
 public final class RustPhoto {
     private RustPhoto() {}
