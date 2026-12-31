@@ -89,7 +89,7 @@ public final class TextParts {
     public static List<Part> lines(String text) {
         List<Part> out = new ArrayList<>();
         List<String> lines = PhotoLines.split(text);
-        lines.replaceAll(PhotoText::sureTimes);
+        lines.replaceAll(l -> PhotoText.sureWords(PhotoText.sureTimes(l)));
         PhotoText.sameNames(lines);
         for (String line : lines) {
             String lead = out.isEmpty() ? "" : "\n";
