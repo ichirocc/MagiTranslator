@@ -17,6 +17,7 @@ final class NeNumberPairs {
     private static final Pattern PAIR = Patterns.of("(?<![\\u0900-\\u097F0-9.,:/-])(" + LETTER + "+|[0-9]{1,2})\\s+(" + LETTER + "+|[0-9]{1,2})(?=\\s+(" + LETTER + "+))");
     /** Words the first number belongs to: रुम दुई तीन जना, एक चक्की दुई तीन पटक is no case of it (the unit stands between) */
     private static final Pattern NAMED = Patterns.of("(?:कोठा|रुम|रूम|बेड|नम्बर|वार्ड|तला|चक्की|गोली|ट्याब्लेट|ट्याबलेट|दशमलव|पोइन्ट|सय|हजार|लाख|साढे|साडे|सवा|पौने)\\s+$");
+    private static final Pattern COUNTED = Patterns.of("^" + UNIT);
     private static final Pattern NUMBER_BEFORE = Patterns.of("(" + LETTER + "+|[0-9]+)\\s+$");
 
     static String write(String t) {
@@ -29,7 +30,7 @@ final class NeNumberPairs {
                 int x = value(m.group(1)), y = value(m.group(2));
                 String unit = m.group(3), to = null, front = t.substring(done, m.start());
                 if (x > 0 && y > 0 && !after(front)) {
-                    if (range(x, y) && unit.matches(UNIT + LETTER + "*")) to = x + "-" + y;
+                    if (range(x, y) && COUNTED.matcher(unit).find()) to = x + "-" + y;
                     else if (x >= 20 && x % 10 == 0 && y <= 9 && unit.startsWith("प्रतिशत")) to = "" + (x + y);
                 }
                 if (to == null) { at = m.end(1); continue; }

@@ -1455,6 +1455,29 @@ public class FixedExpressionsTest {
             for (String got : new String[]{JaNumberPhrases.forNepali(p[0]), JaNumberPhrases.forVietnamese(p[0])}) eq(got, p[p.length - 1], "cared for by " + p[0]);
         // forms that lost or turned their meaning (training thread, 2026-12-31)
         for (String[] p : new String[][] {{"奥さんは、ご主人に水を飲ませてもらっています。", "ご主人が、奥さんに水を飲ませてあげています。"},
+                {"薬を飲み込んだことを、確認してください。", "利用者さんが薬を飲み込んだことを、確認してください。"},
+                {"説明が分かったか、確認してください。", "利用者さんが説明を理解できたか、確認してください。"},
+                {"好きな食べ物を、家族に聞いてください。", "利用者さんの好きな食べ物を、家族に聞いてください。"},
+                {"帰りたい気持ちを受け止めてください。", "利用者さんの帰りたい気持ちを受け止めてください。"},
+                {"入浴を中止した場合は、理由を記録してください。", "利用者さんの入浴を中止した場合は、理由を記録してください。"},
+                {"食事を断った時は、時間を記録してください。", "利用者さんが食事を断った時は、時間を記録してください。"},
+                {"以前転倒した場所を、共有してください。", "利用者さんが以前転倒した場所を、共有してください。"},
+                {"目を見て、名前を呼んで声をかけてください。", "利用者さんの目を見て、名前を呼んで声をかけてください。"},
+                {"同じ目線で話しかけてください。", "利用者さんと同じ目線で話しかけてください。"},
+                {"本人の同意を確認してください。", "利用者さん本人の同意を確認してください。"},
+                {"手すりを清拭してください。", "手すりを拭いてください。"},
+                {"車椅子を清拭しないでください。", "車椅子を拭かないでください。"},
+                {"連絡が取れない職員は、名前を記録してください。", "連絡が取れない職員の名前を記録してください。"},
+                {"けんかになったら、利用者さん同士を離してください。", "けんかになったら、利用者さん同士を離れた場所に移してください。"},
+                {"薬を飲み込んだか教えてください。", "薬を飲み込んだか教えてください。"},
+                {"私の好きな食べ物を、家族に聞いてください。", "私の好きな食べ物を、家族に聞いてください。"},
+                {"私の目を見て話しかけてください。", "私の目を見て話しかけてください。"},
+                {"息子が薬を飲み込んだか、確認してください。", "息子が薬を飲み込んだか、確認してください。"},
+                {"祖父のことです。薬を飲み込んだか、確認してください。", "祖父のことです。薬を飲み込んだか、確認してください。"},
+                {"職員の休みは、本人の希望を確認してください。", "職員の休みは、本人の希望を確認してください。"},
+                {"椅子に座ったまま、足を清拭してください。", "椅子に座ったまま、足を清拭してください。"},
+                {"手すりにつかまってもらって清拭してください。", "手すりにつかまってもらって清拭してください。"},
+                {"利用者さんから目を離してください。", "利用者さんから目を離してください。"},
                 {"だれか、まだ薬を飲んでいませんか？", "まだ薬を飲んでいない人はいますか？"},
                 {"だれが、お昼を食べていませんか？", "お昼を食べていない人は誰ですか？"},
                 {"まだお風呂に入っていない人を教えてください。", "誰がまだお風呂に入っていないか、教えてください。"},
@@ -3281,6 +3304,22 @@ public class FixedExpressionsTest {
         }) { String in = modelInput(p[0], p[1], p[2]); eq(in, p[3].isEmpty() ? p[2] : p[3], "emergency " + p[1] + " " + p[2]); eq(hints(p[0], p[1], in), p[4], "emergency, hints " + p[1] + " " + p[2]); }
     }
 
+    /** a number is never cut in itself or before what it counts: "tiêm hai mươi lăm đơn vị" came out as the 20th and 5 units (2026-12-31) */
+    private static void numbersWhole1231() {
+        String[] ones = "không một hai ba bốn năm sáu bảy tám chín".split(" ");
+        java.util.List<String> said = new java.util.ArrayList<>(java.util.Arrays.asList("mười lăm", "ba mươi bảy phẩy năm", "ba mươi tám độ rưỡi", "một trăm hai mươi trên tám mươi", "một trăm linh năm", "hai viên rưỡi", "không chín không ba bảy hai không năm"));
+        for (int t = 2; t < 10; t++) for (int o = 0; o < 10; o++)
+            for (String last : o == 0 ? new String[]{""} : o == 1 ? new String[]{" mốt"} : o == 4 ? new String[]{" bốn", " tư"} : o == 5 ? new String[]{" lăm"} : new String[]{" " + ones[o]}) {
+                said.add(ones[t] + " mươi" + last);
+                said.add("một trăm " + ones[t] + " mươi" + last);
+            }
+        for (String n : said) for (String unit : new String[]{"đơn vị", "viên", "ml", "mg", "giờ", "lần", "độ", "nhịp", "người", "xê xê", "gờ ram"})
+            for (String frame : new String[]{"tiêm insulin %s cho bà", "cho bà uống %s thuốc hạ sốt nhé", "hôm nay bà tiểu được %s", "bà sốt %s báo y tá đi"}) {
+                String t = String.format(frame, n + " " + unit), r = ViStops.restore(t);
+                if (!r.toLowerCase(java.util.Locale.ROOT).contains(n + " " + unit)) throw new AssertionError("a number cut in two: " + t + " -> " + r);
+            }
+    }
+
     /** speech has no marks: the full stops are put back between two sentences, and one sentence stays whole (2026-12-31) */
     private static void stops1231() {
         for (String[] p : new String[][]{
@@ -3466,6 +3505,7 @@ public class FixedExpressionsTest {
         named1231();
         warnings1231();
         stops1231();
+        numbersWhole1231();
         twoSenses1231();
         everydayCare1230();
         needNotAndSoftRequests();
