@@ -1,4 +1,6 @@
-package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+package nie.translator.rtranslator.voice_translation.neural_networks;
+
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiAudioPrep;
 
 /** magi.227 (plain Java, run by the release workflow): AICore limit pauses and Gemini audio preparation */
 public class AiCoreBackoffTest {

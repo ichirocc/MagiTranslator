@@ -1,4 +1,4 @@
-package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+package nie.translator.rtranslator.voice_translation.neural_networks;
 
 /**
  * magi.227: AICore's runtime limit (ERROR_TYPE_AICORE_NOT_ENABLED_RUNTIME_LIMITS) and battery quota

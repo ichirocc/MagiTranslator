@@ -1,5 +1,6 @@
 package nie.translator.rtranslator.voice_translation.neural_networks.voice
 
+import nie.translator.rtranslator.voice_translation.neural_networks.AiCoreGate
 import android.content.Context
 import android.util.Log
 import com.google.mlkit.genai.common.FeatureStatus

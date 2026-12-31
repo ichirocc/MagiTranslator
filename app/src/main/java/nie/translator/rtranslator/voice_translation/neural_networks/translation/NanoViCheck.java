@@ -1,4 +1,4 @@
-package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+package nie.translator.rtranslator.voice_translation.neural_networks.translation;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;

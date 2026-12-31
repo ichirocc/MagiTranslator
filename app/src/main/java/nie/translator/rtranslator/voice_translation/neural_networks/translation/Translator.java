@@ -154,14 +154,14 @@ public class Translator extends NeuralNetworkApi {
             //and 増額) and went to PLaMo (7-27 s each, the queue grew). Names are checked by NeNames (names below)
             //magi.239 desk check: a user term written as a name (古田さん) stays required: names of the user's dictionary
             //are not all registered names (NeNames checks only those and the built-in ones; magi.150 古田 -> फुकुदा)
-            boolean must = t.required || nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.asName(textToTranslate, t.source);
+            boolean must = t.required || nie.translator.rtranslator.voice_translation.neural_networks.translation.NeNames.asName(textToTranslate, t.source);
             if (must && !head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
         }
     }
 
     /** magi.321: the names of {@code text} ({kanji, romaji}) with the user's name hints, for Nano */
     private java.util.List<String[]> nanoNames(String text) {
-        return nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.found(text,
+        return nie.translator.rtranslator.voice_translation.neural_networks.translation.NeNames.found(text,
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, ""));
     }
 
@@ -1151,7 +1151,7 @@ public class Translator extends NeuralNetworkApi {
                 if (translating.get() > 0 || pt != plamoTranslator) return;
                 if (pt.readsAhead() && screenOff()) return;   //nobody waits for it: the battery first
                 //setting plamoColdNoHistory: a hot phone (status 1 or more) reads nothing ahead
-                int heat = pt.restsWhenHot() ? nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.thermal() : 0;
+                int heat = pt.restsWhenHot() ? nie.translator.rtranslator.voice_translation.neural_networks.AiCoreGate.thermal() : 0;
                 if (heat >= android.os.PowerManager.THERMAL_STATUS_LIGHT) {
                     Log.i("plamo", "warm-up rests: thermal status " + heat);
                     return;
@@ -1228,7 +1228,7 @@ public class Translator extends NeuralNetworkApi {
             jt.memory().clear();
         }
         synchronized (pendingJaNeTurns) { pendingJaNeTurns.clear(); }   //magi.214: a new conversation
-        nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.forgetRejected();
+        nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.forgetRejected();
         nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
         if (pt != null) pt.clearConversation();
         viAnswer.clear();
@@ -2776,10 +2776,10 @@ public class Translator extends NeuralNetworkApi {
             //took AICore and the nano-jane lane, and was cancelled a moment later)
             boolean phraseHit = janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null;
             if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit && chosenWhole == null
-                    && nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global))) {
+                    && nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe.enabled(global))) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
                 nanoTerms(textToTranslate, terms, required);
-                nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required, nanoNames(textToTranslate));
+                nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe.start(textToTranslate, terms, required, nanoNames(textToTranslate));
             }
             //magi.163, setting nanoJaVi: Japanese <-> Vietnamese by Gemini Nano before HY-MT (NanoViCheck decides)
             java.util.concurrent.Future<String> nanoViJob = null;
@@ -2812,10 +2812,10 @@ public class Translator extends NeuralNetworkApi {
                 android.util.Log.i("words", "the user's word table answered");
             } else if (viPhraseHit) {
                 android.util.Log.i("nano_javi", "phrase book hit: Nano not started");
-            } else if (jaViPair && nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global))
+            } else if (jaViPair && nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.enabled(global))
                     && global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null) {
                 android.util.Log.i("nano_javi", "dictionary hit: Nano not started");
-            } else if (nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global))) {
+            } else if (nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.enabled(global))) {
                 //the rewrites and hints PLaMo gets: without them Nano read "có ... đâu" (it is not so) as yes (device 12-25)
                 String nanoRead = viText;
                 java.util.List<String[]> nanoHints = new java.util.ArrayList<>();
@@ -2826,7 +2826,7 @@ public class Translator extends NeuralNetworkApi {
                     android.util.Log.w("nano_javi", "hints left out: " + e.getClass().getSimpleName());
                 }
                 nanoViRead = nanoRead;
-                nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(nanoRead, nanoHints, inputLanguage.getCode(), outputLanguage.getCode(),
+                nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.start(nanoRead, nanoHints, inputLanguage.getCode(), outputLanguage.getCode(),
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));   //magi.165: registered names
             }
             String nanoJaNe = null;
@@ -2835,7 +2835,7 @@ public class Translator extends NeuralNetworkApi {
                 if (janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null) nanoJob.cancel(true);
                 else {
                     try {
-                        nanoJaNe = nanoJob.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                        nanoJaNe = nanoJob.get(nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
                         nanoJaNe = nie.translator.rtranslator.jane.NeWordFix.fix(nanoJaNe);   //magi.283: Nano's Hindi words too
                     } catch (Exception e) {
                         nanoJob.cancel(true);
@@ -2857,7 +2857,7 @@ public class Translator extends NeuralNetworkApi {
             }
             if (nanoViJob != null) {
                 try {
-                    nanoJaNe = nanoViJob.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    nanoJaNe = nanoViJob.get(nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
                 } catch (Exception e) {
                     nanoViJob.cancel(true);
                     android.util.Log.w("nano_javi", "no answer in time (" + e.getClass().getSimpleName() + "): HY-MT used");
@@ -2932,8 +2932,8 @@ public class Translator extends NeuralNetworkApi {
                 //the recognised Vietnamese is likely broken, so a note is shown instead of a made-up sentence
                 if (plamoViUsed && "vi".equals(inputLanguage.getCode()) && nanoViRead != null
                         && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VI_BOTH_DOUBTFUL, false)
-                        && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.bothDoubtful(
-                                nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.rejectedAnswer(nanoViRead), plamoDirect)) {
+                        && nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoViCheck.bothDoubtful(
+                                nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.rejectedAnswer(nanoViRead), plamoDirect)) {
                     Log.i("plamo_vi", "Nano rejected and PLaMo read another sentence: not shown (viBothDoubtful)");
                     plamoDirect = global.getString(nie.translator.rtranslator.R.string.vi_both_doubtful);
                     viDoubtNote = true;
@@ -3189,7 +3189,7 @@ public class Translator extends NeuralNetworkApi {
             }
             //magi.300: ja -> vi, a number of the Japanese missing from the result (whatever engine): logged
             if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()) && finalResult != null && textToTranslate != null) {
-                String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(textToTranslate, finalResult);
+                String n = nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoViCheck.numbers(textToTranslate, finalResult);
                 if (!"ok".equals(n)) android.util.Log.w("translation", "ja->vi " + n + " in the result");
             }
             //with its own input and languages: "Translation input:" is logged when a translation starts, so the line after an
