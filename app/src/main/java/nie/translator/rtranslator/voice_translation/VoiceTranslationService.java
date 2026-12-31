@@ -358,6 +358,12 @@ public abstract class VoiceTranslationService extends GeneralService {
         messages.add(message);
     }
 
+    /** the last row that is such a one, or null */
+    protected GuiMessage lastRow(java.util.function.Predicate<GuiMessage> such) {
+        for (int i = messages.size() - 1; i >= 0; i--) if (such.test(messages.get(i))) return messages.get(i);
+        return null;
+    }
+
     protected boolean isLastRow(long messageID) {
         return !messages.isEmpty() && messages.get(messages.size() - 1).getMessageID() == messageID;
     }
