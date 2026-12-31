@@ -25,6 +25,8 @@ const NAME_SOUNDS: usize = 8;
 /// characters of a name written in hiragana alone, at least. With this and `alone`, 98 names of the kind put 7 of 422,203
 /// lines of everyday chat in question (えんどう豆), without `alone` 40
 const NAME_KANA: usize = 4;
+/// numbers and what is counted
+const NUMBERS: &str = "一二三四五六七八九十百千万日月年時分人回度歳個";
 /// what stands before and after a word of its own, besides marks
 const BEFORE: &str = "はがのをにでともへや";
 const AFTER: [&str; 15] = ["に", "は", "を", "が", "の", "で", "へ", "と", "から", "まで", "も", "や", "って", "です", "だ"];
@@ -62,6 +64,7 @@ const PLACE_FAR: f32 = 0.3;
 const PLACE_ALIKE: f32 = 12.0;
 
 fn is_kanji(c: char) -> bool { ('\u{4e00}'..='\u{9fff}').contains(&c) || c == '々' }
+fn is_kanji_or_mark(c: char) -> bool { is_kanji(c) || "、。".contains(c) }
 fn is_hiragana(c: char) -> bool { ('ぁ'..='ゖ').contains(&c) || c == 'ー' }
 
 /// the characters from hiragana to katakana, or back
@@ -140,7 +143,7 @@ impl MyWords {
             let word = &self.0.terms[c.term];
             let piece: Vec<char> = text[c.from..c.to].iter().map(|x| x.0).collect();
             // after a given name only the very sound: 遠野景子さん is somebody else than 河野景子さん
-            let titled = titled(text, c.to, !piece.iter().all(|&c| is_hiragana(c))).is_some_and(|right| right || c.distance == 0.0);
+            let titled = titled(text, c.to, !piece.iter().all(|&c| is_hiragana(c))).is_some_and(|right| right || c.distance == 0.0 && !self.0.fragment(text, c.from, c.to));
             let name = word.word.chars().all(is_kanji) && word.word.chars().count() <= NAME && word.sound.len() <= NAME_SOUNDS;
             let kana = piece.iter().all(|&c| is_hiragana(c));
             // 木漏れ日 for こもれび: the same word in other characters, not a piece of a longer one (片栗粉)
@@ -177,6 +180,9 @@ impl MyWords {
                 else if spelled { (true, 0.0) }
                 else if name && titled { (c.distance <= VOICED, CUE) }
                 else if self.1.contains(&word.word) { (false, 0.0) }
+                // without a title: 腹 for 原, 畑 for 羽田, は他 for 羽田 and 三日 for 美香 are everyday speech
+                else if name && (word.word.chars().count() == 1 || piece.len() == 1 || is_hiragana(piece[0]) && is_kanji_or_mark(piece[1])
+                    || piece.iter().all(|c| NUMBERS.contains(*c))) { (false, 0.0) }
                 else if name { (near && !everyday && (!kana || c.distance == 0.0 && piece.len() >= NAME_KANA && alone(text, c.from, c.to)), 0.0) }
                 else { (score >= STRONG || !everyday, 0.0) };
             let total = score + more + long + if near && !everyday { SAME } else { 0.0 };
@@ -304,6 +310,16 @@ mod tests {
         assert_eq!(after("辰居\tタツイ\tplace\n", "", "たついしに", 0, "辰居市", 6.0), "たついしに");
         assert_eq!(after("辰居\tタツイ\tplace\n", "", "ふたついしに", 1, "辰居市", 6.0), "ふたついしに");
         assert_eq!(after("南辰\tナンタツ\tplace\n", "", "なんたつしに", 0, "南辰市", 6.0), "南辰市に");
+    }
+
+    /// a name of one kanji, or heard as a particle and a kanji, needs a title
+    #[test]
+    fn a_name_like_everyday_speech() {
+        assert_eq!(after("原\tはら\n", "", "腹もよく", 0, "原", 3.0), "腹もよく");
+        assert_eq!(after("原\tはら\n", "", "腹さんも", 0, "原", 3.0), "原さんも");
+        assert_eq!(after("羽田\tはた\n", "", "は他に", 0, "羽田", 3.0), "は他に");
+        assert_eq!(after("美香\tみか\n", "", "三日で", 0, "美香", 3.0), "三日で");
+        assert_eq!(after("瑞穂苑\tみずほえん\n", "", "みずほ園で", 0, "瑞穂苑", 3.0), "瑞穂苑で");
     }
 
     /// a word in hiragana written in katakana after another, or in kanji of the same reading
