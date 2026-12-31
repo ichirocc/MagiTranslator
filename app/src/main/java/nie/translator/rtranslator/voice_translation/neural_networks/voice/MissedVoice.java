@@ -43,6 +43,19 @@ final class MissedVoice {
         return true;
     }
 
+    /** the last second's reads, one bit each: over the gate and no voice to the VAD */
+    private int lately = 0;
+    private volatile boolean likely = false;
+
+    /** every read, also while {@link #reset} keeps the search back */
+    void loud(int samples, boolean loudWithoutVoice) {
+        for (int i = Math.max(1, Math.round(samples / 1024f)); i > 0; i--) lately = (lately << 1 | (loudWithoutVoice ? 1 : 0)) & 0xFFFF;
+        likely = Integer.bitCount(lately) >= MIN_MISSED;
+    }
+
+    /** a sound as loud as a voice goes on that the VAD takes for none. Any thread */
+    boolean likely() { return likely; }
+
     void reset() {
         java.util.Arrays.fill(missed, false);
         next = 0; sinceLook = 0;

@@ -1370,6 +1370,9 @@ public class Recorder {
     /** a voice found in the last seconds: {the cut and the press it belongs to, millis of its first frame, its reads, its voiced reads} */
     private volatile long[] missedFound = null;
 
+    /** listening with a button: a voice may be there that the VAD misses (HeldPart.due) */
+    public boolean mayMissVoice() { return isManualMode && missedVoice.likely(); }
+
     /** whether a part is being spoken (or was a moment ago: its voice is still in the window). Audio thread only. */
     private boolean speechLately(long now) {
         return manualLastSpeechMillis != 0 && (PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)
@@ -1710,6 +1713,7 @@ public class Recorder {
             int asked = windowVadAsked;
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
             boolean loudWithoutVoice = near && !voiceHeard && windowVadAsked > asked;
+            missedVoice.loud(getMBufferRangeSize(begin, end), loudWithoutVoice && !isSystemSpeaking);
             if (voiceHeard && !near) windowFarVoices++;
             if (near && !voiceHeard) windowNearNoises++;
             //magi.292: a read the VAD hears as speech is not the room's quiet level (a speaker under the threshold next
