@@ -26,6 +26,18 @@ final class ViDialect {
     // the end of what is said to somebody: nha, nha bà, nha bà ơi. A request, no report (rồi, được) and nothing to listen to (kể cho bà)
     private static final String SAID_TO = "(?: (?:ạ|" + PEOPLE + "))?(?: ơi)?" + STOP, NO_REPORT = "(?: (?!(?:cho|để|mà|kể|nói|đọc|hát|mở|bật|và|cùng|không|chưa|đang|muốn|phải|được|rồi|hết|xong|giỏi|ngoan|quá|lắm)" + W + ")\\p{L}+)",
             ASKS = "(?<=^|[.!?,\\n]\\s?)(?:" + PEOPLE + " )?(?:hãy |nhớ |cứ |đừng )?(?:ăn|uống|nằm|ngồi|đứng|nghỉ|ngủ|mặc|cẩn thận|coi chừng|ở|chờ|đợi|tắm|rửa|há|nuốt|nhai|thở|giữ|nắm|vịn|bám|đi|về|gọi|kêu)" + NO_REPORT + "{0,6}";
+    // ba and má with nobody named: the father and the mother of the one who speaks, by what they do. What ba counts (ba người, ba viên) is none of these
+    private static final String NO_FIGURE = "(?! (?:không|một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín|mười|mươi|trăm|lăm|mấy|số|lần|\\d+)" + W + ")", GOES_ON = "(?= \\p{L})";
+    private static final String DOES = "(?: (?:đang|đã|sẽ|sắp|vừa|mới|bị|chưa|cũng|rất|vẫn|ăn|uống|đi|gọi|mất|thích|muốn|mệt|nằm|ngồi|ngủ|để|ngã|té|cần|tên (?:là|gì)|về|vô|vào|khỏe|khoẻ|yếu|buồn|vui|nhớ|thương|dặn|bảo|nói|hỏi|tắm|mặc|dậy|làm|nấu|xem|coi|nghe|biết|đưa|ở|lo|giận|nhập viện|xuất viện|khó thở|chóng mặt|phải (?:uống|đi|nghỉ|ăn|nằm|làm|mổ|tắm|về|ở|nhập))" + W
+            + "| (?:không|còn(?! lại" + W + ")|được|cho|ra|lên|xuống|hay)" + W + NO_FIGURE + GOES_ON + "| năm nay (?:(?:được|đã|hơn|ngoài|gần|tròn|mới) )?(?:\\p{L}+ ){0,2}(?:\\p{L}+|\\d+) tuổi" + W + ")";
+    // a cheek is swollen or red, and nobody says that of a mother; má bị đau, má có đau không stay open
+    /** Ba là bác sĩ, Má là người Huế; not ba là the third point */
+    private static final String IS_ONE = " là (?:bác sĩ|y tá|điều dưỡng|hộ lý|giáo viên|thầy giáo|cô giáo|nông dân|ngư dân|công nhân|công an|bộ đội|lính|thợ|kỹ sư|tài xế|nội trợ|cán bộ|cựu|dân|con (?:út|cả|một|trưởng|thứ)|người (?:miền|gốc|hiền|tốt|nóng|khó|dễ|vui|(?-i:\\p{Lu})\\p{L}*))" + W;
+    private static final String NO_CHEEK = "(?! (?:(?:bị|hơi|còn|đang|quá|có|không|vẫn|cũng|rất|đã|mới|vừa|hay|hết|được|thấy) ){0,2}(?:sưng|đỏ|hồng|lúm|phồng|hóp|tê|phúng|xệ|ửng|nóng|lạnh|đau|nhức|bầm|trầy|xước|nám|mụn|nẻ|nứt|rách|chảy|bỏng|phỏng|khô|liệt|cứng|rát|ngứa|mềm|căng|bôi|thoa|đắp|chườm|dán|xoa)" + W + ")";
+    private static final String WHEN = "(?<=" + B + "(?:hôm (?:nay|qua|kia|trước)|(?:tối|đêm|sáng|trưa|chiều|bữa) (?:nay|qua|mai|hôm qua)|hồi nãy|lúc nãy|ngày mai|dạo này|bây giờ|nếu|khi|lúc|vì|nhưng|mà|sao|chắc|bao giờ|khi nào|chừng nào|để) )";
+    private static final String CARES_FOR = "(?:(?<=" + B + "(?:con|em|cháu|tôi|tui|mình|nó|ai|bố|mẹ|ba|má|anh|chị|rất|hay|hãy|đi|rồi|đã|sẽ|đang|để|phải|muốn|không|chưa|cũng|vẫn) )|" + OPEN + ")((?:thương|nhớ|giúp|đưa|chở|dẫn|dắt|thăm|gọi|kêu|đỡ|dìu|chăm|chăm sóc|nuôi|nhắc|đợi|chờ|chào|mời|thưa)(?: cho)?) ";
+    private static final String THEN = "(?= (?:lắm|quá|nhiều|đi|về|ăn|uống|tắm|ngủ|dậy|nhé|rồi|ạ|nghe|nha|ra|vào|vô|xuống|lên|ở|khi|mỗi ngày|hôm|ngồi|nằm|tới|đến|khám|với|không|chưa|một tay|một chút|1 tay|xuống xe|qua)" + W + NO_FIGURE + "|" + STOP + ")";
+    private static final String BELONGS = "(?<=" + B + "(?:của|cho|với|thay|bên) )(?<!" + B + "(?:cộng|trừ|nhân|chia|gấp) (?:cho|với) )", OWNED = "(?= (?:đây|đâu|ở|rồi|đó|đấy|này|nè|bị|đã|chưa|không|nhé|nha|ạ|ăn|uống|đi|ngủ|tắm|nghe|xem|coi|biết|nghỉ|khỏe|khoẻ|mau|hôm nay|sáng nay|tối nay|để|có|đang)" + W + NO_FIGURE + "|" + STOP + ")";
     private static final Object[][] RULES = {
             // no, not: hổng was read as a hole, hông as the hip
             {words(B + "(?<!(?:lỗ|lổ|chỗ|khoảng|trống|hở|bị|răng|nền|vá|rỗng|điểm) )hổng(?! (?:kiến thức|chân|hoác|hốc)" + W + ")" + W), "không"},
@@ -139,9 +151,16 @@ final class ViDialect {
             {words("(?:" + OPEN + "|(?<=" + B + "(?:của|cho|với|thăm|gặp|nhớ|gọi|đưa|dẫn|chăm|chăm sóc|nuôi|và|nhờ|giúp|khi|lúc|hồi|vì|do|nhưng|mà|hôm qua|hôm nay|bữa nay) ))ngoại(?= " + OWN + W + ")"), "bà ngoại"},
             {words(B + "(?:ba|tía) (?:má|mẹ)(?= " + PARENT + W + "|" + STOP + ")"), "bố mẹ"},
             {words(B + "(?<!(?:thứ|tháng|ngày|mùng|mồng|cả|lần|hàng|bảng|hạng|số|con|hai|năm|bốn|mười|mươi|linh|lẻ|trăm|tầng|lầu|lớp|câu|khoa|khu|quý|tập|cấp|nhóm|mũi|liều|tổ|ca|nhất|nhì|là|anh|chị|cậu|dì|chú|cô|bác|em|ông|bà|người|đứa) )(?:ba|tía)(?= (?:tôi|tui)" + W + ")"), "bố"},
-            {words(OPEN + "(?:ba|tía)(?= " + PARENT + " (?:bị|năm nay|có khỏe|có khoẻ|khỏe|khoẻ|bao nhiêu|làm nghề|làm gì|tên|mất|mới mất|vừa mất|đã mất|là|nằm viện|thích|dặn|dạy|thương|không)" + W + ")"), "bố"},
+            {words(OPEN + "(?:ba|tía)(?= " + PARENT + " (?:bị|năm nay|có khỏe|có khoẻ|khỏe|khoẻ|bao nhiêu|làm nghề|làm gì|tên|mất|mới mất|vừa mất|đã mất|là|nằm viện|thích|dặn|dạy|thương|không|già|gọi điện|đang (?:nằm viện|nằm bệnh viện|ốm|bệnh|mệt|điều trị|sống|làm)|(?:được |đã |gần |hơn )?(?:\\p{L}+ ){1,3}tuổi|ở (?-i:\\p{Lu})\\p{L}*)" + W + ")"), "bố"},
             {words(B + "(?<!(?:gò|hai|bên|đôi|lên|vào|trên|thơm|hôn|véo|bẹo|tát|đập|xoa|sờ|chạm|má|rau|rễ|giấy) )má(?= " + PARENT + W + "(?! bé" + W + ")(?! (?:bị |đang |hơi )?(?:sưng|đỏ|hồng|lúm|phồng|hóp|tê|phúng|xệ|ửng|nóng|trái|phải|trắng|mềm|căng)" + W + "(?! " + BODY + W + ")))"), "mẹ"},
             {words(OPEN + "má(?= (?:bị |đang |hơi |cứ )?(?:sưng|đỏ|tê|nóng|đau|nhức|mỏi) " + BODY + W + ")"), "mẹ"},   // má bị đau bụng: the mother
+            // Ba bị đau chân, Ba mất rồi: my father; read as 3人が足を痛めています, 3人は亡くなりました (30 of 38 made-up sentences, with bố 2; 2026-12-31). Má mất rồi: 顔がありません (25 of 38, with mẹ none)
+            {words(B + "(?:ba|tía) (với|và) (?:má|mẹ)" + W), "bố $1 mẹ"}, {words(B + "(?:má|mẹ) (với|và) (?:ba|tía)(?=" + DOES + "|" + STOP + ")"), "mẹ $1 bố"},
+            {words(B + "(?:ba|tía) (?:má|mẹ)(?=" + DOES + ")"), "bố mẹ"},
+            {words("(?:(?<!" + B + "hai,\\s?)" + OPEN + "|" + WHEN + ")(?:ba|tía)(?=" + DOES + "| (?:có|phải|đau|nhức|mỏi|sốt|ho)" + W + NO_FIGURE + ")"), "bố"}, {words("(?<=^|[.!?\\n]\\s?)(?:ba|tía)(?=" + IS_ONE + ")"), "bố"},
+            {words("(?:" + OPEN + "|" + WHEN + ")má(?=" + DOES + "|" + IS_ONE + "| năm nay (?:yếu|khỏe|khoẻ|già|mệt|hay|không|chưa|bị|được|vẫn|đã|ăn|đi|ít|buồn|vui|gầy|ốm)" + W + "| (?:sốt|ho|có (?:khỏe|khoẻ|bị|ăn|muốn|sao|mệt|cần|ở|đi|uống|ngủ|về|biết|nhớ|thích))" + W + ")" + NO_CHEEK), "mẹ"},
+            {words(CARES_FOR + "(?:ba|tía)" + THEN), "$1 bố"}, {words(CARES_FOR + "má" + THEN), "$1 mẹ"},
+            {words(BELONGS + "(?:ba|tía)" + OWNED), "bố"}, {words(BELONGS + "má" + OWNED + NO_CHEEK), "mẹ"},
             {words(OPEN + "(?:ba|tía)(?= ơi" + W + ")"), "bố"},
             {words(OPEN + "má(?= ơi" + W + ")"), "mẹ"},
             {words(B + "(?:bên |hai bên )?(?<!gò )má(?=(?: (?:trái|phải|bên trái|bên phải))?(?: " + PEOPLE + ")? (?:bị |đang |hơi )?(?:sưng|đỏ|lúm|phồng|hóp|tê|phúng|xệ|ửng)" + W + "(?! " + BODY + W + ")| (?:trái|phải)" + W + ")"), "gò má"},
