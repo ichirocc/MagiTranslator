@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator fa92ac7e; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator f07c7834; do not edit by hand.
 # name	kind (p: pattern, w: words, m: key => value)	value(s)
 SourceWords.NOT_SURELY_NOT	p	(?:(?<=\p{IsHan}\p{IsHiragana}?)([かがさたなばまわら])|(し)|(?<=[べれけげせてでめえねび見出寝着起]))ないとは限ら?(りません|ないです|ない)
 HintWords.VI_NOT_BEFORE	m	bình thủy => tinh	bằng kéo => nhạc|đàn|vĩ|dài|lưới|xe	bị phù => phép|thủy|hiệu	cởi tất => cả|bật|nhiên|yếu	dịch truyền => nhiễm	lão thị => trấn|xã|dân	mang tất => cả|bật|nhiên|yếu	mang xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	măng => tô|sét|sông	mắc tiểu => đường	người sử dụng => thuốc|nó|biện pháp|những|chiếc|xe|ma túy|mạng|điện thoại|internet|sản phẩm|phần mềm|ứng dụng|thực hiện|duy nhất	nhíp => cuộn|xe	tháo tất => cả|bật|nhiên|yếu	vàng da => cam|bò|trời|đất	đem xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	đi tất => cả|bật|nhiên|yếu
@@ -441,6 +441,55 @@ ViNormalizer.NOT_AT_NIGHT	p	(?i)^((?:buổi )?(?:sáng|trưa|chiều|tối)) (?=
 ViNormalizer.UNITS_AT	p	(?i)(?<!\p{L})(?:buổi )?(sáng|trưa|chiều|tối)(?= [0-9]+ đơn vị(?!\p{L}))
 ViNormalizer.INSULIN	p	(?i)(?<!\p{L})insulin(?!\p{L})
 ViNormalizer.INJECT	p	(?i)(?<!\p{L})(?:tiêm|chích)(?!\p{L})
+ViAmounts.DIGIT	m	ba => 3	bảy => 7	bẩy => 7	bốn => 4	chín => 9	hai => 2	không => 0	lăm => 5	mốt => 1	một => 1	nhăm => 5	năm => 5	sáu => 6	tám => 8	tư => 4
+ViAmounts.BEHIND	w	lăm	mốt	nhăm	tư
+ViAmounts.POINT	w	chấm	phảy	phẩy	phết
+ViAmounts.HALF	w	rưởi	rưỡi
+ViAmounts.ODD	w	linh	lẻ
+ViAmounts.THOUSAND	w	nghìn	ngàn
+ViAmounts.COUNTED	w	buổi	bữa	cữ	giờ	hôm	lần	ngày	người	phút	tháng	tiếng	tuần	đêm
+ViAmounts.UNIT	m	mi li gam => mg	mi li gờ ram => mg	mi li gram => mg	mi ly gam => mg	mili gam => mg	mili gram => mg	mi ligam => mg	miligam => mg	miligram => mg	milligram => mg	mg => mg	mi li lít => ml	mi ly lít => ml	mili lít => ml	mililít => ml	mililit => ml	milliliter => ml	ml => ml	mi li mét => mm	mili mét => mm	milimét => mm	milimet => mm	mm => mm	mi li => ml	mi ly => ml	mi crô gam => micrôgam	mi cờ rô gam => micrôgam	mi cơ rô gam => micrôgam	mi cro gam => micrôgam	micro gam => micrôgam	micrô gam => micrôgam	micrôgam => micrôgam	microgam => micrôgam	microgram => micrôgam	mcg => micrôgam	xi xi => ml	xê xê => ml	cc => ml	ki lô gam => kg	ki lô => kg	kilôgam => kg	kilogam => kg	ký lô => kg	kí lô => kg	ký => kg	kí => kg	cân => kg	kg => kg	xăng ti mét => cm	xen ti mét => cm	xăng ti => cm	centimet => cm	cm => cm	gờ ram => gam	gam => gam	gram => gam	g => gam	lít => lít	đơn vị => đơn vị	phần trăm => %	độ => độ	mét => mét	phân => cm	viên => viên	giọt => giọt	gói => gói	ống => ống	muỗng => muỗng	thìa => thìa
+ViAmounts.OVER	w	phần	suyệt	sẹc	trên	xuyệt	xẹc	xẹt
+ViAmounts.AFTER_DOT	w	%	gam	kg	lít	mg	micrôgam	ml	mm	độ
+ViAmounts.YEARS	w	liền	nay	qua	rồi	sau	trước	trời
+ViAmounts.PERSON	w	anh	bà	bác	cháu	chú	chị	cô	cụ	em	ông
+ViAmounts.NO_IF	w	ai	hễ	khi	lúc	mà	nay	người	nào	nãy	nếu	qua	đo
+ViAmounts.WHEN	w	chiều	còn	giờ	nay	sáng	trưa	tối	đã
+ViAmounts.SOME	w	bát	bước	bữa	chén	cái	cốc	giọt	giờ	gói	hôm	liều	ly	lít	lần	miếng	muỗng	mũi	ngày	người	phút	tháng	thìa	tiếng	tuần	viên	vòng	đêm	ống
+ViAmounts.NOT_FEW	w	giường	ngày	phòng	số	tháng	thứ	tầng
+ViAmounts.MONEY	w	bước	ca	calo	kcal	yên	đô	đồng
+ViAmounts.ROOM	w	giường	phòng	số	tủ
+ViAmounts.PERIOD	w	giờ	hôm	ngày	tháng	tiếng	tuần
+ViAmounts.NOT_EVERY	w	chờ	cách	còn	cứ	gần	ho	hơn	hết	khoảng	mất	mỗi	mới	nghỉ	nằm	sau	suốt	sốt	thứ	trong	tận	tới	đau	đã	được	đợi	ốm	ở
+ViAmounts.OXYGEN_GIVEN	p	(?<!\p{L})(?:lít|lit|giảm|tăng|hạ|bớt)(?!\p{L})
+ViAmounts.AFTER_TENTH	w	cao	chiều	cháo	có	dịch	giảm	hôm	hả	là	mà	mỗi	nha	nhé	nhưng	nước	nặng	rồi	sáng	sữa	thì	thôi	trong	tăng	tối	và	à	đó	đấy	ạ
+ViAmounts.PULSE	w	chậm	nhanh	yếu
+ViAmounts.TITLE	w	anh	bà	bác	chú	chị	cô	cậu	cụ	dì	dượng	mợ	thím	ông
+ViAmounts.RANK	w	ba	bảy	bẩy	chín	hai	năm	sáu	tám	tư
+ViAmounts.SAID	w	biết	buồn	bán	báo	bảo	bận	bật	bị	cho	chuyển	chóng	chăm	chơi	chưa	chẳng	chỉ	chở	còn	có	cũng	cười	cần	cởi	cứ	dạy	dậy	dặn	dọn	giúp	giặt	gặp	gọi	gửi	hay	ho	huyết	hét	hẹn	học	hỏi	hứa	khoẻ	khám	khóc	không	khỏe	kêu	ký	la	là	làm	lái	lên	lấy	mang	mua	muốn	mà	mất	mặc	mệt	mở	nghe	nghẹn	nghỉ	ngã	ngồi	ngủ	nha	nhé	nhìn	nhận	nhập	nhắc	nhờ	nhức	nên	nói	nôn	nấu	nằm	nặng	pha	phải	quê	quên	ra	run	rất	rồi	rửa	sặc	sẽ	sốt	than	thay	thì	thích	thấy	thở	thức	tiêm	tiểu	trông	trả	trực	té	tên	tìm	tập	tắm	tắt	tỉnh	tới	tự	uống	viết	vui	và	vào	vì	vẫn	về	với	vừa	xem	xoa	xuất	xuống	à	ói	ăn	đang	đau	đeo	đi	đo	đâu	đã	đón	đóng	đưa	được	đến	đọc	ơi	ạ	ốm	ở
+ViAmounts.TO_WHOM	w	báo	bảo	chào	của	dìu	giúp	giường	gặp	gọi	hỏi	mời	nhắc	phòng	thay	thăm	tắm	với	đón	đưa	đỡ
+ViAmounts.NEXT	w	huyết áp	mạch	nhiệt độ	nhịp tim	oxi	oxy	spo2	thân nhiệt	ôxy	đường huyết
+ViAmounts.DOWN	w	giảm	hạ	là	rớt	sụt	tụt	xuống
+ViAmounts.FEEL	w	cao	quá	thấp
+ViAmounts.NOT_BODY	w	bồn	cháo	lò	máy	ngoài	nhà	nước	phòng	sữa	trời	tủ	điều
+ViAmounts.NO_BE	w	bằng	bị	cao	chưa	chậm	chỉ	chừng	còn	có	cũng	cỡ	dưới	giảm	gần	hay	hoặc	hơn	hạ	khi	khoảng	không	là	lên	mà	mấy	mới	mức	nhanh	nhưng	nào	nếu	nữa	qua	quá	ra	rồi	rớt	sang	sẽ	số	sụt	thì	thấp	trên	tăng	tầm	tận	tới	tụt	từ	và	vào	vẫn	với	xuống	yếu	đang	đo	đã	được	đến	ở
+ViAmounts.GIVEN	w	bình	dây	máy	nạ	thở	ống
+ViAmounts.LIQUID	w	nước	sữa
+ViAmounts.DRUNK	w	bơm	pha	truyền	uống
+ViAmounts.NTH	w	buổi	bài	bước	bậc	bữa	ca	câu	cấp	cữ	giường	khoa	khu	loại	lần	lớp	mùng	mũi	mồng	mức	ngày	nhóm	phòng	số	tháng	thứ	tuần	tầng	tổ	vòng	đợt
+ViAmounts.WEIGHS	w	cân	còn	là	được
+ViAmounts.ON_DAY	w	con	có	em	khám	là	mình	nha	nhé	này	phải	rồi	sau	thì	tái	tôi	tới	về	đi	ạ
+ViAmounts.THAT_MONTH	w	này	rồi	sau	trước	tới	đó
+ViAmounts.MONTH	w	1	10	11	12	2	3	4	5	6	7	8	9	ba	bảy	bẩy	bốn	chín	chạp	giêng	hai	mười	một	năm	sáu	tám	tư
+ViAmounts.BED	w	giường	phòng
+ViAmounts.AFTER_ROOM	w	bị	có	cần	gọi	là	nha	nhé	rồi	thì	và	à	đang	đã	ạ
+ViAmounts.MEASURED	w	%	cm	gam	kg	độ
+ViAmounts.OTHERWISE	w	ba	chín	năm
+ViAmounts.TO_DAD	w	bảo	cho	của	giúp	nhắc	với	đưa	đỡ
+ViAmounts.HOW_MANY	w	chờ	chừng	có	gần	hơn	khoảng	lên	nghỉ	sau	thêm	trong	tầm	tới	viện	được	đến	đợi
+ViAmounts.SMALL	w	mg	micrôgam	ml	mm
+ViAmounts.SPOONS	w	%	giọt	muỗng	thìa	viên	độ
+ViAmounts.NOT_KILO	w	bằng	hiệu	lại	nhắc	nặng	sinh	thử	tên	túc	vào	xứng	điện	đo	đối
 ViRequests.GIUM	p	(?<!\p{L})(?:giùm|dùm)(?!\p{L})
 ViRequests.ASKED	w	buông	buộc	bám	báo	bóc	bóp	bôi	băng	bưng	bấm	bật	bế	bỏ	cho	chuyển	chăm	chườm	chải	chỉ	chỉnh	chờ	chụp	co	coi	cài	cõng	cúi	cạo	cất	cầm	cắm	cắt	cởi	cứu	duỗi	dán	dìu	dạy	dẫn	dắt	dẹp	dịch	dọn	dời	dừng	ghi	giúp	giơ	giải	giảm	giặt	giữ	gài	gác	gấp	gắp	gọi	gọt	gội	gửi	há	hâm	hít	hút	hướng	hạ	hấp	hỏi	khiêng	khoá	khuấy	khám	khóa	khạc	kiểm	kéo	kê	kí	ký	lau	liên	luộc	làm	lấy	lật	mang	mua	mài	mặc	mở	nghiêng	nghỉ	ngẩng	ngậm	ngồi	ngừng	nhai	nhìn	nhích	nhấn	nhận	nhắc	nhắm	nhắn	nhặt	nhỏ	nhổ	nuốt	nâng	nói	nấu	nắm	nằm	pha	phiên	phơi	quay	quét	rót	rút	rửa	súc	sạc	sấy	sửa	thay	theo	thoa	thái	tháo	thả	thắt	thở	thử	tiêm	tra	treo	trông	trả	trải	tìm	tính	tăng	tập	tắm	tắt	tựa	uống	viết	vắt	vặn	vịn	vứt	xem	xoa	xoay	xách	xích	xúc	xếp	xịt	xỏ	ăn	đem	đeo	đo	đánh	đóng	đút	đưa	đẩy	đắp	đặt	để	đọc	đổ	đổi	đỡ	đợi	đứng
 ViRequests.LISTENER	w	anh	bà	bác	bạn	chú	chị	cô	cụ	ông

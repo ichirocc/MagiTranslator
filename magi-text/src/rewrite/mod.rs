@@ -31,6 +31,7 @@ pub mod subject;
 pub mod surnames;
 pub mod tables;
 mod verb_hint;
+mod vi_amounts;
 mod vi_names;
 mod vi_numbers;
 mod vi_requests;
@@ -46,6 +47,7 @@ pub use requests::{ja as ja_requests, ne as ne_requests};
 pub(crate) use requests::{not_but_do, not_without};
 pub use source_words::{ja as ja_words, ne as ne_words, vi as vi_words};
 pub(crate) use source_words::{rules, Rules};
+pub use vi_amounts::to_digits as vi_amounts;
 pub use vi_requests::rewrite as vi_requests;
 
 use crate::check::jregex as j;
@@ -209,6 +211,12 @@ pub fn ne_written(ne: &str) -> String {
 /// (PlamoTranslator.neToJa after the number words).
 pub fn ne_input(ne: &str) -> String {
     ne_words(&ne_requests(ne))
+}
+
+/// ViNormalizer.forViJa, what the model reads: amounts and readings in digits, then `vi_input`. The stops come
+/// first, because none is put back into a text that has the point of a decimal in it.
+pub fn vi_said(vi: &str) -> String {
+    vi_input(&vi_amounts(&vi_stops::restore(vi)))
 }
 
 /// ViNormalizer.normalize: Vietnamese for vi -> ja. Misread words, requests with hãy,
