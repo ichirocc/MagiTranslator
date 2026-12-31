@@ -274,6 +274,8 @@ public class NeNumberNormalizerTest {
         eq(NeNumberNormalizer.normalize("छ दिनमा तीन पटक।"), "छ दिनमा तीन पटक।", "six of a measure, or \"is\"");
         eq(NeNumberNormalizer.normalize("भात छ चम्चा छैन।"), "भात छ चम्चा छैन।", "six of a measure, or \"is\"");
         eq(NeNumberNormalizer.normalize("सुगर दुई सय छ।"), "सुगर 200 छ।", "six of a measure, or \"is\"");
+        eq(NeNumberNormalizer.normalize("सुगर 120 मान देखियो।"), "सुगर 120 मान देखियो।", "a reading is no money");
+        eq(NeNumberNormalizer.normalize("प्रेसरको औषधिको लागि दुई मान तिरेँ।"), "प्रेसरको औषधिको लागि 20000 येन तिरेँ।", "the price of a medicine is");
         eq(NeNumberNormalizer.normalize("मेरो तलब अठार मान हो।"), "मेरो तलब 180000 येन हो।", "ten thousands of yen");
         eq(NeNumberNormalizer.normalize("महिनामा चार पाँच मान बचत हुन्छ।"), "महिनामा 40000 देखि 50000 येन बचत हुन्छ।", "ten thousands of yen");
         eq(NeNumberNormalizer.normalize("महिनामा बीस पच्चीस मान कमाउँछु।"), "महिनामा 200000 देखि 250000 येन कमाउँछु।", "ten thousands of yen");

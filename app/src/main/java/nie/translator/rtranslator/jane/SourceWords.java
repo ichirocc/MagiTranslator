@@ -800,14 +800,16 @@ final class SourceWords {
             {Patterns.of(START + "ज्याला(?=" + CASES + END + ")"), "पारिश्रमिक"},
             // the same for other words of work and daily life (169 made-up sentences): read as another thing in most of their sentences, what stands in their place right in all
             // महिनावारी: 下痢, दलाल: 仕送り, 水車小屋, कम्मरको पेटी: ウエストポーチ, परीक्षणकाल: 検査期間, आश्रित: 知り合い, दसैं: 10月, ダサインさん, निवृत्तिभरण: 退職金, हेप्छन्: 嫌われています
-            {Patterns.of(START + "निवृत्तिभरण(?=" + CASES + END + ")"), "पेन्सन"}, {Patterns.of(START + "(?:परीक्षणकाल|परीक्षण\\s+अवधि)(?=" + CASES + END + ")"), "試用期間"},
+            {Patterns.of(START + "निवृत्तिभरण(?=" + CASES + END + ")"), "पेन्सन"}, {Patterns.of(START + "(?:परीक्षणकाल|(?<!(?:औषधि|औषधी|खोप|भ्याक्सिन)को\\s)परीक्षण\\s+अवधि)(?=" + CASES + END + ")"), "試用期間"},
             {Patterns.of(START + "आश्रित(?=(?:हर[ूु])?(?:को|लाई|का)?\\s+(?:फारम|भिसा|परिवार|सदस्य|भत्ता|छूट|कट्टी|कति|छन्|छैनन्|छ|छैन)" + END + ")"), "扶養家族"}, {Patterns.of(START + "विशेष\\s+सीप(?=को\\s+(?:भिसा|परीक्षा)|मा\\s+काम)"), "特定技能"},
             {Patterns.of(START + "तलबी\\s+[बव]िदा(?=" + CASES + END + ")"), "有給"}, {Patterns.of(START + "बिरामी\\s+[बव]िदा(?=" + CASES + END + ")"), "病欠"},
             {Patterns.of(START + "ठेगाना\\s+दर्ता(?=" + END + ")"), "ठेगानाको दर्ता"}, {Patterns.of(START + "द[सश]ै(?:ं|ँ)(?=" + CASES + END + ")"), "ダサイン祭"}, {Patterns.of(START + "तिहार(?=" + CASES + END + ")"), "ティハール祭"},
             {Patterns.of(START + "हेप्छन्(?=" + END + ")"), "सताउँछन्"}, {Patterns.of(START + "हेप्नुहुन्छ(?=" + END + ")"), "सताउनुहुन्छ"},
             // महिनावारी दुई महिनादेखि भएको छैन: read as 2か月続いていません; right with the time first
-            {Patterns.of(START + "(?:महिनावारी|रजस्वला|मासिक\\s+धर्म)\\s+((?:[^\\s।?!]+\\s+){1,3}?(?:महिना|हप्ता|साता|दिन)\\s?देखि)\\s+(?=(?:भएको|आएको)\\s+छैन" + END + ")"), "$1 मासिक धर्म "},
-            {Patterns.of(START + "(?:महिनावारी|रजस्वला)(?=" + CASES + END + ")"), "मासिक धर्म"}, {Patterns.of(START + "कम्मरको\\s+पेटी(?=" + CASES + END + ")"), "腰ベルト"},
+            {Patterns.of(START + "(?:महिनावारी|रजस्वला|मासिक\\s+धर्म)\\s+((?:[^\\s।?!]+\\s+){1,3}?(?:महिना|हप्ता|साता|दिन)\\s?देखि)\\s+(?=(?:भएको|आएको)\\s+छैन" + END + ")"), "$1 生理 "},
+            {Patterns.of(START + "महिनावारी(?=\\s+(?:तलब|शुल्क|भाडा|भत्ता|किस्ता|बिल|खर्च|आम्दानी|बैठक|रिपोर्ट|प्रतिवेदन|योजना|कार्यक्रम|तालिका))"), "मासिक"},   // monthly
+            // 生理 in Japanese: मासिक धर्म was read as 月刊誌, 月刊宗教, 信仰 (public model 6 of 10), イスラム教 (production 1 of 10)
+            {Patterns.of(START + "(?:महिनावारी|रजस्वला|मासिक\\s+धर्म)(?=" + CASES + END + ")"), "生理"}, {Patterns.of(START + "कम्मरको\\s+पेटी(?=" + CASES + END + ")"), "腰ベルト"},
             {Patterns.of(START + "दलाल(?=(?:मार्फत|" + CASES + ")" + END + ")"), "ブローカー"}, {Patterns.of(START + "प्राविधिक\\s+प्रशिक्षार्थी(?=" + CASES + END + ")"), "技能実習生"},
             {Patterns.of(START + "पालो\\s+बुझाउने(?=\\s+(?:समय|बेला|कागज|नोट))"), "申し送りの"},
             // बल्ने फोहोर कुन बार फाल्ने?: बार read as a box; what day of the week. आज कुन फोहोर फाल्ने दिन हो?: read as どの日がゴミの日
