@@ -1,5 +1,6 @@
 package nie.translator.rtranslator.jane;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -32,20 +33,42 @@ final class ViEnds {
     /** @param said what was heard; @param read the same after all other rules. The capital letter and the mark for it, or {@code read} itself */
     static String mark(String said, String read) {
         if (said == null || read == null || read.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.viWords", "true"))) return read;
-        for (int i = 0; i < said.length(); i++) if (".,!?;:…\n\"()".indexOf(said.charAt(i)) >= 0 || Character.isUpperCase(said.charAt(i))) return read;
+        // by code point and Unicode's own classes, the same on desktop Java, Android (ICU) and Rust
+        for (int i = 0, c; i < said.length(); i += Character.charCount(c))
+            if (".,!?;:…\n\"()".indexOf(c = said.codePointAt(i)) >= 0 || Character.isUpperCase(c)) return read;
         // ai vẫn chưa tắm?: a rule has put the mark, the capital letter is still missing
-        if (!Character.isLetterOrDigit(read.charAt(read.length() - 1)) && !read.endsWith("%")) return read.endsWith("?") || read.endsWith(".") ? capital(read) : read;
+        if (!alphanumeric(read.codePointBefore(read.length())) && !read.endsWith("%")) return read.endsWith("?") || read.endsWith(".") ? capital(read) : read;
         int last = 0;
         for (String stop : new String[]{". ", "? ", "! "}) last = Math.max(last, read.lastIndexOf(stop) < 0 ? 0 : read.lastIndexOf(stop) + stop.length());
-        String end = end(read.substring(last).toLowerCase(Locale.ROOT).trim().split("\\s+"));
+        String end = end(tokens(read.substring(last).toLowerCase(Locale.ROOT)));
         return end.isEmpty() && last == 0 ? read : capital(read) + end;
     }
 
-    private static String capital(String s) { return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1); }
+    private static String capital(String s) {
+        int n = Character.charCount(s.codePointAt(0));
+        return s.substring(0, n).toUpperCase(Locale.ROOT) + s.substring(n);
+    }
+
+    private static boolean alphanumeric(int c) {
+        int t = Character.getType(c);
+        return Character.isAlphabetic(c) || t == Character.DECIMAL_DIGIT_NUMBER || t == Character.LETTER_NUMBER || t == Character.OTHER_NUMBER;
+    }
+
+    /** split at Unicode's White_Space (also the no-break and the full-width space), as Rust's split_whitespace */
+    private static String[] tokens(String s) {
+        List<String> w = new ArrayList<>();
+        for (int i = 0, from = -1, c; i <= s.length(); i += i < s.length() ? Character.charCount(c) : 1) {
+            c = i < s.length() ? s.codePointAt(i) : ' ';
+            boolean space = Character.isSpaceChar(c) || c >= 0x09 && c <= 0x0D || c == 0x85;
+            if (space && from >= 0) { w.add(s.substring(from, i)); from = -1; }
+            else if (!space && from < 0) from = i;
+        }
+        return w.toArray(new String[0]);
+    }
 
     private static String end(String[] w) {
         int n = w.length, e = n, k = n, f = 0;
-        if (w[0].isEmpty()) return "";
+        if (n == 0) return "";
         while (k > 0 && (w[k - 1].equals("ạ") || CALL.contains(w[k - 1]))) k--;
         if (n >= 3 && k > 0 && WONDER.contains(w[k - 1])) return "?";
         while (e > 0 && (TAIL.contains(w[e - 1]) || CALL.contains(w[e - 1]))) e--;
