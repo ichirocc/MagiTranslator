@@ -495,6 +495,26 @@ mod tests {
         }
     }
 
+    /// The same sentences as UserGlossaryTest.java: a short kana word is not part of another word.
+    #[test]
+    fn short_kana_words_stand_alone() {
+        let t = WordTable::parse([
+            "#!jane my-words\nはな\t\tनाक\t\nかゆ\t\tजाउलो\t\nたん\t\tखकार\t\nはし\t\tचपस्टिक\t\n",
+        ]);
+        for (text, n) in [
+            ("手をはなしてください。", 0),
+            ("はなをかんでください。", 1),
+            ("背中がかゆいです。", 0),
+            ("お昼は、かゆです。", 1),
+            ("たんすの上です。", 0),
+            ("たんが出ます。", 1),
+            ("おはなし、いいですか。", 0),
+            ("廊下をはしらないで。", 0),
+        ] {
+            assert_eq!(t.first("ja", "ne", text, vec![]).len(), n, "{text}");
+        }
+    }
+
     #[test]
     fn the_first_rows_are_for_the_recognition() {
         let t = table();
