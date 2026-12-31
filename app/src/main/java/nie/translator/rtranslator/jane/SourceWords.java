@@ -708,7 +708,9 @@ final class SourceWords {
     private static final String NAMED = "(?:(?-i: \\p{Lu}[\\p{L}\\p{M}]*){1,3})?";   // bác Lan
     private static final String TODAY = "(?:(?:hôm nay|bữa nay|ngày mai|mai|sáng mai|trưa nay|chiều nay|tối nay|từ nay|bây giờ|giờ|lần này)(?: thì)?,? )?";
     private static final String COMES = "(?:đến|tới|về|vào|qua|sang|khám|xem|kiểm tra|đồng ý|ký|cho phép|cho toa|duyệt|gọi|gọi lại|xác nhận|bảo|dặn|nói|quyết định)", GOES_ALONG = "(?:đi (?:cùng|kèm|theo|với)|đỡ|dìu|giúp|trông|coi|canh|ở (?:cạnh|bên|cùng|đó|đây)|bên cạnh|kèm|theo|giám sát|" + COMES + ")";
-    private static final String BY_HIMSELF = "(?:há miệng|mở (?:miệng|mắt)|nhắm mắt|ngồi|đứng|nằm|đưa (?:tay|chân|cánh tay|bàn tay|lưng|vai|đầu)|giơ|duỗi|co|nhấc|nâng (?:tay|chân|người|mông|hông)|xoay|quay|nghiêng|cúi|ngẩng|ngửa|chờ|đợi|uống|ăn|nuốt|nhai|súc miệng|thở|hít|thả lỏng|dịch|nhích|bước|lùi|nắm|bám|vịn|giữ yên)";
+    /** bends a leg; co giật, co cứng: a fit */
+    private static final String BEND = "co(?! (?:giật|cứng|thắt|quắp|rút))";
+    private static final String BY_HIMSELF = "(?:há miệng|mở (?:miệng|mắt)|nhắm mắt|ngồi|đứng|nằm|đưa (?:tay|chân|cánh tay|bàn tay|lưng|vai|đầu)|giơ|duỗi|" + BEND + "|nhấc|nâng (?:tay|chân|người|mông|hông)|xoay|quay|nghiêng|cúi|ngẩng|ngửa|chờ|đợi|uống|ăn|nuốt|nhai|súc miệng|thở|hít|thả lỏng|dịch|nhích|bước|lùi|nắm|bám|vịn|giữ yên)";
     private static final String AT_ONCE = "(?:uống|ăn|đo|thay|tắm|gội|rửa|lau|dọn|đi|về|ra|vào|gọi|báo|làm|lấy|mang|đưa|giúp|khám|tiêm|chích|cân|mặc|cởi|tháo|mở|đóng|bật|tắt|khóa|khoá|đổi|chuyển|đỡ|dìu|đẩy|kiểm tra|hỏi|gửi|mua|giặt|hâm|nấu|pha|đút|ghi|trả|truyền)";
     private static final String NOT_HELD = "(?!(?:không|chưa|đừng|hết|quên|mất|bỏ|luôn|đã|rồi|cả|quá|đau|mệt|vẫn|cứ|cũng|ở|nghỉ|theo|sống|mà)" + W + ")";
     private static final String PERSONS = "(?:em|cháu|con|tôi|mình|anh|chị|cô|chú|bác)", CALLED = "(?:anh chị|quý khách|anh|chị|cô|chú|bác|ông|bà|em|con|cháu|bạn|sếp|ngài)", SELF = "(?:em|cháu|con|tôi)";
@@ -780,11 +782,30 @@ final class SourceWords {
             NOT_COME_TO = "(?:vẫn |cũng |còn )*(?:không|chưa) tỉnh(?: lại| dậy)?(?: được)?(?=\\s*(?:[,.!…]|$))",
             OVER_BY_NOW = "(?=,? (?:mà |nhưng )?(?:giờ|bây giờ|nay|hiện giờ|hiện)(?: thì)? (?:đã |mới |cũng |thấy )*(?:hết|đỡ|khỏi|cầm|hạ|bớt|ổn|ngừng|ngưng|thở được|dứt|khỏe|khoẻ)" + W + ")",
             UNDONE_YET = "(?:đi tiểu|tiểu|đi tè|đi ngoài|đi cầu|đi vệ sinh|ăn(?: gì| uống gì)?|uống(?: gì| nước)?|ngủ)";
+    // môi bà tím tái rồi, môi bà có tím không, không còn tím nữa
+    private static final String BLUE_PART = "(?:(?:mặt(?: mũi)?|môi|tay chân|chân tay|(?:đầu )?ngón (?:tay|chân)|móng (?:tay|chân)|bàn (?:tay|chân)|tay|chân|da|toàn thân)(?: và (?:mặt|môi|tay chân|(?:đầu )?ngón tay|móng tay))?)",
+            BLUE = " (?:bị |đang |đã )*tím (?:tái|ngắt|lại)(?: (?:hết|cả|dần|đi|lại))*(?: rồi)?(?=\\s*(?:[,.!…]|$)|,? (?:và|mà|nên|rồi|gọi|mau|không thở)(?!\\p{L}))";
+    private static final String IS_BLUE = " (?:có )?(?:bị |đang )*tím(?: (?:tái|ngắt|lại))? (?:không|chưa|à|hả)(?: ạ| vậy)?(?=\\s*(?:\\?|$))",
+            NOT_BLUE = " (?:vẫn |cũng )*(không|chưa)(?: (?:hề|có|bị|thấy))* tím(?: (?:tái|ngắt|lại|gì))?(?=\\s*(?:[,.!…]|$))",
+            NO_LONGER_BLUE = " (?:đã |cũng )*(?:hết|không còn|không)(?: bị)? tím(?:(?: (?:tái|ngắt))? nữa|(?<=(?:hết|còn)(?: bị)? tím)(?: (?:tái|ngắt))?)(?: rồi)?(?=\\s*(?:[,.!…]|$))";
     /** gọi: by name, not by telephone */
     private static final String CALLED_NOT_PHONED = W + "(?=[^.!?\\n]*(?<!\\p{L})(?:thở|mạch|tỉnh|mở mắt|ngất|xỉu|lay|lắc|phản ứng|mê)" + W + ")";
     private static final String URGENT = "(?:không thở|khó thở|ngừng thở|ngừng tim|ngừng đập|nghẹn|hóc|sặc|ngất|xỉu|ý thức|bất tỉnh|co giật|động kinh|nôn|ói|chảy máu|máu chảy|ra máu|ngã|té|bỏng|phỏng|tụt|thấp quá|lơ mơ|tím tái|choáng|chóng mặt|trúng gió)";
     private static final String FIRST_AID = "(?:(?:cho|đỡ|đặt|dìu|giúp) " + PATIENT + " (?:nằm|ngồi|uống|thở|ngửa|ra|vào|xuống)|(?:kê|nâng|gác) (?:cao|chân|đầu|gối)|vỗ (?:mạnh )?(?:vào )?lưng|ép (?:tim|chặt)|ấn (?:chặt|mạnh|tim)|(?:đi )?lấy (?:khăn|băng|bông|gạc|xe|máy|nước|đường|đá|chăn|thuốc|oxy)|mang (?:khăn|băng|bông|gạc|xe|máy|nước|chăn|oxy)|xả nước|dội nước|nới (?:lỏng )?(?:quần|áo|cúc|thắt)|cởi (?:cúc|áo|bớt)|hút đờm|giữ (?:ấm|yên)|chườm|đo (?:huyết áp|đường huyết|nhiệt độ|oxy))(?!\\p{L})";
     private static final String TOLD_OF = "(?:hôm (?:qua|kia|trước|nọ|bữa)|(?:tối|đêm|chiều|trưa|sáng) (?:qua|nay)|(?:lúc|hồi|ban|vừa) (?:nãy|sáng|trưa|chiều|tối|đêm|đó|ấy)|vừa rồi|bữa (?:trước|qua|hổm)|(?:tuần|tháng|lần|năm) (?:trước|rồi|ngoái))";
+    private static final String MUST = "(?<!(?:nuốt|uống|ăn|hít|trúng) )phải";   // nuốt phải: swallowed by mistake
+    private static final String GRAVE = "(?:đau (?:ngực|tim|bụng|đầu)|tức ngực|thở dốc|méo miệng|nói ngọng|liệt|hôn mê|mê man|nuốt|(?:uống|ăn|hít) (?:nhầm|phải)|sốt cao|nặng|co cứng|cứng đờ|cứng người|không (?:trả lời|phản ứng|mở mắt|cử động|tỉnh|dậy))";
+    // kẻo ngã, kẻo sặc: what a warning is about, and what may stand behind it
+    private static final String LEST_STRUCK = "sặc|nghẹn|hóc|trượt|ngã|té|vấp|chóng mặt|choáng(?: váng)?|đau|lạnh|cảm|ốm|bệnh|bỏng|phỏng|mệt|ướt|say|sốt|đói|khát|nôn|ói|ho|kẹt|kẹp|xước|trầy|sưng|viêm|nhiễm|loét|táo bón|tiêu chảy|tụt|hạ đường huyết|mất nước|lây|gãy|khó thở|nhầm|hăm|muỗi (?:đốt|cắn)";
+    private static final String LEST_ENDS = "((?: (?!(?:mất|đấy|đó|nhé|nha|nhá|nghe|nghen|ạ|thì|là|mà|rồi|thôi)" + W + ")[\\p{L}\\p{M}]+){0,3}?)(?: (?:mất|đấy|đó|thôi)" + W + ")*(?=(?: (?:nhé|nha|nhá|nghe|nghen|ạ)" + W + ")*\\s*(?:[.!,…\\n]|$))";
+    private static final String CARE_MOVE = "uống|ăn|nuốt|nhai|húp|nằm|ngồi|đứng|đi|bước|dậy|trở|xoay|mặc|đắp|đeo|đội|cầm|giữ|nắm|bám|vịn|khóa|khoá|đóng|mở|bật|tắt|che|lau|rửa|thở|nghỉ|ngủ|cởi|thay|xuống|lên|quay|nâng|hạ|kéo|đẩy|dựng|đỡ|đặt|để|cất|dọn|buộc|cài|chèn|kê|lót|kiểm tra|đo|ngậm|há|nghiêng|co|duỗi|gập|nói|băng|thắt|quấn|dán|cắt|xay|nghiền";
+    private static final String HELPER_ENDS = "(?:\\s*(?:[.!]|$)| (?:và|rồi) (?:mang|lấy|đem|báo|ép|gọi) )";
+    private static final String HELPER = "(?:(?:xe )?(?:cấp cứu|cứu thương)|bác sĩ|điều dưỡng|y tá|11[59])(?: (?:ngay|liền|gấp|nhanh|mau|lên))*(?: (?:đi|với|nhé|nha|(?:giúp|giùm|dùm|hộ)(?: \\p{L}+)?))*";
+    // bà không thở gọi cấp cứu: two sentences said in one breath. She who cannot breathe does not call herself
+    private static final String UNABLE = "(?:không (?:còn |thể )?(?:thở|tỉnh|phản ứng|trả lời|cử động|mở mắt|có mạch)|không (?:thấy|bắt được|sờ thấy) mạch|thở không (?:được|nổi)|mất mạch|(?:ngừng|ngưng|hết|tắt) thở|(?:ngừng|ngưng) tim|tim (?:(?:của )?" + PATIENT + " )?(?:ngừng|ngưng)|ngất|xỉu|bất tỉnh|hôn mê|mê man|co giật|co cứng|động kinh|tím tái|mất ý thức|hóc|nghẹn|đột quỵ|tai biến|méo miệng)";
+    private static final String JUST_HAPPENED = "(?:ấy )?(?:bị |lại |vừa )?(?:ngã|té|ngất|xỉu|co giật|không thở|khó thở|sặc|hóc|nghẹn|nôn|ói|chảy máu|bất tỉnh)" + W + "[^,.!?\\n]{0,30}(?:[.!]|$)";
+    private static final String IN_ONE_BREATH = "(?:(?!" + B + "(?:tôi|em|mình|cháu|con|đã|sẽ|nên|để|nếu|khi|lúc|" + MUST + "|thì|là|mà|hễ|vừa|hãy|" + TOLD_OF + ")" + W + ")[^,.!?\\n]){2,60}?",
+            THEN_CALL = "(?<!(?<!\\p{L})(?:không|chưa|đừng|chẳng|chớ|muốn|cần|xin|nhờ|bảo|đòi|định|tự|cứ|hay|ông|bà|cụ|bác|cô|chú|anh|chị|sĩ|tá|dưỡng|người|nhà|ai))(?<!(?<!(?:thở|nói|nuốt|động|đứng|dậy|ngồi|đi|lên|mắt) )được)(?: (?:chị|anh|cô|chú|bạn|mọi người|ai đó))? (?=(?:mau |nhanh )?gọi ";
     private static final String AID_HEAD = "(?<=^|[.!?\\n]\\s?)(?<!(?<!\\p{L})" + TOLD_OF + "(?!\\p{L})[^\\n]{0,80})";
     private static final String NOT_DONE = "(?![^.!?\\n]{0,80}(?<!\\p{L})(?:đã|xong|thì|mà|nên|vẫn|nhưng|được|không|chưa|vừa|tôi|em|cháu|con|là (?:đỡ|hết|ổn|khỏi|khỏe|khoẻ|ngủ|ngừng|ngưng|hạ|giảm|bớt|xong|tỉnh)|" + TOLD_OF + ")" + W + ")(?![^.!?,\\n]{0,60}(?<!\\p{L})rồi" + W + ")";
     private static final Object[][] VI = {
@@ -833,8 +854,29 @@ final class SourceWords {
             {words("(?<=^|[.!?\\n]\\s?)(" + WARNED + ")" + MISHAP + SOON), "$1sẽ $2 đấy"},
             {words("(?<=^|[.!?\\n]\\s?)" + MISHAP + SOON), "sẽ $1 đấy"},
             {words("(?<=(?<!\\p{L})(?:là|thì) )" + MISHAP + SOON), "$1 đấy"},
-            // Cho bà ăn từ từ kẻo sặc: lest she choke; read as "slowly, so that she chokes", Khóa xe lăn lại kẻo trượt as "the wheelchair may slip" (public model, 2026-12-29)
-            {words("(?<!(?:cẩn thận|coi chừng),? )(?<!\\p{L})kẻo (?:lại )?(?:((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) )(?:lại )?)?(?:bị )?(sặc|nghẹn|hóc|trượt)" + CLOSE), "để $1không bị $2"},
+            // Bà mặc áo nhanh lên: hurry up; read as "she put it on in a hurry". Đừng cho bà ăn nhanh as fast food (public model). Đừng với tay as "do not let go"
+            {words("(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})ơi,?\\s)((?:(?:" + OTHERS + "|em|cháu|con)(?: ấy)? )?)((?:" + CARE_MOVE + "|làm|chạy|lấy|mang)(?: (?!(?:hãy|đừng|phải|nên|rồi|không|chưa|được|là|thì|mà|xong|hết|đang|đã|sẽ|cứ)" + W + ")[\\p{L}\\p{M}]+){0,4} nhanh lên)(?=(?: (?:nhé|nha|nào|đi|ạ|giùm|giúp|với)" + W + ")*\\s*(?:[.,!]|$))"), "$1hãy $2"},
+            {words("(?<=(?<!\\p{L})cho (?:" + PATIENT + " )?)ăn nhanh(?! (?:lên|quá|đi|hơn|chóng)" + W + ")" + W), "ăn quá nhanh"},
+            {words("(?<=(?<!\\p{L})(?:đừng|chớ|không được|không nên)(?: cố)? )với tay(?: ra)?(?= lấy" + W + "|(?: (?:nhé|nha|ạ))?\\s*(?:[.,!…]|$)| (?:để|kẻo)" + W + ")"), "vươn tay ra"},
+            // Uống từ từ không là sặc đấy: or else; read as ゆっくり飲むとむせるんですよ. Đừng đứng dậy một mình, ngã đấy! as 転びなさい (public model)
+            {words("(?<=^|[.!?\\n]\\s?)((?:" + PATIENT + "(?: ơi)?,? )?(?:(?:hãy|đừng|cứ|phải|không được) )?(?:" + CARE_MOVE + "|trông)(?: (?!(?:không|thì|là)" + W + ")[\\p{L}\\p{M}]+){1,7}),? (?:(?:nếu |chứ )?không (?:thì|là|lại|khéo)|kẻo không) (?:là |lại )?((?:" + PATIENT + " )?)(?:bị )?(" + LEST_STRUCK + ")" + LEST_ENDS), "$1 kẻo $2$3$4"},
+            {words("(?<=^|[.!?\\n]\\s?)((?:" + PATIENT + "(?: ơi)?,? )?(?:(?:hãy|đừng|cứ|phải|không được|chớ) )?(?:" + CARE_MOVE + "|chạy|gãi|leo|trèo|với|vươn|cúi|sờ|đụng|chạm|cho)(?: (?!(?:thì|là|rồi|đã)" + W + ")[\\p{L}\\p{M}]+){0,7}), (?:bị )?(" + LEST_STRUCK + ")(?: mất| thôi)? (?:đấy|đó)(?=\\s*(?:[.!]|$))"), "$1 kẻo $2"},
+            // Bà ăn từ từ kẻo sặc: told to her; read as what she does (むせないようにゆっくり食べます). Bà uống nước hay sặc: often chokes; read as "drinks or chokes"
+            {words(OPEN + "((?:(?:" + OTHERS + "|(?:em|cháu|con)(?=[^.!?,\\n]{1,30} (?:từ từ|chậm|cẩn thận|yên|kỹ))) )?)(" + CARE_MOVE + ")(?=(?: (?!(?:kẻo|hãy|đừng|phải|nên|rồi|không|chưa|được|là|thì|mà|xong|hết|đang|đã|sẽ)" + W + ")[\\p{L}\\p{M}]+){1,7},? kẻo" + W + ")"), "$1hãy $2"},
+            {words(OPEN + "(đưa|dìu|bế|mang|lấy|cho|trải|dẫn|giúp|nhắc|theo dõi|trông|gắn|cắm|rút|tháo)(?=(?: (?!(?:kẻo|hãy|đừng|phải|nên|rồi|không|chưa|là|thì|mà|xong|hết|đang|đã|sẽ)" + W + ")[\\p{L}\\p{M}]+){1,8},? kẻo" + W + ")"), "hãy $1"},
+            // Để dao xa tầm tay của bà: read as 手の届くところに (within reach, the phone's own model) or 置くために
+            {words(OPEN + "để (?!(?:em|con|cháu|tôi|tui|mình|chị|anh|chúng|ông|bà|cụ|bác|cho|không|khỏi|ý|dành|mà|rồi)" + W + ")(?=(?:(?!(?:để|cho|không|rồi|là|thì|mà|đã|được)" + W + ")[\\p{L}\\p{M}]+ ){0,6}(?:xa|ngoài) (?:khỏi )?tầm (?:tay|với)" + W + "(?![^.!?\\n]*(?:(?<!\\p{L})(?:rồi|chưa|không)" + W + "|\\?)))"), "hãy để "},
+            {words(OPEN + "(" + PATIENT + ") ((?:ăn|uống|nuốt)(?: (?:nước|cháo|cơm|sữa|thuốc|canh|trà|súp|đồ ăn))?) (?:là |thì |cũng |cứ )?(hay|dễ|thường|rất hay|rất dễ) (?:bị )?(sặc|nghẹn)" + W), "$1 $3 bị $4 khi $2"},
+            // Cho bà ăn từ từ kẻo sặc: lest she choke; read as "slowly, so that she chokes", Khóa xe lăn lại kẻo trượt as "the wheelchair may slip" (public model, 2026-12-29),
+            // Đừng chạy kẻo ngã nhé as 転ばないように走ってください, Đi chậm thôi kẻo ngã as ゆっくり行くと転びますよ (both models, 2026-12-31)
+            // Đừng để cốc ở mép bàn kẻo rơi: read as "put it on the edge" (public model); đừng đặt is right on both
+            {words("(?<=(?<!\\p{L})(?:đừng|chớ) )để (đó|đây)(?=[^.!?,\\n]{0,20},? kẻo (?:bị )?(?:rơi|rớt|đổ|vỡ|bể)" + W + ")"), "đặt ở $1"},
+            {words("(?<=(?<!\\p{L})(?:đừng|chớ) )để (?!(?:" + PATIENT + "|em|cháu|con|bị|nó|ai|đó|đây)" + W + ")(?=[^.!?,\\n]{2,40},? kẻo (?:bị )?(?:rơi|rớt|đổ|vỡ|bể)" + W + ")"), "đặt "},
+            {words("(?<!(?:cẩn thận|coi chừng))(?<=[\\p{L}\\p{M}])(?:, ?| )kẻo (?:lại )?(?:((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) )(?:lại )?)?(?:bị )?(" + LEST_STRUCK + ")" + LEST_ENDS), " để $1không bị $2$3"},
+            {words("(?<!(?:cẩn thận|coi chừng))(?<=[\\p{L}\\p{M}])(?:, ?| )kẻo (" + PATIENT + "|(?:nước|máu|thuốc|kim|ống|dây|cơm|cháo|sữa|đồ|cửa|gió|chăn|băng|miếng dán)(?: \\p{L}+)?) (?:lại )?((?:uống nhầm|ăn nhầm|nuốt|rút|gãi|lấy|ra ngoài|thức giấc|thức dậy|tỉnh giấc|giật mình|lo|buồn|sợ|hoảng|đi lạc|khóc|giận|mất ngủ|trèo|leo|chảy|tràn|đổ|rơi|rớt|tuột|trào|rỉ|bung|bay|lọt|kẹp|sút)" + W + ")" + LEST_ENDS), " để $1 không $2$3"},
+            {words("(?<!(?:cẩn thận|coi chừng))(?<=[\\p{L}\\p{M}])(?:, ?| )kẻo (?:lại )?(?:((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) )(?:lại )?)?(?:bị )?(quên|muộn|trễ|lỡ|rơi|rớt|đổ|chảy máu|tuột|hỏng|hư|vỡ|bể|mất)" + LEST_ENDS), " để $1không $2$3"},
+            // Chị Mai đẩy xe lăn từ từ kẻo bà ngã: it is not Mai who falls
+            {words("(?<=^|[.!?\\n]\\s?)((?:chị|anh|em|cô|chú)(?: \\p{L}+)?(?: ơi,?)? hãy [^.!?\\n]{2,60} để (?:bà|ông)) (?=không (?:bị )?(?:" + LEST_STRUCK + ")" + W + ")"), "$1 ấy "},
             // Có được cho uống thuốc này không?: may I give it; read as "may I take it"
             {words(OPEN + "có được cho (?:người bệnh |bệnh nhân )?(uống (?:thuốc|viên)(?: [^.!?\\n]{0,30})?) không(?=(?: ạ)?\\?)"), "cho người bệnh $1 được không"},
             {words(OPEN + "((?:bây giờ |giờ )?)cho (uống (?:thuốc|viên)(?: [^.!?\\n]{0,30})?) được (?:không|chưa)(?=(?: ạ)?\\?)"), "$1cho người bệnh $2 được không"},
@@ -899,7 +941,27 @@ final class SourceWords {
             // Tay phải của ông không cử động được: told of him; read as あなたの右手
             {words(B + "((?:tay|chân) (?:phải|trái) của ông)(?= không (?:cử động|nhấc|nhúc nhích|giơ)(?: lên)? được(?: nữa| rồi)?\\s*(?:[.,]|$))"), "$1 ấy"},
             // Ông bị ngã, gọi điều dưỡng ngay: call at once; read as 看護師を呼びました (2 of 4, public model, 2026-12-28). Not what the speaker did (tôi ..., đã gọi)
-            {words("(?<=^|[.!?\\n]\\s?)((?:(?!" + B + "(?:tôi|em|mình|cháu|con|đã|sẽ|nên|để|nếu|khi|phải)" + W + ")[^.!?\\n]){2,60}, ?)(?=gọi (?:(?:xe )?cấp cứu|bác sĩ|điều dưỡng|y tá|11[59]) (?:ngay|liền|gấp|nhanh|mau)" + W + "[^.!?]{0,12}(?:\\.|$))"), "$1hãy "},
+            {words("(?<=^|[.!?\\n]\\s?)((?:(?!" + B + "(?:tôi|em|mình|cháu|con|đã|sẽ|nên|để|nếu|khi|" + MUST + "|" + TOLD_OF + ")" + W + ")[^.!?\\n]){2,60}, ?)(?=gọi (?:(?:xe )?cấp cứu|bác sĩ|điều dưỡng|y tá|11[59]) (?:ngay|liền|gấp|nhanh|mau)" + W + "(?! (?:là|thì|nên|mà)" + W + ")[^.!?]{0,12}(?:[.!]|$))"), "$1hãy "},
+            // bà không thở gọi cấp cứu, bà ngã rồi gọi bác sĩ đi: without a mark, as the speech model writes; read as 救急車を呼びませんでした (she did not call)
+            {words("(?<=^|[.!?\\n]\\s?)((?:[^,.!?\\n]{1,20} ơi,? ?)?(?=[^,.!?\\n]{0,60}(?<!\\p{L})" + UNABLE + W + ")" + IN_ONE_BREATH + ")" + THEN_CALL + HELPER + HELPER_ENDS + ")"), "$1. Hãy "},
+            {words("(?<=^|[.!?\\n]\\s?)((?:[^,.!?\\n]{1,20} ơi,? ?)?(?=[^,.!?\\n]{0,60}(?<!\\p{L})(?:" + URGENT + "|" + GRAVE + ")" + W + ")" + IN_ONE_BREATH + ")" + THEN_CALL + "(?=(?:xe )?(?:cấp cứu|cứu thương)" + W + "|11[59]|(?:bác sĩ|điều dưỡng|y tá) (?:ngay|liền|gấp|nhanh|mau|đi|với|nhé|nha|giúp|giùm|dùm|hộ)" + W + ")" + HELPER + HELPER_ENDS + ")"), "$1. Hãy "},
+            {words("(?<=^|[.!?\\n]\\s?)((?=[^,.!?\\n]{0,60}(?<!\\p{L})(?:" + URGENT + "|" + GRAVE + "|đau|sốt|mệt)" + W + ")(?:khi|nếu|lúc nào|hễ) " + IN_ONE_BREATH + ")" + THEN_CALL + HELPER + HELPER_ENDS + ")"), "$1, hãy "},
+            // …, gọi cấp cứu!: without ngay the public model reads it as done (救急車を呼びました), the phone's own at times; Gọi cấp cứu! alone, mau gọi cấp cứu
+            {words("(?<=^|[.!?\\n]\\s?)((?:[^,.!?\\n]{1,20} ơi,? ?)?(?=[^.!?\\n]{0,60}(?<!\\p{L})(?:" + URGENT + "|" + GRAVE + ")" + W + ")(?:(?!" + B + "(?:tôi|em|mình|cháu|con|đã|sẽ|nên|để|nếu|khi|lúc|" + MUST + "|thì|là|mà|hễ|vừa|hãy|" + TOLD_OF + ")" + W + ")[^.!?\\n]){2,60}, ?)(?=(?:mau |nhanh )?gọi " + HELPER + HELPER_ENDS + ")"), "$1hãy "},
+            {words("(?<=^|[.!?\\n]\\s?)((?:khi|nếu|lúc nào|hễ|cần gì)" + W + "(?:(?!" + B + "(?:đã|vừa|hãy|" + TOLD_OF + ")" + W + ")[^.!?\\n]){1,60}, ?)(?=(?:mau |nhanh )?gọi " + HELPER + HELPER_ENDS + ")"), "$1hãy "},
+            {words("(?<=^|[.!?\\n]\\s?)gọi (?=" + HELPER + HELPER_ENDS + ")"), "hãy gọi "}, {words("(?<=^|[.!?\\n]\\s?)(?:mau|nhanh) gọi (?=" + HELPER + HELPER_ENDS + ")"), "hãy mau gọi "},
+            // Có gì, gọi bác sĩ: read as 何ですって、…
+            {words("(?<=^|[.!?\\n]\\s?)(?:nếu |hễ )?có gì(?: (?:lạ|bất thường))?(?:,| là|, là) ?gọi (?=" + HELPER + HELPER_ENDS + ")"), "nếu có chuyện gì, hãy gọi "}, {words("(?<=^|[.!?\\n]\\s?)(?:nếu |hễ )?cần gì(?:,| là|, là) ?gọi (?=" + HELPER + HELPER_ENDS + ")"), "nếu cần gì, hãy gọi "},
+            // Bà ngã rồi, hãy gọi bác sĩ ngay: with a comma the public model reads "when she falls" (倒れたら, 吐いたら)
+            {words("(?<=^|[.!?\\n]\\s?)((?:(?!" + B + "(?:khi|nếu|lúc nào|hễ|cần gì)" + W + ")[^.!?\\n]){2,60} rồi), ?hãy (?=(?:mau )?gọi " + HELPER + HELPER_ENDS + ")"), "$1. Hãy "},
+            // Bà leo lên ghế kìa!: look, she is climbing; read as 椅子に登ってください (the phone's own model), Bà cầm kéo kìa! as はさみを持って (both)
+            {words(OPEN + "(" + PATIENT + ") (?=(?:cầm|leo|trèo|đứng dậy|đứng lên|ngồi dậy)" + W + "(?: (?!(?:rồi|được|không|chưa|đi|nhé|hãy)" + W + ")[\\p{L}\\p{M}]+){0,6} kìa" + CLOSE + ")"), "$1 đang "},
+            {words("(?<=(?<!\\p{L})dao )với(?= kéo" + W + ")"), "và"},
+            {words(OPEN + "cất (?=(?:(?!(?:rồi|xong|đã|chưa|không|được|để|thì|là|kẻo)" + W + ")[\\p{L}\\p{M}]+ ){1,5}(?:vào|trong|lên|ở)" + W + "(?: (?!(?:rồi|xong|chưa|không|để|thì|là)" + W + ")[\\p{L}\\p{M}\\d]+){1,7}\\s*(?:[.!]|$))"), "hãy cất "},
+            // Ông ngã rồi. Hãy gọi bác sĩ ngay!: told of him; read as あなたは倒れました (public model)
+            {words("(?<=^|[.!?\\n]\\s?)ông (?!(?:ấy|cụ|ơi|bà|nội|ngoại|già|ta|này|kia|chủ|xã)" + W + ")(?=[^.!?\\n]{2,60}[.,] hãy (?:mau )?gọi " + HELPER + HELPER_ENDS + ")"), "ông ấy "},
+            // Đi nhanh lên, bà ngã rồi!: read as "she will fall"
+            {words(B + "((?:nhanh|mau|lẹ) lên), bà (?=" + JUST_HAPPENED + ")"), "$1! Bà "}, {words(B + "((?:nhanh|mau|lẹ) lên), ông (?=" + JUST_HAPPENED + ")"), "$1! Ông "},
             // ---- emergencies (2026-12-31, made-up sentences, the phone's model and the public one) ----
             // tim bà không đập nữa: her heart has stopped; read as 心臓はもう止まっていません
             {words(B + "(tim(?: (?:của )?" + PATIENT + ")?) không (?:còn )?đập(?: nữa)?(?: rồi)?(?=\\s*(?:[,.!]|$))"), "$1 ngừng đập rồi"},
@@ -908,9 +970,10 @@ final class SourceWords {
             // bà còn thở không?: is she breathing; read as 息はできますか (can she)
             {words(B + "(?:có )?còn thở không\\s*\\?"), "vẫn đang thở chứ?"}, {words("(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})(?:ông|bà|cụ|bác|cô|chú|anh|chị|ấy|nhân|bệnh) )(?:có )?(?:đang )?thở không\\s*\\?"), "có đang thở không?"},
             // gọi mãi không tỉnh, gọi không trả lời, còn thở: called by name; read as a telephone call
-            {words("(?<=^|[.!?\\n]\\s?)gọi (?:(?:hoài|mãi) )?(?:mà )?(" + PATIENT + ") (?:vẫn |cũng )?không (?:thấy )?(tỉnh|dậy|mở mắt|phản ứng)" + W), "gọi tên mãi mà $1 không $2"},
+            {words("(?<=^|[.!?\\n]\\s?)gọi (?:(?:hoài|mãi) )?(?:mà )?(" + PATIENT + ") (?:(?:hoài|mãi) )?(?:mà )?(?:(?:ông|bà|cụ)(?: ấy)? )?(?:vẫn |cũng )?không (?:thấy )?(?=tỉnh" + W + ")"), "gọi tên mãi mà $1 không "},
+            {words("(?<=^|[.!?\\n]\\s?)gọi (?:(?:hoài|mãi) )?(?:mà )?(" + PATIENT + ") (?:(?:hoài|mãi) )?(?:mà )?(?:(?:ông|bà|cụ)(?: ấy)? )?(?:vẫn |cũng )?không (?:thấy )?(dậy|mở mắt|phản ứng)" + W), "$1 không $2 khi được gọi tên"},
             {words("(?<=^|[.!?\\n]\\s?)gọi (?:(?:hoài|mãi) )?(?:mà )?(?:vẫn |cũng )?không (?:thấy )?(tỉnh|dậy|mở mắt|phản ứng)" + W), "dù gọi tên mãi cũng không $1"},
-            {words("(?<=^|[.!?\\n]\\s?)gọi (?:(?:hoài|mãi) )?(?:mà )?(" + PATIENT + ") (?:vẫn |cũng )?không (?:thấy )?trả lời" + CALLED_NOT_PHONED), "gọi tên mà $1 không trả lời"},
+            {words("(?<=^|[.!?\\n]\\s?)gọi (?:(?:hoài|mãi) )?(?:mà )?(" + PATIENT + ") (?:(?:hoài|mãi) )?(?:mà )?(?:(?:ông|bà|cụ)(?: ấy)? )?(?:vẫn |cũng )?không (?:thấy )?trả lời" + CALLED_NOT_PHONED), "$1 không trả lời khi được gọi tên"},
             {words("(?<=^|[.!?\\n]\\s?)gọi (?:(?:hoài|mãi) )?(?:mà )?(?:vẫn |cũng )?không (?:thấy )?trả lời" + CALLED_NOT_PHONED), "gọi tên mà không trả lời"},
             // lay bà mãi mà bà không dậy: shaken; read as a name (ライさん), as ストレッチャー, as 横になったまま
             {words("(?<=^|[.!?,\\n]\\s?)(?:lay|lắc) gọi (?:đều |cũng |mãi |hoài )?(?=không (?:tỉnh|dậy|mở mắt|phản ứng|trả lời)" + W + ")"), "dù lay người và gọi tên cũng "},
@@ -918,8 +981,19 @@ final class SourceWords {
             {words("(?<=^|[.!?,\\n]\\s?)(?:lay|lắc) (?:người )?(?:mãi|hoài) (?:mà )?(" + PATIENT + ") (?:vẫn |cũng )?(?=không (?:tỉnh|dậy|mở mắt|phản ứng)" + W + ")"), "dù lắc người $1, $1 vẫn "},
             {words("(?<=^|[.!?,\\n]\\s?)(?:lay|lắc) (?:người )?(?:(?:mãi|hoài) )?(?:mà )?(?:vẫn |cũng )?(?=không (?:tỉnh|dậy|mở mắt|phản ứng)" + W + ")"), "dù lay người cũng "},
             {words(B + "(đừng(?: có)?) lay( mạnh)?(?: người)? (" + PATIENT + ")" + W), "$1 lắc$2 người $3"},
-            // bà tím tái hết rồi: her face is blue; read as あざはもう全部治りました
-            {words("(?<=^|[.!?,\\n]\\s?)(" + PATIENT + ") (?:bị )?tím tái" + W + "(?! (?:cả|khắp|toàn|chân|tay|môi|mặt))(?: hết)?(?: rồi)?"), "mặt và môi $1 tím tái"},
+            // môi bà tím tái hết rồi, tay chân bà tím tái: blue by now; read as あざはもう全部治りました, 紫の手足が再発しました
+            {words(B + "(?:cả |khắp )?người (?:của )?(" + PATIENT + ")" + BLUE), "toàn thân $1 đã chuyển sang màu tím"},
+            {words("(?<=^|[.!?,\\n]\\s?)(?:cả |khắp |toàn )?người" + BLUE), "toàn thân đã chuyển sang màu tím"},
+            {words(B + "(" + BLUE_PART + "(?: (?:của )?" + PATIENT + ")?)" + BLUE), "$1 đã chuyển sang màu tím"},
+            // môi bà có tím tái không, không tím tái, hết tím tái rồi: read as あざ and 気絶
+            {words(B + "(?:cả |khắp |toàn )?người (?:của )?(" + PATIENT + ")" + IS_BLUE), "toàn thân $1 có chuyển sang màu tím không"}, {words(B + "(?:cả |khắp |toàn )?người (?:của )?(" + PATIENT + ")" + NOT_BLUE), "toàn thân $1 $2 chuyển sang màu tím"},
+            {words(B + "(?:cả |khắp |toàn )?người (?:của )?(" + PATIENT + ")" + NO_LONGER_BLUE), "toàn thân $1 không còn tím nữa"},
+            {words(B + "(" + BLUE_PART + "(?: (?:của )?" + PATIENT + ")?)" + IS_BLUE), "$1 có chuyển sang màu tím không"}, {words("(?<=^|[.!?,\\n]\\s?)(" + PATIENT + ")" + IS_BLUE), "mặt và môi $1 có chuyển sang màu tím không"},
+            {words(B + "(" + BLUE_PART + "(?: (?:của )?" + PATIENT + ")?)" + NOT_BLUE), "$1 $2 chuyển sang màu tím"}, {words("(?<=^|[.!?,\\n]\\s?)(" + PATIENT + ")" + NOT_BLUE), "mặt và môi $1 $2 chuyển sang màu tím"},
+            {words(B + "(" + BLUE_PART + "(?: (?:của )?" + PATIENT + ")?)" + NO_LONGER_BLUE), "$1 không còn tím nữa"}, {words("(?<=^|[.!?,\\n]\\s?)(" + PATIENT + ")" + NO_LONGER_BLUE), "mặt và môi $1 không còn tím nữa"},
+            {words("(?<=^|[.!?,\\n]\\s?)(" + PATIENT + ") (?:bị |đang |đã )*tím (?:tái|ngắt) (?:hết )?(?:cả|khắp|toàn) (?:cả )?(?:người|thân|thân thể)(?: rồi)?" + W), "toàn thân $1 đã chuyển sang màu tím"},
+            {words("(?<=^|[.!?,\\n]\\s?)(" + PATIENT + ") (?:bị |đang |đã )*tím (?:tái|ngắt) (?:hết )?(?:cả )?(" + BLUE_PART + ")(?: rồi)?" + W), "$2 $1 đã chuyển sang màu tím"},
+            {words("(?<=^|[.!?,\\n]\\s?)(" + PATIENT + ")" + BLUE), "mặt và môi $1 đã chuyển sang màu tím"},
             // đừng lắc ông, ông bị đập đầu: he has hit it; read as 頭を打ちますよ (he will)
             {words("(?<=(?<!\\p{L})(?:đừng|không được) [^.!?\\n]{1,24}, ?)(" + PATIENT + ") bị (?=đập đầu" + W + ")"), "$1 vừa bị "},
             // bảo bà ho mạnh ra: asked of a colleague; read as 言いました
@@ -977,9 +1051,11 @@ final class SourceWords {
             {words("(?<=^|[.!?\\n]\\s?)(" + SOMEONE + ") (?:bị |đang |cứ |bắt đầu )*(" + SYMPTOM + ")" + HOW_LONG_NOW), "đã $3 kể từ khi $1 bắt đầu $2?"},
             {words("(?<=^|[.!?\\n]\\s?)(?:bị |đang |cứ |bắt đầu )*(" + SYMPTOM + ")" + HOW_LONG_NOW), "đã $2 kể từ khi bắt đầu $1?"},
             {words("(" + B + "đã (?:mấy|bao nhiêu) )(?:tiếng|giờ)(?: đồng hồ)?(?= kể từ khi" + W + ")"), "$1tiếng đồng hồ"},
+            {words(B + "đã (?:mấy|bao nhiêu) tiếng đồng hồ (kể từ khi (?:[^,.!?\\n]{1,30} )?)bắt đầu (?=sốt" + W + "[^.!?\\n]{0,30}\\?)"), "đã bao nhiêu giờ đồng hồ $1bị "},
             // hai tiếng is read as two days (2日が経ちました) or as two sounds (2回鳴りました)
             {words("(" + B + "đã (?:hơn |khoảng |gần |tầm )?" + COUNT_SAID + " )(?:tiếng|giờ)(?: đồng hồ)?(?= kể từ khi" + W + ")"), "$1giờ đồng hồ"},
             // …, gọi cấp cứu đi: read as 3分経ったら、救急車を呼んでください; … mà chưa dứt as over (2分間けいれんが続きました)
+            {words("(" + B + "kể từ khi [^,.!?\\n]{2,50}), ?(?:mau |nhanh )?gọi (?=" + HELPER + "\\s*(?:[.!]|$))"), "$1. Hãy gọi "},
             {words("(" + B + "kể từ khi [^,.!?\\n]{2,50}), ?(?=(?:hãy|mau|nhanh|gọi|ép|đưa|lấy|đặt|làm|phải|đừng|cần|em|anh|chị|mọi người)" + W + ")"), "$1. "},
             {words("(" + B + "kể từ khi (" + SOMEONE + ") [^,.!?\\n]{2,40}?)(?:,? (?:mà|nhưng)|,) (?:" + PATIENT + " )?(?:vẫn |còn )*(?=(?:chưa|không) )"), "$1. $2 vẫn "},
             {words("(" + B + "kể từ khi bắt đầu [^,.!?\\n]{2,40}?)(?:,? (?:mà|nhưng)|,) (?:vẫn |còn )*(?=(?:chưa|không) )"), "$1. Vẫn "},
@@ -1276,6 +1352,7 @@ final class SourceWords {
             {words("(?<=[,.!?]\\s)(" + OTHERS + ") (dậy|ăn|uống thuốc|tắm|đi ngủ|ngủ|nghỉ) thôi" + CLOSE), "$1 hãy $2 nhé"},
             // mời bà ăn cơm: please eat; read as ご飯をお願いします
             {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + "|cả nhà) (?:uống|dùng) (?=(?:trà|nước|cà phê|sữa|sinh tố)" + W + ")"), "$1 hãy uống "}, {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + "|cả nhà) (?:ăn|dùng) (?=(?:cơm|cháo|bữa|phở|bún|xôi|bánh)" + W + ")"), "$1 hãy ăn "},
+            {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + ") (?=(?:lên xe|đi tắm)" + W + ")"), "$1 hãy "},
             // để ý bậc: mind the step; bác đi từ từ thôi: walk slowly, not "go home slowly"
             {words(B + "để ý(?= (?:bậc|cầu thang|bước chân|dưới chân|sàn))"), "chú ý"},
             {words(OPEN + "((?:" + ELDER + "|anh|chị|cô|chú) )(?:cứ )?đi từ từ thôi" + W), "$1hãy đi chậm thôi"}, {words(OPEN + "(" + ELDER + ") (?:cứ )?(ăn|uống|nhai|nuốt|thở|bước|ngồi xuống|ngồi dậy|đứng dậy|đứng lên) từ từ thôi" + W), "$1 hãy $2 từ từ thôi"},
@@ -1312,7 +1389,7 @@ final class SourceWords {
             // Đợi lâu quá rồi: how long one has waited; read as "please wait" (PLaMo 8B)
             {words("(?<=^|[.!?\\n]\\s?)(đợi|chờ) (lâu(?: lắm| quá)?|(?:(?:cả|gần|hơn|mất|những) )?(?:(?:" + COUNT + "|nửa) )?(?:tiếng|giờ|phút|ngày|buổi|tuần|tháng)(?: đồng hồ| trời)?(?: rưỡi)?) rồi" + CLOSE), "đã $1 $2 rồi"},
             // Bà thở bằng mũi nhé, Ông co chân lại nhé: what to do; read as 鼻で息をしていますね, 足を曲げますね (the phone's own model, 7 of 24 made-up sentences, with hãy 0, 2026-12-31)
-            {words(OPEN + "(ông|bà|cụ|bác|cô|chú|ngoại|nội) (?=(?:thở|hít|co|duỗi|gập|gồng|ho|khạc|há|mở miệng|nắm tay|nắm chặt|xòe|xoè|thè|lè|rặn|đeo|đánh răng|gọi|kêu|vịn|bám|tựa|dựa|khoác|đợi|chờ|ngủ(?! ngon)|(?:đứng|nằm|ngồi) (?:yên|im)|nằm (?:sấp|ngửa|nghiêng|thẳng))" + W + "(?: (?!(?:rồi|chưa|không|được|là|mà)" + W + ")[\\p{L}\\d]+){0,8} (?:nhé|đi)(?: (?:ạ|ông|bà|cụ|bác|cô|chú|ngoại|nội))?" + CLOSE + ")"), "$1 hãy "},
+            {words(OPEN + "(ông|bà|cụ|bác|cô|chú|ngoại|nội) (?=(?:thở|hít|" + BEND + "|duỗi|gập|gồng|ho|khạc|há|mở miệng|nắm tay|nắm chặt|xòe|xoè|thè|lè|rặn|đeo|đánh răng|gọi|kêu|vịn|bám|tựa|dựa|khoác|đợi|chờ|ngủ(?! ngon)|(?:đứng|nằm|ngồi) (?:yên|im)|nằm (?:sấp|ngửa|nghiêng|thẳng))" + W + "(?: (?!(?:rồi|chưa|không|được|là|mà)" + W + ")[\\p{L}\\d]+){0,8} (?:nhé|đi)(?: (?:ạ|ông|bà|cụ|bác|cô|chú|ngoại|nội))?" + CLOSE + ")"), "$1 hãy "},
             {words(OPEN + "((?:đứng|nằm|ngồi) (?:yên|im)(?: (?:đó|đây))?)(?: (?:nào|nhé|đi))+(?: (?:ạ|ông|bà|cụ|bác|cô|chú))?" + CLOSE), "hãy $1 nhé"},
             // Mở cửa giúp tôi được không?: would you; read as ドアを開けてもかまいませんか (the phone's own model, 7 of 10 made-up sentences, 2026-12-30)
             {words(OPEN + "(?!(?:" + ASKING + ")" + W + ")((?:\\p{L}+ ){1,6}?(?:giúp|giùm|dùm|hộ)) (?:tôi|tui|mình|con|cháu|em)((?: (?!(?:có|được|không)" + W + ")\\p{L}+){0,4}) (?:có )?được không(?: (?:ạ|vậy|" + OTHERS + "))*\\s*\\?"), "hãy $1 tôi$2 nhé."},

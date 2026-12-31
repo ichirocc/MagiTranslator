@@ -554,7 +554,8 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})[Bb]ác ấy(?!\\p{L})", "あの方"),   // read as "my husband"
             // ô: the umbrella, not the car (ô tô); kéo: the scissors, elsewhere "to pull"
             new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Cc]ái|[Mm]ang|[Cc]he|[Cc]ây|[Qq]uên|[Cc]ầm|[Cc]hiếc|[Mm]ở|[Mm]ượn|[Xx]ếp|[Gg]ấp) )ô(?!\\p{L}| tô)", "傘"),
-            new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Đđ]ể|[Ll]ấy|[Đđ]ưa|[Cc]ất|[Cc]ái|[Cc]ây|[Cc]hiếc|[Dd]ùng|[Bb]ằng|[Mm]ượn) )kéo(?=(?: (?:trên|ở|cho|đây|vào|ra đây|trong|cắt|của|này|kia)(?!\\p{L}))|\\s*(?:[.,?!]|$))", "はさみ"),
+            new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Đđ]ể|[Cc]ái|[Cc]ây|[Cc]hiếc|[Dd]ùng|[Bb]ằng|[Mm]ượn) )kéo(?=(?: (?:trên|ở|cho|đây|vào|ra đây|trong|cắt|của|này|kia|xa|ngoài)(?!\\p{L}))|\\s*(?:[.,?!]|$))"
+                    + "|(?<=(?<!\\p{L})(?:[Ll]ấy|[Đđ]ưa|[Cc]ất|[Cc]ầm|[Mm]ang|[Gg]iấu|[Tt]rả|số|dao (?:và|với)|dao,?) )kéo(?!\\p{L}| (?:tay|chân|người|ông|bà|cụ|áo|quần|chăn|ga|rèm|cửa|khóa|khoá|dây|ghế|giường|xe|bàn|co|dài|lê|theo)(?!\\p{L}))", "はさみ"),
             // 日本語の決まった動きの言い方。直し方を並べて試し、本番が正しく読めた訳だけを書いた（2026-12-23）
             new Rule("ja", "ne", "意識が(?:もうろう|朦朧)", "होस राम्रोसँग नभएको"), new Rule("ja", "ne", "(?<=を)さす(?:る|り(?=ま|な))|(?<!\\p{IsHan}|か|ほ)さすって", "सुमसुम्याउनु"),
             new Rule("ja", "ne", "口を(?:ゆす|すす|濯|漱)(?:い|ぎ|ぐ)", "कुल्ला गर्नु"), new Rule("ja", "ne", "息を(?:吐|は)(?:い|く|き)", "सास फाल्नु"),
@@ -953,11 +954,13 @@ public final class FixedTerms {
     private static List<Glossary.Term> addFixed(String src, String tgt, String text, List<Glossary.Term> terms) {
         if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.fixedTerms", "true"))) return terms;
         if (src.equals("vi")) text = Normalizer.normalize(text, Normalizer.Form.NFC);   // họ in two characters is not "ho"
+        ViNames.Unnamed bare = src.equals("vi") ? ViNames.unnamed(text) : null;
         List<Glossary.Term> out = null;
         for (Rule[] rules : new Rule[][]{RULES, More.RULES}) for (Rule r : rules) {
             if (!r.src.equals(src) || !r.tgt.equals(tgt)) continue;
+            String in = text;
             Matcher m = r.in(text);
-            if (!m.find() || !r.applies(text)) continue;
+            if (!m.find() && (bare == null || !bare.find(m = r.in(in = bare.text))) || !r.applies(in)) continue;
             boolean known = false;   // a glossary entry for the same words is kept instead
             if (terms != null) for (Glossary.Term t : terms) if (t.source.contains(m.group())) known = true;
             if (known) continue;
