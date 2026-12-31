@@ -1020,15 +1020,19 @@ public class Recognizer extends NeuralNetworkApi {
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
             //setting ctcEndTrim (device magi.624): a doubtful text whose last clause the CTC head has no letter of loses that
             //clause. Not when a CTC tail was just added: that text ends with the CTC head's own words
-            if (add == null && !r.text.isEmpty() && endTrim && capCut) {
+            boolean trimmed = false;
+            if (add == null && !r.text.isEmpty() && endTrim && CtcCheck.trimsTail(capCut, r.ctcSure)) {
                 //the same setting (device magi.642): a part cut at the cap stops inside a word, and the transducer finishes
-                //the word and the sentence on its own. Whatever its score: the next part hears those sounds again
+                //the word and the sentence on its own. Whatever its score: the next part hears those sounds again.
+                //Also a part that seemed to end in a pause (device magi.677: the voice was lost, not over)
                 String kept = CtcCheck.withoutTailAfterCut(r.text, r.ctcText);
                 if (!kept.equals(r.text)) {
-                    android.util.Log.i("asr_ctc", "cap cut: " + (r.text.length() - kept.length()) + " chars only the transducer wrote taken off");
+                    android.util.Log.i("asr_ctc", (capCut ? "cap cut: " : "end cut: ") + (r.text.length() - kept.length()) + " chars only the transducer wrote taken off");
                     r = r.withText(kept);
+                    trimmed = true;
                 }
-            } else if (add == null && !r.text.isEmpty() && endTrim && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)) {
+            }
+            if (!trimmed && !capCut && add == null && !r.text.isEmpty() && endTrim && AsrDoubt.doubtful(r.text, r.score, r.ctcSure)) {
                 String kept = CtcCheck.withoutUnheardEnd(r.text, r.ctcText);
                 if (!kept.equals(r.text)) {
                     android.util.Log.i("asr_ctc", "end trimmed: " + (r.text.length() - kept.length()) + " chars only the transducer wrote");
