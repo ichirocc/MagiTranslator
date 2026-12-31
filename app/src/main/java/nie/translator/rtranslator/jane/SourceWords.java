@@ -1062,6 +1062,7 @@ final class SourceWords {
             {words("(" + B + "kể từ khi (" + SOMEONE + ") [^,.!?\\n]{2,40}?)(?:,? (?:mà|nhưng)|,) (?:" + PATIENT + " )?(?:vẫn |còn )*(?=(?:chưa|không) )"), "$1. $2 vẫn "},
             {words("(" + B + "kể từ khi bắt đầu [^,.!?\\n]{2,40}?)(?:,? (?:mà|nhưng)|,) (?:vẫn |còn )*(?=(?:chưa|không) )"), "$1. Vẫn "},
             {words("(?<=[Vv]ẫn )chưa (?:dứt|ngừng|ngưng|hết|ngớt)(?: cơn| hẳn| lại)?(?=\\s*(?:[,.!]|$))(?<=(?:co giật|động kinh)[^,!?\\n]{0,60})"), "chưa hết co giật"},
+            {words("(?<=[Vv]ẫn (?:không|chưa) )(?:hạ|giảm|lui)(?=(?: ạ)?\\s*(?:[,.!]|$))(?<=sốt[^,!?\\n]{0,60})"), "hạ sốt"},
             {words("(?<=(?<!\\p{L})bắt đầu chảy máu(?: (?:mũi|cam))?[.,] ?)(?:" + PATIENT + " )?(?:vẫn )?chưa cầm(?: được)?(?: máu)?(?=\\s*(?:[,.!]|$))"), "máu vẫn chưa ngừng chảy"},
             {words("(?<=(?<!\\p{L})(?:chảy máu|máu chảy)[^!?\\n]{0,60})(?:vẫn )?chưa cầm(?: được)?(?: máu)?(?=\\s*(?:[,.!]|$))"), "vẫn chưa cầm được máu"},
             // two hours: read as two times (あと2回), as something heard (一声で), as the time it takes (2時間かけて)
