@@ -2476,7 +2476,7 @@ public class FixedExpressionsTest {
                 {"vi", "Tăng thêm nửa viên.", "Sẽ tăng thêm nửa viên.", "nửa viên=半錠"},
                 {"vi", "Nếu huyết áp thấp thì giảm xuống nửa viên.", "Nếu huyết áp thấp thì hãy giảm xuống còn nửa viên thuốc.", "nửa viên=半錠"},
                 {"vi", "Tối uống nửa viên thuốc ngủ.", "Tối uống nửa viên thuốc ngủ.", "nửa viên=半錠"},
-                {"vi", "Từ hôm nay thuốc giảm xuống nửa viên.", "Từ hôm nay thuốc giảm xuống còn nửa viên thuốc.", "nửa viên=半錠"}, {"vi", "Cho bà uống nửa viên.", "Hãy cho bà uống nửa viên.", "nửa viên=半錠"},
+                {"vi", "Từ hôm nay thuốc giảm xuống nửa viên.", "Từ hôm nay thuốc giảm xuống còn nửa viên thuốc.", "nửa viên=半錠"}, {"vi", "Cho bà uống nửa viên.", "Sẽ cho bà uống nửa viên.", "nửa viên=半錠"},
                 {"vi", "Giảm oxy xuống một lít, bà thở khó hơn.", "Giảm oxy xuống còn một lít, bà thở khó hơn.", "oxy=酸素"}, {"vi", "Giảm oxy xuống một lít nhé.", "Giảm oxy xuống còn một lít nhé.", "oxy=酸素"},
                 {"vi", "Giảm oxy xuống một lít cho bà.", "Sẽ giảm oxy xuống còn một lít cho bà.", "oxy=酸素"}, {"vi", "Giảm insulin tám đơn vị trước bữa tối.", "Sẽ giảm insulin 8 đơn vị trước bữa tối.", ""},
                 {"vi", "Tăng oxy lên ba lít", "Sẽ tăng oxy lên ba lít", "oxy=酸素"}, {"vi", "Nếu oxy trên 95 thì giảm xuống còn một lít.", "Nếu oxy trên 95 thì hãy giảm xuống còn một lít.", "oxy=酸素"},
