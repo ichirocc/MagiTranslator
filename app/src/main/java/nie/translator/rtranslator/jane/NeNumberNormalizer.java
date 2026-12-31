@@ -710,15 +710,19 @@ public final class NeNumberNormalizer {
             + "(?:\\s+(?:([1-9]000)|(" + FEW + ")\\s+सेन)" + NO_LETTER + ")?(?:\\s+येन)?(?=(?:को|का|की|ले|लाई|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?" + NO_LETTER + ")(?!\\s+(?:बहादुर|सिंह|कुमार|प्रसाद|माया|सम्मान|राख))");
     private static final Pattern THOUSANDS = Patterns.of("(?<![\\u0900-\\u097F0-9.,:/-])(" + FEW + ")\\s*सेन(?:\\s+येन)?(?=(?:को|का|की|ले|लाई|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?" + NO_LETTER + ")");
     /** सुगर 120 मान, रक्तचाप एक सय बीस मान: a reading, not 1200000 yen; a price is told by what is said of money */
-    private static final Pattern MEASURED_VALUE = Patterns.of("सुगर|चिनी|ग्लुकोज|रक्तचाप|प्रेसर|बिपी|बीपी|अक्सिजन|स्याचुरेसन|हिमोग्लोबिन|पल्स|नाडी|ज्वरो|तापक्रम|तापमान|कोलेस्ट्रोल|क्रिएटिनिन|जाँच|परीक्षण|रिपोर्ट");
-    private static final Pattern MONEY = Patterns.of("येन|सेन|औषधि|मेसिन|खर्च|तिर्|तिरे|तिरिन|शुल्क|भाडा|तलब|किन|दाम|मूल्य|पैसा|लाग्");
+    private static final Pattern MEASURED_VALUE = Patterns.of("सुगर|चिनी|ग्लुकोज|रक्तचाप|प्रेसर|बिपी|बीपी|अक्सिजन|स्याचुरेसन|हिमोग्लोबिन|युरिक|क्यालोरी|सोडियम|पोटासियम|क्याल्सियम|भिटामिन|पल्स|नाडी|ज्वरो|तापक्रम|तापमान|कोलेस्ट्रोल|क्रिएटिनिन|जाँच|परीक्षण|रिपोर्ट");
+    /** what makes it a price must stand beside the number: सुगर 120 मान छ, औषधि दिनुहोस् was 1200000 yen for the medicine in the same text */
+    private static final Pattern PRICE_BEFORE = Patterns.of("(?:मेसिन|खर्च|शुल्क|भाडा|तलब|दाम|मूल्य|पैसा)[^।.!?,]*$");
+    private static final Pattern PRICE_AFTER = Patterns.of("^(?:को|का|की|ले|मा|भन्दा|सम्म|देखि|जति|पनि|नै|बाट|चाहिँ)?\s*(?:(?:बढी|कम|जति|मात्र|मात्रै)\s+)?(?:येन|पर्छ|पर्यो|पर्ने|लाग्|तिर्|तिरे|तिरिन|खर्च|शुल्क|भाडा|पैसा|किन्|किने)");
 
     private static String tenThousands(String t) {
-        if (t.contains("मान") && (!MEASURED_VALUE.matcher(t).find() || MONEY.matcher(t).find())) {
+        if (t.contains("मान")) {
+            boolean measured = MEASURED_VALUE.matcher(t).find();
             java.util.regex.Matcher m = TEN_THOUSANDS.matcher(t);
             StringBuilder b = new StringBuilder();
             int from = 0;
             while (m.find()) {
+                if (measured && !m.group().endsWith("येन") && !m.group().contains("सेन") && !PRICE_BEFORE.matcher(t.substring(0, m.start())).find() && !PRICE_AFTER.matcher(t.substring(m.end())).find()) continue;
                 if (m.group(5) == null && number(m.group(4)) == null) continue;   // not a number word after साढे
                 BigDecimal more = m.group(6) != null ? new BigDecimal(m.group(6)) : m.group(7) != null ? number(m.group(7)).multiply(BigDecimal.valueOf(1000)) : BigDecimal.ZERO;
                 BigDecimal much = m.group(5) != null ? new BigDecimal("1.5") : number(m.group(4)).add(QUARTER.multiply(BigDecimal.valueOf(m.group(3) == null ? 0 : fractionQuarters(m.group(3)))));

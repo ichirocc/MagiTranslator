@@ -274,6 +274,12 @@ public class NeNumberNormalizerTest {
         eq(NeNumberNormalizer.normalize("छ दिनमा तीन पटक।"), "छ दिनमा तीन पटक।", "six of a measure, or \"is\"");
         eq(NeNumberNormalizer.normalize("भात छ चम्चा छैन।"), "भात छ चम्चा छैन।", "six of a measure, or \"is\"");
         eq(NeNumberNormalizer.normalize("सुगर दुई सय छ।"), "सुगर 200 छ।", "six of a measure, or \"is\"");
+        eq(NeNumberNormalizer.normalize("सुगर 120 मान छ, औषधि दिनुहोस्।"), "सुगर 120 मान छ, औषधि दिनुहोस्।", "a price is told beside the number");
+        eq(NeNumberNormalizer.normalize("रक्तचाप एक सय बीस मान छ, औषधि खुवाउनु भयो?"), "रक्तचाप 120 मान छ, औषधि खुवाउनु भयो?", "a price is told beside the number");
+        eq(NeNumberNormalizer.normalize("सुगर किन 120 मान छ?"), "सुगर किन 120 मान छ?", "a price is told beside the number");
+        eq(NeNumberNormalizer.normalize("युरिक एसिड 8 मान छ"), "युरिक एसिड 8 मान छ", "a price is told beside the number");
+        eq(NeNumberNormalizer.normalize("सुगर जाँच गर्ने मेसिन तीन मान पर्छ"), "सुगर जाँच गर्ने मेसिन 30000 येन पर्छ", "a price is told beside the number");
+        eq(NeNumberNormalizer.normalize("परीक्षणको लागि दुई मान लाग्यो"), "परीक्षणको लागि 20000 येन लाग्यो", "a price is told beside the number");
         eq(NeNumberNormalizer.normalize("सुगर 120 मान देखियो।"), "सुगर 120 मान देखियो।", "a reading is no money");
         eq(NeNumberNormalizer.normalize("प्रेसरको औषधिको लागि दुई मान तिरेँ।"), "प्रेसरको औषधिको लागि 20000 येन तिरेँ।", "the price of a medicine is");
         eq(NeNumberNormalizer.normalize("मेरो तलब अठार मान हो।"), "मेरो तलब 180000 येन हो।", "ten thousands of yen");

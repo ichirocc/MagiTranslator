@@ -71,7 +71,8 @@ struct Tables {
     counted: Regex,
     ten_thousands: Regex,
     measured_value: Regex,
-    money: Regex,
+    price_before: Regex,
+    price_after: Regex,
     thousands: Regex,
 }
 
@@ -133,7 +134,8 @@ static T: LazyLock<Tables> = LazyLock::new(|| {
         counted: p("COUNTED"),
         ten_thousands: p("TEN_THOUSANDS"),
         measured_value: p("MEASURED_VALUE"),
-        money: p("MONEY"),
+        price_before: p("PRICE_BEFORE"),
+        price_after: p("PRICE_AFTER"),
         thousands: p("THOUSANDS"),
     }
 });
@@ -593,11 +595,22 @@ fn degree(t: &str) -> String {
 /// anything else. पाँच सेन: 5000 yen.
 fn ten_thousands(t: &str) -> String {
     let mut t = t.to_string();
-    let is = |p: &Regex| p.is_match(&t).unwrap_or(false);
-    if t.contains("मान") && (!is(&T.measured_value) || is(&T.money)) {
+    if t.contains("मान") {
+        let measured = j::is_match(&T.measured_value, &t);
         let (mut out, mut from) = (String::with_capacity(t.len() + 16), 0);
         for m in T.ten_thousands.captures_iter(&t).flatten() {
             let g = |i: usize| m.get(i).map(|g| g.as_str());
+            let all = m.get(0).unwrap();
+            let said = all.as_str();
+            // सुगर 120 मान छ, औषधि दिनुहोस्: a reading, whatever is said after it
+            if measured
+                && !said.ends_with("येन")
+                && !said.contains("सेन")
+                && !j::is_match(&T.price_before, &t[..all.start()])
+                && !j::is_match(&T.price_after, &t[all.end()..])
+            {
+                continue;
+            }
             let more = match (g(6), g(7)) {
                 (Some(d), _) => Num::parse(d),
                 (_, Some(d)) => number(d).map(|n| n.mul(Num::int(1000))),
@@ -618,7 +631,6 @@ fn ten_thousands(t: &str) -> String {
             if !much.gt(0) {
                 continue;
             }
-            let all = m.get(0).unwrap();
             out.push_str(&t[from..all.start()]);
             if let (Some(first), Some(between)) = (g(1), g(2)) {
                 // बीस पच्चीस मान, 20-25 मान: from 200000 to 250000; any other number in front stays
