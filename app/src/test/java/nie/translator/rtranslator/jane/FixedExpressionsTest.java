@@ -1427,6 +1427,11 @@ public class FixedExpressionsTest {
         // 止めて after 〜ようとしたら: the resident is held back, not the listener told to stop
         for (String[] p : new String[][] {{"一人で立とうとしたら、止めてください。", "一人で立とうとしたら、制止してください。"}, {"車を止めてください。"}})
             eq(JaNormalizer.modernize(p[0]), p[p.length - 1], "held back " + p[0]);
+        // 熱は下がりました, 指示で…は抜きです: see JaNumberPhrases.WORDS
+        for (String[] p : new String[][] {{"熱は下がりましたが、まだ食欲が戻っていません。", "熱が下がりましたが、まだ食欲が戻っていません。"},
+                {"主治医の指示で、明日の朝食は抜きです。", "主治医の指示で、明日の朝食はなしです。"}, {"検査なので、昼食は抜きになります。", "検査なので、昼食はなしになります。"},
+                {"私は朝ごはん抜きです。"}, {"夜だけ抜きですね。"}, {"微熱は下がりません。"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "fever, skipped meal " + p[0]);
         // words written half in kana (交ぜ書き): the kanji; not inside other words (から致します, いちばん回って)
         for (String[] p : new String[][] {{"こん身の選曲でした。", "渾身の選曲でした。"},
                 {"食事のとき誤えんに注意してください。", "食事のとき誤嚥に注意してください。"},
