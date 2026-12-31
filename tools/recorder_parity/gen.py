@@ -44,7 +44,7 @@ partSpeechStartMillis phraseSplitting keepListening manualSessionStartMillis las
 DEAD_LEVEL reopenRecord recordBroken autoSpeechReads autoMaxVoicing autoCounting autoSpeechStartMillis lastVoiceUnvoiced silenceLoggedMillis windowMaxLevel
 windowFarVoices mLastVoiceHeardMillis SPECULATE_QUIET_MILLIS SENTENCE_QUIET_MILLIS SO_FAR_QUIET_MILLIS headIndex tailIndex startVoiceIndex readSize
 isManualMode isRecording steadyCut latencyGuards nearRunSamples sinceAutoEnd endedEarly cutInVoice AUTO_PART_CAP_MILLIS cutState rustRecorder missedFound
-MANUAL_PRE_ROLL_SECONDS VAD_FRAME_SIZE SECOND_LOOK_READS windowVadAsked userStartMillis DEAD_CHECK_MILLIS pendingStart mBuffer mBufferShort ring sampleRate'''.split()
+MANUAL_PRE_ROLL_SECONDS VAD_FRAME_SIZE windowVadAsked userStartMillis DEAD_CHECK_MILLIS pendingStart mBuffer mBufferShort ring sampleRate'''.split()
 fields = []
 for n in names:
     m = re.search(r'\n    (?:(?:private|static|final|volatile|protected|public) )*[\w.<>\[\]]+ (?:\w+(?: = [^;,]*)?, )*' + n + r'\b[^;(]*(?:\([^;]*)?;', src)
