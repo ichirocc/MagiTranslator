@@ -254,6 +254,15 @@ final class JaRequests {
             {Patterns.of("(?<![前後下])腸骨(?:稜|部)部?"), "腰骨のあたり"},
             {Patterns.of("大転子部?"), "足の付け根の外側の骨のあたり"},
             {Patterns.of("(?:踵骨|踵|かかと)部"), "かかと"},
+            // 眠剤は飲まれず。 at the end of a record came out as "was not given to drink", without 。 as "does not take"; before 、 it is right.
+            // お飲みにならず、 came out as "do not take it" (an order). 両踵 as the toes (no hint inside a longer word); 朝食は抜きで as nonsense
+            {Patterns.of("(?<=[はもを])(飲ま|服用さ|内服さ)れず(?=。|$)"), "$1れませんでした"},
+            {Patterns.of("(?<=[薬剤])(飲ま|服用さ|内服さ)れず(?=。|$)"), "は$1れませんでした"},
+            {Patterns.of("お飲みにならず(?=、)"), "飲まれず"},
+            {Patterns.of("(左右|両|左|右)(?:の?踵|かかと)(?!骨)"), "$1のかかと"},
+            {Patterns.of("(?:左右|両)のかかと"), "両方のかかと"},
+            {Patterns.of("(朝食|昼食|夕食|朝ご飯|昼ご飯|夕ご飯|晩ご飯|朝ごはん|昼ごはん|夕ごはん|晩ごはん|おやつ)は?(?:抜き|なし)で(?=お願いします|お願いいたします)"), "$1は出さないで"},
+            {Patterns.of("(?<=(?:朝食|昼食|夕食|朝ご飯|昼ご飯|夕ご飯|晩ご飯|朝ごはん|昼ごはん|夕ごはん|晩ごはん|おやつ)は出さないで)お願い(?:し|いたし)ます"), "ください"},
             // The toilet: 失敗 is wetting or soiling oneself; "no failure", "I made a mistake" on both models (own sentences, 2026-12-31).
             // 夜勤者から came out as "from the children of the night shift"
             {Patterns.of("トイレの失敗は(?=ありませんでした|なかった|ありません)"), "トイレで服を汚すことは"},
