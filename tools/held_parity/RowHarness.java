@@ -2,7 +2,7 @@ package nie.translator.rtranslator.tools;
 
 import java.util.Random;
 
-/** HandedParts, InstantRow and TurnRule with Rust (flow::row, flow::turn) and objects with Java alone, made-up calls: java RowHarness LIBRARY CALLS (tools/held_parity/run.sh) */
+/** HandedParts, InstantRow and TurnRule with Rust (flow::row, flow::turn) and objects with Java alone, made-up calls: java RowHarness LIBRARY CALLS [CALL AT WHICH RUST FAILS] (tools/held_parity/run.sh) */
 public class RowHarness {
     static long id, javaId;
 
@@ -35,8 +35,18 @@ public class RowHarness {
 
     static String say(InstantRow.Change c) { return c.remove + " " + c.show + " " + c.again + " " + c.none(); }
 
-    public static void main(String[] a) {
+    /** Rust is gone in the middle of a conversation */
+    static void fail(Object of) throws Exception {
+        java.lang.reflect.Field f = of.getClass().getDeclaredField("twin"), rust = RustTwin.class.getDeclaredField("rust");
+        f.setAccessible(true);
+        rust.setAccessible(true);
+        Object twin = f.get(of);
+        if (twin != null) RustTwin.nativeFree(rust.getLong(twin));
+    }
+
+    public static void main(String[] a) throws Exception {
         System.load(a[0]);
+        long failAt = a.length > 2 ? Long.parseLong(a[2]) : -1;
         Random r = new Random(5);
         long now = 0;
         int utterance = 0;
@@ -54,6 +64,7 @@ public class RowHarness {
                 row2 = new InstantRow(() -> --javaId);
                 utterance = 0;
             }
+            if (i == failAt) { fail(parts); fail(row); }
             now += r.nextInt(50) == 0 ? r.nextInt(130_000) : r.nextInt(5) == 0 ? r.nextInt(2500) : r.nextInt(200);
             int what = r.nextInt(18), id = r.nextInt(6) - 3;
             boolean yes = r.nextBoolean(), too = r.nextBoolean();
@@ -67,6 +78,7 @@ public class RowHarness {
         TurnRule rule = new TurnRule();
         long[] waits = {0, 1499, 1500, 9999, 10_000, 20_000, 20_001, 45_000, 45_001};
         for (long i = 0; i < Long.parseLong(a[1]) / 4; i++) {
+            if (failAt >= 0 && i == 100) fail(rule);
             StringBuilder b = new StringBuilder(r.nextBoolean() ? " " : "");
             for (int n = r.nextInt(3) == 0 ? 38 + r.nextInt(4) : r.nextInt(60); n > 0; n--) b.append('あ');
             long waited = r.nextBoolean() ? waits[r.nextInt(waits.length)] : r.nextInt(60_000);
@@ -76,6 +88,6 @@ public class RowHarness {
         }
         String line = RustTwin.line();
         System.out.println(line);
-        if (line.contains("(") || line.contains("off")) System.exit(1);
+        if (line.contains("(") || line.contains("off") == (failAt < 0)) System.exit(1);
     }
 }

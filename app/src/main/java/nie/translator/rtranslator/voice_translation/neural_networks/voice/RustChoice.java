@@ -91,8 +91,13 @@ final class RustChoice {
                 text[JA], score[JA], text[NE], score[NE], text[VI], score[VI]);
     }
 
+    /** tests: Rust fails at this question of a part, counted from 0; -1: it does not */
+    static int failsForTest = -1;
+    private int questions;
+
     /** the answer, or NEED + the fact to find out next (startMs: how much of the start); below 0: Rust failed */
     int next() {
+        if (questions++ == failsForTest) return -1;
         try {
             int r = flags < 0 ? -1 : ask();
             read = r;

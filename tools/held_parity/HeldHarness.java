@@ -4,7 +4,7 @@ import java.util.Random;
 
 /**
  * Made-up conversations through HeldPart.java with Rust (flow::held) beside it: every answer and the held part after it
- * must be the same, and what the caller gets (Rust's) the same as from an object with Java alone. No U+3000 in the texts: a regex space takes it for a space on Android, as Rust does, but not here. java HeldHarness LIBRARY EVENTS (tools/held_parity/run.sh)
+ * must be the same, and what the caller gets (Rust's) the same as from an object with Java alone. No U+3000 in the texts: a regex space takes it for a space on Android, as Rust does, but not here. java HeldHarness LIBRARY EVENTS [EVENT AT WHICH RUST FAILS] (tools/held_parity/run.sh)
  */
 public class HeldHarness {
     static final Random r = new Random(11);
@@ -31,14 +31,20 @@ public class HeldHarness {
                 || !java.util.Objects.equals(a.aloneText, b.aloneText) || !java.util.Objects.equals(a.aloneLanguage, b.aloneLanguage)) throw new AssertionError("answers differ");
     }
 
-    public static void main(String[] a) {
+    public static void main(String[] a) throws Exception {
         System.load(a[0]);
+        long failAt = a.length > 2 ? Long.parseLong(a[2]) : -1;
         long now = 100000;
         int recording = 1;
         String last = null;
         HeldPart held = new HeldPart(true), alone = new HeldPart(false);
         for (long i = 0; i < Long.parseLong(a[1]); i++) {
             if (r.nextInt(500) == 0) { held.close(); held = new HeldPart(true); alone = new HeldPart(false); }
+            if (i == failAt) {   //Rust is gone in the middle of a conversation: Java answers on
+                java.lang.reflect.Field f = HeldPart.class.getDeclaredField("rust");
+                f.setAccessible(true);
+                HeldPart.nativeFree(f.getLong(held));
+            }
             now += r.nextInt(4) == 0 ? r.nextInt(9000) : r.nextInt(400);
             Object first = LANGUAGES[r.nextInt(20) == 0 ? 1 : 0], second = LANGUAGES[r.nextInt(20) == 0 ? 2 : 1];
             switch (r.nextInt(8)) {
@@ -61,6 +67,6 @@ public class HeldHarness {
         }
         held.close();
         System.out.println(HeldPart.line());
-        if (!HeldPart.line().contains("different=0") || HeldPart.line().endsWith("off")) System.exit(1);
+        if (!HeldPart.line().contains("different=0") || HeldPart.line().endsWith("off") == (failAt < 0)) System.exit(1);
     }
 }

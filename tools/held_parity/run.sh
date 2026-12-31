@@ -8,3 +8,6 @@ javac -encoding UTF-8 -d "$out" -sourcepath app/src/main/java tools/held_parity/
 lib="$PWD/rtranslator-native/target/release/librtranslator_native.so"
 java -cp "$out:app/src/main/resources" nie.translator.rtranslator.voice_translation.neural_networks.voice.HeldHarness "$lib" "${1:-1000000}"
 java -cp "$out:app/src/main/resources" nie.translator.rtranslator.tools.RowHarness "$lib" "${1:-1000000}"
+# Rust failing in the middle of a conversation: Java goes on with the same answers
+java -cp "$out:app/src/main/resources" nie.translator.rtranslator.voice_translation.neural_networks.voice.HeldHarness "$lib" 2300 1200
+java -cp "$out:app/src/main/resources" nie.translator.rtranslator.tools.RowHarness "$lib" 9000 5200

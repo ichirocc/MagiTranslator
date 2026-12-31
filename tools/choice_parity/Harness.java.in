@@ -167,10 +167,11 @@ public class Harness {
             ParakeetJa.Result ahead = r.nextInt(5) == 0 ? made(JA) : null;
             boolean hit = r.nextInt(6) != 0;
             boolean failed = false, done = false;
-            String[] told = new String[2];
-            // Java's way first, then the way Rust says
-            for (int way = 0; way < 2; way++) {
-                RustChoice.led(way == 1);
+            String[] told = new String[3];
+            // Java's way first, then the way Rust says, then Rust failing at one of its questions
+            for (int way = 0; way < 3; way++) {
+                RustChoice.led(way > 0);
+                RustChoice.failsForTest = way == 2 ? i % 5 : -1;
                 h.answers = 0; h.told = null; h.answerEngine = null; h.length = pcm.length;
                 h.parakeet = h.ensureParakeet() ? new ParakeetJa() : null;
                 h.parakeetNe = h.ensureParakeetNe() ? "" : null;
@@ -183,6 +184,7 @@ public class Harness {
                 for (int l = 0; l < 3; l++) failed |= SAID.containsKey("model" + l) && SAID.get("model" + l) == null;
             }
             if (!failed && !java.util.Objects.equals(told[0], told[1])) { System.out.println("java " + told[0] + "\nrust " + told[1]); System.exit(1); }
+            if (!failed && !java.util.Objects.equals(told[0], told[2])) { System.out.println("java " + told[0] + "\nafter a failure of rust " + told[2]); System.exit(1); }
             kinds.merge(done ? h.last : 5, 1, Integer::sum);
             if (RustChoice.line().contains("(")) break;
         }

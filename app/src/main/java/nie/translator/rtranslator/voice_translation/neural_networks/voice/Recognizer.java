@@ -553,7 +553,11 @@ public class Recognizer extends NeuralNetworkApi {
         if (data.choice != null && RustChoice.leads()) {
             Boolean answered = leadTwo(data, ahead);
             if (answered != null) return answered;
-            data.choice = null;   //Rust failed: Java goes on with what was heard
+            //Rust failed: Java's way from the beginning, as if the part had not been heard
+            data.choice = null;
+            data.parakeetFirst = data.nepaliFirst = null;
+            data.vietnameseFirst = null;
+            data.japaneseFailed = false;
         }
         boolean done = ja && ParakeetJa.enabled(global) && ensureParakeet() && parakeetFirstInDual(data) || data.gen == generation.get() && decideTwo(data);
         if (data.choice != null && done && data.gen == generation.get()) compareChoice(data, ahead);

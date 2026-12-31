@@ -159,7 +159,8 @@ Java は、文の途中で切れた部分の文字を持っておき、同じ録
 答えか、次に要る 1 つの事実（どのモデルに聞かせるか、どの決まりに尋ねるか）を返す関数にした。`rustFlow` を入れると
 初めの区間から Rust が決める（`Recognizer.leadTwo`、ログの `choices by rust=…`）：Rust が次に要る事実を言い、
 Java は今のモデル（TPU を含む）と規則でそれを調べて返す。モデルは要ると言われたときに読み込み、読み込めなければ
-「使えない」と返す。Rust が失敗したらその区間から Java の決め方に戻る。
+「使えない」と返す。Rust が失敗したら、その区間を初めから Java の決め方でやり直す。
+話の途中で Rust が止まった後も Java が同じ答えで続けることは、`tools/choice_parity` と `tools/held_parity/run.sh` が毎回確かめる。
 机上では `tools/choice_parity`（使い方は `recorder_parity` と同じ、クラスパスに `app/src/main/resources` の中身を足す）で 19 万区間、違い 0。
 同じ道具で同じ区間を Java と Rust の両方に決めさせ、出る文・点数・言語も同じことを確かめる（モデルが読み込めない区間も入れる）。
 
