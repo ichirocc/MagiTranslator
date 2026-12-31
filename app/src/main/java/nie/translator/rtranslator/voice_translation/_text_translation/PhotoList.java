@@ -15,8 +15,11 @@ final class PhotoList {
     static final String KEY = "photoList";
     /** the letters of the list, as a share of the width of the photo: about 38 pixels on a phone 1080 wide */
     static final float SIZE = 0.035f;
-    /** the list is not higher than this share of the photo, or the photo itself would be too small on the screen */
-    static final float HIGHEST = 0.6f;
+    /**
+     * The list is not higher than this share of the photo. Up to about 0.6 the photo keeps the width of the screen; a page
+     * of a care record needs more, and a smaller picture (two fingers enlarge it) is better than words left in Japanese.
+     */
+    static final float HIGHEST = 1.5f;
     /** words that end closer to the edge of the photo than this share of their height are taken for cut */
     private static final float AT_EDGE = 0.3f;
 
