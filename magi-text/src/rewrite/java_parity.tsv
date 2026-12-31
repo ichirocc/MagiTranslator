@@ -15418,3 +15418,8 @@ viread	bác muốn đi cầu thang	Bác muốn đi cầu thang.
 viread	bác buồn vì phải ở viện	Bác ấy buồn vì phải ở viện.
 viread	con chị lan năm nay học lớp mấy	Con của chị Lan năm nay học lớp mấy?
 viread	khóa cửa lại nhé	Hãy khóa cửa.
+nereq	डाक्टरले यो औषधि लिन दिनुभएन।	डाक्टरले यो औषधि लिन हुँदैन भन्नुभयो।
+nereq	डाक्टरले मलाई सुई लगाउन दिनुभएको छैन।	डाक्टरले मलाई सुई लगाउन हुँदैन भन्नुभयो।
+punct	तपाईंले बिहानको औषधि खानुभयो	तपाईंले बिहानको औषधि खानुभयो?
+punct	तपाईंले गलत औषधि खानुभयो	तपाईंले गलत औषधि खानुभयो।
+punct	तपाईंले बिहानको औषधि खानुभएन	तपाईंले बिहानको औषधि खानुभएन।
