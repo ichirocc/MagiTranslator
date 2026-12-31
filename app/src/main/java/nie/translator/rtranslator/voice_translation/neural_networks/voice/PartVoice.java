@@ -39,6 +39,37 @@ public final class PartVoice {
      */
     static final float SPEAKS = 0.3f;
 
+    /**
+     * Under this (dBFS, the loudest fifth of the 100 ms pieces) a part is heard by the check 24 dB louder: the model takes soft
+     * voices for none, and the unprocessed microphone gives them at about -60. 341 public short replies in a quiet room, under
+     * the line at -60 / -66 dBFS: 36 / 138, louder: 0 / 0. Soft noises pass as often as loud ones do; words written for them:
+     * 5 of 240 as before. The same line and gain as the noise reducer's.
+     */
+    static final double SOFT_DB = -42;
+    static final float SOFT_GAIN = 15.85f;
+    private static final int PIECE = 1600;
+
+    /** the sound for the check: the same, or a louder copy of a soft one */
+    static float[] forCheck(float[] pcm) {
+        if (loudDb(pcm) >= SOFT_DB) return pcm;
+        float[] louder = new float[pcm.length];
+        for (int i = 0; i < pcm.length; i++) louder[i] = Math.max(-1, Math.min(1, pcm[i] * SOFT_GAIN));
+        return louder;
+    }
+
+    private static double loudDb(float[] pcm) {
+        double[] power = new double[Math.max(1, (pcm.length - PIECE) / (PIECE / 2) + 1)];
+        for (int p = 0; p < power.length; p++) {
+            int from = p * PIECE / 2, to = Math.min(pcm.length, from + PIECE);
+            for (int i = from; i < to; i++) power[p] += pcm[i] * pcm[i] / (double) (to - from);
+        }
+        java.util.Arrays.sort(power);
+        int n = Math.max(1, power.length / 5);
+        double sum = 0;
+        for (int p = power.length - n; p < power.length; p++) sum += power[p];
+        return 10 * Math.log10(sum / n + 1e-12);
+    }
+
     /** the highest voice probability in this 16 kHz sound */
     static float highest(float[] pcm) throws IOException, OrtException {
         float highest = 0;

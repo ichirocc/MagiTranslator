@@ -109,6 +109,9 @@ public class NameHintsTest {
         check("イドウする".equals(NameHints.fix("イドウする", "伊藤=イト")), "short forms only exact");
         check("フルタ".equals(NameHints.fix("フルタ", "山田")), "no forms -> unchanged");
         check("古田".equals(NameHints.fix("フルタ", "古田＝フルタ")), "full-width =");
+        check("ゴミを拾う、五味さん".equals(NameHints.fix("ゴミを拾う、ゴミさん", "五味=ゴミ")), "two kana: only before an honorific");
+        check("はなして、花さん".equals(NameHints.fix("はなして、はなさん", "花=はな")), "はなして is no name");
+        check("さくらい、桜が、桜さん".equals(NameHints.fix("さくらい、さくらが、さくらさん", "桜=さくら")), "hiragana: not in a longer word");
         check("フルタイムで古田さん".equals(NameHints.fix("フルタイムでフルタさん", "古田=フルタ")), "not inside a longer katakana word");
         check("かふるたい、古田さん".equals(NameHints.fix("かふるたい、ふるたさん", "古田=ふるた")), "hiragana: not after more hiragana");
         check("伊藤さん、こんにちは".equals(NameHints.fix("糸さん、こんにちは", "")), "built in: 糸さん -> 伊藤さん");
@@ -127,6 +130,7 @@ public class NameHintsTest {
         check("長野産年".equals(NameHints.fix("長野産年", "")), "not after a non-name");
         check("古田さんと大槻さん".equals(NameHints.fix("フルタさんとおおつきさん", "")), "built-in default names: 古田, 大槻");
         check("小布施から小諸へ".equals(NameHints.fix("オブセからコモロへ", "")), "built-in default places");
+        check("サクっと、時間たつのが、佐久へ".equals(NameHints.fix("サクっと、時間たつのが、サクへ", "")), "place: not in サクっと, 時間たつ");
         check("せなかの".equals(NameHints.fix("せなかの", "")), "place: not inside hiragana");
         check("上田市と茅野へ".equals(NameHints.fix("ウエダシとチノへ", "")), "short places: katakana");
         check("うえだから".equals(NameHints.fix("うえだから", "")), "short places: not from hiragana");
