@@ -67,6 +67,14 @@ public final class JaNumberPhrases {
             // Only as a whole item among bare nouns (no particle or verb ending), so 大人になると、… and なると、大変。 stay
             // 熱は下がりましたが、…: "I brought the fever down" (Vietnamese, fix_1, made-up sentences, 2026-12-31); 熱が is right in both
             {"(?<=^|[。、！!？?\\s])熱は(?=下がり)", "熱が"},
+            // a word with two senses, chosen by the words around it (own sentences, 2026-12-31): 薬が切れて…痛がって came out as "ran out of medicine",
+            // 痛み止めが切れる時間 as "expires" (Vietnamese); 薬が切れたので、もらってきて (ran out) stays
+            {"(?<!\\p{IsHan})((?:お?薬|痛み止め|鎮痛剤|眠剤|睡眠薬|眠り薬|座薬|坐薬))が切れ(?=(?:て|る|た|かけ|そう)[^。！!？?]*(?:痛|眠れ|苦し|効|うな|唸|時間|頃|ころ))", "$1の効き目が切れ"},
+            // 痰が切れません: "phlegm comes out" (Vietnamese, the negation lost); お腹が下っています: "the stomach is empty" (Nepali), "overflowing" (Vietnamese)
+            {"痰が切れません", "痰を出しにくいです"}, {"痰が切れ(?:ない|にくい)", "痰を出しにくい"},
+            {"(?:お腹|おなか)が下って(?=い|て)", "下痢をして"},
+            // 容体は峠を越えました: "crossed the mountain pass" (Vietnamese)
+            {"((?:容体|容態|病状|症状)は)峠を越え", "$1危ない時期を越え"},
             // 主治医の指示で、明日の朝食は抜きです: "the doctor will skip breakfast" (Vietnamese), おかず抜き "need not skip" (Nepali); なし is right
             // in both. Only with an order or a test: 朝ごはん抜きです of one's own habit stays
             {"(?<=(?:指示|検査|絶食|手術|医師|先生)[^。！!？?]{0,20}(?:朝食|昼食|夕食|食事|おやつ|朝ご飯|昼ご飯|夕ご飯|朝ごはん|昼ごはん|夕ごはん|ご飯|ごはん|おかず|主食)は)抜き(?=です|になります|でお願いします|で[。、])", "なし"},
