@@ -157,6 +157,8 @@ pub fn translate(
         host.parts(&line);
         if right {
             out = again;
+        } else if safety::other_script(text, &out) {
+            return Ok(None);
         }
     }
     Ok(Some(out))

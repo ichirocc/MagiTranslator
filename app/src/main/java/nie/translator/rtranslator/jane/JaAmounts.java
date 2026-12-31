@@ -20,6 +20,8 @@ public final class JaAmounts {
     private static final Pattern POINT_ONLY = Patterns.of("(?<=^|[、。\\s]|[はをがで])(?:小数点|点|コンマ)([" + K + "0-9０-９]{1,3})" + UNIT);
     /** 三七度五分: 37.5 (三十七度五分 is read by {@link KanjiNumber}) */
     private static final Pattern FEVER = Patterns.of("(?<![" + ALL + "])(三[四五六七八九]|四[〇零一二])度(?:([一二三四五六七八九])分(?![間後前お]|ごと)|(半))");
+    /** 今朝は七度五分: said of a body, the 30 left out. Not water, a room or a fridge, and not an angle */
+    private static final Pattern FEVER_SHORT = Patterns.of("^(?![^\\n]*(?:角度|傾|勾配|緯度|経度|北緯|南緯|東経|西経|冷蔵|冷凍|室温|水温|気温|湯温|お湯|室内|部屋の温度|地震))([^\\n]*?)(?<![" + ALL + ".．第])([六七八九6-9６-９])度([一二三四五六七八九1-9１-９])分(?![間後前おほ]|ごと|くらい[待休]|休|待|かか|" + "[" + ALL + "])");
     private static final Pattern FEVER_WHOLE = Patterns.of("(?<![" + ALL + "])(三[六七八九]|四[〇零一])度(?![目線])");
     private static final Pattern HALF = Patterns.of("(?<![" + ALL + ".．])([一二三四五六七八九1-9１-９])(ミリグラム|ミリリットル|ミリ|グラム|リットル|センチ)半(?![分額身日年月時錠])");
 
@@ -63,6 +65,7 @@ public final class JaAmounts {
             t = DECIMAL_VALUE.matcher(t).replaceAll(JaAmounts::decimal);
             t = POINT_ONLY.matcher(t).replaceAll(m -> "0." + each(m.group(1)));
             t = FEVER.matcher(t).replaceAll(m -> each(m.group(1)) + "." + (m.group(3) != null ? "5" : each(m.group(2))) + "度");
+            for (int i = 0; i < 4 && FEVER_SHORT.matcher(t).find(); i++) t = FEVER_SHORT.matcher(t).replaceAll(m -> Matcher.quoteReplacement(m.group(1)) + "3" + each(m.group(2)) + "." + each(m.group(3)) + "度");
             t = FEVER_WHOLE.matcher(t).replaceAll(m -> each(m.group(1)) + "度");
             t = PAIR_BARE.matcher(t).replaceAll(m -> pair(m.group(1), 0, 1));
             t = PAIR_TEENS.matcher(t).replaceAll(m -> pair(m.group(2), m.group(1).isEmpty() ? 10 : 10 * digit(m.group(1).charAt(0)), 1));

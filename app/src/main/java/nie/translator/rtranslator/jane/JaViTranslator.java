@@ -207,6 +207,7 @@ public final class JaViTranslator {
                     && (!fromJa || SourceNumbers.lost(read, again) == null);
             log.accept("safety check: translated once more, " + (right ? "used" : "no better"));
             if (right) out = again;
+            else if (SafetyCheck.otherScript(text, out)) return null;
         }
         return out;
     }
