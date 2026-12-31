@@ -3,10 +3,10 @@ package nie.translator.rtranslator.voice_translation.neural_networks.voice;
 import java.util.Arrays;
 
 /**
- * Setting rustFlow: which language a two-language part is in and which models hear it, by Rust (flow::choose) beside
- * {@link Recognizer}, which decides the first {@link #COMPARE_FIRST} parts; when all were the same, Rust decides from then on. One object per part gathers what Recognizer found out about it; at its answer
- * Rust is asked with the same facts: the same answer, read from the same facts, counts as the same. A part whose model
- * failed or that was stopped is not compared. Recognizer thread only, but for the counts.
+ * Setting rustFlow (always on): which language a two-language part is in and which models hear it, by Rust (flow::choose).
+ * One object per part gathers what {@link Recognizer} found out about it; Rust answers or asks for the next fact. The way of
+ * Java there is the one when Rust fails, and what {@link #compare} compares (tools/choice_parity). Recognizer thread only,
+ * but for the counts.
  */
 final class RustChoice {
     /** languages, and the first three answers */
@@ -91,8 +91,13 @@ final class RustChoice {
                 text[JA], score[JA], text[NE], score[NE], text[VI], score[VI]);
     }
 
+    /** tests: Rust fails at this question of a part, counted from 0; -1: it does not */
+    static int failsForTest = -1;
+    private int questions;
+
     /** the answer, or NEED + the fact to find out next (startMs: how much of the start); below 0: Rust failed */
     int next() {
+        if (questions++ == failsForTest) return -1;
         try {
             int r = flags < 0 ? -1 : ask();
             read = r;
@@ -109,15 +114,12 @@ final class RustChoice {
     /** the answer came from weighing both texts (it read how much of the part is loud) */
     boolean weighed() { return (read >> 4 & 1 << 12) != 0; }
 
-    /** Rust decides once this many parts in a row since the start were answered as Java answered them */
-    static final int COMPARE_FIRST = 100;
-
     private static Boolean ledForTest;
 
     /** tests: who decides from now on */
     static synchronized void led(boolean rust) { ledForTest = rust; }
 
-    static synchronized boolean leads() { return !failed && (ledForTest != null ? ledForTest : different == 0 && asked >= COMPARE_FIRST); }
+    static synchronized boolean leads() { return !failed && (ledForTest == null || ledForTest); }
 
     void compare() {
         if (skip || answer < 0 || flags < 0) return;
@@ -138,7 +140,7 @@ final class RustChoice {
         }
     }
 
-    static synchronized String line() { return asked == 0 && !failed ? "" : ", choices by rust=" + led + " asked=" + asked + " different=" + different + (firstOne == null ? "" : " (" + firstOne + ")") + (failed ? " off" : ""); }
+    static synchronized String line() { return asked + led == 0 && !failed ? "" : ", choices by rust=" + led + " asked=" + asked + " different=" + different + (firstOne == null ? "" : " (" + firstOne + ")") + (failed ? " off" : ""); }
 
     /** the answer in the low 4 bits (15: a fact is missing), the facts read (13 bits), the missing fact (4 bits), whether only the
      *  first 3 s are wanted; -1 after a panic */

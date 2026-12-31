@@ -28,8 +28,10 @@ public final class HandedParts {
     private final ArrayDeque<Integer> answered = new ArrayDeque<>();
     private int lost, twice, unknown;
 
-    /** setting rustFlow: the same in Rust (flow::row) beside it */
+    /** setting rustFlow: the same in Rust (flow::row), whose answers are used */
     private RustTwin twin;
+    /** how many parts wait, and the counts */
+    private long waiting, countLost, countTwice, countUnknown;
 
     /** from now on, before the first part */
     public synchronized void withRust(boolean on) {
@@ -37,14 +39,21 @@ public final class HandedParts {
         twin = on ? RustTwin.create(RustTwin.PARTS) : null;
     }
 
-    private void beside(int what, long a, long b, long c, long d, long r0, long r1, long r2, long r3) {
-        if (twin != null) twin.compare(what, a, b, c, d, r0, r1, r2, r3, parts.size(), lost, twice, unknown);
+    /** @return the answer to use, in the order of r0 to r3 */
+    private long[] settled(int what, long a, long b, long c, long d, long r0, long r1, long r2, long r3) {
+        long[] r = {r0, r1, r2, r3, parts.size(), lost, twice, unknown};
+        if (twin != null) r = twin.ask(what, a, b, c, d, r);
+        waiting = r[4];
+        countLost = r[5];
+        countTwice = r[6];
+        countUnknown = r[7];
+        return r;
     }
 
     /** @param recording the recording's id for its last part, minus the id for a part cut off while it goes on */
     public synchronized void handed(int utterance, int recording, boolean capCut, boolean leadSpoken) {
         parts.addLast(new Part(utterance, recording, capCut, leadSpoken));
-        beside(0, utterance, recording, capCut ? 1 : 0, leadSpoken ? 1 : 0, 0, 0, 0, 0);
+        settled(0, utterance, recording, capCut ? 1 : 0, leadSpoken ? 1 : 0, 0, 0, 0, 0);
     }
 
     /**
@@ -53,8 +62,11 @@ public final class HandedParts {
      */
     public synchronized Part answered(int utterance) {
         Part p = find(utterance);
-        beside(1, utterance, 0, 0, 0, p == null ? 0 : 1 + p.utterance, p == null ? 0 : p.recording, p == null ? 0 : (p.capCut ? 1 : 0) | (p.leadSpoken ? 2 : 0), p == null ? 0 : p.lost);
-        return p;
+        long[] r = settled(1, utterance, 0, 0, 0, p == null ? 0 : 1 + p.utterance, p == null ? 0 : p.recording, p == null ? 0 : (p.capCut ? 1 : 0) | (p.leadSpoken ? 2 : 0), p == null ? 0 : p.lost);
+        if (r[0] == 0) return null;
+        Part answer = new Part((int) r[0] - 1, (int) r[1], (r[2] & 1) != 0, (r[2] & 2) != 0);
+        answer.lost = (int) r[3];
+        return answer;
     }
 
     private Part find(int utterance) {
@@ -83,16 +95,15 @@ public final class HandedParts {
         return p;
     }
 
-    public synchronized boolean isEmpty() { return parts.isEmpty(); }
+    public synchronized boolean isEmpty() { return waiting == 0; }
 
     /** whether a part of this recording (the id, or minus the id) waits for its answer */
     public synchronized boolean waits(int recording) {
         boolean yes = false;
         for (Part p : parts) yes |= p.recording == recording;
-        beside(2, recording, 0, 0, 0, yes ? 1 : 0, 0, 0, 0);
-        return yes;
+        return settled(2, recording, 0, 0, 0, yes ? 1 : 0, 0, 0, 0)[0] != 0;
     }
 
     /** the counts so far, for the log */
-    public synchronized String counts() { return "lost " + lost + ", answered twice " + twice + ", unknown " + unknown; }
+    public synchronized String counts() { return "lost " + countLost + ", answered twice " + countTwice + ", unknown " + countUnknown; }
 }

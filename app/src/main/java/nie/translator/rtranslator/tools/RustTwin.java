@@ -1,9 +1,9 @@
 package nie.translator.rtranslator.tools;
 
 /**
- * Setting rustFlow: a state machine of the conversation in Rust (flow::row) beside its Java object ({@link HandedParts},
- * {@link InstantRow}) or a rule ({@link TurnRule}, flow::turn). It gets every call, and whether it answers the same and is in the same place is counted; the Java
- * object's answer is used. Numbers only. Called under the lock of its object.
+ * Setting rustFlow (always on): a state machine of the conversation in Rust (flow::row) behind its Java object ({@link HandedParts},
+ * {@link InstantRow}) or a rule ({@link TurnRule}, flow::turn). It gets every call and its answer is the one used. The Java
+ * object goes on beside it, compared until the first difference, and answers when Rust fails. Numbers only. Called under the lock of its object.
  */
 final class RustTwin {
     static final int PARTS = 0, ROW = 1, TURN = 2;
@@ -31,24 +31,37 @@ final class RustTwin {
         return t.rust == 0 ? null : t;
     }
 
-    /** @param mine what the Java object answered and holds after the call, in the order of nativeAsk's out */
-    void compare(int what, long a, long b, long c, long d, long... mine) {
-        if (rust == 0) return;
-        boolean same = false, ok = false;
+    /** the Java object was somewhere else once: it is not compared any more */
+    private boolean apart;
+
+    /**
+     * @param mine what the Java object answered and holds after the call, in the order of nativeAsk's out
+     * @return the same by Rust, the one to use; {@code mine} when Rust failed
+     */
+    long[] ask(int what, long a, long b, long c, long d, long... mine) {
+        if (rust == 0) return mine;
+        boolean ok = false;
         try {
             ok = nativeAsk(rust, what, new long[]{a, b, c, d}, out);
-            same = java.util.Arrays.equals(mine, out);
         } catch (Throwable ignored) {}
         synchronized (RustTwin.class) {
             if (!ok) failed = true;
-            asked[kind]++;
-            if (ok && !same) {
-                different[kind]++;
-                if (firstOne == null) firstOne = NAMES[kind] + " " + what + " java " + java.util.Arrays.toString(mine) + " rust " + java.util.Arrays.toString(out);
+            if (ok && !apart) {
+                asked[kind]++;
+                if (!java.util.Arrays.equals(mine, out)) {
+                    apart = kind != TURN;
+                    different[kind]++;
+                    if (firstOne == null) firstOne = NAMES[kind] + " " + what + " java " + java.util.Arrays.toString(mine) + " rust " + java.util.Arrays.toString(out);
+                }
             }
         }
-        if (!same) close();   //no longer in the same place
+        if (ok) return out;
+        close();
+        return mine;
     }
+
+    /** Rust answers */
+    boolean works() { return rust != 0; }
 
     void close() {
         long r = rust;
