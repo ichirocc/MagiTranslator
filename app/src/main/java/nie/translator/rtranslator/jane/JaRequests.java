@@ -240,6 +240,20 @@ final class JaRequests {
     private static final String PLACE = "(?:会社|職場|事務所|家|自宅|実家|病院|部屋|居室|寮|車|店|食堂|トイレ|お?風呂場?|浴室|脱衣所|ロッカー|更衣室|休憩室|玄関|駅|バス|電車|タクシー|施設|学校|デイ|デイサービス|どこか)",
             THING = "(?!(?:お?歌|漢字|お?名前|言葉|顔|道|住所|場所|約束|番号|暗証番号|予定|時間|話|連絡|報告|予約|返事|相談|申請|申し送り)を)[\\p{IsHan}ァ-ヶーA-Za-z]{1,8}";
     private static final Object[][] WORDS = {
+            // Words of written care records (own sentences, both models, 2026-12-31). 体動はあるも協力得られず lost its "not": "no activity without
+            // help"; 上肢 came out as the face, 腸骨 as the gut, 踵部 as the armpit
+            {Patterns.of("(?<=[はが])あるも、?(?=協力|同意|了承|理解|拒否|返答|返事|意欲|指示|自力|自発|発語|疎通|全介助)"), "ありますが、"},
+            {Patterns.of("(協力|同意|了承|許可|理解)[がはも]?得られず(?!に)、?(?=[^。])"), "$1が得られないため、"},
+            {Patterns.of("(?:姿勢変換|体位変換)(?=実施|介助)"), "体位変換の"},
+            {Patterns.of("(車椅子|車いす)(?:にて|で)移動して来られる(?=。|$)"), "$1に乗って来られました"},
+            {Patterns.of("(車椅子|車いす)(?:にて|で)移動して来られ"), "$1に乗って来られ"},
+            {Patterns.of("リフト(?:にて|で)継続(?:実施)?し、?"), "リフトを使って続け、"},
+            {Patterns.of("(?<=^|。)家族対応(?=。|$)"), "家族が対応します"},
+            {Patterns.of("上肢(?!帯|装具|機能)"), "腕"},
+            {Patterns.of("上後腸骨棘部?"), "腰の後ろの骨のあたり"},
+            {Patterns.of("(?<![前後下])腸骨(?:稜|部)部?"), "腰骨のあたり"},
+            {Patterns.of("大転子部?"), "足の付け根の外側の骨のあたり"},
+            {Patterns.of("(?:踵骨|踵|かかと)部"), "かかと"},
             // The toilet: 失敗 is wetting or soiling oneself; "no failure", "I made a mistake" on both models (own sentences, 2026-12-31).
             // 夜勤者から came out as "from the children of the night shift"
             {Patterns.of("トイレの失敗は(?=ありませんでした|なかった|ありません)"), "トイレで服を汚すことは"},
