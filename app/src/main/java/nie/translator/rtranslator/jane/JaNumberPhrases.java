@@ -68,10 +68,11 @@ public final class JaNumberPhrases {
             // 熱は下がりましたが、…: "I brought the fever down" (Vietnamese, fix_1, made-up sentences, 2026-12-31); 熱が is right in both
             {"(?<=^|[。、！!？?\\s])熱は(?=下がり)", "熱が"},
             // a word with two senses, chosen by the words around it (own sentences, 2026-12-31): 薬が切れて…痛がって came out as "ran out of medicine",
-            // 痛み止めが切れる時間 as "expires" (Vietnamese); 薬が切れたので、もらってきて (ran out) stays
-            {"(?<!\\p{IsHan})((?:お?薬|痛み止め|鎮痛剤|眠剤|睡眠薬|眠り薬|座薬|坐薬))が切れ(?=(?:て|る|た|かけ|そう)[^。！!？?]*(?:痛|眠れ|苦し|効|うな|唸|時間|頃|ころ))", "$1の効き目が切れ"},
-            // 痰が切れません: "phlegm comes out" (Vietnamese, the negation lost); お腹が下っています: "the stomach is empty" (Nepali), "overflowing" (Vietnamese)
-            {"痰が切れません", "痰を出しにくいです"}, {"痰が切れ(?:ない|にくい)", "痰を出しにくい"},
+            // 痛み止めが切れる時間 as "expires" (Vietnamese); ran out (もらって, 注文, 処方 ... in the sentence) stays
+            {"(?<!\\p{IsHan})((?:お?薬|痛み止め|鎮痛剤|眠剤|睡眠薬|眠り薬|座薬|坐薬))が切れ(?=(?:て|る|た|かけ|そう)[^。！!？?]*(?:痛|眠れ|苦し|効|うなって|うなされ|唸|時間|頃|ころ))(?![^。！!？?]*(?:もら|取りに|とりに|買|注文|処方|補充|受診|足りな|在庫|薬局|頼ん|届))", "$1の効き目が切れ"},
+            // 痰が切れません, 切れなかったので: "phlegm comes out" (Vietnamese, the negation lost); お腹が下っています: "the stomach is empty" (Nepali), "overflowing" (Vietnamese)
+            {"痰が切れません", "痰を出しにくいです"}, {"痰が切れ(?:ない(?!よう)|にくい)", "痰を出しにくい"}, {"痰が切れなくて", "痰を出しにくくて"},
+            {"痰が切れなかった", "痰が出せなかった"},
             {"(?:お腹|おなか)が下って(?=い|て)", "下痢をして"},
             // 容体は峠を越えました: "crossed the mountain pass" (Vietnamese)
             {"((?:容体|容態|病状|症状)は)峠を越え", "$1危ない時期を越え"},
