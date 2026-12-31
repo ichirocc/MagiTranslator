@@ -17,6 +17,9 @@ const REQUEST_ENDS: &str = "đi với nhé em giùm ngay liền";
 const HELPER: &str = "chị anh em cô chú bạn cháu con";
 const AND_THEN: &str = "uống ăn ngủ về đi mới hãy tắm nằm ngồi ép thổi";
 const NUMBER: &str = "không một hai ba bốn năm sáu bảy tám chín mười mươi trăm nghìn";
+/// never the first word of a sentence, and what a number counts
+const IN_NUMBER: &str = "lăm nhăm mốt mươi chục rưỡi rưởi phẩy phảy linh lẻ ngàn";
+const COUNTED: &str = "tư chấm phết đơn mi mili mililít mililit miligam miligram microgam micro xi cc ml mg mcg gam gram li lít ly ký kí ki kg cân tạ độ phần xăng centimet cm mm mét phân viên giọt gói ống lọ muỗng thìa cốc chén bát tô miếng cái chiếc mũi liều bước vòng cây tấm lần lượt người tuổi tiếng giờ phút giây ngày tuần tháng đồng triệu tỷ phòng giường nhịp yên đô xê gờ trên hộp vỉ chai túi lon ca lượt ngụm bữa";
 const DATE: &str = "năm tháng ngày thứ lúc hôm sáng trưa chiều tối đêm";
 const BEWARE: &str = "cẩn coi chào thành";
 const LAID: &str = "nằm ngồi uống ăn đi dậy đứng nghỉ mặc xuống ngủ";
@@ -79,6 +82,21 @@ fn may_end(w: &[&str], i: usize, last: usize) -> bool {
         return false;
     }
     if goes_on(w, i, last) {
+        return false;
+    }
+    // tiêm hai mươi | lăm đơn vị insulin: 25 units came out as "the 20th injection"
+    let number = is(NUMBER, before)
+        || is(IN_NUMBER, before)
+        || before == "tư"
+        || before.starts_with(char::is_numeric);
+    if is(IN_NUMBER, next) || is(COUNTED, next) && number {
+        return false;
+    }
+    // năm xê | xê, năm gờ | ram; a telephone number: ba | không năm
+    if next == "xê" && before == "xê"
+        || next == "ram" && before == "gờ"
+        || next == "không" && is(NUMBER, before) && w.get(i + 1).is_some_and(|y| is(NUMBER, y))
+    {
         return false;
     }
     // chưa bà chưa uống thuốc: cut behind chưa it becomes "drink it"

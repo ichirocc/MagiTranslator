@@ -3304,6 +3304,22 @@ public class FixedExpressionsTest {
         }) { String in = modelInput(p[0], p[1], p[2]); eq(in, p[3].isEmpty() ? p[2] : p[3], "emergency " + p[1] + " " + p[2]); eq(hints(p[0], p[1], in), p[4], "emergency, hints " + p[1] + " " + p[2]); }
     }
 
+    /** a number is never cut in itself or before what it counts: "tiêm hai mươi lăm đơn vị" came out as the 20th and 5 units (2026-12-31) */
+    private static void numbersWhole1231() {
+        String[] ones = "không một hai ba bốn năm sáu bảy tám chín".split(" ");
+        java.util.List<String> said = new java.util.ArrayList<>(java.util.Arrays.asList("mười lăm", "ba mươi bảy phẩy năm", "ba mươi tám độ rưỡi", "một trăm hai mươi trên tám mươi", "một trăm linh năm", "hai viên rưỡi", "không chín không ba bảy hai không năm"));
+        for (int t = 2; t < 10; t++) for (int o = 0; o < 10; o++)
+            for (String last : o == 0 ? new String[]{""} : o == 1 ? new String[]{" mốt"} : o == 4 ? new String[]{" bốn", " tư"} : o == 5 ? new String[]{" lăm"} : new String[]{" " + ones[o]}) {
+                said.add(ones[t] + " mươi" + last);
+                said.add("một trăm " + ones[t] + " mươi" + last);
+            }
+        for (String n : said) for (String unit : new String[]{"đơn vị", "viên", "ml", "mg", "giờ", "lần", "độ", "nhịp", "người", "xê xê", "gờ ram"})
+            for (String frame : new String[]{"tiêm insulin %s cho bà", "cho bà uống %s thuốc hạ sốt nhé", "hôm nay bà tiểu được %s", "bà sốt %s báo y tá đi"}) {
+                String t = String.format(frame, n + " " + unit), r = ViStops.restore(t);
+                if (!r.toLowerCase(java.util.Locale.ROOT).contains(n + " " + unit)) throw new AssertionError("a number cut in two: " + t + " -> " + r);
+            }
+    }
+
     /** speech has no marks: the full stops are put back between two sentences, and one sentence stays whole (2026-12-31) */
     private static void stops1231() {
         for (String[] p : new String[][]{
@@ -3489,6 +3505,7 @@ public class FixedExpressionsTest {
         named1231();
         warnings1231();
         stops1231();
+        numbersWhole1231();
         twoSenses1231();
         everydayCare1230();
         needNotAndSoftRequests();

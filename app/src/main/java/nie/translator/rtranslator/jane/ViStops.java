@@ -25,6 +25,9 @@ final class ViStops {
             DO = words("báo lấy gọi đỡ dìu dọn rót lau đo xoa thay nhắc mang đưa đắp bật tắt mở đóng cho ra xem kiểm giữ đừng để cởi mặc rửa đút mau chờ"),
             REQUEST_ENDS = words("đi với nhé em giùm ngay liền"), HELPER = words("chị anh em cô chú bạn cháu con"), AND_THEN = words("uống ăn ngủ về đi mới hãy tắm nằm ngồi ép thổi"), NUMBER = words("không một hai ba bốn năm sáu bảy tám chín mười mươi trăm nghìn"), DATE = words("năm tháng ngày thứ lúc hôm sáng trưa chiều tối đêm"), BEWARE = words("cẩn coi chào thành"),
             LAID = words("nằm ngồi uống ăn đi dậy đứng nghỉ mặc xuống ngủ"), HARM = words("ngã té cảm sặc nghẹn trượt bỏng"), SIDED = words("ngực tay chân mắt tai bên vai hông mông đùi sườn"), HEARD = words("hiểu rõ nghe thấy");
+    /** never the first word of a sentence, and what a number counts */
+    private static final Set<String> IN_NUMBER = words("lăm nhăm mốt mươi chục rưỡi rưởi phẩy phảy linh lẻ ngàn"),
+            COUNTED = words("tư chấm phết đơn mi mili mililít mililit miligam miligram microgam micro xi cc ml mg mcg gam gram li lít ly ký kí ki kg cân tạ độ phần xăng centimet cm mm mét phân viên giọt gói ống lọ muỗng thìa cốc chén bát tô miếng cái chiếc mũi liều bước vòng cây tấm lần lượt người tuổi tiếng giờ phút giây ngày tuần tháng đồng triệu tỷ phòng giường nhịp yên đô xê gờ trên hộp vỉ chai túi lon ca lượt ngụm bữa");
     private static byte[] table;
 
     private static Set<String> words(String s) { return new HashSet<>(Arrays.asList(s.split(" "))); }
@@ -61,6 +64,11 @@ final class ViStops {
         int left = i - last, right = w.length - i;
         if (left < 2 || right < 2 || GOES_ON_AFTER.contains(w[i - 1]) || GOES_ON_WITH.contains(w[i])) return false;
         if (goesOn(w, i, last)) return false;
+        // tiêm hai mươi | lăm đơn vị insulin: 25 units came out as "the 20th injection"
+        if (IN_NUMBER.contains(w[i]) || COUNTED.contains(w[i]) && (NUMBER.contains(w[i - 1]) || IN_NUMBER.contains(w[i - 1]) || w[i - 1].equals("tư") || Character.isDigit(w[i - 1].charAt(0)))) return false;
+        // năm xê | xê, năm gờ | ram; a telephone number: ba | không năm
+        if (w[i].equals("xê") && w[i - 1].equals("xê") || w[i].equals("ram") && w[i - 1].equals("gờ")
+                || w[i].equals("không") && NUMBER.contains(w[i - 1]) && NUMBER.contains(at(w, i + 1))) return false;
         // chưa bà chưa uống thuốc: cut behind chưa it becomes "drink it"
         if ((w[i - 1].equals("chưa") || w[i - 1].equals("không")) && !PERSON.contains(w[i])) return false;
         if (Character.isDigit(w[i].charAt(0)) || w[i].equals("không") && at(w, i + 1).equals("trăm")) return false;
