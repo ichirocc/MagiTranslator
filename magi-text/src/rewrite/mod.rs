@@ -154,6 +154,21 @@ fn grouped(t: &str) -> String {
     })
 }
 
+/// 私は, where the Java adds it: the Java names the resident (JaSubject.who) first, and a sentence with 利用者さんが
+/// takes no 私は, one with 利用者さんに may (I like ... Give the medicine). `who` itself is left to the caller.
+fn said_by_me(t: String) -> String {
+    let named = subject::who(&t);
+    let whole = subject::add(&named, None, &[]);
+    if whole == named {
+        return t;
+    }
+    let mine = subject::add(&t, None, &[]);
+    match subject::who(&mine) == whole {
+        true => mine,
+        false => whole,
+    }
+}
+
 /// JaNumberPhrases.forVietnamese: also says who acts in an offer (窓を閉めましょうか ->
 /// 私が窓を閉めましょうか), and まだ of a request not to do something as 今は: まだ外さないでください lost
 /// its "yet" in 3 of 7 sentences.
@@ -163,13 +178,7 @@ pub fn ja_input_vi(ja: &str) -> String {
         crate::check::numbers::to_digits(&j::nfkc(j::group(c, 0)))
     });
     let t = subject::takes_medicine(&requests::ja_for_vi(&subject::on_a_round(&t)));
-    // the Java writes 利用者さんが (JaSubject.who) before it adds 私は, so a sentence that names the
-    // resident takes no 私は
-    let t = if subject::who(&t) == t {
-        subject::add(&t, None, &[])
-    } else {
-        t
-    };
+    let t = said_by_me(t);
     j::replace_java(&NOT_YET, &t, "$1今は$2", 0)
 }
 
