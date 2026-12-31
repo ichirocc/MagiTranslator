@@ -313,7 +313,10 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneFeaturesTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheck.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrDoubt.java \
+            app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrDoubtTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SecondVoice.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SecondVoiceTest.java \
             app/src/main/java/nie/translator/rtranslator/jane/text/KanjiNumber.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheckTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrTopicTerms.java \
@@ -331,6 +334,7 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneFeaturesTest   # background-sound scene guess (magi.362)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDoubtTest   # Japanese that may be misheard
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SecondVoiceTest   # the voice left out where two speak at once
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CtcCheckTest   # Parakeet's two heads compared (magi.365)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTopicTermsTest   # recognizer words by topic (magi.369)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControlTest   # microphone by the background sound (magi.372)

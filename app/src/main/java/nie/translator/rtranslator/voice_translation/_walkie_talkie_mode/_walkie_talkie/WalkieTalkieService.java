@@ -127,6 +127,67 @@ public class WalkieTalkieService extends VoiceTranslationService {
         }
     }
 
+    /** shorter parts of a language button are not looked at for another speaker: the person who pressed it, mostly */
+    private static final int BUTTON_SPLIT_SAMPLES = 6 * Recorder.SAMPLE_RATE_CANDIDATES[0];
+    /** parts of a language button looked at now or behind such a one, not among handedParts yet */
+    private final java.util.concurrent.atomic.AtomicInteger buttonQueue = new java.util.concurrent.atomic.AtomicInteger();
+    /** the parts after which another person speaks: their last sentence does not wait for the next part */
+    private final java.util.Set<Integer> personEnds = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Recorder thread: a part of a language button's recording. With the setting speakerSplit a long one is heard in parts of
+     * one voice each: joined, the words of two or three people came out as one sentence. Looked at in its pauses only, as
+     * its text is waited for.
+     *
+     * @param recording the recording's id for its last part, minus the id for a part cut off while it goes on
+     */
+    private void hearWithButton(float[] data, String language, int recording, boolean capCut) {
+        final Recognizer recognizer = speechRecognizer;
+        final int said = instantHanded(), generation = recognizer.generation();   //magi.414
+        final boolean leadSpoken = nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data);
+        partStarted();
+        recognitionStarted();
+        final boolean look = data.length >= BUTTON_SPLIT_SAMPLES && SpeakerSplit.enabled(this) && !nie.translator.rtranslator.tools.NoiseGuard.othersRest();
+        if (look || buttonQueue.get() > 0) {   //one after another: the answers are matched in their order
+            buttonQueue.incrementAndGet();
+            try {
+                speakerThread.execute(() -> {
+                    try {
+                        boolean cut = look && generation == recognizer.generation() && !recognizer.noiseOnlyAhead(data);
+                        hearParts(recognizer, cut ? SpeakerSplit.parts(this, data, true) : new float[][]{data}, data, language, recording, capCut, leadSpoken, generation, said);
+                    } finally {
+                        buttonQueue.decrementAndGet();
+                    }
+                });
+                return;
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                buttonQueue.decrementAndGet();
+            }
+        }
+        hearParts(recognizer, new float[][]{data}, data, language, recording, capCut, leadSpoken, generation, said);
+    }
+
+    private void hearParts(Recognizer recognizer, float[][] parts, float[] data, String language, int recording, boolean capCut, boolean leadSpoken, int generation, int first) {
+        final int last = parts.length - 1;
+        if (last > 0) nie.translator.rtranslator.tools.Timeline.split(data, parts);
+        int[] said = new int[parts.length];
+        for (int i = 0; i <= last; i++) {   //one answer comes for each part: all are counted before the first can be answered
+            said[i] = i == 0 ? first : utterances.handedPart(instantNow(), said[i - 1]);
+            if (i > 0) {
+                partStarted();
+                recognitionStarted();
+                instantRow.handed(instantNow());
+            }
+            if (i < last) personEnds.add(said[i]);
+            handedParts.handed(said[i], i < last ? -Math.abs(recording) : recording, i == last && capCut, i == 0 && leadSpoken);   //the result is matched to this recording
+        }
+        for (int i = 0; i <= last; i++) {
+            nie.translator.rtranslator.tools.FlowShadow.handing(said[i]);
+            recognizer.recognize(parts[i], SPEECH_BEAM_SIZE, language, Math.abs(recording), generation, said[i]);   //earlier parts: the prompt
+        }
+        for (int i = 0; i <= last; i++) tellPerson(said[i], parts[i]);   //after them: the words come first
+    }
+
     // ---- setting speakerColors: a row in the colour of the person who spoke ----
     private final nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicePeople people =
             new nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicePeople();
@@ -269,11 +330,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
      * Translates a recognised manual part (recording: its id, minus the id for a part cut at a pause), or keeps it for
      * the next one: HeldPart decides.
      */
-    private void translateRecognized(String text, CustomLocale language, int recording, boolean capCut, boolean leadSpoken) {
+    private void translateRecognized(String text, CustomLocale language, int recording, boolean capCut, boolean leadSpoken, boolean anotherNext) {
         final HeldPart.Out part;
         synchronized (heldLock) {
             HeldPart held = heldPartLocked();
-            boolean goesOn = -recording == manualRecordingId && (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage);
+            boolean goesOn = !anotherNext && -recording == manualRecordingId && (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage);
             boolean waited = held.text() != null;
             part = held.heard(text, language, "ja".equals(language.getLanguage()), firstLanguage, secondLanguage, recording, capCut, leadSpoken, goesOn,
                     capCut && setting(PhraseSplit.CAP_PART_JOIN_KEY), capCut && setting(PhraseSplit.CAP_WHOLE_NOW_KEY), android.os.SystemClock.uptimeMillis());
@@ -360,7 +421,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         synchronized (heldLock) {
             HeldPart held = heldPartLocked();
             if (held.text() == null) return;
-            boolean partComing = handedParts.waits(-held.recording()) || handedParts.waits(held.recording());
+            boolean partComing = buttonQueue.get() > 0 || handedParts.waits(-held.recording()) || handedParts.waits(held.recording());
             HeldPart.Out o = held.due(partComing, mVoiceRecorder != null && mVoiceRecorder.mayMissVoice(), firstLanguage, secondLanguage, android.os.SystemClock.uptimeMillis());
             if (o.look != 0) {
                 mainHandler.postAtTime(this::heldWaitEnded, HELD_FLUSH, o.look);
@@ -797,19 +858,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
             public void onPhrase(@NonNull float[] data, int size, boolean atCap) {
                 //simultaneous translation: a part of a manual recording that goes on; recognised and translated now
                 if (manualRecognizingFirstLanguage) {
-                    int said = instantHanded();   //magi.414
-                    handedParts.handed(said, -manualRecordingId, atCap, nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data));   //the result is matched to this recording
-                    partStarted();
-                    recognitionStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId, said);   //earlier parts: the prompt
-                    tellPerson(said, data);
+                    hearWithButton(data, firstLanguage.getCode(), -manualRecordingId, atCap);
                 } else if (manualRecognizingSecondLanguage) {
-                    int said = instantHanded();   //magi.414
-                    handedParts.handed(said, -manualRecordingId, atCap, nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data));   //the result is matched to this recording
-                    partStarted();
-                    recognitionStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode(), manualRecordingId, said);   //earlier parts: the prompt
-                    tellPerson(said, data);
+                    hearWithButton(data, secondLanguage.getCode(), -manualRecordingId, atCap);
                 }
             }
 
@@ -823,26 +874,16 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     manualRecognizingFirstLanguage = false;
                     manualRecognizingSecondLanguage = false;
                     utterances.voiceDiscarded(instantNow(), "silence");   //magi.414 (the row goes at onVoiceEnd)
-                    if (handedParts.isEmpty()) mainHandler.post(WalkieTalkieService.this::flushHeld);
+                    if (handedParts.isEmpty() && buttonQueue.get() == 0) mainHandler.post(WalkieTalkieService.this::flushHeld);
                     return;
                 }
                 if(manualRecognizingFirstLanguage){
                     // we start the speech recognition in only the first language
-                    int said = instantHanded();   //magi.414
-                    handedParts.handed(said, manualRecordingId, false, nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data));   //the result is matched to this recording
-                    partStarted();
-                    recognitionStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId, said);   //earlier parts: the prompt
-                    tellPerson(said, data);
+                    hearWithButton(data, firstLanguage.getCode(), manualRecordingId, false);
 
                 } else if (manualRecognizingSecondLanguage) {
                     // we start the speech recognition in only the second language
-                    int said = instantHanded();   //magi.414
-                    handedParts.handed(said, manualRecordingId, false, nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.takeLeadSpoken(data));   //the result is matched to this recording
-                    partStarted();
-                    recognitionStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode(), manualRecordingId, said);   //earlier parts: the prompt
-                    tellPerson(said, data);
+                    hearWithButton(data, secondLanguage.getCode(), manualRecordingId, false);
 
                 }else if(manualRecognizingAutoLanguage){
                     // we start the speech recognition in both languages
@@ -955,10 +996,21 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 instantAnswered();   //magi.414
                 people.recognised(utterances.recognised(instantNow(), answeredUtterance(), answerEngine(), notMeta(text)), notMeta(text));
                 tellUnheard();
+                if (secondVoices.remove(answeredUtterance())) {   //it belongs to no recording and ends none
+                    CustomLocale language = currentLanguageFor(languageCode);
+                    if (language != null && !isMetaText(text)) translateIn(text, language);
+                    else {
+                        partDone();
+                        utterances.notTranslated(text, instantNow(), "language");
+                        skipResult();
+                    }
+                    return;
+                }
                 //this result belongs to the recording its number was handed on with. Only the result of the current
                 //recording clears its flag: the result of an earlier one (A) arriving
                 //while the same button records B used to clear B's flag, and B was then never recognised
                 final nie.translator.rtranslator.tools.HandedParts.Part part = answeredPart();
+                final boolean anotherNext = part != null && personEnds.remove(part.utterance);
                 Integer recording = part == null ? null : part.recording;
                 if(recording != null){
                     //translated from the language it was recognised in, which may no longer be the button's
@@ -973,7 +1025,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         //magi.319 (device 12-14 14:48:59): an unsure result (score -1.11, words that make no sense)
                         //went in with the history and took 11.2 s (prompt 478 read again); unsure: no history
                         if (confidenceScore < NO_HISTORY_SCORE) translator.noHistoryFor(text);
-                        translateRecognized(text, language, recording, part.capCut, part.leadSpoken);
+                        translateRecognized(text, language, recording, part.capCut, part.leadSpoken, anotherNext);
                     }
                 } else {
                     instantDropped("no_recording");   //magi.414: an answer for no recording goes nowhere
@@ -989,6 +1041,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 recognitionDone();
                 final nie.translator.rtranslator.tools.HandedParts.Part part = answeredPart();
                 Integer recording = part == null ? null : part.recording;
+                if (part != null) personEnds.remove(part.utterance);
                 if (recording != null) partDone();
                 if (part == null ? answeredUtterance() == 0 : recording == manualRecordingId) {   //a second answer ends nothing
                     manualRecognizingFirstLanguage = false;
@@ -1146,6 +1199,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             if (speechRecognizer != null) {
                 speechRecognizer.clearHeardAheadListener(heardAheadListener);   //magi.414
                 speechRecognizer.clearVoiceLanguage(voiceLanguage);
+                speechRecognizer.clearSecondVoiceListener(secondVoiceListener);
                 speechRecognizer.removeMultiCallback(speechRecognizerCallback);
                 speechRecognizer.removeCallback(speechRecognizerSingleCallback);
                 attach = true;
@@ -1167,6 +1221,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         speechRecognizer.setHeardAheadListener(heardAheadListener);   //magi.414 (the current recognizer; set again is the same)
         speechRecognizer.setVoiceLanguage(voiceLanguage);
         speechRecognizer.setLostListener(lostListener);
+        speechRecognizer.setSecondVoiceListener(secondVoiceListener);
         if (!keeping) {
             keeping = true;
             nie.translator.rtranslator.tools.ScreenOffKeeper.Saved saved = nie.translator.rtranslator.tools.ScreenOffKeeper.takeSaved(this);
@@ -1223,6 +1278,32 @@ public class WalkieTalkieService extends VoiceTranslationService {
         Log.i("walkieTalkie", "conversation read back: " + saved.rows.size() + " rows (" + open.size() + " to translate), " + saved.parts.size() + " parts to hear");
     }
 
+    /** answers that are another voice of an earlier part: rows of their own, not joined with the parts around them */
+    private final java.util.Set<Integer> secondVoices = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** the voice left out where two people spoke at once, heard on the recogniser's thread while nothing else is to be done */
+    private final Recognizer.SecondVoiceListener secondVoiceListener = new Recognizer.SecondVoiceListener() {
+        @Override
+        public boolean free() {
+            Translator t = translator;
+            return !destroyed && t != null && !t.isTranslating() && utterances.openId() == 0 && buttonQueue.get() == 0 && speakerQueue.get() == 0
+                    && screenIsOn() && !nie.translator.rtranslator.tools.ThermalControl.easing() && !nie.translator.rtranslator.tools.NoiseGuard.othersRest();
+        }
+
+        @Override
+        public void heard(Recognizer.HeardSecond second) {
+            Recognizer recognizer = speechRecognizer;
+            if (destroyed || recognizer == null) return;
+            recognitionStarted();
+            int said = utterances.handedPart(instantNow(), second.utterance);
+            if (second.language2 == null) {
+                secondVoices.add(said);
+                partStarted();
+            }
+            recognizer.answerSecond(second, said);
+        }
+    };
+
     private final java.util.function.DoubleConsumer lostListener = seconds -> mainHandler.post(() -> showLost(seconds));
     private long lostRowId = 0;
     private double lostSeconds = 0;
@@ -1256,6 +1337,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             recognizer.clearHeardAheadListener(heardAheadListener);
             recognizer.clearVoiceLanguage(voiceLanguage);
             recognizer.setLostListener(null);
+            recognizer.clearSecondVoiceListener(secondVoiceListener);
             recognizer.removeMultiCallback(speechRecognizerCallback);
             recognizer.removeCallback(speechRecognizerSingleCallback);
             recognizer.stop();
