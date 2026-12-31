@@ -73,7 +73,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
         }
         Some(Heard::Raw) | None => return null,
     };
-    // music alone falls 30-50 dB, talk under music 5 to 10 dB louder than it falls about 20 (desk 12-30, public sounds)
+    // below -20 is "no voice"; it does not tell music alone from talk buried in music: their values overlap (desk 12-31)
     let db = db.map_or(String::new(), |(noisy, drop)| format!("; loud {noisy:.1} dB over the quiet, {drop:.1} dB after the reduction"));
     crate::log::info(TAG, &format!("{} ms of audio, worked on{before}{db}", x.len() / 16));
     let Ok(out) = env.new_float_array(y.len() as i32) else { return null };
