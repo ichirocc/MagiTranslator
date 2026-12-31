@@ -48,6 +48,18 @@ fn main() {
     for (dir, s) in &stat {
         println!("{dir}: different {} of {}, ms per token whole {:.1}, app {:.1}", s[1], s[0], s[3] / 1000.0 / s[2].max(1.0), s[5] / 1000.0 / s[4].max(1.0));
     }
+    // an answer begun already (the first sentences as the phrase book has them): the same vocabulary, and the time it saves
+    let (mut begun, mut n) = ([0.0f64; 2], 0.0f64);
+    for (_, t) in by_dir.iter().filter(|(d, _)| d == "ja-ne").flat_map(|(_, v)| v).take(20) {
+        let p = format!("{TAG}dataset<|plamo:msg|>translation{TAG}input<|plamo:key|>lang<|plamo:val|>ja<|plamo:msg|>おはようございます。{t}{TAG}output<|plamo:key|>lang<|plamo:val|>ne<|plamo:msg|>शुभ प्रभात। ");
+        let ow = whole.complete(2, &p, max, &[TAG, "<|plamo:bos|>"], None, None).unwrap_or_default();
+        let oa = app.complete(2, &p, max, &[TAG, "<|plamo:bos|>"], None, None).unwrap_or_default();
+        if app.last_vocab() == n_vocab { wrong_vocab += 1; println!("begun answer\tWRONG VOCABULARY: the whole one"); }
+        if ow != oa { println!("begun answer\tdifferent\n  whole: {}\n  app:   {}", String::from_utf8_lossy(&ow).trim(), String::from_utf8_lossy(&oa).trim()); }
+        for (i, e) in [&whole, &app].iter().enumerate() { begun[i] += e.stats[4] as f64 / 1000.0 / (e.stats[2] as f64).max(1.0); }
+        n += 1.0;
+    }
+    println!("begun answers: {n}, ms per token whole {:.1}, app {:.1}", begun[0] / n.max(1.0), begun[1] / n.max(1.0));
     println!("wrong vocabulary: {wrong_vocab}");
     if wrong_vocab > 0 { std::process::exit(1); }
 }
