@@ -1137,7 +1137,10 @@ public class Recorder {
         int held = getMBufferRangeSize(startVoiceIndex, tailIndex);
         if (isManualMode) {
             long quiet = now - manualLastSpeechMillis;
-            if (!PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis) || quiet <= PhraseSplit.PAUSE_MILLIS || quiet > 2 * PhraseSplit.PAUSE_MILLIS) return false;
+            if (!PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis) || quiet > 2 * PhraseSplit.PAUSE_MILLIS) return false;
+            //a part heard ahead as a whole sentence is cut before the pause is over (CutRule.SENTENCE)
+            boolean sentence = (cutFlags() & CutRule.END_AT_SENTENCE) != 0 && PhraseSplit.cutAtSentence(aheadToken, sentenceNow, manualLastSpeechMillis);
+            if (!sentence && quiet <= PhraseSplit.PAUSE_MILLIS) return false;
         } else {
             int timeout = global.getSpeechTimeout();
             if (heard || endAtSentence && sentenceNow == mLastVoiceHeardMillis
