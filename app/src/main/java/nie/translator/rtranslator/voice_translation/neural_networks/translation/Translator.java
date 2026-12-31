@@ -1822,7 +1822,7 @@ public class Translator extends NeuralNetworkApi {
      * grows line by line (isFinal with the last one). Call on the main thread; cancelled as any text translation.
      */
     public void translateLines(final String text, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize) {
-        translateParts(text, nie.translator.rtranslator.voice_translation._text_translation.TextParts.lines(text), languageInput, languageOutput, beamSize);
+        translateParts(text, nie.translator.rtranslator.voice_translation._text_translation.TextParts.lines(text, s -> inPhrases(s, languageOutput)), languageInput, languageOutput, beamSize);
     }
 
     /** A text in parts (the lines of a photo, the sentences of a Nepali text), each translated by itself: see translateLines. */
@@ -1877,6 +1877,22 @@ public class Translator extends NeuralNetworkApi {
                 }
             });
         }
+    }
+
+    private boolean inPhrases(String ja, CustomLocale out) {
+        if ("vi".equals(out.getLanguage())) return builtinViPhrases() != null && builtinViPhrases().lookupJaVi(ja) != null;
+        nie.translator.rtranslator.jane.PhraseBook ne = janePhraseBook != null ? janePhraseBook : builtinPhrases();
+        return "ne".equals(out.getLanguage()) && ne != null && ne.lookupJaNe(ja) != null;
+    }
+
+    /** The Japanese of the phrase books, for the sentences of a photo misread by a few letters. */
+    public java.util.List<String> phrasesJapanese() {
+        java.util.List<String> out = new ArrayList<>();
+        nie.translator.rtranslator.jane.PhraseBook ne = janePhraseBook != null ? janePhraseBook : builtinPhrases();
+        nie.translator.rtranslator.jane.ViPhrases vi = builtinViPhrases();
+        if (ne != null) out.addAll(ne.japanese());
+        if (vi != null) out.addAll(vi.japanese());
+        return out;
     }
 
     /** The translation of a part from the answers so far: null while one is missing, the original when one failed; the mark "to be checked" goes on to it. */
