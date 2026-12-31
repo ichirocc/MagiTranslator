@@ -82,6 +82,8 @@ public final class JaNumberPhrases {
             // Only as a whole item among bare nouns (no particle or verb ending), so 大人になると、… and なると、大変。 stay
             // 熱は下がりましたが、…: "I brought the fever down" (Vietnamese, fix_1, made-up sentences, 2026-12-31); 熱が is right in both
             {"(?<=^|[。、！!？?\\s])熱は(?=下がり)", "熱が"},
+            // 一命を取り留めました: "I escaped death" (Vietnamese), with 利用者さんが "the resident succeeded in saving a life" (Nepali); 命が助かりました is right in both
+            {"(?<=^|[。！!？?])一命を取り留めました(?=[。！!]|$)", "利用者さんの命が助かりました"},
             // 主治医の指示で、明日の朝食は抜きです: "the doctor will skip breakfast" (Vietnamese), おかず抜き "need not skip" (Nepali); なし is right
             // in both. Only with an order or a test: 朝ごはん抜きです of one's own habit stays
             {"(?<=(?:指示|検査|絶食|手術|医師|先生)[^。！!？?]{0,20}(?:朝食|昼食|夕食|食事|おやつ|朝ご飯|昼ご飯|夕ご飯|朝ごはん|昼ごはん|夕ごはん|ご飯|ごはん|おかず|主食)は)抜き(?=です|になります|でお願いします|で[。、])", "なし"},
