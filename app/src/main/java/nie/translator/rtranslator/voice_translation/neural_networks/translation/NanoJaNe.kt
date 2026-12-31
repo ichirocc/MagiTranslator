@@ -1,5 +1,7 @@
-package nie.translator.rtranslator.voice_translation.neural_networks.voice
+package nie.translator.rtranslator.voice_translation.neural_networks.translation
 
+import nie.translator.rtranslator.voice_translation.neural_networks.AiCoreGate
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoFixProbe
 import android.content.Context
 import android.util.Log
 import com.google.mlkit.genai.common.DownloadStatus

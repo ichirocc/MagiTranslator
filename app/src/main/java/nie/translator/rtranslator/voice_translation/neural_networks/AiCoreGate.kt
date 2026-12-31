@@ -1,4 +1,4 @@
-package nie.translator.rtranslator.voice_translation.neural_networks.voice
+package nie.translator.rtranslator.voice_translation.neural_networks
 
 import android.util.Log
 import java.util.concurrent.atomic.AtomicInteger

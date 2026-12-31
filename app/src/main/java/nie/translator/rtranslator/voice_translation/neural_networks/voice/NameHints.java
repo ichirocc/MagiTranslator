@@ -222,7 +222,7 @@ public final class NameHints {
     private static String alternatives(List<String> keys) { return keys.isEmpty() ? "\uFFFF" : String.join("|", keys); }
 
     /** magi.211: the built-in names as {kanji, katakana reading} (NeNames checks them in Nepali answers) */
-    static List<String[]> builtInNames() { return new ArrayList<>(rules().surnames); }
+    public static List<String[]> builtInNames() { return new ArrayList<>(rules().surnames); }
 
     /** the rows of place_kanji.tsv (with the user's changes) as {kanji, katakana reading} */
     static List<String[]> builtInPlaces() {

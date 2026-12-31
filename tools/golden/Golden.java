@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 import nie.translator.rtranslator.jane.*;
 import nie.translator.rtranslator.jane.ir.Traps;
 import nie.translator.rtranslator.plamo.PlamoEngine;
-import nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck;
+import nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoViCheck;
 
 /**
  * Sentences whose translation was once wrong in a dangerous way, translated again and compared with what a right

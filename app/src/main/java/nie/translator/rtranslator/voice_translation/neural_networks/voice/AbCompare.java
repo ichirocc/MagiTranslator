@@ -1,5 +1,6 @@
 package nie.translator.rtranslator.voice_translation.neural_networks.voice;
 
+import nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe;
 import android.content.Context;
 import android.util.Log;
 

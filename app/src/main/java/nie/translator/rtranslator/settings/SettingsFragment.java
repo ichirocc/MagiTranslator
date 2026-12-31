@@ -347,14 +347,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare(requireContext(), "vi");
             return true;
         });
-        Preference nanoJaVi = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.KEY);
+        Preference nanoJaVi = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.KEY);
         if (nanoJaVi != null) nanoJaVi.setOnPreferenceChangeListener((preference, value) -> {
-            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare(requireContext());
+            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.prepare(requireContext());
             return true;
         });
-        Preference nanoJaNe = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.KEY);
+        Preference nanoJaNe = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe.KEY);
         if (nanoJaNe != null) nanoJaNe.setOnPreferenceChangeListener((preference, value) -> {
-            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare(requireContext());
+            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe.prepare(requireContext());
             return true;
         });
         Preference androidJaAsr = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.KEY);
@@ -383,7 +383,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (nanoJaNeProbe != null) {
             nanoJaNeProbe.setOnPreferenceClickListener(preference -> {
                 final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-                boolean started = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.startProbe(summary -> {
+                boolean started = nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaNe.startProbe(summary -> {
                     main.post(() -> android.widget.Toast.makeText(activity.getApplicationContext(), summary, android.widget.Toast.LENGTH_LONG).show());
                     return kotlin.Unit.INSTANCE;
                 });
@@ -693,7 +693,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     private void showVietnameseRow() {
-        Preference row = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.KEY);
+        Preference row = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoJaVi.KEY);
         if (row != null && activity != null) row.setVisible(vietnameseChosen(activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE)));
     }
 

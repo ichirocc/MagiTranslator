@@ -99,6 +99,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/NeEnglishNumbersTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NeNumberPairsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/ViAmountsTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/NumbersKeptTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/FixedExpressionsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/AlternativesTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/UserGlossaryTest.java \
@@ -147,6 +148,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeEnglishNumbersTest   # numbers said in English in Nepali talk (doses, temperature, blood pressure)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeNumberPairsTest   # "two or three" minutes
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ViAmountsTest   # amounts, blood pressure, temperature, "three or four days" in Vietnamese talk
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NumbersKeptTest   # 1 to 999 in words, with their units, stay those numbers
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeNumberNormalizerTest   # Nepali number words -> digits before ne->ja
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.AlternativesTest   # other wordings of a translation: which drawn ones are offered
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.UserGlossaryTest   # the user's own word table
@@ -167,7 +169,7 @@ jobs:
           # dangerous sentences that were once translated wrong: a right translation goes through the app unchanged and unmarked
           # (golden.yml translates the same sentences with the model)
           mkdir -p /tmp/jtgo && javac -encoding UTF-8 -cp /tmp/jt -d /tmp/jtgo tools/golden/Golden.java \
-            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViCheck.java
           java -cp /tmp/jtgo:/tmp/jt Golden check tools/golden/golden.tsv
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.TpuRouteTest   # which prompts are read on the TPU, and when it is not trusted (plamoTpuRead)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ClauseEndTest   # no cut inside a sentence where a later "not" would turn it round
@@ -226,9 +228,9 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/jane/MagiText.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CareFrameFix.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CareFrameFixTest.java \
-            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NeNames.java \
-            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNames.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NeNamesTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NeNames.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViNames.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NeNamesTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/RecognitionMarks.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/RecognitionMarksTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrReplacements.java \
@@ -377,8 +379,8 @@ jobs:
           mkdir -p /tmp/jtwq && cp -r app/src/main/resources/. /tmp/jtwq/
           javac -encoding UTF-8 -d /tmp/jtwq app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirks.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustSound.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirksTest.java
           java -cp /tmp/jtwq nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperQuirksTest   # texts made up on noise (magi.296)
-          javac -encoding UTF-8 -d /tmp/jtab app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AiCoreBackoff.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GeminiAudioPrep.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AiCoreBackoffTest.java
-          java -cp /tmp/jtab nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreBackoffTest   # AICore limit pauses, Gemini audio (magi.227)
+          javac -encoding UTF-8 -d /tmp/jtab app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/AiCoreBackoff.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GeminiAudioPrep.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/AiCoreBackoffTest.java
+          java -cp /tmp/jtab nie.translator.rtranslator.voice_translation.neural_networks.AiCoreBackoffTest   # AICore limit pauses, Gemini audio (magi.227)
           javac -encoding UTF-8 -d /tmp/jtsd -sourcepath app/src/main/java app/src/main/java/nie/translator/rtranslator/jane/ShinshuDialect.java app/src/test/java/nie/translator/rtranslator/jane/ShinshuDialectTest.java
           java -cp /tmp/jtsd nie.translator.rtranslator.jane.ShinshuDialectTest   # Shinshu dialect before translation (magi.234)
           mkdir -p /tmp/jtse
@@ -394,7 +396,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaFixGuardTest   # when Nano's proofread Japanese is used (magi.177)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFixTest   # 移乗 misheard as 異常
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CareFrameFixTest   # 教室 -> 居室 in a care phrase
-          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNamesTest   # names in Nano's Nepali
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.translation.NeNamesTest   # names in Nano's Nepali
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.RecognitionMarksTest   # names, numbers, dates coloured (magi.242)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrReplacementsTest   # the user's replacements (magi.242)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
@@ -440,13 +442,13 @@ jobs:
           # magi.197: regex flags Android (ICU) rejects but the JDK accepts: a class with one fails to load on the phone only
           #   (an explicit UNICODE_CHARACTER_CLASS inside try/catch, as HyTokenizer's, is allowed)
           if grep -rnE 'compile\("\(\?[a-zA-Z]*U' app/src/main/java; then echo "Android-unsupported regex flag (?U)"; exit 1; fi
-          mkdir -p /tmp/jtnv && javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/jane/SourceNumbers.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheckTest.java
+          mkdir -p /tmp/jtnv && javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/jane/SourceNumbers.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViCheck.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViCheckTest.java
           cp -r app/src/main/resources/. /tmp/jtnv/
-          java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheckTest   # Nano ja<->vi answer checks
-          javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNames.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java app/src/main/java/nie/translator/rtranslator/jane/DictOverlay.java app/src/main/java/nie/translator/rtranslator/jane/MagiText.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNamesTest.java
-          java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViNamesTest   # registered names for Nano ja<->vi
-          javac -cp /tmp/jtnv -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViTerms.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViTermsTest.java
-          java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViTermsTest   # words given to Nano ja<->vi
+          java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoViCheckTest   # Nano ja<->vi answer checks
+          javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViNames.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java app/src/main/java/nie/translator/rtranslator/jane/DictOverlay.java app/src/main/java/nie/translator/rtranslator/jane/MagiText.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViNamesTest.java
+          java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoViNamesTest   # registered names for Nano ja<->vi
+          javac -cp /tmp/jtnv -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViTerms.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/NanoViTermsTest.java
+          java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.translation.NanoViTermsTest   # words given to Nano ja<->vi
           javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustSound.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiterTest.java
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrArbiterTest   # Gemini vs Whisper pick
           javac -d /tmp/jthp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPass.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/RustSound.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPassTest.java
