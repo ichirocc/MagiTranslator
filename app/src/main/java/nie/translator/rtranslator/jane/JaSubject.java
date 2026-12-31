@@ -186,7 +186,7 @@ final class JaSubject {
             + "|[^。、！!？?は]{1,16}(?<=[おこそとのほもよろごぞどぼぽ])うとしたら、?(?=(?:止めて|とめて|制止して|声をかけて|知らせて|教えて|呼んで)(?:ください|下さい|ね))"
             // a state nobody reports about oneself (own sentences, 2026-12-31): 危篤です, 息をし始めました came out as "I" in Nepali or Vietnamese
             + "|(?:急に|突然|今|いま)?、?(?:危篤(?:状態)?です|重体です|蘇生しました|(?:心臓|心拍)が(?:再び|また)?動き(?:始め|出し)ました|息をし始めました"
-            + "|瞳孔が(?:開いて|散大して)います|白目をむいて、?泡を吹いて(?:います|いました)|容体が急変しました|うわごとを言って(?:います|いました))(?=[。！!]|$)"
+            + "|白目をむいて、?泡を吹いて(?:います|いました)|容体が急変しました|うわごとを言って(?:います|いました))(?=[。！!]|$)"
             + "|[^。、！!？?はがを]{1,16}たい(?:と|って)(?:何度も|何回も|しきりに|繰り返し|ずっと)(?:言って|訴えて)(?:い|おられ)ます(?!か)"
             // how much of a meal was eaten (own sentences, 2026-12-29): おかゆ、八割食べました came out as "I ate" in 100 of 160 (Nepali)
             // and 140 of 160 (Vietnamese); with 利用者さんが right in both. A sentence that names who ate (私は…) does not start with the meal; no bare ご飯 (朝ごはん would be cut after 朝)
