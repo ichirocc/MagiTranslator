@@ -174,8 +174,8 @@ public final class NameHints {
         //decidable, so hiragana places only before a particle-like boundary (の, に, で, へ, から, まで, 市, 町, 村)
         List<String> kata = new ArrayList<>(), hira = new ArrayList<>();
         for (String k : keys) (k.charAt(0) >= 'ァ' ? kata : hira).add(k);
-        t.placeKana = Pattern.compile("(?<![\\p{InKatakana}ー])(" + alternatives(kata) + ")(?![\\p{InKatakana}ー])"
-                + "|(?<![\\p{InHiragana}])(" + alternatives(hira) + ")(?=の|に|で|へ|から|まで|は|が|を|と|市|町|村|駅|県|$)");
+        t.placeKana = Pattern.compile("(?<![\\p{InKatakana}ー])(" + alternatives(kata) + ")(?![\\p{InKatakana}ーっ])"   //サクっと, 時間たつのが
+                + "|(?<![\\p{InHiragana}])(?<!時間|年)(" + alternatives(hira) + ")(?=の|に|で|へ|から|まで|は|が|を|と|市|町|村|駅|県|$)");
 
         // Names Whisper writes as other words, fixed without any setting: 糸さん (伊藤さん), そりゃさん (征矢さん)
         for (String[] c : rows(DictOverlay.NAME_FIX)) {
@@ -328,7 +328,7 @@ public final class NameHints {
         outer:
         while (i < text.length()) {
             for (String[] p : pairs) {
-                if (text.startsWith(p[0], i) && wholeWord(text, i, i + p[0].length())) { out.append(p[1]); i += p[0].length(); continue outer; }
+                if (text.startsWith(p[0], i) && wholeWord(text, i, i + p[0].length()) && !everydayKana(text, i + p[0].length(), p)) { out.append(p[1]); i += p[0].length(); continue outer; }
             }
             //a kana form of 3+ letters also matches with other voicing (いどう for イトウ, すすき for スズキ):
             //Whisper often mishears voicing, so the registered reading need not list every variant
@@ -371,6 +371,19 @@ public final class NameHints {
         if (katakana(first) && katakana(before)) return false;
         if (katakana(last) && katakana(after)) return false;
         return !(hiragana(first) && hiragana(before));
+    }
+
+    private static final java.util.regex.Pattern WORD_ENDS = java.util.regex.Pattern.compile("[^ぁ-ゖー]|に|は|を|が|の|で|へ|と|から|まで|も|や|って|だ");
+
+    /**
+     * Whether the kana form {@code p[0]} of a name in kanji, ending at {@code to}, may be an everyday word: of two letters
+     * (ゴミ for 五味), or in hiragana the beginning of a longer word (はな in はなして). Not before an honorific.
+     */
+    private static boolean everydayKana(String text, int to, String[] p) {
+        if (!allKana(p[0]) || !p[1].codePoints().allMatch(Character::isIdeographic)
+                || HONORIFIC_AFTER.matcher(text).region(to, text.length()).lookingAt()) return false;
+        return p[0].length() <= 2
+                || hiragana(p[0].charAt(p[0].length() - 1)) && to < text.length() && !WORD_ENDS.matcher(text).region(to, text.length()).lookingAt();
     }
 
     /** without long-vowel marks and small tsu (フルター -> フルタ, ふるった -> ふるた) */
