@@ -402,7 +402,14 @@ impl<'a> Run<'a> {
     fn result(mut self) -> Option<String> {
         let mut told = Told::default();
         // the last pressure, or huyết áp: sáng 120/70 chiều 130/80
-        let yens = self.tok.iter().any(|t| matches!(t.as_str(), "man" | "sen"));
+        // đường huyết một trăm hai mươi man: a measured value, not 1,200,000 yen
+        let yens = self.tok.iter().any(|t| matches!(t.as_str(), "man" | "sen"))
+            && !self.tok.iter().any(|t| {
+                matches!(
+                    t.as_str(),
+                    "huyết" | "mạch" | "sốt" | "nhiệt" | "oxy" | "spo2" | "cân" | "nặng" | "đo"
+                )
+            });
         let (mut last, mut k) = (0, 0);
         while k < self.tok.len() && !self.twice {
             if k > 0

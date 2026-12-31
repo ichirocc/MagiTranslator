@@ -1170,6 +1170,7 @@ public class ViAmountsTest {
         eq("Em gửi về nhà mười man.", "Em gửi về nhà 100000 yên.");
         eq("Tiền nhà năm man một tháng.", "Tiền nhà 50000 yên một tháng.");
         eq("Cho em vay một man.", "Cho em vay 10000 yên.");
+        eq("Đường huyết một trăm hai mươi man.", "Đường huyết một trăm hai mươi man.");   // a measured value is not yen
         eq("Ba man rưỡi.", "35000 yên.");
         eq("Em mất hai mươi lăm man để sang đây.", "Em mất 250000 yên để sang đây.");
         eq("Cái này năm sen.", "Cái này 5000 yên.");
