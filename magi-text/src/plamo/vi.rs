@@ -46,7 +46,7 @@ pub struct Way {
 /// What the model reads.
 fn read(text: &str, from_ja: bool) -> String {
     if !from_ja {
-        return rewrite::vi_said(text);
+        return rewrite::vi_read(text);
     }
     let t = rewrite::ja_input_vi(&prep::normalizer::drop_unread(text));
     words::closed(&subject::who(&bans::vi(&t)))
