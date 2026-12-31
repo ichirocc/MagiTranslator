@@ -37,7 +37,7 @@ public final class JaViTranslator {
 
     /** what PLaMo and Nano read for a ja<->vi text: "có đau đâu" as "không đau đâu", 8時10分前 as 7時50分 */
     public static String read(String text, String src) {
-        return "ja".equals(src) ? JaNumberPhrases.closed(JaNumberPhrases.forVietnamese(JaNormalizer.dropUnread(text))) : ViNormalizer.forViJa(text);
+        return "ja".equals(src) ? JaNumberPhrases.closed(JaNumberPhrases.forVietnamese(JaNormalizer.dropUnread(text))) : ViEnds.mark(text, ViNormalizer.forViJa(text));
     }
 
     /** the words of a ja<->vi text that PLaMo and Nano are given with their translation */

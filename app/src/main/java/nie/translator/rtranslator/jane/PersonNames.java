@@ -156,7 +156,7 @@ final class PersonNames {
                 if (line.startsWith("#") || f.length < 3) continue;
                 if (f[0].equals("vi-word")) { words.addAll(Arrays.asList(Normalizer.normalize(f[1], Normalizer.Form.NFC).split("\\|"))); continue; }
                 String spelling = Normalizer.normalize(f[1], Normalizer.Form.NFC), first = spelling.split("\\|")[0];
-                String own = (f[0].equals("ne-family") ? "nef" : f[0].equals("vi-family") ? "vi" : f[0]) + f[2].replace("ー", ""), had = OWN.putIfAbsent(own, first);
+                String own = (f[0].equals("ne-family") ? "nef" : f[0].equals("vi-family") ? "vi" : f[0]) + f[2].replace("ー", ""), had = f.length > 3 && f[3].equals("heard") ? null : OWN.putIfAbsent(own, first);
                 if (had != null && own.startsWith("vi") && !had.equals(first)) OWN.put(own, "");   // フオン is Hương or Phương
                 if (f[0].equals("vi-family")) continue;
                 for (String name : spelling.split("\\|")) {
@@ -173,9 +173,9 @@ final class PersonNames {
                 // मेरो नाम आशा हो: one's own name has no さん
                 new Rule("(?<=" + START + "नाम\\s{1,3}(?:चाहिँ\\s)?)" + name + "(?:\\s+" + last + ")?(?=\\s+(?:हो|थियो|रहेछ|हुनुपर्छ)" + END + ")", ""),
                 new Rule("(?<=" + START + "म\\s)" + name + "(?:\\s+" + last + ")?(?=\\s+(?:हुँ|हूँ|बोल्दै|बोलेको)" + ")", ""),
-                // आशा दिदी, सुनिता श्रेष्ठ जी, थापा सर
-                new Rule(START + name + "(?:\\s+" + last + ")?\\s+" + TITLE + "(?=" + CASE + END + ")", "さん"),
-                new Rule(START + "(?<name>(?!))?" + last + "\\s+" + TITLE + "(?=" + CASE + END + ")", "さん"),
+                // आशा दिदी, सुनिता श्रेष्ठ जी, थापा सर; मायाजी, श्रेष्ठजी in one word, read as おばあさん, 別の人
+                new Rule(START + name + "(?:\\s+" + last + ")?(?:\\s+" + TITLE + "|जी|ज्यू)(?=" + CASE + END + ")", "さん"),
+                new Rule(START + "(?<name>(?!))?" + last + "(?:\\s+" + TITLE + "|जी|ज्यू)(?=" + CASE + END + ")", "さん"),
                 // called, told, asked
                 new Rule(START + name + none + "(?=लाई\\s+(?:फोन|बोलाउ|भन्न|भनि|सोध|भेट|खबर))", "さん"),
                 // who said it, who came: with the honorific verb

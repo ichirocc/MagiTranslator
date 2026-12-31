@@ -47,7 +47,7 @@ public final class ViNormalizer {
     }
     // the word before thứ ba when it is a weekday (vào thứ ba, sáng thứ ba, nghỉ thứ ba); any other word before it: the third of something
     private static final Set<String> BEFORE_WEEKDAY = new HashSet<>(Arrays.asList("vào", "hôm", "sáng", "trưa", "chiều", "tối", "đêm", "khuya", "mỗi", "đến", "tới",
-            "từ", "và", "hoặc", "hay", "là", "nghỉ", "trực", "làm", "trước", "sau", "cả", "qua", "khoảng", "đúng", "ngay", "nay", "mai", "cuối", "hẹn", "khám", "tắm"));
+            "từ", "và", "hoặc", "hay", "là", "nghỉ", "trực", "làm", "trước", "sau", "cả", "qua", "khoảng", "đúng", "ngay", "nay", "mai", "cuối", "hẹn", "khám", "tắm", "シフト"));
     // verbs and links that are never counted: con về thứ ba, họp thứ tư, chuyển sang thứ năm; not chuyến đi thứ ba (the third trip), lấy / mua thứ ba (the third one)
     private static final Set<String> BEFORE_DAY = new HashSet<>(Arrays.asList("về", "gặp", "bận", "rảnh", "họp", "sang", "dời", "đổi", "chuyển", "hoãn", "giao", "gửi", "nhận", "trả", "đi", "để", "đón", "giặt", "phơi", "ủi", "nấu", "dọn", "lau", "tưới", "gội", "chụp", "mổ"));
     // links and adverbs, whatever stands before them: nếu thứ tư mưa, 8 giờ rưỡi thứ hai

@@ -48,17 +48,17 @@ final class ViCapitals {
     private static final String SURE = "ơi|đang|đã|sẽ|vừa|bị|bảo|nói|nhờ|gọi|hỏi|nghỉ|trực|vẫn|quê|tên";
     private static final String SAID = SURE + "|à|ạ|không|chưa|chẳng|muốn|cần|ở|là|và|với|rồi|đâu|cũng|có|ăn|uống|ngủ|nằm|ngồi|tắm|mặc|mang|lấy|giúp|đau|sốt|ho|ốm|mệt|lái|làm|xem|nhé|nha|hay|thì|nên|phải|khỏe|khoẻ|mới|còn"
             + "|mà|thay|dậy|ngã|té|nhập|xuất|kêu|than|thích|biết|quên|dặn|cứ|hôm|sáng|trưa|chiều|tối|vì|gặp|nhìn|nghe|thấy|chuẩn bị|trông|chăm|rửa|giặt|dọn|nấu|pha|gửi|trả|chở|đón|mua|bán|học|dạy|viết|đọc|chơi|khóc|cười"
-            + "|tập|nhận|tìm|kiểm tra|thở|run|buồn|vui|bận|mất|chuyển|báo|hẹn|hứa|nhắc|mở|đóng|tắt|bật|ký|khám|tiêm|xoa|cởi|đeo|thức|tỉnh|la|hét|tự|hơi(?! (?:ra|vào))|rất|lúc|giờ|cùng|được|chỉ|giỏi";
+            + "|tập|nhận|tìm|kiểm tra|thở|run|buồn|vui|bận|mất|chuyển|báo|hẹn|hứa|nhắc|mở|đóng|tắt|bật|ký|khám|tiêm|xoa|cởi|đeo|thức|tỉnh|la|hét|tự|hơi(?! (?:ra|vào))|rất|lúc|giờ|cùng|được|chỉ|giỏi|mượn|vay|chúc|khuyên|xin|cảm ơn|cám ơn|tặng|đổi|cách|mấy|năm nay";
     private static final String WAYS = "|đi|về|đến|tới|ra|vào|lên|xuống|lại|cho|đưa|hết|từ|để";
     private static final String CLOSED = "(?=\\s*(?:$|[,.;:!?…]))";
     /** never a name here (anh, bác tài = the driver), or only with the words behind it: mai = tomorrow, bảo = say, toàn = always, như = like */
     private static final String[][] WITH = {
-            {"mai", "ơi|đang|đã|vừa|bị|bảo|vẫn|quê"}, {"toàn", "ơi|đang|đã|sẽ|vừa"}, {"như", "ơi|sẽ|nghỉ|trực"}, {"bảo", "ơi"}, {"khoa", "ơi|đang|đã|sẽ|vừa|bị|bảo|nói|nhờ|gọi|hỏi|nghỉ"},
+            {"mai", "ơi|đang|đã|vừa|bị|bảo|vẫn|quê|năm nay|hôm qua|(?:học )?lớp mấy|học lớp|(?:mấy|bao nhiêu) tuổi|(?:\\p{L}+ ){1,4}chưa(?: (?:ạ|nhỉ|vậy|thế|rồi))?(?=\\s*(?:$|[,.;:!?…]))"}, {"toàn", "ơi|đang|đã|sẽ|vừa"}, {"như", "ơi|sẽ|nghỉ|trực"}, {"bảo", "ơi"}, {"khoa", "ơi|đang|đã|sẽ|vừa|bị|bảo|nói|nhờ|gọi|hỏi|nghỉ"},
             {"trang", SAID.replace("|bị|", "|") + WAYS + "|bị (?:ngã|té|sốt|đau|ốm|ho|bệnh|cảm|mệt|chóng|trượt|bỏng|thương|gãy|tiêu|nôn|táo|khó|dị|sưng|chảy|đứt|covid|cúm)"},
             {"đông", SURE + "|muốn|cần|ở|là|và|với|ăn|uống|ngủ|nằm|ngồi|đi|về|đến|không|chưa|cũng"},
             // da chị hồng lên, má em hồng ra: the skin gets pink
             {"(?<!(?:da|má|mặt|môi|mắt|mũi|tay) (?:anh|chị|em|cô|chú|bác|bé|bà|ông|cụ|bạn|cậu|dì) )hồng", (SAID + WAYS).replace("|ra|", "|").replace("|lên|", "|").replace("|đi|", "|").replace("|lại|", "|") + "|đi (?:làm|chợ|học|đâu|về|ngủ|ăn|vệ|tắm|khám|chơi|mua)", CLOSED},
-            {"(?<!(?:bác|chú) )tài", SURE}, {"long", SURE + "|đi|đến|ở|là|và|với|muốn|cần|lái|làm|ăn|uống|ngủ|nằm|ngồi|cho|giúp|đưa|mang|lấy|nhé|ạ"},
+            {"(?<!(?:bác|chú) )tài", SURE}, {"long", SURE + "|đi|đến|ở|là|và|với|muốn|cần|lái|làm|ăn|uống|ngủ|nằm|ngồi|cho|giúp|đưa|mang|lấy|nhé|ạ|mượn|vay|chúc|xin|cảm ơn|đổi|mấy"},
             {"(?<!chú )tâm", SAID}, {"thu(?! dọn)", SAID, CLOSED}, {"(?:thái|thoa|thuận|lâm|tiến|sơn)", SAID, CLOSED}};
     /** also ordinary words, right after a title too: hùng (anh hùng = a hero), hiền = gentle, tiên = a fairy, thắng = to win */
     private static final Set<String> WORDS_TOO = new HashSet<>(Arrays.asList("hoàng", "hiền", "hoài", "hòa", "hoà", "ly", "mạnh", "mỹ", "nhàn", "thắng", "thơ", "thư", "thương", "tiên", "chi", "chung", "công", "đạt", "danh",
