@@ -936,3 +936,24 @@ fn a_hint_of_one_table_does_not_keep_out_the_other_tables() {
     let own = hints::fixed("ne", "ja", text, vec![]).remove(0);
     assert_eq!(hints::all_fixed("ne", "ja", text, vec![own]).len(), 1);
 }
+
+/// A number and what it counts stay in one sentence; a real break is still found (same as ViStopsTest).
+#[test]
+fn vi_stops_keep_amounts() {
+    for (t, want) in [
+        (
+            "tiêm hai mươi lăm đơn vị insulin",
+            "tiêm hai mươi lăm đơn vị insulin",
+        ),
+        (
+            "nước tiểu bảy trăm rưỡi mi li lít",
+            "nước tiểu bảy trăm rưỡi mi li lít",
+        ),
+        (
+            "cho bà ăn nửa chén cháo bà không ăn nữa",
+            "cho bà ăn nửa chén cháo. Bà không ăn nữa",
+        ),
+    ] {
+        assert_eq!(vi_stops::restore(t), want);
+    }
+}
