@@ -1454,6 +1454,12 @@ public class FixedExpressionsTest {
                 {"主治医の指示で、明日の朝食は抜きです。", "主治医の指示で、明日の朝食はなしです。"}, {"検査なので、昼食は抜きになります。", "検査なので、昼食はなしになります。"},
                 {"私は朝ごはん抜きです。"}, {"夜だけ抜きですね。"}, {"微熱は下がりません。"}})
             eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "fever, skipped meal " + p[0]);
+        // the one replaced is the one named; a door is not the resident; 半泣き is no half day
+        for (String[] p : new String[][] {{"佐藤さんの夜勤を代わってください。", "佐藤さんの代わりに夜勤をしてください。"}, {"私の夜勤を代わってください。", "私の代わりに夜勤をしてください。"},
+                {"ドアが閉まろうとしたら、知らせてください。"}, {"1日半泣きでした。"},
+                {"犬がさわろうとしたら、教えてください。"}, {"猫がりんごを取ろうとしたら、教えてください。"}, {"起き上がろうとしたら、教えてください。", "利用者さんが起き上がろうとしたら、教えてください。"},
+                {"おむつを脱がせようとしたら、教えてください。", "利用者さんがおむつを脱がせようとしたら、教えてください。"}})
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "desk check " + p[0]);
         // a word with two senses, chosen by the words around it: see JaNumberPhrases.WORDS
         for (String[] p : new String[][] {{"薬が切れてきたみたいで、痛がっています。", "薬の効き目が切れてきたみたいで、痛がっています。"},
                 {"痛み止めが切れる時間です。", "痛み止めの効き目が切れる時間です。"}, {"薬が切れたので、もらってきてください。"},
@@ -1466,10 +1472,6 @@ public class FixedExpressionsTest {
             eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "two senses " + p[0]);
             eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "two senses, Nepali " + p[0]);
         }
-        // the one replaced is the one named; a door is not the resident; 半泣き is no half day
-        for (String[] p : new String[][] {{"佐藤さんの夜勤を代わってください。", "佐藤さんの代わりに夜勤をしてください。"}, {"私の夜勤を代わってください。", "私の代わりに夜勤をしてください。"},
-                {"ドアが閉まろうとしたら、知らせてください。"}, {"1日半泣きでした。"}})
-            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "desk check " + p[0]);
         // words written half in kana (交ぜ書き): the kanji; not inside other words (から致します, いちばん回って)
         for (String[] p : new String[][] {{"こん身の選曲でした。", "渾身の選曲でした。"},
                 {"食事のとき誤えんに注意してください。", "食事のとき誤嚥に注意してください。"},
