@@ -648,7 +648,7 @@ const NEAR: f64 = 0.70;
 static NOT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("な(?:い|く(?!な)|か[っろ]|けれ|きゃ)|ません|ず(?!つ)|禁止|だめ|ダメ").unwrap()
 });
-const APART: [&str; 14] = [
+const APART: [&str; 15] = [
     "右左",
     "上下",
     "前後",
@@ -660,6 +660,7 @@ const APART: [&str; 14] = [
     "多少",
     "早遅",
     "開閉",
+    "入出",
     "増減",
     "熱冷",
     "0123456789一二三四五六七八九十半",

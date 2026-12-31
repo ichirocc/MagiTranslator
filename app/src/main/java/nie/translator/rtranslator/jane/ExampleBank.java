@@ -57,7 +57,7 @@ public final class ExampleBank {
     // ----- an example that says something else in the same words -----
 
     private static final java.util.regex.Pattern NOT = Patterns.of("な(?:い|く(?!な)|か[っろ]|けれ|きゃ)|ません|ず(?!つ)|禁止|だめ|ダメ");
-    private static final String[] APART = {"右左", "上下", "前後", "朝昼夕夜晩", "内外", "男女", "高低", "強弱", "多少", "早遅", "開閉", "増減", "熱冷", "0123456789一二三四五六七八九十半"};
+    private static final String[] APART = {"右左", "上下", "前後", "朝昼夕夜晩", "内外", "男女", "高低", "強弱", "多少", "早遅", "開閉", "入出", "増減", "熱冷", "0123456789一二三四五六七八九十半"};
 
     /**
      * Whether a Japanese example can stand beside a sentence it is much alike: a thing was changed, not what is said of it.
