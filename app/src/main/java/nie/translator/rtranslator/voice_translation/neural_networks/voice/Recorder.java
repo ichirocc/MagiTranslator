@@ -1342,29 +1342,6 @@ public class Recorder {
     /** VAD frames of the window asked, and those too quiet to be asked (anySpeechChunk) */
     private int windowVadAsked = 0, windowVadQuiet = 0;
 
-    /** so many loud reads of 5 s without a voice (of about 79; a second of them): the second VAD looks at them too */
-    private static final int SECOND_LOOK_READS = 16;
-    private final java.util.concurrent.atomic.AtomicBoolean secondLooking = new java.util.concurrent.atomic.AtomicBoolean();
-
-    /** For the log only: what the part check's VAD (PartVoice) says of the last 5 s, loud but no voice to the VAD that
-     *  starts a part (device magi.647: one part 0 of 102 frames to the one, 0.91 to the other). Audio thread; it runs elsewhere. */
-    private void secondLook() {
-        if (sampleRate != SAMPLE_RATE_CANDIDATES[0] || !secondLooking.compareAndSet(false, true)) return;
-        final float[] last = new float[Math.min(5 * sampleRate, mBuffer.length)];
-        for (int i = 0, from = tailIndex - last.length + mBuffer.length; i < last.length; i++) last[i] = mBuffer[(from + i) % mBuffer.length];
-        Thread t = new Thread(() -> {
-            try {
-                Log.i(TAG, "second look at the loud 5 s without a voice: highest voice " + Math.round(PartVoice.highest(last) * 100) / 100.0);
-            } catch (Exception | LinkageError | OutOfMemoryError e) {
-                Log.w(TAG, "no second look: " + e.getClass().getSimpleName());
-            } finally {
-                secondLooking.set(false);
-            }
-        }, "second-look");
-        t.setPriority(Thread.MIN_PRIORITY);
-        t.start();
-    }
-
     private final MissedVoice missedVoice = new MissedVoice();
     private final java.util.concurrent.atomic.AtomicBoolean missedLooking = new java.util.concurrent.atomic.AtomicBoolean();
     /** a voice found in the last seconds: {the cut and the press it belongs to, millis of its first frame, its reads, its voiced reads} */
@@ -1457,7 +1434,6 @@ public class Recorder {
                     running = false;
                 }
             }
-            if (isManualMode && windowNearNoises >= SECOND_LOOK_READS) secondLook();
             windowMaxLevel = 0;
             windowFarVoices = 0; windowNearNoises = 0; windowVadAsked = 0; windowVadQuiet = 0;
             silenceDroppedMs = 0;

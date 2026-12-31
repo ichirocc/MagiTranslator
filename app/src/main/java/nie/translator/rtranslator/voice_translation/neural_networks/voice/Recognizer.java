@@ -1409,9 +1409,22 @@ public class Recognizer extends NeuralNetworkApi {
         if (audio == null || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
         if (!PhraseSplit.automatic(audio) && (PhraseSplit.partVoicing(audio) == null || PhraseSplit.spoken(audio))) return false;
         synchronized (noiseAskedLock) {
-            if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio); noiseAsked = audio; }
+            //the reducer's word counts too: of 683 public voices in noise as loud as them (desk) the check alone took 42 for noise, both
+            //together 7; of 240 noises 4 more go on to the recogniser, which wrote nothing for them
+            if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio) && !reducerHearsVoice(audio); noiseAsked = audio; }
             return noiseAnswer;
         }
+    }
+
+    private boolean reducerHearsVoice(float[] audio) {
+        boolean voice = false;
+        try {
+            voice = NoiseReducer.leavesVoice(global, audio);
+        } catch (RuntimeException | LinkageError e) {
+            android.util.Log.w("part_voice", "the noise reducer was not asked: " + e);
+        }
+        if (voice) android.util.Log.i("part_voice", "noise to the check, but a voice was left by the noise reduction: heard");
+        return voice;
     }
 
     /** the text heard ahead of this part was surely spoken: it stays, although the part check found no voice (device magi.653: three
