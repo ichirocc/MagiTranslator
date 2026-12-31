@@ -39,6 +39,21 @@ public final class JaNumberPhrases {
             {"(?<=薬を|錠剤を)(?:つぶさ|潰さ)(?=ないで)", "細かくつぶさ"},
             // 朝8昼5夕10水1200 (a care record, found by the Windows version): 水 read as Wednesday in both; 水分1200 is right. Not 月2水3 (a week plan)
             {"(?<=[0-9０-９](?:[、,，]|[ 　])?)水(?=[0-9０-９]{3,4}(?![0-9０-９時:：]))", "水分"},
+            // 胸骨圧迫を代わってください: "do it together" (Nepali), "change it" (Vietnamese), 動かさずに、そのまま待って: "wait for the water there" (Nepali), "do not move" said to the
+            // one who helps (Vietnamese), 吐かせないで: "do not let him vomit" (Vietnamese) (made-up sentences, the phone's own model and the public one, 2026-12-31)
+            {"((?:[^。、！!？?\\s]{1,10}の)?(?:胸骨圧迫|心臓マッサージ|心マ|人工呼吸|吸引|見守り|夜勤|早番|遅番|日勤|当直))を(?:代|替)わって(?=ください|下さい)", "私の代わりに$1をして"},
+            {"(?<=^|[。、！!？?])動かさずに(?=、?[^。、！!？?]{0,10}待)", "動かさないで"},
+            {"(?<!無理に|無理やり|むりに)吐かせないで(?=ください|下さい|ね|[、。!！]|$)", "吐かせようとしないで"},
+            // ショックをします: "I am going into shock"; 救急車が来たら、玄関まで案内して: "take me to the door" (both, Vietnamese and Nepali)
+            {"(?<!電気|シー|性|カルチャー|大)ショック(?=を(?:し|行い|かけ|与え|実行し)(?:ます|ました(?!か))|[がは](?:必要|不要))", "電気ショック"},
+            {"(?:普通に|ふつうに|いつもどおりに?|いつも通りに?|正常に)(?:息|呼吸)を?(?=してい?(?:な|ませ))", "普段どおりの息を"},
+            {"((?:疲れ|つかれ|きつくなっ)たら、?|(?:疲れる|つかれる)前に、?)(?:(?:ほかの人|他の人|誰か|だれか)と)?(?:交代して|代わって)(?=ください|下さい)", "$1ほかの人と交代して"},
+            {"(あなたは[^。、！!？?]{1,20}て)、(?=あなたは)", "$1ください。"},
+            {"(ベッドの)頭(?=を(?:[0-9０-９〇一二三四五六七八九十]{1,3}度|少し|もう少し|ゆっくり)?(?:上げ|あげ|下げ|さげ|起こ|高く|低く))", "$1頭側"},
+            // 体を起こしてあげてください: "help him stand up" (Vietnamese), "lift the body" (Nepali)
+            {"(?:上半身|上体|体|からだ|身体)を起こして(?=(?:あげ|やっ)て(?:ください|下さい|くれ|もらえ))", "体を起こして座らせて"},
+            {"(?:上半身|上体|体|からだ|身体)を起こすのを(?=手伝って(?:あげて)?(?:ください|下さい|くれ|もらえ))", "体を起こして座るのを"},
+            {"(救急車が[^。、！!？?を]{1,8}(?:たら|ので|から|とき|時)(?:に|は)?、?)([^。、！!？?を]{1,10}(?:まで|へ))案内して(?=ください|下さい|もらえ|くれ)", "$1救急隊の人を$2案内して"},
             {"サチュレーション|サチュ(?=[、がはもを]|[0-9０-９〇一二三四五六七八九])", "酸素飽和度"},
             {"血圧(?:は|、|が)?上が([0-9０-９〇一二三四五六七八九十百]+)を?切って", "上の血圧が$1を下回って"},
             // 1日半錠, 1回半錠: "1.5 tablets" in both languages, 夜半錠 "at midnight", 毎食後半錠 "the last half tablet of each meal" (Nepali);
@@ -67,6 +82,8 @@ public final class JaNumberPhrases {
             // Only as a whole item among bare nouns (no particle or verb ending), so 大人になると、… and なると、大変。 stay
             // 熱は下がりましたが、…: "I brought the fever down" (Vietnamese, fix_1, made-up sentences, 2026-12-31); 熱が is right in both
             {"(?<=^|[。、！!？?\\s])熱は(?=下がり)", "熱が"},
+            // 一命を取り留めました: "I escaped death" (Vietnamese), with 利用者さんが "the resident succeeded in saving a life" (Nepali); 命が助かりました is right in both
+            {"(?<=^|[。！!？?])一命を取り留めました(?=[。！!]|$)", "利用者さんの命が助かりました"},
             // 主治医の指示で、明日の朝食は抜きです: "the doctor will skip breakfast" (Vietnamese), おかず抜き "need not skip" (Nepali); なし is right
             // in both. Only with an order or a test: 朝ごはん抜きです of one's own habit stays
             {"(?<=(?:指示|検査|絶食|手術|医師|先生)[^。！!？?]{0,20}(?:朝食|昼食|夕食|食事|おやつ|朝ご飯|昼ご飯|夕ご飯|朝ごはん|昼ごはん|夕ごはん|ご飯|ごはん|おかず|主食)は)抜き(?=です|になります|でお願いします|で[。、])", "なし"},

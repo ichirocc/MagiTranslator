@@ -36,7 +36,7 @@ public final class JaUnsaidPerson {
             // bà không cho em đo huyết áp: 血圧を測らせてくれません
             VI_REFUSED = Patterns.of("(?iu)^(?:không|chẳng|hổng|chả|cứ không|nhất định không) (?:chịu )?(?:cho|để) (?:em|tôi|con|cháu|mình|ai) ");
     private static final Pattern CALLS = Patterns.of("^(?:(?:はい|ええ|あの|あのう|ねえ|ねぇ|すみません|[^。！？!?、,]{1,12}さん)[、,。]\\s*)+"),
-            JA_PERSON = Patterns.of("おばあ|おじい|お婆|お爺|祖母|祖父|ばあ|じい|利用者|患者|入居者|彼|[あこそ]の[人方子]|本人|さん|様(?!子)|さま|旦那|主人|お年寄り|高齢者|女性|男性|誰|私|僕|俺"),
+            JA_PERSON = Patterns.of("おばあ|おじい|お婆|お爺|祖母|祖父|ばあ|じい|利用者|患者|入居者|彼|[あこそ]の[人方子]|本人|(?<!たく)さん|様(?!子)|さま|旦那|主人|お年寄り|高齢者|女性|男性|誰|私|僕|俺"),
             JA_ASKED = Patterns.of("(?:ください|下さい|なさい|ましょう|ましょうか|てね|てよ|お願いします|くれますか|もらえますか|いただけますか)[。！？!?\\s]*$"),
             JA_REFUSED = Patterns.of("てくれ(?:ません|ない|なかった|なく)");
 
