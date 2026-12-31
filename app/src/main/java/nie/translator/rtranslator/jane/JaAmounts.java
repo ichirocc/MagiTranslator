@@ -33,7 +33,7 @@ public final class JaAmounts {
     private static final Pattern PAIR_TIMES = Patterns.of(FREE + "(" + PAIR + ")([十百千])(?=" + TIMES + "|円|歳|才|ミリ|ml|mL|cc|センチ|メートル|キロ|グラム|パーセント|％|%)");
     /** 十、十五分, 二十、三十分 */
     private static final Pattern TWO_TENS = Patterns.of(FREE + "([二三四五六七八九]?十[一二三四五六七八九]?)、([二三四五六七八九]?十[一二三四五六七八九]?)(?=" + TIMES + ")");
-    private static final Pattern NINE_TEN = Patterns.of(FREE + "九、?十(?=日(?:間|ほど|くらい|ぐらい|前|以上|続|熱)|時間|回|錠|人|名|週|[かヶカヵケ箇]月|分(?!の)|割)");
+    private static final Pattern NINE_TEN = Patterns.of(FREE + "九、十(?=日(?:間|ほど|くらい|ぐらい|前|以上|続|熱)|時間|回|錠|人|名|週|[かヶカヵケ箇]月|分(?!の)|割)");
     /** 尿は一リットル二百でした was read as 200 litres */
     private static final Pattern LITRE = Patterns.of("(?<![" + ALL + ".．])([一二三四五六七八九1-9１-９])(?:リットル|リッター)と?([一二三四五六七八九]?)百(?:ミリリットル|ミリ|ml|mL|cc|シーシー)?(?![" + ALL + ".．人円名回グ])");
 
