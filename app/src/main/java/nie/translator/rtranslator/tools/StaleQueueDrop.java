@@ -69,7 +69,7 @@ public final class StaleQueueDrop {
 
     /** a call to do something now that {@link #kept} does not name; only never dropped */
     private static final Pattern NOW = words("待っ|待て|まって|逃げ|にげ|止ま|とめて|とまって|離し|離れ|はなして|どいて|気をつけ|気を付け|つかま|掴ま|押さえ|おさえ|支え|早く|はやく|急い|すぐ|今すぐ|呼んで|ストップ|そのまま|ゆっくり|じっと|消して|座って|すわって|(?:^|[、。,.!！\\s])来て(?:$|[、。,.!！?？\\s])|来て(?:ください|下さい|くれ)"
-                    + "|पर्ख|रोक|भाग|छिटो|चाँडो|होसियार|सावधान|बोलाउ|समात|छोड|अहिले नै",
+                    + "|पर्ख|पख्|रुक|होशियार|छाड|थाम|तुरुन्त|बचाउ|गुहार|चाँडै|रोक|भाग|छिटो|चाँडो|होसियार|सावधान|बोलाउ|समात|छोड|अहिले नै",
             "chờ|đợi|khoan|chạy|mau|nhanh|ngay|gọi|cẩn thận|coi chừng|buông|giữ|đỡ|tránh ra|lẹ|kêu|từ từ|yên|tắt|ráng");
 
     /** whether it is translated however late: {@link #kept}, or a call to do something now */
