@@ -16,7 +16,7 @@ public final class JaAmounts {
     private static final String UNIT = "(?=\\s*(?:ミリ|㎎|㎖|mg|ｍｇ|ml|mL|ｍｌ|cc|CC|ｃｃ|シーシー|マイクロ|グラム|キロ|㎏|kg|ｋｇ|リットル|リッター|L(?![A-Za-z])|錠|包|度|℃|センチ|㎝|cm|ｃｍ|メートル|パーセント|％|%|単位|倍|割|時間))";
     private static final Pattern DECIMAL = Patterns.of("(?<![" + ALL + ".．・])([0-9０-９]{1,4}|[" + K + "十百]{1,7}|ゼロ|れい)(点|コンマ|・|．)([" + K + "0-9０-９]{1,4})" + UNIT);
     /** 血糖値は五点六です: a value told without its unit */
-    private static final Pattern DECIMAL_VALUE = Patterns.of("(?<=(?:血糖値?|体温|検温|熱|体重|CRP|クレアチニン|カリウム|ヘモグロビン)[^。！!？?、" + ALL + "]{0,6})([0-9０-９]{1,4}|[" + K + "十百]{1,7})(点|コンマ)([" + K + "0-9０-９]{1,2})(?![" + ALL + "点])");
+    private static final Pattern DECIMAL_VALUE = Patterns.of("(?<=血圧[^。！!？?]{0,20}[上下][がは]|(?:血糖値?|体温|検温|熱|体重|CRP|クレアチニン|カリウム|ヘモグロビン)[^。！!？?、" + ALL + "]{0,6})([0-9０-９]{1,4}|[" + K + "十百]{1,7})(点|コンマ)([" + K + "0-9０-９]{1,2})(?![" + ALL + "点])");
     private static final Pattern POINT_ONLY = Patterns.of("(?<=^|[、。\\s]|[はをがで])(?:小数点|点|コンマ)([" + K + "0-9０-９]{1,3})" + UNIT);
     /** 三七度五分: 37.5 (三十七度五分 is read by {@link KanjiNumber}) */
     private static final Pattern FEVER = Patterns.of("(?<![" + ALL + "])(三[四五六七八九]|四[〇零一二])度(?:([一二三四五六七八九])分(?![間後前お]|ごと)|(半))");
@@ -43,6 +43,18 @@ public final class JaAmounts {
     /** 血圧は九十六十, 百二十八十; 百五十 alone is one number */
     private static final Pattern PRESSURE_RUN = Patterns.of(SAID + "(二?百[一二三四五六七八九]?十[一二三四五六七八九]?|[六七八九]十[一二三四五六七八九]?)([三四五六七八九]十[一二三四五六七八九]?)(?![" + ALL + "年月日時分人回歳代])");
 
+    /**
+     * A number with 十, 百 or 千 in it, before what is counted. Written in kanji, 21 of 296 sentences came out with another number, in digits none (production
+     * model, 2026-12-31): 百五歳 "15", 千五十円 "150", 二百四号室 "24", 百十一号室 "1100". 数十人, 何百回, 十分 (enough), 十八番, 百日咳, 百人一首 stay.
+     */
+    private static final String D = "[一二三四五六七八九]", NUMBER = "(" + D + "?千(?:" + D + "?百)?(?:" + D + "?十)?" + D + "?|" + D + "?百(?:" + D + "?十)?" + D + "?|" + D + "?十" + D + "?)";
+    private static final Pattern COUNTED = Patterns.of("(?<![" + ALL + "何数幾時.．]|五十歩|麻布|[" + ALL + "][、・〜～~]|[" + ALL + "]から)(?!千[歳才]|十八番|五十歩百|百歳体操|十分(?!(?:間(?!に合|にあ)|後|前|以内|ほど|くらい|ぐらい|程度|おき|ごと)))" + NUMBER
+            + "(?=号室|番(?!茶)|ミリ|センチ|メートル|キロ|グラム|リットル|パーセント|％|%|cc|ml|mL|mg|kg|単位|滴|歩(?!譲|ゆず)|段|度(?!目)|人(?![一十力])|名(?!前|店)|円|回|歳|才(?!能)|分(?!の)|秒|錠|個|枚(?!漬|田|通)|包|時間|日間|週間|[かヶカヵケ箇]月)");
+    /** 血糖値は百八です */
+    private static final Pattern MEASURED = Patterns.of("(?<=血圧[^。！!？?]{0,20}[上下][がは]|(?:血糖値?|血圧|脈拍?|脈拍数|酸素飽和度|サチュレーション)[^。！!？?、" + ALL + "何数幾]{0,6})" + NUMBER + "(?![" + ALL + "年月日時分秒人回歳代台何数]|[、・〜～~と][" + ALL + "])");
+    /** 二〇四号室 */
+    private static final Pattern ROOM = Patterns.of("(?<![" + ALL + "])([一二三四五六七八九][" + K + "]{2,3})(?=号室)");
+
     /** Never throws: on any failure the text comes back as it was. */
     static String toDigits(String text) {
         if (text == null || text.isEmpty()) return text;
@@ -63,6 +75,9 @@ public final class JaAmounts {
             t = LITRE.matcher(t).replaceAll(m -> each(m.group(1)) + "." + (m.group(2).isEmpty() ? "1" : each(m.group(2))) + "リットル");
             t = HALF.matcher(t).replaceAll(m -> each(m.group(1)) + ".5" + m.group(2));
             if (t.contains("血圧")) t = PRESSURE_RUN.matcher(PRESSURE.matcher(t).replaceAll(JaAmounts::pressure)).replaceAll(JaAmounts::pressure);
+            t = COUNTED.matcher(t).replaceAll(m -> whole(m.group(1)));
+            t = MEASURED.matcher(t).replaceAll(m -> whole(m.group(1)));
+            t = ROOM.matcher(t).replaceAll(m -> each(m.group(1)));
             return t;
         } catch (RuntimeException e) {
             return text;
@@ -102,6 +117,6 @@ public final class JaAmounts {
     /** 十二 12, 百二十五 125, 三七 37, ゼロ 0 */
     private static String whole(String s) {
         if ("ゼロ".equals(s) || "れい".equals(s)) return "0";
-        return s.indexOf('十') < 0 && s.indexOf('百') < 0 ? each(s) : Long.toString(KanjiNumber.parse(s));
+        return s.indexOf('十') < 0 && s.indexOf('百') < 0 && s.indexOf('千') < 0 ? each(s) : Long.toString(KanjiNumber.parse(s));
     }
 }
