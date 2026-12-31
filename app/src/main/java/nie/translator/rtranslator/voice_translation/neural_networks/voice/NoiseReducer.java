@@ -72,7 +72,13 @@ public final class NoiseReducer {
                 if (!enabled(c) || !ParakeetJa.enabled(c) || !ensureLoaded(c)) return;
                 boolean guard = guarded(c);
                 long wall = SystemClock.elapsedRealtime(), cpu = SystemClock.currentThreadTimeMillis();
-                boolean fast = first(guard, () -> nativeFeed(handle, pcm));
+                boolean fast;
+                nie.translator.rtranslator.plamo.PlamoEngine.noiseReduction(true);   //a translation leaves it a core
+                try {
+                    fast = first(guard, () -> nativeFeed(handle, pcm));
+                } finally {
+                    nie.translator.rtranslator.plamo.PlamoEngine.noiseReduction(false);
+                }
                 wall = SystemClock.elapsedRealtime() - wall;
                 cpu = SystemClock.currentThreadTimeMillis() - cpu;
                 float pace = nativePace(handle);

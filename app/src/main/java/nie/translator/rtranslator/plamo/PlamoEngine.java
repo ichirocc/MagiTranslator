@@ -33,13 +33,21 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     /**
-     * The threads of a translation unless told otherwise. Pixel 10 Pro XL, speed test of magi.625, cool phone, two
-     * sentences: 3 threads 4838 ms, 4: 3837, 5: 3903, 6: 3864 (2: 10887). A fifth and a sixth only take cores from
-     * hearing and the noise reduction, and warm the phone.
+     * The threads of a translation unless told otherwise. Pixel 10 Pro XL, speed test of magi.691, cool phone, two
+     * sentences: 3 threads 6232 ms, 4: 3953, 5: 3461, 6: 3296 (magi.581: 6 took 23% less than 4).
      */
-    static final int ENOUGH_THREADS = 4;
+    static final int MOST_THREADS = 6;
+    /** the most of them while the noise reduction works, which falls behind when the cores are full (device magi.677), and
+     *  while nobody watches the heat (setting thermalProfile off) */
+    static final int BESIDE_THREADS = 4;
 
-    static int defaultThreads(int cores) { return Math.max(1, Math.min(cores, ENOUGH_THREADS)); }
+    static int defaultThreads(int cores) { return Math.max(1, Math.min(cores, MOST_THREADS)); }
+
+    /** the cap for the native engine: {@code asked} with {@link #setThreadCap} (0: none), {@code reducing}: the noise reduction works */
+    static int cap(int asked, boolean reducing) {
+        int c = asked > 0 ? asked : BESIDE_THREADS;
+        return reducing ? Math.min(c, BESIDE_THREADS) : c;
+    }
 
     /** a translation of {@code threads} beside a recognition: two cores, or with cpuThreadBudget half of them, left free */
     static int threadsBeside(int threads, int cores, boolean budget) {
@@ -67,6 +75,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         PlamoEngine e = new PlamoEngine(h, contextTokens);
         e.threads = t;
         e.threadsNow = t;
+        capToNative();
         return e;
     }
 
@@ -89,13 +98,15 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (r != null) r.run();
     }
     public int threads() { return threads; }
+    /** the threads of a translation that begins now */
+    public int threadsAlone() { return under(threads, capNow); }
     /** magi.421 (BUG-10, log only): the threads set now, and whether a call since {@link #resetContended()} ran on fewer */
     public int threadsNow() { return threadsNow; }
     /** the threads of the last call that wrote a translation: threadsNow is also set by reading ahead and one-token calls after it */
     private volatile int genThreads;
-    /** the cap the native engine has now (setThreadCap, 0: none), and the lowest one while the last translation was
+    /** the cap the native engine has now ({@link #cap}), and the lowest one while the last translation was
      *  written: the engine computes on fewer threads than threadsNow under a cap, and the log said the larger count */
-    private static volatile int capNow, lowCap;
+    private static volatile int capNow = BESIDE_THREADS, lowCap;
     private static int under(int threads, int cap) { return cap > 0 ? Math.min(threads, cap) : threads; }
     public int genThreads() { return genThreads > 0 ? genThreads : threadsNow; }
     private volatile boolean contended = false;
@@ -541,12 +552,26 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private static native void nativeSetThreadCap(int cap);
 
     /**
-     * magi.401 (setting cpuThreadBudget): caps the threads of the generation running now and of later ones (0 = no cap).
+     * magi.401 (setting cpuThreadBudget): caps the threads of the generation running now and of later ones (0 = as when
+     * nobody watches the heat, {@link #BESIDE_THREADS}).
      * Read by the engine before every forward pass, so a call already generating gives cores up to recognition at once.
      */
     public static void setThreadCap(int cap) {
-        capNow = Math.max(0, cap);
-        if (generating && !measuring && cap > 0 && (lowCap == 0 || cap < lowCap)) lowCap = cap;
+        synchronized (CAP) { asked = Math.max(0, cap); capAgain(); }
+    }
+
+    /** the noise reduction begins or ends a piece of sound: it needs a core of its own meanwhile */
+    public static void noiseReduction(boolean works) {
+        synchronized (CAP) { reducing = Math.max(0, reducing + (works ? 1 : -1)); capAgain(); }
+    }
+
+    private static int asked, reducing;
+
+    private static void capAgain() {
+        int c = cap(asked, reducing > 0);
+        if (c == capNow) return;
+        capNow = c;
+        if (generating && !measuring && (lowCap == 0 || c < lowCap)) lowCap = c;
         capToNative();
     }
 

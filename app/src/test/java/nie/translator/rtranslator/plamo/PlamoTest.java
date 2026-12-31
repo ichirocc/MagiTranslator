@@ -85,7 +85,9 @@ public class PlamoTest {
 
     public static void main(String[] args) throws Exception {
         // ---- the threads of a translation ----
-        check(PlamoEngine.defaultThreads(6) == 4 && PlamoEngine.defaultThreads(3) == 3 && PlamoEngine.defaultThreads(1) == 1, "4 threads, fewer on fewer cores");
+        check(PlamoEngine.defaultThreads(6) == 6 && PlamoEngine.defaultThreads(8) == 6 && PlamoEngine.defaultThreads(3) == 3 && PlamoEngine.defaultThreads(1) == 1, "6 threads, fewer on fewer cores");
+        check(PlamoEngine.cap(6, false) == 6 && PlamoEngine.cap(6, true) == 4 && PlamoEngine.cap(3, true) == 3 && PlamoEngine.cap(0, false) == 4 && PlamoEngine.cap(0, true) == 4,
+                "6 only on a cool phone whose heat is watched and while the noise reduction rests");
         check(PlamoEngine.threadsBeside(4, 6, false) == 4 && PlamoEngine.threadsBeside(6, 6, false) == 4, "beside a recognition: 4 of 6 cores, as before, not 2");
         check(PlamoEngine.threadsBeside(4, 6, true) == 3 && PlamoEngine.threadsBeside(6, 6, true) == 3, "with half the cores each: 3, as before");
         check(PlamoEngine.threadsBeside(4, 3, false) == 2 && PlamoEngine.threadsBeside(1, 1, false) == 1, "never more than its own count");
