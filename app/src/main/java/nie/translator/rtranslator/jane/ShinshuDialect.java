@@ -14,10 +14,17 @@ public final class ShinshuDialect {
 
     private static final String END = "(?=[。、！!？?…\\s」]|$|ね|よ|な|わ)";
 
+    /** not しずく, もずく, まずく, つまずく, 傷がうずく, うなずく, 近ずく, 力ずく */
+    private static final String NO_WORD = "(?<![しもまみき気近片色根勘子力腕金得算談意知柄]|うな|ちか|かた|[^も]う|^う)";
+    /** not a child's いたずら; 食べていたずら is the dialect */
+    private static final String NO_MISCHIEF = "(?<![^てで]いた|^いた)";
+
     private static final String MAKES = "(?<=\\p{IsHan}[かがさたなばまらわ]せ|\\p{IsHan}[べめえけれてね]?させ|[てで]もらわせ|(?<!\\p{IsHan})(?![損得])\\p{IsHan}せ)";
     private static final Pattern[] FROM = {
-            Patterns.of("ごした(?:い|ぁ|ー|ぇ)|ごしてぇ|ごしてー|ごしてえ"),
-            Patterns.of("ごしたかった"),
+            // ordinary words that only look like the dialect (everyday talk, 422,202 lines, 2027-01-01): 過ごしたい came out as 過疲れた,
+            // もずくは as もやる気は, 引きずらないで as 引きだろうないで, いまだに。 as いまだね。
+            Patterns.of("(?<![過すほ]|をに)(?:ごした(?:い|ぁ|ー|ぇ)|ごしてぇ|ごしてー|ごしてえ)"),
+            Patterns.of("(?<![過すほ]|をに)ごしたかった"),
             Patterns.of("しゃっこい"),
             Patterns.of("しゃっこく"),
             Patterns.of("ぬくとい|ぬくい"),
@@ -28,11 +35,11 @@ public final class ShinshuDialect {
             Patterns.of("かたして"),
             Patterns.of("かたす" + END),
             Patterns.of("ずくなし"),
-            Patterns.of("ずく(?=が|を|は|も|出|だ)"),
+            Patterns.of(NO_WORD + "ずく(?=が|を|は|も|出|だ)"),
             Patterns.of("(?<![火灯気電])(?<!を)おつけ(?=[はがを]|の(?!まま)|も(?!の|し|でき))"),   // miso soup; 電気をおつけします is to switch on
-            Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])ずらか" + END),
-            Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])ずら" + END),
-            Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])だに(?=[。！!？?…\\s」]|$|ね|な)"),
+            Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])" + NO_MISCHIEF + "ずらか" + END),
+            Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])" + NO_MISCHIEF + "ずら(?=[。、！!？?…\\s」]|$|ね|よ|[なわ](?:[ぁあー。、！!？?…\\s」]|$))"),
+            Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])(?<!いま|から|は|未|今)だに(?=[。！!？?…\\s」]|$|ね|な)"),
             Patterns.of("だもんで|そいだで"),
             Patterns.of("おらほ"),
             Patterns.of("おいでなんし"),
