@@ -6282,6 +6282,12 @@ viin	Cho tôi uống nước được không?	Tôi uống nước được khôn
 viin	Bà nằm yên tâm nhé.	Bà hãy nằm yên tâm nhé.
 viin	Bà ngồi yên cho con cắt móng tay nhé.	Bà hãy ngồi yên, tôi sẽ cắt móng tay nhé.
 viin	Con cho bà uống thuốc rồi.	Con đã cho bà uống thuốc rồi.
+viin	Bà sốt 38 độ em cho uống thuốc hạ sốt rồi.	Bà sốt 38 độ, em đã cho uống thuốc hạ sốt rồi.
+viin	Bà chảy máu em băng lại rồi.	Bà chảy máu, em đã băng vết thương xong rồi.
+viin	Em cho thở oxy rồi.	Em đã cho thở oxy rồi.
+viin	Bà muốn em cho uống thuốc rồi.	Bà muốn em cho uống thuốc rồi.
+viread	bà sốt 38 độ em cho uống thuốc hạ sốt rồi	Bà sốt 38 độ, em đã cho uống thuốc hạ sốt rồi.
+viread	em băng lại rồi	Em đã băng vết thương xong rồi.
 viin	Con đo nhiệt độ cho bà.	Tôi sẽ đo nhiệt độ cho bà nhé.
 viin	Con thay tã cho bà rồi.	Con đã thay tã cho bà rồi.
 viin	Em cho bà ăn rồi.	Em đã cho bà ăn rồi.
