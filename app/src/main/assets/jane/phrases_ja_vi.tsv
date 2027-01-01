@@ -1237,15 +1237,15 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 暑い？	Có nóng không ạ?
 眠い？	Có buồn ngủ không ạ?
 眠れた？	Có ngủ được không ạ?
-よく眠れた？	Có ngủ được không ạ?
-昨日眠れた？	Hôm qua có ngủ được không ạ?
-昨日は眠れた？	Hôm qua có ngủ được không ạ?
+よく眠れた？	Ngủ có ngon không ạ?
+昨日眠れた？	Tối qua có ngủ được không ạ?
+昨日は眠れた？	Tối qua có ngủ được không ạ?
 お腹すいた？	Có đói bụng không ạ?
 お腹空いた？	Có đói bụng không ạ?
 お腹痛い？	Có đau bụng không ạ?
 お腹が痛い？	Có đau bụng không ạ?
 気持ち悪い？	Có buồn nôn không ạ?
-気分悪い？	Có buồn nôn không ạ?
+気分悪い？	Có thấy khó chịu không ạ?
 めまいする？	Có chóng mặt không ạ?
 薬飲んだ？	Đã uống thuốc chưa ạ?
 お薬飲んだ？	Đã uống thuốc chưa ạ?
@@ -1267,7 +1267,7 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 こっち来て	Lại đây nhé.
 こっちに来て	Lại đây nhé.
 これ持って	Cầm cái này nhé.
-これ持ってて	Cầm giữ cái này nhé.
+これ持ってて	Cầm giúp cái này nhé.
 ここ押さえて	Giữ chặt chỗ này nhé.
 ゆっくりでいいよ	Cứ từ từ thôi ạ.
 ゆっくり食べて	Ăn từ từ nhé.
@@ -1332,7 +1332,7 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 手上げて	Giơ tay lên nhé.
 ここつかまって	Bám vào đây nhé.
 ここにつかまって	Bám vào đây nhé.
-ありがとう、助かった	Cảm ơn, may quá.
+ありがとう、助かった	Cảm ơn nhé, đỡ cho tôi quá.
 また明日ね	Hẹn mai gặp lại nhé.
 今日休み？	Hôm nay nghỉ ạ?
 明日休み？	Ngày mai nghỉ ạ?
@@ -1357,9 +1357,9 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 どこが痛いですか	Đau ở đâu ạ?
 まだ痛いですか	Vẫn còn đau ạ?
 眠いですか	Có buồn ngủ không ạ?
-よく眠れましたか	Có ngủ được không ạ?
+よく眠れましたか	Ngủ có ngon không ạ?
 眠れましたか	Có ngủ được không ạ?
-昨日はよく眠れましたか	Hôm qua có ngủ được không ạ?
+昨日はよく眠れましたか	Tối qua ngủ có ngon không ạ?
 お腹がすきましたか	Có đói bụng không ạ?
 お腹が空きましたか	Có đói bụng không ạ?
 お腹が痛いですか	Có đau bụng không ạ?
@@ -1431,4 +1431,4 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 すぐ行きます	Tôi đến ngay.
 すぐに行きます	Tôi đến ngay.
 休憩に行ってもいいですよ	Đi nghỉ giải lao được rồi ạ.
-休憩してもいいですよ	Đi nghỉ giải lao được rồi ạ.
+休憩してもいいですよ	Nghỉ giải lao được rồi ạ.
