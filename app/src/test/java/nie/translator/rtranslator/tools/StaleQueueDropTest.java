@@ -33,6 +33,12 @@ public class StaleQueueDropTest {
             check(!StaleQueueDrop.keep(s), "may be dropped: " + s);
         for (String[] k : new String[][]{{"medicine", "薬を二錠飲まないでください。"}, {"emergency", "息が苦しいです。"}, {"not", "पानी नदिनुहोस्।"}, {"not", "Đừng đứng dậy."}, {"number", "Uống hai ly."}, {"number", "दुई पटक"}, {"number", "明日は5月です。"}})
             check(k[0].equals(StaleQueueDrop.kept(k[1])), k[0] + ": " + k[1]);
+        for (String s : new String[]{"今日の夕食は全部は食べませんでした。", "水分は三百ミリ飲みました。", "右足は動かさないようにしてください、さっき手術をしたばかりなので。", "このお茶にはとろみがついていないので、出すのをやめてください。", "二〇三号室の方がまだ戻っていないようです、見てきてもらえますか。", "右ではなく左の手すりを使ってもらってくださいね、お願いします。", "飲ませなければなりません。", "アレルギーかもしれません。", "危ないです。", "まだです、行っていません。", "पानी नदिनुहोस्।", "Đừng đứng dậy."})
+            check(StaleQueueDrop.keepLate(s, 200_000, 20), "kept in a talk that ran away: " + s);
+        for (String s : new String[]{"雨が降るかもしれません。", "間違いなく鍵をかけたと思います。", "一番いい方法を考えましょう。", "これは便利じゃないですか。", "明日までに決めなきゃいけないんです。"})
+            check(!StaleQueueDrop.keepLate(s, 46_000, 3), "denies nothing, no amount: " + s);
+        for (String s : new String[]{"この会社では去年から三百人の社員が新しい仕組みを使い始めています。", "昔の映画は今のように色がついていないので、想像しながら見るのが楽しいんです。"})
+            check(StaleQueueDrop.keepLate(s, 90_000, 20) && StaleQueueDrop.keepLate(s, 200_000, 7) && !StaleQueueDrop.keepLate(s, 90_001, 8), "left out only in a talk that ran away: " + s);
         String mark = StaleQueueDrop.mark("訳を省きました");
         check(StaleQueueDrop.isMark(mark) && mark.endsWith("訳を省きました"), "the mark is known again");
         check(!StaleQueueDrop.isMark("今日はいい天気ですね。") && !StaleQueueDrop.isMark("") && !StaleQueueDrop.isMark(null), "a translation is no mark");

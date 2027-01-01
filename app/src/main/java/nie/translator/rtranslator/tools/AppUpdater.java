@@ -39,6 +39,8 @@ import java.util.Set;
 import nie.translator.rtranslator.BuildConfig;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.downloader.AppUpdate;
+import nie.translator.rtranslator.voice_translation.VoiceTranslationService;
+import nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.WalkieTalkieService;
 
 /**
  * Setting autoUpdate (on by default; in the dialog of the version row): once a day, on a network that is not metered, the latest release on GitHub is
@@ -121,7 +123,10 @@ public final class AppUpdater {
         if (tag == null || ready(c) == null) return;
         if (tag.equals(s.getString(S_FAILED, null))) return;
         if (now || !busy(c)) install(c);
-        else soon(c, RETRY_MS);
+        else {
+            Log.i(TAG, tag + " is ready, waits: the app is in use");
+            soon(c, RETRY_MS);
+        }
     }
 
     public static void set(Context c, boolean on) {
@@ -132,12 +137,18 @@ public final class AppUpdater {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, true);
     }
 
+    /** a conversation left open with the microphone off for so long is no reason to wait (its text is in the history) */
+    private static final long RESTING_MS = 10L * 60 * 1000;
+
     /** a screen of the app is shown, or it works in a foreground service (conversation, translation, model download) */
     private static boolean busy(Context c) {
         synchronized (AppUpdater.class) { if (shown > 0) return true; }
         ActivityManager am = c.getSystemService(ActivityManager.class);
         if (am == null) return true;
-        for (ActivityManager.RunningServiceInfo i : am.getRunningServices(100)) if (i.foreground) return true;   //the app's own only
+        boolean resting = TalkHistory.on(c) && VoiceTranslationService.restingMillis() >= RESTING_MS;
+        for (ActivityManager.RunningServiceInfo i : am.getRunningServices(100)) {   //the app's own only
+            if (i.foreground && !(resting && WalkieTalkieService.class.getName().equals(i.service.getClassName()))) return true;
+        }
         return false;
     }
 

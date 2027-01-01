@@ -604,6 +604,14 @@ public class Recorder {
     private static final java.util.Set<Recorder> LIVE = java.util.Collections.synchronizedSet(
             java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
 
+    /** a microphone is open, whether somebody speaks or not */
+    public static boolean anyOpen() {
+        synchronized (LIVE) {
+            for (Recorder r : LIVE) if (r != null && r.mThread != null) return true;
+        }
+        return false;
+    }
+
     /** magi.191: true while any recorder is capturing speech (voice started, not yet ended) */
     public static boolean anyRecording() {
         synchronized (LIVE) {

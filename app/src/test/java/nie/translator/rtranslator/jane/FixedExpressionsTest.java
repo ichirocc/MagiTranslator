@@ -5829,6 +5829,10 @@ public class FixedExpressionsTest {
             {"vi", "食べるのが遅いです。", "食べるのが遅=ăn chậm"}, {"vi", "食事の前に、手を洗わせてください。", "手を洗わせて=cho bác ấy rửa tay"}, {"vi", "食事はまだです。", "まだ=chưa ăn"},
             {"vi", "飲み終わるまで、見ていてください。", "見てい=trông chừng bác ấy"},
         }) eq(hints("ja", h[0], h[1]), h[2], "an order between carers " + h[0] + " " + h[1]);
+        for (String[] p : new String[][]{{"100割る5は20です。", "100÷5は20です。"}, {"qrコードを見せてください。", "QRコードを見せてください。"}, {"明日、mriを撮ります。", "明日、MRIを撮ります。"}, {"ctの検査があります。", "CTの検査があります。"}, {"spo2を測ります。", "SpO2を測ります。"}, {"gpuが速いです。", "GPUが速いです。"}, {"ccの話です。", "ccの話です。"}, {"5割る2", "5÷2"}}) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[1], "small letters, division " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "small letters, division, Vietnamese " + p[0]);
+        }
         // out of the bath, dizzy from the hot water, offers, who got angry, take along, clap (2027-01-01)
         for (String[] p : new String[][]{
             {"お風呂から上がってください。", "浴室から出てください。", "お風呂から上がってください。"}, {"お風呂から上がったら、水を飲んでください。", "浴室から出たら、水を飲んでください。", "お風呂から上がったら、水を飲んでください。"},
