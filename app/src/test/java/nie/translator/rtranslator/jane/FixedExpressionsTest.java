@@ -4683,8 +4683,8 @@ public class FixedExpressionsTest {
         // 702: a line of the book after a call; neither anh nor chị, and not what tells about the one named
         try {
             ViPhrases called = ViPhrases.load(new java.io.StringReader("手を洗ってください\tXin hãy rửa tay\nお風呂に入りました\tĐã tắm rồi\n座ってください\tMời anh/chị ngồi\nOKですか\tOK không?\n"));
-            eq(called.lookupJaVi("田中さん、手を洗ってください。"), "Tanaka san ơi, xin hãy rửa tay");
-            eq(called.lookupJaVi("大野様、OKですか"), "Ono san ơi, OK không?");
+            eq(called.lookupJaVi("田中さん、手を洗ってください。"), "Tanaka san ơi, xin hãy rửa tay", "a call, then a line of the book");
+            eq(called.lookupJaVi("大野様、OKですか"), "Ono san ơi, OK không?", "OK stays in capitals");
             for (String s : new String[]{"田中さん、お風呂に入りました", "田中さん、座ってください", "看護師さん、手を洗ってください", "田中さん、佐藤さん、手を洗ってください"})
                 if (called.lookupJaVi(s) != null) throw new AssertionError(s + ": " + called.lookupJaVi(s));
         } catch (java.io.IOException e) { throw new AssertionError(e); }
