@@ -51,7 +51,8 @@ public final class ViPhrases {
         return hit != null ? hit : CountingNumbers.toVi(ja);
     }
 
-    private String inBook(String ja) {
+    /** without a called name before it (NamedPhrase): what the Rust answers */
+    String inBook(String ja) {
         if (ja.trim().isEmpty()) return null;
         String hit = jaVi.get(PhraseBook.keyJa(ja));
         if (hit == null) hit = jaViUsual.get(PhraseBook.phraseKey(ja));
