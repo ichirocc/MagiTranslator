@@ -1306,10 +1306,10 @@ public class ViAmountsTest {
         whole("Nhiệt độ của bà ba mươi bảy độ hai", "Thân nhiệt của bà 37,2 độ");
         whole("Bác nặng bốn năm mươi ký", "Bác nặng 40-50 kg");
         whole("Nặng năm mươi năm lăm ký", "Nặng 50-55 kg");
-        whole("bà sốt ba tám rưỡi báo y tá đi", "bà sốt 38,5 độ. Hãy báo y tá đi");
-        whole("huyết áp một trăm bảy mươi trên chín mươi báo y tá đi", "huyết áp là 170/90 mmHg. Hãy báo y tá đi");
+        whole("bà sốt ba tám rưỡi báo y tá đi", "bà sốt 38,5 độ. Hãy báo cho y tá đi");
+        whole("huyết áp một trăm bảy mươi trên chín mươi báo y tá đi", "huyết áp là 170/90 mmHg. Hãy báo cho y tá đi");
         whole("bà sốt ba tám phẩy năm chị ơi gọi y tá đi", "bà sốt 38,5 độ. Chị ơi hãy gọi y tá đi");
-        whole("mạch một trăm hai mươi oxy chín mươi báo bác sĩ nhé", "mạch là 120, SpO2 là 90. Báo bác sĩ nhé");
+        whole("mạch một trăm hai mươi oxy chín mươi báo bác sĩ nhé", "mạch là 120, SpO2 là 90. Hãy báo cho bác sĩ nhé");
         whole("ông uống hai trăm rưỡi mi li lít nước rồi bác ăn cơm chưa", "ông uống 250 ml nước rồi. Bác ăn cơm chưa");
         whole("huyết áp cao quá một trăm tám mươi trên một trăm chị ơi gọi bác sĩ đi", "huyết áp cao quá, 180/100 mmHg. Chị ơi hãy gọi bác sĩ đi");
         whole("Oxy dưới chín mươi thì báo em ngay", "SpO2 dưới 90 thì báo em ngay");
