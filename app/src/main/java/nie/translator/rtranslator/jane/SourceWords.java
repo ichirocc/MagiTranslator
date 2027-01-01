@@ -2244,6 +2244,10 @@ final class SourceWords {
             {words("(?<=^|[.!?,\\n]\\s?|" + B + "(?:hôm nay|sáng nay|chiều nay|tối nay|hôm qua|tối qua|đêm qua|mai|ngày mai|giờ|bây giờ|dạo này|nên|vì|do|tại|mà|nhưng|ơi|ơi,) )(" + THE_ONE + "|em|tôi|con|cháu|mình|chị|anh|cô|chú)((?: vẫn| cũng| còn| gần như| hoàn toàn| đau quá| mệt quá)?) (" + CANNOT + ")" + CANNOT_REST + CANNOT_END), "$1$2 không $3$4 được"},
             {words("(?<=^|[.!?,\\n]\\s?|" + B + "(?:nói|kêu|than)(?: là| rằng)? )(" + CANNOT_ALONE + ")" + CANNOT_REST + CANNOT_END), "không $1$2 được"}, {words(B + "(mệt|đau|yếu|sốt|nôn|chóng mặt|khó thở|hóc|nghẹn|sặc|sưng|run|tê|liệt|hỏng|hư|kẹt|quá|lắm) (" + CANNOT_ALONE + ")" + CANNOT_REST + CANNOT_END), "$1, không $2$3 được"},
             {words(B + "không đẩy (giường|xe|xe lăn|ghế) được" + W), "không đẩy được $1"},
+            // What happened and what I already did: bà sốt 38 độ em cho uống thuốc hạ sốt rồi was read as 飲んでもらいます (a second dose could follow),
+            // em băng lại rồi as また凍りました (2027-01-01)
+            {words(OPEN + "([^.!?,\\n]{0,30}" + B + ALARM + W + "[^.!?,\\n]{0,24}?) (em|tôi|cháu|con|mình)(?: (?:đã|vừa|mới))? (?=(?:cho|băng|chườm|lau|thay|đo|tiêm|chích|bôi|rửa|đỡ|gọi|báo|ấn|đặt|kê|đắp|hút|vỗ)" + W + "(?:(?! (?:chưa|không|chứ|đi)" + W + ")[^.!?,\\n]){0,40} rồi(?: ạ| nhé| nha)?(?=\\s*(?:[.!?…]|$)))"), "$1, $2 đã "},
+            {words("(?<=" + B + "(?:em|tôi|cháu|con|mình|đã|vừa|mới) )băng(?: bó)? lại(?= rồi" + W + ")"), "băng vết thương xong"},
             // What happened and what to do, said in one breath without a mark: tim bà ngừng đập ép tim ngay was read as 心臓マッサージをやめました, bà bất tỉnh
             // không được cho uống nước as 飲ませることができませんでした, and the same for a tube that came off, choking, burns (2027-01-01)
             {words("(" + B + "(?:nghỉ|nằm|ngồi|nằm nghỉ)) rồi\\. đo lại" + W), "$1 rồi đo lại"},
@@ -3504,8 +3508,8 @@ final class SourceWords {
             {words(OPEN + "(?:con|cháu) sợ (ông|bà|cụ|bác|cô|chú|ngoại|nội) (?:bị )?(?=(?:té|ngã|sặc|nghẹn|lạnh|mệt|đau|sốt|trượt)" + W + ")"), "tôi lo $1 bị "},
             {words(OPEN + "(?:con|cháu) (?:không|hổng) làm (?:ông|bà|cụ|bác|cô|chú|ngoại|nội) đau(?: đâu| đâu mà)?" + CLOSE), "sẽ không đau đâu"},
             {words(OPEN + "(?:con|cháu) đi (?:(?:một|1) )?(?:chút|lát|tí|xíu)(?:,)? (?:rồi |là )?(?:quay lại|trở lại|về|vô|vào)(?: ngay| liền)?(?= (?:ạ|nhé|đó|đấy)" + W + "|" + CLOSE + ")"), "tôi sẽ quay lại ngay"},
-            // Con cho bà uống thuốc rồi: it is done; read as 飲ませてください, Con đo nhiệt độ cho bà as 測ってください (PLaMo 8B)
-            {words(OPEN + "(con|cháu|em|tôi) (?=(?:cho (?:ông|bà|cụ|bác|cô|chú) (?:uống|ăn)|" + CARES + ")" + W + "(?: (?!(?:đã|chưa|mới|vừa|sẽ|đang|nhé|không|thì|mà|nên|là|khi|lúc|rồi)" + W + ")\\p{L}+){0,7} rồi(?: (?:ạ|ông|bà|cụ|bác|cô|chú|đó|đấy|nhé))*" + CLOSE + ")"), "$1 đã "},
+            // Con cho bà uống thuốc rồi (also em cho thở oxy rồi, 2027-01-01): it is done; read as 飲ませてください, Con đo nhiệt độ cho bà as 測ってください (PLaMo 8B)
+            {words(OPEN + "(con|cháu|em|tôi) (?=(?:cho (?:(?:ông|bà|cụ|bác|cô|chú) )?(?:uống|ăn|thở)|băng|chườm|" + CARES + ")" + W + "(?: (?!(?:đã|chưa|mới|vừa|sẽ|đang|nhé|không|thì|mà|nên|là|khi|lúc|rồi)" + W + ")\\p{L}+){0,7} rồi(?: (?:ạ|ông|bà|cụ|bác|cô|chú|đó|đấy|nhé))*" + CLOSE + ")"), "$1 đã "},
             {words(OPEN + "(?:con|cháu) ((?:" + CARES + ")(?: (?!(?:rồi|chưa|không|được|để)" + W + ")\\p{L}+){0,5} cho (?:ông|bà|cụ|bác|cô|chú))(?: ạ| nè)?" + CLOSE), "tôi sẽ $1 nhé"},
             {words(OPEN + "(?:con|cháu) (cho (?:ông|bà|cụ|bác|cô|chú) (?:uống|ăn)(?: (?!(?:rồi|chưa|không|được|để|nhé|ạ|nè)" + W + ")\\p{L}+){0,4})(?: nhé| ạ| nè)*" + CLOSE), "tôi sẽ $1 nhé"},
             // Con sẽ ở đây với bà: read as 奥さんと一緒に過ごします (the phone's own model)
