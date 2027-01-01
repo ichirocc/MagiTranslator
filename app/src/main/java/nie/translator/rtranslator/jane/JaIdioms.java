@@ -29,9 +29,10 @@ public final class JaIdioms {
             "待たせてごめんなさい",
     };
     // a watching/waiting statement with no subject in the sentence is the speaker's own
-    private static final Pattern SELF_WATCH = Patterns.of("(見守って|見て|そばにいて|ここにいて)(います|いる|ます)(ね|よ)?(?=[。！!]?\\s*$)");
+    // 見ています is mostly not the speaker: 外ばかり見ています, よく時計を見ています; ここで見ています and 見ていますね are (2027-01-01)
+    private static final Pattern SELF_WATCH = Patterns.of("(?:(?:見守って|そばにいて|ここにいて)(?:います|いる|ます)[ねよ]?|(?<=ここで|そばで|側で|傍で|隣で|となりで|横で|近くで|後ろで|うしろで|交代で|代わりに|かわりに|るまで|ここで、|そばで、|隣で、|るまで、)見て(?:います|いる|ます)[ねよ]?|(?<=^|[。、！!？?\\s]|ちゃんと|ずっと|しっかり)見て(?:います|いる|ます)[ねよ])(?=[。！!]?\\s*$)");
     private static final Pattern SENTENCE_END = Patterns.of("(?<=[。！!？?])");
-    private static final Pattern HAS_SUBJECT = Patterns.of("[はが]");
+    private static final Pattern HAS_SUBJECT = Patterns.of("[はが]|(?:私|わたし|あたし|僕|ぼく|俺|おれ|たち|さん|みんな|皆|先生|職員|スタッフ|家族|誰|だれ|[親母父子夫妻])も");
     private static final Pattern NOT_SELF = Patterns.of("ください|下さい|ましょう|ませんか|[か？?][。]?$|て[ねよ]?[。！!]?$");
     // magi.333: an object before 見て is something watched (テレビを見ています), not a person watched over
     private static final Pattern WATCHED_OBJECT = Patterns.of("を(?:[^、。はが]{0,8})見て");

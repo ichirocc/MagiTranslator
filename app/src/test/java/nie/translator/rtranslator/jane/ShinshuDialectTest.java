@@ -47,6 +47,26 @@ public class ShinshuDialectTest {
         eq("お気の毒に。", ShinshuDialect.toStandard("お気の毒に。"));
         eq("ずくずくと痛む", ShinshuDialect.toStandard("ずくずくと痛む"));
         eq("伊藤さんをベッドに移乗してください。", ShinshuDialect.toStandard("伊藤さんをベッドに移乗してください。"));
+        // ordinary words that only look like the dialect (2027-01-01)
+        eq("今日は家で過ごしたい。", ShinshuDialect.toStandard("今日は家で過ごしたい。"));
+        eq("のんびり過ごしたかったです。", ShinshuDialect.toStandard("のんびり過ごしたかったです。"));
+        eq("家族とすごしたいです。", ShinshuDialect.toStandard("家族とすごしたいです。"));
+        eq("今日はほんとに疲れた。", ShinshuDialect.toStandard("今日はほんとにごしたい。"));
+        eq("もずくは食べられますか。", ShinshuDialect.toStandard("もずくは食べられますか。"));
+        eq("点滴のしずくが落ちていません。", ShinshuDialect.toStandard("点滴のしずくが落ちていません。"));
+        eq("味はまずくはないです。", ShinshuDialect.toStandard("味はまずくはないです。"));
+        eq("傷がうずくので、見てください。", ShinshuDialect.toStandard("傷がうずくので、見てください。"));
+        eq("力ずくは、いけません。", ShinshuDialect.toStandard("力ずくは、いけません。"));
+        eq("もうやる気が出ない。", ShinshuDialect.toStandard("もうずくが出ない。"));
+        eq("足を引きずらないで歩いてください。", ShinshuDialect.toStandard("足を引きずらないで歩いてください。"));
+        eq("シーツをずらないようにしてください。", ShinshuDialect.toStandard("シーツをずらないようにしてください。"));
+        eq("孫のいたずらね。", ShinshuDialect.toStandard("孫のいたずらね。"));
+        eq("食べていただろう。", ShinshuDialect.toStandard("食べていたずら。"));
+        eq("手続きがわずらわしいです。", ShinshuDialect.toStandard("手続きがわずらわしいです。"));
+        eq("もう寝るだろうよ。", ShinshuDialect.toStandard("もう寝るずらよ。"));
+        eq("そうだろうなあ。", ShinshuDialect.toStandard("そうずらなあ。"));
+        eq("いまだに。", ShinshuDialect.toStandard("いまだに。"));
+        eq("未だに。", ShinshuDialect.toStandard("未だに。"));
         String same = "こんにちは";
         System.out.println((ShinshuDialect.toStandard(same) == same ? "ok   " : "FAIL ") + "unchanged: the same object");
         if (ShinshuDialect.toStandard(same) != same) failures++;

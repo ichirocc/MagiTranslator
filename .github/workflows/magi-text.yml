@@ -32,13 +32,24 @@ jobs:
           sh magi-text/tools/sync_rules.sh
           git diff --stat -I '^# Written by' -- magi-text/src/rules
           git diff --quiet -I '^# Written by' -- magi-text/src/rules || echo "::warning::magi-text/src/rules differ from the Java; run magi-text/tools/sync_rules.sh"
-      # every text of the repository through both sides, and through the app's own entry to the Rust as the setting
-      # rustTextCompare runs it (tools/jni-host). Fails on a difference, as "magi-text on Android" does
-      - name: The same answers as the Java
-        run: sh magi-text/tools/parity.sh
       # made-up conversations: the whole way of a sentence (PlamoTranslator and src/plamo)
       - name: The same conversations as the Java
         run: sh magi-text/tools/plamo_parity.sh
       # made-up photos: the ruled lines, the order to read, what was crossed out (PhotoPage and src/photo)
       - name: The same photos as the Java
         run: sh magi-text/tools/photo_parity.sh
+  # every text of the repository through both sides, and through the app's own entry to the Rust as the setting
+  # rustTextCompare runs it (tools/jni-host). Fails on a difference, as "magi-text on Android" does. In four parts, each on
+  # its own machine: one after the other they took 40 minutes, and every release waited for them
+  answers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: The same answers as the Java
+        run: sh magi-text/tools/parity.sh ${{ matrix.part }} 4
