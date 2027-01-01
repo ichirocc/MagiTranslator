@@ -2012,7 +2012,7 @@ final class SourceWords {
     private static final String HOUR = "một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười|mười một|mười hai|\\d{1,2}";
     // an amount of a dose: tám, hai mươi tư, 12, 1,5; and a sentence that says neither that it is done nor asks for it
     private static final String FIGURE = "(?:một|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|bẩy|tám|chín|mười|mươi|mốt|trăm|linh|lẻ)", AN_AMOUNT = "(?:[0-9]+(?:[.,][0-9]+)?|" + FIGURE + "(?: " + FIGURE + "){0,4})",
-            DOSED = "(?:(?:(?:liều|lượng|tốc độ|lưu lượng) )?(?:oxy|oxi|ô[ -]?xy|insulin|thuốc(?: (?:ngủ|huyết áp|hạ (?:huyết )?áp|giảm đau|an thần|lợi tiểu|nhuận tràng|xổ|hạ sốt|tiểu đường|tim|dạ dày|chống đông))?|dịch truyền|dịch|truyền|nước|liều|lượng|tốc độ)(?: (?:này|đó|(?:của|cho) (?:bà|ông|bác|cụ)))? )?",
+            DOSED = "(?:(?:(?:liều|lượng|tốc độ|lưu lượng) )?(?:oxy|oxi|ô[ -]?xy|insulin|thuốc(?: (?:ngủ|huyết áp|hạ (?:huyết )?áp|giảm đau|an thần|lợi tiểu|nhuận tràng|xổ|hạ sốt|tiểu đường|tim|dạ dày|chống đông))?|利尿剤|白い薬|dịch truyền|dịch|truyền|nước|liều|lượng|tốc độ)(?: (?:này|đó|(?:của|cho) (?:bà|ông|bác|cụ)))? )?",
             A_DOSE = "(?:" + AN_AMOUNT + " ?(?:lít|viên|gói|đơn vị|ml|cc|mg|giọt)|nửa (?:viên|gói|lít))(?![\\p{L}\\p{M}])", FROM_A_DOSE = "(?:từ [^.!?,\\n]{1,20} )?",
             TO_BE_DONE = "(?![^.!?\\n]*(?<!\\p{L})(?:rồi|đã|xong|chưa|không|hả|à|ạ|qua|nãy|vừa|mới|bị|được|hay|nhé|nha|nhá|nghen)(?![\\p{L}\\p{M}]))(?![^.!?\\n]*\\?)";
     // what one may have to do: có phải trả tiền không
@@ -2444,10 +2444,10 @@ final class SourceWords {
             {words(B + "(?:bị )?mắc nghẹn" + W), "bị nghẹn"}, {words(B + "bánh (?:dày|giầy|giày|mochi|gạo nếp)" + W), "餅"},
             {words(B + "(bị|mắc|nhiễm) lao(?! (?:lực|đao|xuống|vào|tới|ra)" + W + ")" + W), "$1 bệnh lao"},
             {words("(?<!" + B + "bị )" + B + "bỏng (nước sôi|nước nóng|dầu|canh)" + W), "bị bỏng $1"}, {words(B + "(?:xả|dội|xối) nước (lạnh|mát) (?:vào|lên|ra)(?= (?:chỗ|vết|tay|chân|ngón|bàn|cánh|da|mặt|người|đùi|lưng|ngực|bụng|đầu)" + W + ")"), "dội nước $1 lên"},
-            // the words themselves: thái dương read as 甲状腺, lợi tiểu as 下剤, chụp cắt lớp as 皮膚を切りました, thở máy as 仮性呼吸, bô vịt as アヒルの便器
+            // the words themselves: thái dương read as 甲状腺, lợi tiểu as 下剤 (uống 利尿剤 buổi tối as 尿の下剤; 利尿剤 is a DOSED word, 2027-01-01), chụp cắt lớp as 皮膚を切りました, thở máy as 仮性呼吸, bô vịt as アヒルの便器
             {words(B + "(?<!(?:năng lượng|ánh|hệ) )thái dương(?! (?:hệ|năng))" + W), "こめかみ"}, {words("(?<=" + B + "(?:da|tay|chân|gót|ngón|lòng bàn chân|lòng bàn tay)" + W + "[^.!?,\\n]{0,20} )(?:có|nổi|mọc) (?:mấy |nhiều |một )?(?:vết |cục |cái )?chai(?: (?:sạn|cứng|chân|tay))?(?! (?:nước|rượu|bia|dầu|thuốc|sữa|thủy tinh|lọ)" + W + ")" + W), "có たこ"}, {words("(?<=" + B + "(?:da|tay|chân|gót|ngón)" + W + "[^.!?,\\n]{0,20} )bị chai(?: (?:sạn|cứng|lì))?(?! (?:nước|rượu|bia|dầu|thuốc|sữa|thủy tinh)" + W + ")" + W), "bị たこができている"},
             {words(B + "nuôi ăn (?:qua|bằng) ống(?: thông)?(?: dạ dày)?" + W), "経管栄養"}, {words(B + "cho (" + PERSONS2 + "(?: " + NAMED_ONE + ")?) ăn (?:qua|bằng) ống(?: thông)?(?: dạ dày)?" + W), "làm 経管栄養 cho $1"},
-            {words("(?<!" + B + "cho )" + B + "(?:đang |phải )?ăn (?:qua|bằng) ống(?: thông)?(?: dạ dày)?" + W), "đang dùng 経管栄養"}, {words(B + "(?:đang )?(?:được |phải )?thở máy" + W), "đang dùng 人工呼吸器"}, {words(B + "(?:thuốc )?lợi tiểu" + W), "利尿剤"},
+            {words("(?<!" + B + "cho )" + B + "(?:đang |phải )?ăn (?:qua|bằng) ống(?: thông)?(?: dạ dày)?" + W), "đang dùng 経管栄養"}, {words(B + "(?:đang )?(?:được |phải )?thở máy" + W), "đang dùng 人工呼吸器"}, {words(B + "(?:thuốc )?lợi tiểu" + W), "利尿剤"}, {words("(?<=利尿剤|白い薬) (?=buổi (?:sáng|trưa|chiều|tối)" + W + ")"), " vào "},
             {words(B + "đai (?:cố định )?(?:lưng|thắt lưng)" + W), "腰のコルセット"}, {words(B + "bô (?:vịt|tiểu)" + W), "尿器"}, {words(B + "ngâm chân cho" + W), "làm 足浴 cho"},
             {words(B + "nước rửa (?:chén|bát|chén bát|bát đĩa)" + W), "食器用洗剤"}, {words(B + "(?:đổ|hắt) nước (?:ở )?trong (?:cái )?(?:xô|thùng)" + W), "đổ バケツの水"}, {words(B + "chải đầu(?= (?:cho|giúp)" + W + ")"), "chải tóc"},
             {words(B + "chụp (?:CT |phim )?cắt lớp(?: vi tính)?" + W), "chụp CT"}, {words(B + "cộng hưởng từ" + W), "MRI"}, {words(B + "(?:được |bị )?mở khí quản" + W), "気管切開をした"}, {words(B + "(?:bị )?lở miệng" + W), "bị 口内炎"},
