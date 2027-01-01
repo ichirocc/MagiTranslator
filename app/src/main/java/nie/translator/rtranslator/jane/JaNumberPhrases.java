@@ -47,6 +47,13 @@ public final class JaNumberPhrases {
             {"((?:[^。、！!？?\\s]{1,10}の)?(?:胸骨圧迫|心臓マッサージ|心マ|人工呼吸|吸引|見守り|夜勤|早番|遅番|日勤|当直|勤務|当番|シフト))を(?:代|替)わって(?=" + TAKEN_OVER + ")", "私の代わりに$1をして"},
             // 受付を代わります: "you check the reception" (Nepali), "I change the receptionist" (Vietnamese)
             {"(?<=^|[。、！!？?])(受付|介助|見守り|配膳|片付け|掃除|記録|入浴介助|食事介助|運転|当番|夜勤|早番|遅番|日勤)を(?:代|替)わり(?=ます(?:[。！!よね]|$)|ましょうか)", "私が代わりに$1をし"},
+            // the hearing writes small letters: qrコード came out as a word that is none, mri stayed as it is (own sentences, 2027-01-02); 100割る5: ten times 100 percent
+            {"([0-9０-９]+)割る([0-9０-９]+)", "$1÷$2"}, {"(?<![A-Za-z0-9])chatgpt(?![A-Za-z0-9])", "ChatGPT"}, {"(?<![A-Za-z0-9])spo2(?![A-Za-z0-9])", "SpO2"},
+            {"(?<![A-Za-z0-9])qr(?![A-Za-z0-9])", "QR"}, {"(?<![A-Za-z0-9])ct(?![A-Za-z0-9])", "CT"}, {"(?<![A-Za-z0-9])mri(?![A-Za-z0-9])", "MRI"}, {"(?<![A-Za-z0-9])pc(?![A-Za-z0-9])", "PC"}, {"(?<![A-Za-z0-9])dvd(?![A-Za-z0-9])", "DVD"},
+            {"(?<![A-Za-z0-9])cd(?![A-Za-z0-9])", "CD"}, {"(?<![A-Za-z0-9])usb(?![A-Za-z0-9])", "USB"}, {"(?<![A-Za-z0-9])sns(?![A-Za-z0-9])", "SNS"}, {"(?<![A-Za-z0-9])gps(?![A-Za-z0-9])", "GPS"}, {"(?<![A-Za-z0-9])aed(?![A-Za-z0-9])", "AED"},
+            {"(?<![A-Za-z0-9])ecg(?![A-Za-z0-9])", "ECG"}, {"(?<![A-Za-z0-9])led(?![A-Za-z0-9])", "LED"}, {"(?<![A-Za-z0-9])icu(?![A-Za-z0-9])", "ICU"}, {"(?<![A-Za-z0-9])pcr(?![A-Za-z0-9])", "PCR"}, {"(?<![A-Za-z0-9])bmi(?![A-Za-z0-9])", "BMI"},
+            {"(?<![A-Za-z0-9])adl(?![A-Za-z0-9])", "ADL"}, {"(?<![A-Za-z0-9])qol(?![A-Za-z0-9])", "QOL"}, {"(?<![A-Za-z0-9])pdf(?![A-Za-z0-9])", "PDF"}, {"(?<![A-Za-z0-9])id(?![A-Za-z0-9])", "ID"}, {"(?<![A-Za-z0-9])ai(?![A-Za-z0-9])", "AI"},
+            {"(?<![A-Za-z0-9])gpu(?![A-Za-z0-9])", "GPU"}, {"(?<![A-Za-z0-9])cpu(?![A-Za-z0-9])", "CPU"}, {"(?<![A-Za-z0-9])gpt(?![A-Za-z0-9])", "GPT"}, {"(?<![A-Za-z0-9])dna(?![A-Za-z0-9])", "DNA"}, {"(?<![A-Za-z0-9])rna(?![A-Za-z0-9])", "RNA"},
             // 数十人が来ました: "about ten" (Nepali)
             {"数(?:十|10)(?=人|名)", "何十"},
             {"(?<=^|[。、！!？?])動かさずに(?=、?[^。、！!？?]{0,10}待)", "動かさないで"},

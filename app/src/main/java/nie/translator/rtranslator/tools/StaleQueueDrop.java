@@ -76,4 +76,36 @@ public final class StaleQueueDrop {
     public static boolean keep(String text) {
         return text != null && (kept(text) != null || NOW.matcher(Normalizer.normalize(text, Normalizer.Form.NFC)).find());
     }
+
+    /** a "not" that denies nothing, and the sayings that only hold one: 〜じゃないですか, 〜んじゃないかと, 〜なきゃいけない, かもしれない, 間違いなく */
+    private static final Pattern NO_DENIAL = Pattern.compile("(?:じゃ|では)(?:ない|ありません)(?=(?:の|ん)?(?:です|でしょう)?(?:か(?![らもぎ])|かね|よね))|(?:なければ|なくては|なくちゃ|なきゃ|ないと)、?(?:いけ|なら|なり|だめ|ダメ|まず)(?:なかった|ない|ません|い)?"
+            + "|かも(?:しれ|知れ)(?:ない|ません)|(?:間違い|まちがい|違い|何気|さりげ|限り|とめど)なく|(?:間違い|違い|仕方|仕方が|しょうが|とんでも|もったい|つまら|さりげ|少|すく)ない(?!で)|すみません|すいません|ないし(?:は|、)|(?:わけ|訳)(?:では|じゃ)(?:ない|ありません)"
+            + "|なんじゃないん");
+    /** a number that tells no amount: 一つの方法, 一番, 一体, 21世紀, 一個一個 */
+    private static final Pattern NO_AMOUNT = Pattern.compile("(?:一|1|１|ひと)つの?(?=(?:方法|考え|理由|例|話|こと|解決|選択|その)|と(?:して|か|言))|その一つ|一番(?!目)|一体|一応|一般|一部|一致|一緒|一方|一生懸命|一旦|一瞬|一気|一言|ひと言|一個一個|一つ一つ|ひとつひとつ|一人一人|一人ひとり|第一に|統一|唯一|世界一|万が一|万一|"
+            + "[0-9０-９一二三四五六七八九十]{1,3}(?:世紀|年代|倍(?!量))|百科|千葉|三角|四角|七夕|八百屋|十分に");
+    private static final Pattern JAPANESE = Pattern.compile("[ぁ-んァ-ヶ一-龥]");
+
+    static final long RUNAWAY_MS = 90_000;
+    static final int RUNAWAY_BEHIND = 8, SHORT = 15;
+    /** what a "not" or a number must be about in a talk that ran away (a lecture, a television): care, an order not to, a measured amount */
+    private static final Pattern OF_CARE = Pattern.compile("飲[まみむめんも]|のま(?:せ|な)|食べ|食事|水分|塗[らりるっ]|貼[らりるっ]|利用者|入居者|患者|入浴|風呂|トイレ|排泄|尿|便(?![利所箋])|おむつ|オムツ|体温|検温|体位|車椅子|車いす|ベッド|居室|号室|夜勤|申し送り|介助"
+            + "|ください|下さい|もらえ|とろみ|やめ|止め|右|左|歩か|歩け|立た|立て|起こさ|触ら|さわら|動かさ|ないで(?:ください|下さい|ね|くれ|[。、！!]|$)|ないように|て(?:は|も)?(?:いけ|だめ|ダメ)|ちゃ(?:いけ|だめ|ダメ)|禁"
+            + "|[0-9０-９一二三四五六七八九十百半](?:錠|包|滴|ミリ|cc|ml|mg|グラム|度(?!目|合)|時(?!代|期|点)|分(?!野|割|類|の)|単位|パーセント|%|％|℃)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Whether a sentence left behind is translated however late. As {@link #keep}, but a Japanese "not" that denies nothing and a number that is no
+     * amount do not count; and with more than {@link #RUNAWAY_MS} and {@link #RUNAWAY_BEHIND} behind it, a "not" or a number counts only in care or in a short
+     * sentence. A talk of 16 minutes had 61 of 70 sentences kept, and the translation came up to 283 s late (device magi.691, 2027-01-01).
+     */
+    public static boolean keepLate(String text, long waitedMs, int behind) {
+        if (!keep(text)) return false;
+        String t = Normalizer.normalize(text, Normalizer.Form.NFC);
+        if (!JAPANESE.matcher(t).find()) return true;
+        t = NO_AMOUNT.matcher(NO_DENIAL.matcher(t).replaceAll("、")).replaceAll("、");
+        if (!keep(t)) return OF_CARE.matcher(text).find();   //飲ませなければなりません
+        String why = kept(t);
+        return !("not".equals(why) || "number".equals(why)) || waitedMs <= RUNAWAY_MS || behind < RUNAWAY_BEHIND || NOW.matcher(t).find()
+                || text.trim().length() <= SHORT || OF_CARE.matcher(t).find();
+    }
 }

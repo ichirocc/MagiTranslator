@@ -2148,7 +2148,7 @@ public class Translator extends NeuralNetworkApi {
                                 | (turnSettings.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.LONG_HISTORY_KEY, false) ? TurnRule.LONG_KEEPS_HISTORY : 0)
                                 | (turnSettings.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_LAST_TURN_KEY, false) ? TurnRule.LAST_TURN_ON : 0)
                                 | (turnSettings.getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_NO_EXAMPLES_KEY, false) ? TurnRule.NO_EXAMPLES_ON : 0),
-                        () -> nie.translator.rtranslator.tools.StaleQueueDrop.keep(textToTranslate)
+                        () -> nie.translator.rtranslator.tools.StaleQueueDrop.keepLate(textToTranslate, waitedMs, behind)
                                 || saidUnseen || screenOff(),   //nobody saw it: it is read when the screen comes back
                         turnSettings.getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRule.KEY, false)
                                 && nie.translator.rtranslator.tools.NativeLibs.available());
