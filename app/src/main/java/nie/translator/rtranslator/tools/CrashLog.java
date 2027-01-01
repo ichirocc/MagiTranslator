@@ -133,7 +133,7 @@ public final class CrashLog {
             sb.append("(記録なし)\n");
         }
         sb.append(ExitReasons.recent(context));
-        appendTrials(sb);
+        appendTrials(context, sb);
         String speed = speedResults(context);
         if (!speed.isEmpty()) sb.append("\n=== 速さの測定（新しい順） ===\n").append(speed);
         sb.append("\n=== 最近のログ ===\n");
@@ -157,13 +157,14 @@ public final class CrashLog {
     }
 
     /** the Rust trials' counts since the app started (rustText / rustTextCompare, rustFlowShadow): numbers only, no text */
-    private static void appendTrials(StringBuilder sb) {
+    private static void appendTrials(Context c, StringBuilder sb) {
         String rules = nie.translator.rtranslator.jane.MagiText.line(), flow = FlowShadow.line(),
                 cuts = nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRule.line();   //setting rustFlow
         String totals = nie.translator.rtranslator.jane.MagiText.totals();   //magi.614: also from before a restart
         String tpu = nie.translator.rtranslator.plamo.TpuRoute.line();   //setting plamoTpuRead
         String plamo = nie.translator.rtranslator.jane.PlamoTranslator.rustLine();   //setting rustPlamo
-        if (rules == null && plamo == null && flow == null && cuts == null && totals == null && tpu == null) return;
+        String before = TrialEnds.before(c);
+        if (rules == null && plamo == null && flow == null && cuts == null && totals == null && tpu == null && before == null) return;
         sb.append("\n=== Rust の試し（アプリを開いてから） ===\n");
         if (rules != null) sb.append("rust_text: ").append(rules).append('\n');
         if (plamo != null) sb.append("rust_plamo: ").append(plamo).append('\n');
@@ -171,6 +172,7 @@ public final class CrashLog {
         if (flow != null) sb.append("flow_shadow: ").append(flow).append('\n');
         if (cuts != null) sb.append("rust_flow: ").append(cuts).append(RustTwin.line()).append('\n');
         if (tpu != null) sb.append("plamo_tpu: ").append(tpu).append('\n');
+        if (before != null) sb.append("前にアプリを開いていたとき: ").append(before).append('\n');
     }
 
     /** last: the saved conversation (also from before a restart); the share keeps the end of the text */

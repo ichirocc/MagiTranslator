@@ -25,9 +25,28 @@ public final class TrialEnds {
     /** whether the trial was switched off here, for the line under its row */
     public static boolean ended(Context c, String key) { return store(c).getBoolean(key + DONE, false); }
 
+    private static final String LAST = "rust.last", BEFORE = "rust.before";
+    private static boolean kept = false;
+
+    /** the counts of the Rust parts, kept after each translation: the system may end the app before the log is saved */
+    private static void keepCounts(Context c) {
+        String flow = nie.translator.rtranslator.voice_translation.neural_networks.voice.CutRule.line(), plamo = nie.translator.rtranslator.jane.PlamoTranslator.rustLine();
+        if (flow == null) return;   //nothing was recorded in this run
+        SharedPreferences s = store(c);
+        SharedPreferences.Editor e = s.edit();
+        if (!kept) e.putString(BEFORE, s.getString(LAST, null));
+        kept = true;
+        e.putString(LAST, new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date()) + "  " + CrashLog.version(c)
+                + "  rust_flow: " + flow + RustTwin.line() + (plamo == null ? "" : "  rust_plamo: " + plamo)).apply();
+    }
+
+    /** the counts of the last run of the app with a conversation, before this one; null: none kept */
+    static synchronized String before(Context c) { return store(c).getString(kept ? BEFORE : LAST, null); }
+
     /** after each translation */
     public static synchronized void translationDone(Context c) {
         try {
+            keepCounts(c);
             long now = android.os.SystemClock.elapsedRealtime();
             talked += TrialEnd.talk(lastAt, now);
             lastAt = now;

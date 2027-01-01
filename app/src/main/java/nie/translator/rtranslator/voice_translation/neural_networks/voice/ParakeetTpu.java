@@ -157,6 +157,14 @@ public final class ParakeetTpu implements Closeable {
         for (ParakeetTpu t : OPEN) t.close();
     }
 
+    /** whether the Japanese one is expected to open and its text is used from the first part on */
+    static boolean proved(Context c) {
+        SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(c);
+        File f = file(c);
+        return sp.getBoolean(KEY, false) && sp.getString(KEY_OPENING, null) == null && ready(f)
+                && TpuTrust.trusted(agreed(f)) && ParakeetJa.fitsTpu(c);
+    }
+
     static boolean ready(File f) { return there(f) && !TpuTrust.refused(agreed(f)); }
 
     /** whether the checked file is there */

@@ -142,7 +142,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         for (int i = 0; i < stops.length; i++) s[i] = stops[i].getBytes(StandardCharsets.UTF_8);
         java.util.function.BooleanSupplier cancel = cancelCheck;
         setThreadsForNow();
+        long elsewhere = System.nanoTime();
         float[][] toCompare = readElsewhere(slot, prompt, maxTokens, cancel);
+        elsewhereUs = (System.nanoTime() - elsewhere) / 1000;
         //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
         //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
         DraftBridge bridge = new DraftBridge(draft, cancel, sourceRepeats);
@@ -172,7 +174,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
                     + (maxTokens > 1 && under(threadsNow, lowCap) < threadsNow ? " cap=" + lowCap : "")
-                    + (maxTokens > 1 ? " slotReused=" + percent(slotReuse[slot]) + "%" : "")
+                    //over all the prompts of the slot this engine read itself: not on a line whose prompt the TPU read
+                    + (handedOver ? " elsewhereMs=" + elsewhereUs / 1000 : maxTokens > 1 ? " slotReused=" + percent(slotReuse[slot]) + "%" : "")
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                     + (out != null ? "" : cancel != null && cancel.getAsBoolean() ? " stopped" : " failed"));
         }
@@ -209,6 +212,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private final TpuRoute.Trust trust = new TpuRoute.Trust();
     private final TpuRoute.Pace pace = new TpuRoute.Pace();
     private boolean handedOver;
+    /** the last call's {@link #readElsewhere}, which the engine's own times leave out */
+    private long elsewhereUs;
 
     /** null: every prompt is read here, as without the setting */
     public void setReader(PromptReader r) {
@@ -379,7 +384,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
 
     /**
      * magi.488 (SpeedBench): one call on {@code n} threads whatever the engine was opened with; the next calls run as
-     * before. Returns {@link #lastStats()}, or null when speech recognition ran beside it (fewer threads were used).
+     * before. Returns {@link #lastStats()}, the prompt's time with what the TPU took for it, or null when speech
+     * recognition ran beside it (fewer threads were used).
      */
     public synchronized long[] measure(int slot, String prompt, int maxTokens, int n, String... stops) throws IOException {
         int kept = threads;
@@ -390,7 +396,10 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         try {
             capToNative();
             complete(slot, prompt, maxTokens, stops);
-            return contended ? null : lastStats();
+            if (contended) return null;
+            long[] st = lastStats();
+            if (st != null && st.length > 3) st[3] += elsewhereUs;
+            return st;
         } finally {
             measuring = false;
             threads = kept;

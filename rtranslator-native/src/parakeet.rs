@@ -112,7 +112,10 @@ fn json_ints(s: &str, key: &str) -> Option<Vec<i32>> {
 }
 
 impl Parakeet {
-    pub fn load(dir: &str) -> Result<Parakeet, String> {
+    pub fn load(dir: &str) -> Result<Parakeet, String> { Self::load_with(dir, true) }
+
+    /// `with_encoder` false: as after release_encoder, the first part that needs the CPU encoder loads it
+    pub fn load_with(dir: &str, with_encoder: bool) -> Result<Parakeet, String> {
         let d = std::path::Path::new(dir);
         let cfg = std::fs::read_to_string(d.join("config.json")).map_err(|e| format!("config.json: {e}"))?;
         let num = |k: &str| json_num(&cfg, k).ok_or_else(|| format!("config.json: {k}"));
@@ -131,7 +134,7 @@ impl Parakeet {
         let durations = json_ints(&cfg, "durations").filter(|v| !v.is_empty()).unwrap_or(vec![0, 1, 2, 3, 4]);
         let path = |f: &str| d.join(f).to_string_lossy().into_owned();
         let enc_path = path("encoder.int8.onnx");
-        let encoder = std::sync::RwLock::new(Some(std::sync::Arc::new(Session::load_packed(&enc_path, 1)?)));
+        let encoder = std::sync::RwLock::new(if with_encoder { Some(std::sync::Arc::new(Session::load_packed(&enc_path, 1)?)) } else { None });
         let pred_net = Session::load_with_level(&path("decoder.int8.onnx"), 1)?;
         let joint = Session::load_with_level(&path("joint.int8.onnx"), 1)?;
         let ctc = match (floats(&d.join("ctc_w.bin")), floats(&d.join("ctc_b.bin"))) {
