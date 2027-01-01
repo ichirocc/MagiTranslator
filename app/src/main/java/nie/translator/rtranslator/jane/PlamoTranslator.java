@@ -671,6 +671,8 @@ public final class PlamoTranslator {
         }
         // 大丈夫です after 袋は要りますか is "no, thank you": not the phrase book's ठिक छ (Issue 195)
         String phrase = q == null || JaAnswer.clarify(q, norm).equals(norm) ? phrases.lookupJaNe(norm) : null;
+        if (phrase == null && NamedPhrase.may(norm))
+            phrase = NamedPhrase.ne(norm, phrases::lookupJaNe, PersonNames.add("ja", "ne", norm, withSurnames(norm, withUserNames(norm, Collections.emptyList()))), terms("ja", norm));
         if (phrase != null) {
             String out = JaNeTranslator.finishNe(phrase, norm);
             if (!out.isEmpty()) return remember(norm, out, phraseResult(norm, out, "ne"));
