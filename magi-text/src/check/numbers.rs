@@ -281,12 +281,13 @@ static JUPPUN_AFTER: LazyLock<Regex> =
 /// magi.336: a body temperature only (34-42 度): もう1度5分後に is "once more, 5 minutes later", not 1.5度
 static TEMP_BU: LazyLock<Regex> = LazyLock::new(|| p("(?<![0-9])(3[4-9]|4[0-2])度(\\d)分"));
 /// か: 時間を割かれる; 8割から is a share. Not a team's age limit: ユー23割と話題 (U-23, 割と = rather) became ユー230%
-static WARI: LazyLock<Regex> =
-    LazyLock::new(|| p("(?<![0-9]|[UuＵｕ][-‐－]?|ユー|アンダー)(\\d+)割(?![引増合り]|か(?!ら))"));
+static WARI: LazyLock<Regex> = LazyLock::new(|| {
+    p("(?<![0-9]|[UuＵｕ][-‐－]?|ユー|アンダー)(\\d+)割(?![引増合りるれっ0-9０-９]|か(?!ら))")
+});
 /// 3-10割, 3割～8割, 3から8割: both ends are shares ("3-100%" reads as almost nothing to all
 /// of it); 3、4割, too
 static WARI_RANGE: LazyLock<Regex> = LazyLock::new(|| {
-    p("(?<![\\d/:.,．，])(\\d|10)(割?)([-－‐–—−ー~～〜、]|から)(\\d|10)割(?![引増合り]|か(?!ら))")
+    p("(?<![\\d/:.,．，])(\\d|10)(割?)([-－‐–—−ー~～〜、]|から)(\\d|10)割(?![引増合りるれっ0-9０-９]|か(?!ら))")
 });
 /// magi.239: digits with 万 / 千 / 百 / 億 (4万5千円, 50万, 1億2000万) as one number, as Nepali writes it.
 /// magi.485: a bare 千 / 百 is a unit only before 万 / 億 (2億5千万; 5万千葉 is 50000 and Chiba); a

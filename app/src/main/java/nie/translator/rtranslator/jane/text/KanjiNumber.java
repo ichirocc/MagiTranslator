@@ -58,8 +58,8 @@ public final class KanjiNumber {
 
     //magi.336: a body temperature only (34-42 度): もう1度5分後に is "once more, 5 minutes later", not 1.5度
     private static final Pattern TEMP_BU = Pattern.compile("(?<![0-9])(3[4-9]|4[0-2])度(\\d)分");
-    // か: 時間を割かれる; 8割から is a share. Not a team's age limit: ユー23割と話題 (U-23, 割と = rather) became ユー230%
-    private static final String WARI_END = "割(?![引増合り]|か(?!ら))";
+    // か: 時間を割かれる; 8割から is a share. 100割る5 is a division (came out as 1000%, 2027-01-02). Not a team's age limit: ユー23割と話題 (U-23, 割と = rather) became ユー230%
+    private static final String WARI_END = "割(?![引増合りるれっ0-9０-９]|か(?!ら))";
     private static final Pattern WARI = Pattern.compile("(?<![0-9]|[UuＵｕ][-‐－]?|ユー|アンダー)(\\d+)" + WARI_END);
     // 3-10割, 3割～8割, 3から8割: both ends are shares ("3-100%" reads as almost nothing to all of it); 3、4割, too
     private static final Pattern WARI_RANGE = Pattern.compile("(?<![\\d/:.,．，])(\\d|10)(割?)([-－‐–—−ー~～〜、]|から)(\\d|10)" + WARI_END);
