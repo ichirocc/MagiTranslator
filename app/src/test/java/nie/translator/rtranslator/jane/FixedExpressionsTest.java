@@ -3845,6 +3845,27 @@ public class FixedExpressionsTest {
         }) { String in = modelInput(p[0], "ja", p[1]); eq(in, p[2].isEmpty() ? p[1] : p[2], "no order " + p[1]); eq(hints(p[0], "ja", in), p[3], "no order, hints " + p[1]); }
     }
 
+    /** somebody comes to do it (not "knows how to"), a medicine left somewhere (not a missed dose), a call tomorrow (own sentences, 2027-01-01) */
+    private static void otherSense0101() {
+        for (String[] p : new String[][]{
+                {"ne", "तपाईंलाई नर्स सुई लगाउन आउँछ।", "", "सुई=注射"},
+                {"ne", "तपाईंलाई दिदी नुहाउन आउँछ।", "", ""},
+                {"ne", "तपाईंलाई नर्स औषधि खुवाउन आउँछ।", "", "खुवाउन=飲ませる"},
+                {"ne", "तपाईंलाई इन्सुलिन लगाउन आउँछ?", "तपाईंलाई इन्सुलिन लगाउने तरिका थाहा छ?", ""},
+                {"ne", "उहाँको औषधि अस्पतालमा छुटेको छ।", "उहाँको औषधि अस्पतालमा बिर्सेर आएँ।", ""},
+                {"ne", "आज बिहानको औषधि छुट्यो।", "आज बिहानको औषधि 飲み忘れた।", ""},
+                {"ne", "भोलि छोरालाई फोन दिन्छु।", "", ""},
+                {"ne", "म भोलि परिवारलाई फोन दिन्छु।", "", ""},
+                {"ne", "छोरालाई फोन दिन्छु।", "電話を छोरालाई 代わります।", ""},
+                {"ne", "अड्कियो, थप्थपाउनुस्।", "अड्कियो। थप्थपाउनुस्।", "थप्थपाउनु=軽くたたく"},
+                {"ne", "बच्चा सर्कियो, ढाडमा बिस्तारै थप्थपाउनुस्।", "बच्चा सर्कियो। ढाडमा बिस्तारै हान्नुस्।", "हान्नु=叩く"},
+                {"ne", "उहाँ सर्किनुभयो, हात थप्थपाउनुहोस्।", "उहाँ सर्किनुभयो। हात थप्थपाउनुहोस्।", "थप्थपाउनु=軽くたたく"},
+                {"ne", "सुतक परेको छ, मन्दिर जान मिल्दैन।", "忌み期間 परेको छ, मन्दिर जान मिल्दैन।", ""},
+                {"ne", "मुटु चलिरहेको छ।", "", "मुटु चलिरहेको छ=心臓が動いています"},
+                {"ne", "सास फुक्नुस्, चिया तातो छ।", "", ""},
+        }) { String in = modelInput(p[0], "ja", p[1]); eq(in, p[2].isEmpty() ? p[1] : p[2], "other sense " + p[1]); eq(hints(p[0], "ja", in), p[3], "other sense, hints " + p[1]); }
+    }
+
     private static String modelInput(String src, String tgt, String text) {
         if (src.equals("ja")) return tgt.equals("ne") ? JaNumberPhrases.forNepali(text) : JaNumberPhrases.forVietnamese(text);
         return src.equals("vi") ? ViNormalizer.forViJa(text) : SourceWords.neInput(NeNumberNormalizer.forNeJa(text));
@@ -3926,6 +3947,7 @@ public class FixedExpressionsTest {
         orders0101();
         careWords0101();
         notOrders0101();
+        otherSense0101();
         named1231();
         warnings1231();
         stops1231();
