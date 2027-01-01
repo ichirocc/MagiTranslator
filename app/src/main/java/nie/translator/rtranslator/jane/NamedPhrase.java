@@ -1,5 +1,6 @@
 package nie.translator.rtranslator.jane;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
@@ -19,6 +20,7 @@ final class NamedPhrase {
     private static final Pattern SAID_TO = Patterns.of("(?:(?:ください|下さい|ましょう|お願いします|ございます|ございました|(?:です|ます|ません|でした|ました|でしょう)か)(?:ね|よ|よね)?|[てで](?:ね|よ)ー?|[?？]|^(?:おはよう|こんにちは|こんばんは|ありがとう|お疲れ(?:様|さま)(?:です|でした)?|お?待たせしました|お?やすみなさい|すみません|ごめんなさい|もしもし|頑張って|お大事に))[。！!?？\\s]*$");
     // ほかの田中さん, 近くの: the line is about others; 田中さんごとに is said of no one
     private static final Pattern OTHERS = Patterns.of("(?:ほか|他|別|近く|周り|周囲|次|前|個々|全員|すべて|全て)の$");
+    private static final Pattern ANH_CHI = Patterns.of("(?i)(?<!\\p{L})(?:anh|chị)(?!\\p{L})");
     private static final String RESIDENT = "सेवाग्राही";
 
     static boolean may(String ja) { return ANY.matcher(ja).find(); }
@@ -32,7 +34,7 @@ final class NamedPhrase {
         if (ne == null || any.find()) return null;
         Matcher call = CALL.matcher(ja);
         if (call.matches()) {
-            for (String s : call.group(2).split("(?<=[。！？!?])")) if (!s.trim().isEmpty() && !SAID_TO.matcher(s.trim()).find()) return null;
+            if (!saidTo(call.group(2))) return null;
             String rest = lookup.apply(call.group(2));
             return rest == null ? null : ne + "-सान, " + rest;
         }
@@ -42,6 +44,27 @@ final class NamedPhrase {
         int at = line == null ? -1 : line.indexOf(RESIDENT);
         if (at < 0 || line.indexOf(RESIDENT, at + 1) >= 0) return null;
         return line.substring(0, at) + ne + "जी" + line.substring(at + RESIDENT.length());
+    }
+
+    private static boolean saidTo(String rest) {
+        for (String s : rest.split("(?<=[。！？!?])")) if (!s.trim().isEmpty() && !SAID_TO.matcher(s.trim()).find()) return false;
+        return true;
+    }
+
+    /**
+     * 田中さん、手を洗ってください in Vietnamese: "Tanaka san ơi, ...", which says neither man nor woman (the model writes Anh Tanaka).
+     * Only a call, and no line with anh/chị in it. Null for a name of the user's own words: their spelling goes to the model.
+     */
+    static String vi(String ja, UnaryOperator<String> lookup) {
+        Matcher call = CALL.matcher(ja);
+        if (!call.matches() || may(call.group(2)) || !saidTo(call.group(2))) return null;
+        String name = call.group(1), romaji = KanaRomaji.of(JapaneseSurnames.single(name));
+        if (romaji == null) return null;
+        for (Glossary.Term t : UserGlossary.first("ja", "vi", ja, Collections.emptyList())) if (t.source.contains(name)) return null;
+        String rest = lookup.apply(call.group(2));
+        if (rest == null || rest.length() < 2 || ANH_CHI.matcher(rest).find()) return null;
+        boolean word = Character.isUpperCase(rest.charAt(0)) && !Character.isUpperCase(rest.charAt(1));
+        return romaji + " san ơi, " + (word ? Character.toLowerCase(rest.charAt(0)) + rest.substring(1) : rest);
     }
 
     private static String spelled(String name, List<Glossary.Term> names, List<Glossary.Term> terms) {

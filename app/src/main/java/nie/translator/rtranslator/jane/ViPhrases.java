@@ -44,6 +44,7 @@ public final class ViPhrases {
     public String lookupJaVi(String ja) {
         if (ja == null || ja.trim().isEmpty()) return null;
         String hit = MagiTerms.phrase("phrase_vi", "given_phrases_vi", stamp, lines::toString, () -> inBook(ja), ja);
+        if (hit == null) hit = NamedPhrase.vi(ja.trim(), this::lookupJaVi);
         if (hit != null || !countingFix) return hit;
         //magi.405 (setting countingFix): counting aloud (八十三五, 九五) in digits, not by the model (835, 95)
         hit = PhraseBook.greeting(ja, this::lookupJaVi, ". ");

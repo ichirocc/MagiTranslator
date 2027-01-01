@@ -110,6 +110,13 @@ public final class JapaneseSurnames {
         return null;
     }
 
+    /** the katakana reading of a surname or a given name alone; null for both together */
+    static String single(String kanji) {
+        Tables t = t();
+        String r = t.reading.get(kanji);
+        return r != null ? r : t.given.get(kanji);
+    }
+
     public static int size() { return t().reading.size(); }
 
     /** the known kanji surnames before an honorific in {@code ja}, in order, each once */
