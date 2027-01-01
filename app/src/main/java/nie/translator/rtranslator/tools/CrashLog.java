@@ -163,8 +163,8 @@ public final class CrashLog {
         String totals = nie.translator.rtranslator.jane.MagiText.totals();   //magi.614: also from before a restart
         String tpu = nie.translator.rtranslator.plamo.TpuRoute.line();   //setting plamoTpuRead
         String plamo = nie.translator.rtranslator.jane.PlamoTranslator.rustLine();   //setting rustPlamo
-        String before = TrialEnds.before(c);
-        if (rules == null && plamo == null && flow == null && cuts == null && totals == null && tpu == null && before == null) return;
+        String before = TrialEnds.before(c), phrases = nie.translator.rtranslator.jane.PhraseCount.line();
+        if (rules == null && plamo == null && flow == null && cuts == null && totals == null && tpu == null && before == null && phrases == null) return;
         sb.append("\n=== Rust の試し（アプリを開いてから） ===\n");
         if (rules != null) sb.append("rust_text: ").append(rules).append('\n');
         if (plamo != null) sb.append("rust_plamo: ").append(plamo).append('\n');
@@ -172,6 +172,7 @@ public final class CrashLog {
         if (flow != null) sb.append("flow_shadow: ").append(flow).append('\n');
         if (cuts != null) sb.append("rust_flow: ").append(cuts).append(RustTwin.line()).append('\n');
         if (tpu != null) sb.append("plamo_tpu: ").append(tpu).append('\n');
+        if (phrases != null) sb.append("定型文: ").append(phrases).append('\n');
         if (before != null) sb.append("前にアプリを開いていたとき: ").append(before).append('\n');
     }
 
