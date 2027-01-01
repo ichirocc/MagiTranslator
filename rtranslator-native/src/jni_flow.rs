@@ -420,3 +420,14 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_RustTwin_nativeAsk(
     }));
     matches!(done, Ok(Some(o)) if env.set_long_array_region(&out, 0, &o).is_ok()) as jboolean
 }
+
+/// `base` null: whether the base model hears the part too (flow::ne_digits::ask); else whether its text is taken
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetNeBase_nativeDigits(
+    mut env: JNIEnv, _: JClass, text: JString, base: JString,
+) -> jboolean {
+    let mut read = |s: &JString| env.get_string(s).ok().map(String::from);
+    let Some(t) = read(&text) else { return 0 };
+    let b = if base.is_null() { None } else { let Some(b) = read(&base) else { return 0 }; Some(b) };
+    catch_unwind(|| match &b { None => crate::flow::ne_digits::ask(&t), Some(b) => crate::flow::ne_digits::take(&t, b) }).unwrap_or(false) as jboolean
+}

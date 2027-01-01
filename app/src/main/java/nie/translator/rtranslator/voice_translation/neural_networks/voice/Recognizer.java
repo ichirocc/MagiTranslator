@@ -1009,6 +1009,7 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean roomFor(java.io.File dir) {
         long size = nie.translator.rtranslator.tools.MemoryGuard.sizeOf(dir);
         if (nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(global, size)) return true;
+        if (!dir.equals(ParakeetNeBase.dir(global))) closeParakeetNeBase();   //only a second hearing: first to go
         if (!hearing.contains("ja")) closeParakeet("memory short");
         if (!hearing.contains("ne")) closeParakeetNe("memory short");
         if (!hearing.contains("vi")) closeVietAsr("memory short");
@@ -1192,14 +1193,14 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** setting asrDoubt: the same for a Nepali text; one or two words far under the line are not translated either */
-    private void weighNepali(ParakeetJa.Result r) {
+    private void weighNepali(String text, ParakeetJa.Result r) {
         if (!doubtOn()) {
             AsrDoubt.clear();
             return;
         }
-        AsrDoubt.recordNepali(r.text, r.score, r.ctcSure);
-        android.util.Log.i("asr_doubt", "ne p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r) + " words=" + AsrDoubt.words(r.text)
-                + " doubtful=" + AsrDoubt.marksNepali(r.text, r.score, r.ctcSure) + " translated=" + !AsrDoubt.skipsNepali(r.text, r.score, r.ctcSure));
+        AsrDoubt.recordNepali(text, r.score, r.ctcSure);
+        android.util.Log.i("asr_doubt", "ne p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r) + " words=" + AsrDoubt.words(text)
+                + " doubtful=" + AsrDoubt.marksNepali(text, r.score, r.ctcSure) + " translated=" + !AsrDoubt.skipsNepali(text, r.score, r.ctcSure));
     }
 
     /** setting asrDoubt: the same for a Vietnamese text, by its score alone; it is translated as before */
@@ -1418,6 +1419,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void closeParakeetNe(String why) {
+        closeParakeetNeBase();
         if (parakeetNe == null) return;
         nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
         parakeetNe.close();
@@ -1484,11 +1486,73 @@ public class Recognizer extends NeuralNetworkApi {
         return r != null;
     }
 
+    /** the model of ParakeetNeBase, loaded at the first long number and given back with parakeetNe */
+    @Nullable
+    private ParakeetJa parakeetNeBase;
+    private long parakeetNeBaseRetryAt = 0;
+
+    /** a number said digit by digit: the text of the base model when it has more digits, else {@code text} */
+    private String withAllDigits(DataContainer data, String text) {
+        if (text.isEmpty() || data.gen != generation.get() || !ParakeetNeBase.asks(global, text)) return text;
+        try {
+            long t0 = SystemClock.elapsedRealtime();
+            if (parakeetNeBase == null) {
+                if (t0 < parakeetNeBaseRetryAt) return text;
+                if (!roomFor(ParakeetNeBase.dir(global))) {
+                    android.util.Log.w(ParakeetNeBase.TAG, "not enough free memory");
+                    return text;
+                }
+                nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
+                parakeetNeBase = ParakeetNeBase.load(global);
+                memory.done("Parakeet ne base " + (parakeetNeBase == null ? "not loaded" : "loaded"));
+                if (parakeetNeBase == null) {
+                    parakeetNeBaseRetryAt = SystemClock.elapsedRealtime() + 5 * 60_000L;
+                    return text;
+                }
+            }
+            long t1 = SystemClock.elapsedRealtime();
+            ParakeetJa.Result r = hearNepaliWith(parakeetNeBase, data.data, false);
+            boolean taken = r != null && data.gen == generation.get() && ParakeetNeBase.better(text, r.text);
+            long ms = SystemClock.elapsedRealtime() - t1, audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+            android.util.Log.i("metrics", "asr engine=parakeet_ne_base lang=ne audio_ms=" + audioMs + " ms=" + ms + " load_ms=" + (t1 - t0) + " taken=" + (taken ? 1 : 0));
+            return taken ? r.text : text;
+        } catch (RuntimeException | LinkageError | OutOfMemoryError e) {
+            android.util.Log.w(ParakeetNeBase.TAG, "number not heard again: " + e.getClass().getSimpleName());
+            return text;
+        }
+    }
+
+    private void closeParakeetNeBase() {
+        if (parakeetNeBase == null) return;
+        parakeetNeBase.close();
+        parakeetNeBase = null;
+        android.util.Log.i(ParakeetNeBase.TAG, "released");
+    }
+
     private void reportNepali(DataContainer data, ParakeetJa.Result r) {
         dumpAudio(data);
-        if (!r.text.isEmpty() && data.gen == generation.get()) weighNepali(r);
+        String text = withAllDigits(data, r.text);
+        if (!text.isEmpty() && data.gen == generation.get()) weighNepali(text, r);
         //stopped meanwhile: still answered, with nothing
-        emitNeResult(data, r.text.isEmpty() || data.gen != generation.get() ? UNDEFINED_TEXT : r.text, r.score);
+        emitNeResult(data, text.isEmpty() || data.gen != generation.get() ? UNDEFINED_TEXT : text, r.score);
+    }
+
+    @Nullable
+    private ParakeetJa.Result hearNepaliWith(ParakeetJa model, float[] data, boolean sure) {
+        ParakeetJa.setCtcCheck(false);   //one switch for both models; the check is made for Japanese
+        ParakeetJa.setCtcSure(sure);
+        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
+        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
+        ParakeetJa.Result r;
+        try {
+            r = model.transcribeTail(data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
+        } finally {
+            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+            //magi.435: the switch is static and shared; Japanese paths that do not set it again ran without the check after one Nepali part
+            ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
+            ParakeetJa.setCtcSure(false);
+        }
+        return r;
     }
 
     /** what the Nepali model writes for the part, null on an error */
@@ -1496,19 +1560,7 @@ public class Recognizer extends NeuralNetworkApi {
     private ParakeetJa.Result hearNepali(float[] data) {
         long t0 = SystemClock.elapsedRealtime();
         parakeetNeUsedAt = t0;
-        ParakeetJa.setCtcCheck(false);   //one switch for both models; the check is made for Japanese
-        ParakeetJa.setCtcSure(doubtOn());
-        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
-        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
-        ParakeetJa.Result r;
-        try {
-            r = parakeetNe.transcribeTail(data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
-        } finally {
-            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
-            //magi.435: the switch is static and shared; Japanese paths that do not set it again ran without the check after one Nepali part
-            ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
-            ParakeetJa.setCtcSure(false);
-        }
+        ParakeetJa.Result r = hearNepaliWith(parakeetNe, data, doubtOn());
         if (r == null) return null;
         long ms = SystemClock.elapsedRealtime() - t0, audioMs = data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
         android.util.Log.i("result", "result: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? UNDEFINED_TEXT : r.text));
@@ -1755,6 +1807,7 @@ public class Recognizer extends NeuralNetworkApi {
                     for (DataContainer d; (d = dataToRecognize.pollFirst()) != null; ) answerDropped(d);
                     if (parakeet != null) { parakeet.close(); parakeet = null; }   //magi.240
                     if (parakeetNe != null) { parakeetNe.close(); parakeetNe = null; }
+                    closeParakeetNeBase();
                     if (vietAsr != null) { vietAsr.close(); vietAsr = null; }
                 }
             });
