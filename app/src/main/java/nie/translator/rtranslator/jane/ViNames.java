@@ -38,8 +38,8 @@ final class ViNames {
             OTHER_CALL = any("(?<!\\p{L})(?:ơi|thưa)(?!\\p{L})"),
             // gọi bác sĩ giúp em Yamada san
             HELP_ME = Patterns.of("(?<=^|[.!?\\n]\\s?)((?:(?!(?:(?:[Đđ]ể )?(?:[Tt]ôi|[Ee]m|[Cc]on|[Cc]háu|[Mm]ình|[Cc]húng)|[Tt]ụi|[Bb]ọn)(?!\\p{L}))[^.!?\\n]{2,90} giúp|[Gg]iúp) (?:em|con|cháu|tôi|mình)(?: với| nhé| nha)?),? " + PERSON + "(?=\\s*(?:[.!…]|$))"),
-            // Chị Lan nhờ em đo nhiệt độ, Em bảo chị Lan lấy thuốc: the rows know by her name that she is not the one spoken to
-            ASKS_ANOTHER = Patterns.of(START + PERSON + " (?:(?:đã|vừa|mới|có|muốn|định) )?(?:nhờ|xin lỗi|cảm ơn|cám ơn|hỏi xin|hỏi|xin|mượn|vay|chúc|kêu) (?:em|cháu|con|tôi|mình|tớ|chị|anh|cô|chú|bạn|bác|ông|bà|cụ)(?!\\p{L})"
+            // Chị Lan nhờ em đo nhiệt độ, Em bảo chị Lan lấy thuốc, Em tìm chị Lan, Mẹ chị Lan: the rows know by her name that she is not the one spoken to
+            ASKS_ANOTHER = Patterns.of(START + "(?:tìm|[Mm]ẹ|[Bb]ố|[Mm]á|[Cc]ha|[Pp]hòng|[Qq]uần áo)(?: của)? " + PERSON + "|" + START + PERSON + " (?:(?:đã|vừa|mới|có|muốn|định) )?(?:nhờ|xin lỗi|cảm ơn|cám ơn|hỏi xin|hỏi|xin|mượn|vay|chúc|kêu) (?:em|cháu|con|tôi|mình|tớ|chị|anh|cô|chú|bạn|bác|ông|bà|cụ)(?!\\p{L})"
                     + "|(?<=^|[.!?,\\n]\\s?)(?:[Ee]m|[Cc]háu|[Cc]on|[Tt]ôi|[Mm]ình) (?:(?:đã|vừa|mới|có) )?(?:(?:bảo|nói|khuyên|hỏi|xin phép|xin|chỉ|chỉ cho) " + PERSON + "|(?:xin lỗi|cảm ơn|cám ơn|chào) " + PERSON + " rồi(?!\\p{L})|cho " + PERSON + " (?:mượn|vay)(?!\\p{L}))"),
             // có gì thì bà Yamada gọi con nhé: she is the one asked; read as 山田さんを呼んでください (call her)
             ASKED_IF = Patterns.of("(?<=^|[.!?\\n]\\s?)([^.!?\\n]{2,80}?)(?:,? thì|(?<=(?:[Cc]ó|[Cc]ần) (?:chuyện |việc |vấn đề )?gì)),? " + PERSON + " (?=(?:hãy|đừng|cứ|nhớ) "

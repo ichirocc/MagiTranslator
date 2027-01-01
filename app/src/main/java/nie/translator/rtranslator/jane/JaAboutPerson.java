@@ -35,6 +35,14 @@ public final class JaAboutPerson {
     private static final Pattern NE_FEELS = Patterns.of(L + "(?:ज्वरो|दुख" + END + "|भोक|तिर्खा|प्यास|निद्रा|रि[ँङं]गटा|चक्कर|वाकवाकी|वाक्वाकी|बान्ता|उल्टी|खोकी|रुघा|चिसो|जाडो|गर्मी|पसिना|गाह्रो|सजिलो|अप्ठ्यारो|थकाइ|थकान|डर|पीर|लाज|सास|दम|एलर्जी|सुगर|मधुमेह|प्रेसर|रक्तचाप"
             + "|सन्चो|बिसन्चो|आराम|कब्जियत|पखाला|झाडा|पिसाब|दिसा|चिला[यउए]" + END + "|पोल" + END + "|होस|थाहा|मन|याद|चाहि" + END + "|रोग|समस्या|इन्फेक्सन|संक्रमण|स्ट्रोक|निमोनिया|कोरोना|फ्लु|क्यान्सर|डिमेन्सिया|चोट|घाउ|के भ(?:यो|एको)|कस्तो)" + R);
 
+    /**
+     * छिटो आउनुस्, उहाँ लड्नुभयो: what is asked first is asked of the listener, and उहाँ comes after it. Put in front of the whole answer it turned
+     * the order round (あの方は早く来てください、転びました; 16 of 18 such sentences, 2027-01-01), so he is said in what follows the order.
+     */
+    private static final Pattern NE_ORDER = Patterns.of("^(?:(?!उहा)[^,،।॥?!？！\\n])*?(?:नुहोस्?|नुहोला|नुस्?|नू|" + L + "(?:न?आ[ऊउ]|न?जा[ऊउ]|न?हेर|न?गर|न?दे[ऊउ]|न?बोला[ऊउ]|न?राख|पर्ख))(?:\\s+(?:है|न|ल|त|नि))*(?:\\s*[,،।॥!！]\\s*|\\s+(?=उहा))"),
+            JA_ORDER = Patterns.of("^[^。！!？?]*?(?:ください|下さい|なさい|お願いします|ましょう|ないで)[ねよ]?[、。！!]\\s*"), JA_TE = Patterns.of("^[^。、！!？?]*?[てで][ねよ]?[、。！!]\\s*"),
+            JA_STAFF = Patterns.of("看護師?|お?医者|医師|先生|介護(?:士|職|福祉士)|スタッフ|職員|ご?家族|息子|娘|みんな|皆|誰|私|あなた|(?<=師|者|族|子|娘)さん");
+
     private static final Pattern JA_LEAD = Patterns.of("^(?:(?:はい|ええ|いいえ|いえ|うん|あの|あのう|ねえ|ねぇ|すみません|すいません|先生|でも|だから|ですから|それで|しかし|なので|じゃあ|では|それでは|さて|そして|ただ|実は|[^。！？!?、,]{1,12}さん)[、,。]\\s*|(?:でも|しかし|だから|それで|なので)(?![、,。]))+"),
             JA_WHEN = Patterns.of("^(?:(?:今日|昨日|明日|昨夜|昨晩|今朝|夜間)(?:は|に|から|、|(?=[お\\p{IsHan}\\p{IsKatakana}]))[、,]?|(?:ゆうべ|今夜|今晩|今|朝|昼|夜|夕方|夜中|食後|食前|食事の(?:後|あと|前)|最近|いま)(?:は|に|から|、)[、,]?"
                     + "|(?:これから|もう少し|もう(?![ろひ一])|まだ|絶対に|決して|必ず|どうか|今すぐ|すぐに|いつも|さっき|先ほど|さあ|さ)[、,]?)+"),
@@ -73,8 +81,19 @@ public final class JaAboutPerson {
     }
 
     private static String sayJava(String ne, String ja) {
-        String v = java.text.Normalizer.normalize(ne, java.text.Normalizer.Form.NFC);
+        // what was said comes without marks: the sentences are told apart as they were for the model
+        String v = NePunctuation.restore(java.text.Normalizer.normalize(ne, java.text.Normalizer.Form.NFC));
         v = v.substring(past(NE_CALL, v));
+        int order = v.contains("उहा") ? past(NE_ORDER, v) : 0;
+        if (order > 0) {
+            int cut = past(JA_ORDER, ja);
+            if (cut == 0) cut = past(JA_TE, ja);
+            String rest = v.substring(order), next = rest.substring(0, past(NE_SENTENCE, rest));
+            // छिटो आउनुस् मद्दत गर्नुस् उहाँ लड्नुभयो: two orders in one breath are one Nepali sentence and two Japanese ones
+            for (int more = cut; more > 0 && !has(NE_ASKED, next); cut += more) more = past(JA_ORDER, ja.substring(cut));
+            String head = ja.substring(Math.min(cut, past(JA_LEAD, ja)), cut);
+            return cut == 0 || has(JA_NAMED, JA_STAFF.matcher(head).replaceAll("")) ? ja : ja.substring(0, cut) + sayJava(rest, ja.substring(cut));
+        }
         String said = v.substring(0, past(NE_SENTENCE, v));
         Matcher who = NE_THIRD.matcher(said);
         if (!who.find()) return ja;
@@ -89,6 +108,8 @@ public final class JaAboutPerson {
         Matcher end = NE_PART_END.matcher(after);
         boolean parts = end.find(), under = parts && ",،;".indexOf(after.charAt(end.end() - 1)) < 0, asked = has(JA_ASKED, first);
         String part = parts ? after.substring(0, under ? end.end() : end.start()) : after, rest = parts ? after.substring(end.end()) : "";
+        int comma = first.indexOf('、');
+        if (comma > 0 && has(JA_ASKED, first.substring(0, comma)) && !has(NE_ASKED, part)) return t;
         int stop = under ? past(JA_UNDER, first) : parts ? first.indexOf('、') : 0, at = past(JA_WHEN, body);
         String head = stop > 0 ? first.substring(0, stop) : first, when = body.substring(0, at), what = body.substring(at);
         boolean named = has(JA_NAMED, head);

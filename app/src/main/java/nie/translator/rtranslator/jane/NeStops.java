@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
  * condition or lost it: अक्सिजन सकियो छिटो ल्याउनुहोस् as 酸素が切れたら早く持ってきてください, आमा लडिन् छिटो आउनुहोस् as お母さんが早く来てください.
  * A finite verb ends a Nepali clause; the stop is only set when a request, a first person or another short clause of its own follows.
  * Counted on texts with human translations: 10,157 single sentences (1 cut), 381 of two or more (148 cut at the right place, none at a wrong one).
+ * An order ends its sentence as well, counted later: 63,906 written sentences without their marks get 98 cuts more, all of them between two clauses;
+ * of 114 orders with the next sentence behind them 97 are cut there (60 before).
  */
 final class NeStops {
     private NeStops() {}
@@ -29,15 +31,17 @@ final class NeStops {
     private static final String AGREED = "(?:" + VERB + "|\\S*" + D + "(?:ौँ|ौं|औँ|औं))\\s+(?:है|होला)";
 
     // what cannot begin a sentence, or belongs to the one before: भनेर, कि, र; साढे छ बजे, छ किलो (six)
-    private static final String JOINED = "(?:भन\\S*|नभन\\S*|कि|र|तर|अनि|वा|या|अथवा|तथा|मा|बाट|देखि|लाई|ले|को|का|की|सँग|न|है|त|ल|नि|नै|पनि|होला|रे|अरे|जस्त\\S*|झै\\S*|सम्म|पछि(?!\\s+(?:\\S+\\s+){0,2}\\S*(?:छु|छौं|छौँ|औं|औँ|नुहोस्)$)|अघि|बेला|जति|किन\\S*|त्यसैले|त्यसकारण|थियो|थिए|जो|जुन|जस\\S*"
+    private static final String JOINS = "भन\\S*|नभन\\S*|कि|र|तर|अनि|वा|या|अथवा|तथा|मा|बाट|देखि|लाई|ले|को|का|की|सँग|न|है|त|ल|नि|नै|पनि|होला|रे|अरे|जस्त\\S*|झै\\S*|सम्म|पछि(?!\\s+(?:\\S+\\s+){0,2}\\S*(?:छु|छौं|छौँ|औं|औँ|नुहोस्)$)|अघि|बेला|जति|किन\\S*|त्यसैले|त्यसकारण|थियो|थिए|जो|जुन|जस\\S*"
             + "|जहाँ|जब|यदि|ताकि|मात्र|क्यार\\S*|होस्|हुनेछ|रहेछ|(?:बजे|वटा|जना|महिना|दिन|घण्टा|घन्टा|वर्ष|हप्ता|मिनेट|पटक)\\S*|सय|हजार|गोटा|ओटा|किलो\\S*|लिटर|ग्राम|मिलि\\S*|एमएल|एमजी|सीसी|सिसी|चम्चा|गिलास|कप|डिग्री|चक्की|गोली|ट्याब्लेट|क्याप्सुल|थोपा|युनिट|नम्बर|तला|गते|तारिख"
-            + "|कक्षा|चोटि|पल्ट|खेप|प्याकेट|पाकेट|बोतल|बट्टा|बाकस|पोका|थान|जोडी|जोर|पाना|पेज|पिस|टुक्रा|प्लेट|कचौरा|बाल्टी|इन्च|मिटर|फिट|सेकेन्ड|सेकेण्ड|रुपैयाँ|रुपियाँ|येन"
-            + "|हजुर|सर|म्याम|म्याडम|दिदी|दाइ|साथी|यार|बाबु|आमा|बुबा)" + B;
+            + "|कक्षा|चोटि|पल्ट|खेप|प्याकेट|पाकेट|बोतल|बट्टा|बाकस|पोका|थान|जोडी|जोर|पाना|पेज|पिस|टुक्रा|प्लेट|कचौरा|बाल्टी|इन्च|मिटर|फिट|सेकेन्ड|सेकेण्ड|रुपैयाँ|रुपियाँ|येन";
+    private static final String CALLED = "हजुर|सर|म्याम|म्याडम|दिदी|दाइ|साथी|यार|बाबु|आमा|बुबा", JOINED = "(?:" + JOINS + "|" + CALLED + ")" + B;
+    // an order ends its sentence, whatever clause follows: पानी दिनुस् उहाँको मुख सुक्यो was read as "when I gave him water", दाइ छिटो आउनुस् आगो लाग्यो lost the order.
+    private static final String ORDERED = "\\S*" + D + "नु(?:होस्?|स्)" + PARTICLE, WITH_ORDER = "(?:(?:" + JOINS + ")" + B + "|(?:" + CALLED + "|दाई|भाइ|बहिनी|हुन्छ|कृपया)\\s*$|(?:\\S+\\s+)+भने\\s*$)";
     private static final String REQUEST = "(?:\\S+\\s+){0,6}(?:\\S*" + D + "नु(?:होस्?|स्|होला)|आऊ|आउ|जाऊ|जाउ|देऊ|देउ|हेर|सुन|गर|बस|उठ|पर्ख|रोक|छोड|राख|बोल|\\S*" + D + "(?:ौँ|ौं|औँ|औं))" + PARTICLE + "$";
     private static final String I_DO = "(?:म|मैले|मलाई|मेरो|हामी\\S*|हाम्रो|अब|अहिले|एकछिन|भोलि|आज|पछि|फेरि)\\s(?:\\S+\\s+){0,6}\\S*(?:छु|ेँ|ें|एँ|छैन|्दिन|ँदिन|छ|नेछु|ियो|्यो)" + PARTICLE + "$";
     private static final String SHORT = "(?<=(?:होस गर्|ध्यान दि|ख्याल गर्|सावधान हु|होसियार हु)नुहोस्\\s)(?:\\S+\\s+){1,3}छ$|(?:\\S+\\s+){0,3}(?:ठीक|ठिक|राम्रो|सजिलो|निको)\\s+(?:छ|हुन्छ|भयो)$|(?:\\S+\\s+){0,2}\\S+न\\s+सक्(?:नुहुन्छ|छ)$|(?<!(?:हेर्|जाँच्|जाँच गर्|सोध्|बताउ|पत्ता लगाउ)नुहोस्\\s)(?:के|कति|कहाँ|कसरी|किन|कस्तो)\\s(?:\\S+\\s+){0,4}\\S*(?:ने|छ|हो|यो|[ऊउूुौ][ँं])$";
     private static final String WARNING = "(?<=(?:नुहोस्|है|न|छ)\\s)(?:(?:हात|मुख|जिब्रो|खुट्टा)\\s+)?(?:लड्नुहुन्छ|लडिन्छ|चिप्लिनुहुन्छ|चिप्लिन्छ|ढल्नुहुन्छ|खस्नुहुन्छ|सर्किन्छ|पोल्छ|पोल्ला|दुख्छ)$";   // नउठ्नुहोस् लड्नुहुन्छ: you will fall
-    private static final Pattern BREAK = Patterns.of("(?<!\\S)(?:(" + VERB + PARTICLE + ")\\s+(?!" + JOINED + ")(?=(?:" + REQUEST + "|" + I_DO + "|" + SHORT + "|" + WARNING + "))|(" + AGREED + ")\\s+(?!" + JOINED + ")(?=\\S+\\s+\\S))");
+    private static final Pattern BREAK = Patterns.of("(?<!\\S)(?:(" + VERB + PARTICLE + ")\\s+(?!" + JOINED + ")(?=(?:" + REQUEST + "|" + I_DO + "|" + SHORT + "|" + WARNING + "))|(" + AGREED + "(?=\\s+(?!" + JOINED + ")\\S+\\s+\\S)|" + ORDERED + "(?=\\s+(?!" + WITH_ORDER + ")(?:\\S+\\s+){0,12}?(?:" + VERB + "|होला)(?!\\S)))\\s+)");
 
     // the first clause asks (कहाँ जानुभयो हेर्नुहोस्: see where he went), is a condition, or takes the second as its object (मलाई लाग्छ: I think, थाहा छ;
     // but उहाँ दुख्यो भन्नुहुन्छ। डाक्टर बोलाउनुहोस्: what he says stands before)
