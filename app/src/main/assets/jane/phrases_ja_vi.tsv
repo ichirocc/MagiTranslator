@@ -1559,7 +1559,7 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 ほんとに	Đúng thật ạ.
 ほんとうに	Đúng thật ạ.
 まさに	Đúng thật ạ.
-いえいえ	Không, không ạ.
+いえいえ	Không có gì đâu ạ.
 あはは	Haha.
 ははは	Haha.
 はは	Haha.
@@ -1595,8 +1595,8 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 わたしもです	Tôi cũng vậy ạ.
 私も	Tôi cũng vậy ạ.
 私もですよ	Tôi cũng vậy ạ.
-同じくです	Giống nhau ạ.
-私も同じくです	Giống nhau ạ.
+同じくです	Tôi cũng vậy ạ.
+私も同じくです	Tôi cũng vậy ạ.
 同じですね	Giống nhau ạ.
 すごいです	Tuyệt quá ạ.
 すごいですよね	Tuyệt quá ạ.
@@ -1616,7 +1616,7 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 すてきです	Đẹp quá ạ.
 すてきですね	Đẹp quá ạ.
 それは素敵ですね	Đẹp quá ạ.
-最高です	Tuyệt nhất ạ.
+最高です	Tuyệt vời ạ.
 ほうほう	Ồ, vậy à.
 ふむふむ	Ồ, vậy à.
 ほほう	Ồ, vậy à.
@@ -1640,8 +1640,6 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 はい、ありがとうございました	Vâng, cảm ơn ạ.
 はい、ありがとうございます	Vâng, cảm ơn ạ.
 情報ありがとうございます	Cảm ơn đã cho biết ạ.
-気になります	Tôi thấy tò mò ạ.
-気になりますね	Tôi thấy tò mò ạ.
 知らなかったです	Tôi không biết điều đó ạ.
 知らなかった	Tôi không biết điều đó ạ.
 それは知りませんでした	Tôi không biết điều đó ạ.
@@ -1683,8 +1681,6 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 どうなんですかね	Không biết thế nào nhỉ.
 どうでした？	Thế nào rồi ạ?
 どうでしたか	Thế nào rồi ạ?
-どうも	Xin chào ạ.
-どうもです	Xin chào ạ.
 おはようございまーす	Chào buổi sáng ạ.
 よろしくおねがいしまーす	Mong được giúp đỡ ạ.
 よろしくお願いしまーす	Mong được giúp đỡ ạ.
@@ -1703,7 +1699,7 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 いいと思います	Tôi thấy được đấy ạ.
 良いと思います	Tôi thấy được đấy ạ.
 本当にそう思います	Tôi thật sự nghĩ vậy ạ.
-今日も暑いですね	Nóng nhỉ.
+今日も暑いですね	Hôm nay cũng nóng nhỉ.
 暑いですね	Nóng nhỉ.
 今日も暑かったですね	Hôm nay cũng nóng nhỉ.
 怖いですね	Sợ nhỉ.
@@ -1731,8 +1727,8 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 お互い頑張りましょう	Cùng cố gắng nhé.
 がんばってください	Cố lên nhé.
 すいません	Xin lỗi ạ.
-いやいや	Không, không.
-そんなことないですよ	Không có gì đâu ạ.
+いやいや	Không đâu ạ.
+そんなことないですよ	Không phải vậy đâu ạ.
 今日はお休みですか	Hôm nay nghỉ ạ?
 今日はお仕事でしたか	Hôm nay có đi làm không ạ?
 趣味は何ですか	Có sở thích gì không ạ?
@@ -1766,10 +1762,6 @@ AEDを持ってきてください。	Mang máy AED lại đây.
 そうなんです	Đúng vậy ạ.
 そうなんですよ	Đúng vậy ạ.
 そうなんですよね	Đúng vậy ạ.
-あなたは？	Còn bạn thì sao ạ?
-そちらは？	Còn bạn thì sao ạ?
-あなたはどうですか	Còn bạn thì thế nào ạ?
-あなたはいかがですか	Còn bạn thì thế nào ạ?
 ぜひぜひ	Nhất định rồi ạ.
 是非是非	Nhất định rồi ạ.
 おいしそう	Trông ngon quá.
