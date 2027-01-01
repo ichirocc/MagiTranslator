@@ -526,6 +526,7 @@ public class Recognizer extends NeuralNetworkApi {
     private void hear(DataContainer data) {
         answered = false;
         japaneseAnswer = null;
+        vietnameseAnswer = false;
         hearing.clear();
         hearing.add(bareLanguage(data.languageCode));
         if (data.languageCode2 != null) hearing.add(bareLanguage(data.languageCode2));
@@ -544,7 +545,7 @@ public class Recognizer extends NeuralNetworkApi {
         answerDropped(data);
     }
 
-    // ---- the voice left out where two people speak at once (SecondVoice) ----
+    // ---- the voice left out where two people speak at once (SecondVoice), and the language left out (LostLanguage) ----
     /** told on the recognizer thread; without one no second voice is looked for */
     public interface SecondVoiceListener {
         /** whether the phone has nothing else to do: nobody speaks and nothing is translated */
@@ -559,24 +560,39 @@ public class Recognizer extends NeuralNetworkApi {
         public final String language1, language2;
         private final int gen;
         private final float[] sound;
-        private final ParakeetJa.Result result;
+        /** one of them is set: the language of the voice */
+        private final ParakeetJa.Result japanese;
+        private final VietAsr.Result vietnamese;
+        /** the lost language is a sentence of its own and marked as any other; a second voice always */
+        private final boolean whole;
 
-        private HeardSecond(DataContainer d, float[] sound, ParakeetJa.Result result) {
+        private HeardSecond(DataContainer d, float[] sound, ParakeetJa.Result japanese, VietAsr.Result vietnamese, boolean whole) {
             utterance = d.utterance; language1 = d.languageCode; language2 = d.languageCode2; gen = d.gen;
-            this.sound = sound; this.result = result;
+            this.sound = sound; this.japanese = japanese; this.vietnamese = vietnamese; this.whole = whole;
         }
     }
 
     private static final class Look {
         final DataContainer data;
+        /** the Japanese text it was answered with, null: a Vietnamese one */
         final String whole;
         final long since = SystemClock.elapsedRealtime();
-        Look(DataContainer data, String whole) { this.data = data; this.whole = whole; }
+        /** the language that may be lost in it (LostLanguage) */
+        int lost;
+        /** where the windows begin, what each was, and how many are heard: it goes on here after an interruption */
+        int[] windows, kinds;
+        int next;
+        long ms;
+        final java.util.List<String> added = new java.util.ArrayList<>();
+        final java.util.List<HeardSecond> found = new java.util.ArrayList<>();
+        Look(DataContainer data, String whole, int lost) { this.data = data; this.whole = whole; this.lost = lost; }
     }
 
     private volatile SecondVoiceListener secondVoices;
     /** the Japanese text the part was answered with, null: another language, nothing, or no marks on doubtful rows (setting asrDoubt) */
     private String japaneseAnswer;
+    /** the part was answered in Vietnamese; not without marks on doubtful rows either */
+    private boolean vietnameseAnswer;
     private final java.util.ArrayDeque<Look> looks = new java.util.ArrayDeque<>();
     /** parts kept for a moment without work, at most; given up after so long; how often the moment is looked for */
     private static final int LOOKS = 3;
@@ -590,14 +606,21 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** the part is answered: looked at again once the phone has nothing else to do */
     private void lookForSecondLater(DataContainer d) {
-        if (secondVoices == null || japaneseAnswer == null || japaneseAnswer.isEmpty() || d.utterance == 0
+        boolean japanese = japaneseAnswer != null && !japaneseAnswer.isEmpty();
+        int lost = !japaneseAndVietnamese(d) ? LostLanguage.NONE : japanese ? LostLanguage.VI : vietnameseAnswer ? LostLanguage.JA : LostLanguage.NONE;
+        if (secondVoices == null || !japanese && lost == LostLanguage.NONE || d.utterance == 0
                 || d.gen != generation.get() || d.data.length <= SecondVoice.WINDOW) return;
         synchronized (looks) {
             while (looks.size() >= LOOKS) looks.pollFirst();
-            looks.addLast(new Look(d, japaneseAnswer));
+            looks.addLast(new Look(d, japanese ? japaneseAnswer : null, lost));
         }
         lookTimer.removeCallbacks(lookAgain);
         lookTimer.postDelayed(lookAgain, LOOK_EVERY_MS);
+    }
+
+    private boolean japaneseAndVietnamese(DataContainer d) {
+        String one = bareLanguage(d.languageCode), two = d.languageCode2 == null ? "" : bareLanguage(d.languageCode2);
+        return "ja".equals(one) && "vi".equals(two) || "vi".equals(one) && "ja".equals(two);
     }
 
     private boolean freeForSecond(SecondVoiceListener l, Look k) {
@@ -609,7 +632,7 @@ public class Recognizer extends NeuralNetworkApi {
     private void lookForSecond() {
         SecondVoiceListener l = secondVoices;
         Look k;
-        java.util.List<HeardSecond> found = new java.util.ArrayList<>();
+        boolean done = false;
         synchronized (lock) {
             synchronized (looks) {
                 looks.removeIf(o -> l == null || o.data.gen != generation.get() || SystemClock.elapsedRealtime() - o.since > LOOK_WITHIN_MS);
@@ -620,26 +643,68 @@ public class Recognizer extends NeuralNetworkApi {
                 return;
             }
             if (freeForSecond(l, k)) {
-                synchronized (looks) { looks.remove(k); }
                 long t0 = SystemClock.elapsedRealtime();
-                java.util.List<String> added = new java.util.ArrayList<>();
-                int heard = 0;
-                for (int start : SecondVoice.windows(k.data.data)) {
-                    if (!freeForSecond(l, k)) break;
-                    float[] sound = SecondVoice.cut(k.data.data, start);
-                    ParakeetJa.Result r = transcribeJapanesePart(sound);
-                    heard++;
-                    if (r == null || !japaneseScript(r.text) || !SecondVoice.adds(r.text, r.ctcSure, k.whole, added)) continue;
-                    added.add(r.text);
-                    found.add(new HeardSecond(k.data, sound, r));
+                done = hearWindows(l, k);
+                k.ms += SystemClock.elapsedRealtime() - t0;
+                if (done) {
+                    synchronized (looks) { looks.remove(k); }
+                    android.util.Log.i("second_voice", k.found.size() + " rows added, " + k.next + " windows, " + k.ms + " ms"
+                            + (k.lost == LostLanguage.NONE ? "" : ", lost " + (k.lost == LostLanguage.JA ? "ja" : "vi") + " in " + java.util.Arrays.toString(k.kinds)));
                 }
-                android.util.Log.i("second_voice", found.size() + " rows added, " + heard + " windows, " + (SystemClock.elapsedRealtime() - t0) + " ms");
             }
         }
-        for (HeardSecond h : found) l.heard(h);
+        if (done) for (HeardSecond h : k.found) l.heard(h);
         synchronized (looks) { if (looks.isEmpty()) return; }
         lookTimer.removeCallbacks(lookAgain);
         lookTimer.postDelayed(lookAgain, LOOK_EVERY_MS);
+    }
+
+    /** the windows not heard yet, and then the stretch of the lost language; false: something else came, it goes on later */
+    private boolean hearWindows(SecondVoiceListener l, Look k) {
+        float[] audio = k.data.data;
+        //only a model that is in memory already: loading one would hold up whoever speaks next
+        if (k.lost != LostLanguage.NONE && vietAsr == null) k.lost = LostLanguage.NONE;
+        if (k.lost == LostLanguage.NONE && k.whole == null) return true;
+        if (k.lost != LostLanguage.NONE) vietAsrUsedAt = SystemClock.elapsedRealtime();
+        if (k.windows == null) {
+            if (k.lost == LostLanguage.VI) {
+                VietAsr.Result r = k.data.vietnameseFirst != null ? k.data.vietnameseFirst : vietAsr.transcribe(audio);
+                if (r == null || !LostLanguage.worthLooking(r.text, r.score)) k.lost = LostLanguage.NONE;
+            }
+            k.windows = k.lost != LostLanguage.NONE ? LostLanguage.windows(audio.length) : SecondVoice.windows(audio);
+            k.kinds = new int[k.windows.length];
+        }
+        int[] loudest = k.whole == null ? new int[0] : SecondVoice.windows(audio);
+        while (k.next < k.windows.length) {
+            if (!freeForSecond(l, k)) return false;
+            int at = k.next++, start = k.windows[at];
+            float[] sound = SecondVoice.cut(audio, start);
+            ParakeetJa.Result r = transcribeJapanesePart(sound);
+            if (r == null) continue;
+            if (k.lost != LostLanguage.NONE) {
+                if (japaneseScript(r.text) && LostLanguage.japanese(r.text, r.ctcSure, r.vietnamese)) k.kinds[at] = LostLanguage.JA;
+                else if (LostLanguage.soundsVietnamese(r.vietnamese)) {
+                    VietAsr.Result v = vietAsr.transcribe(sound);
+                    if (v != null && LostLanguage.vietnamese(v.text, v.score)) k.kinds[at] = LostLanguage.VI;
+                }
+            }
+            if (java.util.Arrays.stream(loudest).noneMatch(x -> x == start) || !japaneseScript(r.text) || !SecondVoice.adds(r.text, r.ctcSure, k.whole, k.added)) continue;
+            k.added.add(r.text);
+            k.found.add(new HeardSecond(k.data, sound, r, null, false));
+        }
+        if (k.lost == LostLanguage.NONE) return true;
+        int[] at = LostLanguage.stretch(k.kinds, k.lost, audio);
+        if (at == null) return true;
+        if (!freeForSecond(l, k)) return false;
+        float[] sound = java.util.Arrays.copyOfRange(audio, at[0], at[1]);
+        if (k.lost == LostLanguage.VI) {
+            VietAsr.Result r = vietAsr.transcribe(sound);
+            if (r != null && LostLanguage.worthLooking(r.text, r.score)) k.found.add(new HeardSecond(k.data, sound, null, r, true));
+        } else {
+            ParakeetJa.Result r = transcribeJapanesePart(sound);
+            if (r != null && japaneseScript(r.text) && r.ctcSure >= LostLanguage.JA_ROW) k.found.add(new HeardSecond(k.data, sound, r, null, true));
+        }
+        return true;
     }
 
     /** any thread: answered in its turn as a part of its own, without being heard again; always once */
@@ -649,7 +714,7 @@ public class Recognizer extends NeuralNetworkApi {
                 DataContainer d = h.language2 == null ? new DataContainer(h.sound, h.language1) : new DataContainer(h.sound, h.language1, h.language2);
                 d.gen = h.gen;
                 d.utterance = utterance;
-                d.second = h.result;
+                d.second = h;
                 dataToRecognize.addLast(d);
                 if (!recognizing) recognize();
             }
@@ -658,12 +723,17 @@ public class Recognizer extends NeuralNetworkApi {
 
     private void answerSecond(DataContainer d) {
         if (d.gen != generation.get()) { answerDropped(d); return; }
-        ParakeetJa.Result r = d.second;
-        AsrDoubt.record(r.text, true);
-        answerEngine = "parakeet";
-        if (d.languageCode2 == null) notifyResult(r.text, d.languageCode, r.score, true);
-        else if ("ja".equals(bareLanguage(d.languageCode))) notifyMultiResult(r.text, d.languageCode, r.score, UNDEFINED_TEXT, d.languageCode2, 0);
-        else notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, r.text, d.languageCode2, r.score);
+        ParakeetJa.Result ja = d.second.japanese;
+        VietAsr.Result vi = d.second.vietnamese;
+        String text = ja != null ? ja.text : vi.text;
+        double score = ja != null ? ja.score : vi.score;
+        if (!d.second.whole) AsrDoubt.record(text, true);
+        else if (ja != null) weighDoubt(ja);
+        else weighVietnamese(vi);
+        answerEngine = ja != null ? "parakeet" : "vietasr";
+        if (d.languageCode2 == null) notifyResult(text, d.languageCode, score, true);
+        else if ((ja != null ? "ja" : "vi").equals(bareLanguage(d.languageCode))) notifyMultiResult(text, d.languageCode, score, UNDEFINED_TEXT, d.languageCode2, 0);
+        else notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, text, d.languageCode2, score);
     }
 
     /** set by every answer (recognizer thread) */
@@ -1139,6 +1209,7 @@ public class Recognizer extends NeuralNetworkApi {
             AsrDoubt.clear();
             return;
         }
+        vietnameseAnswer = true;
         AsrDoubt.recordVietnamese(r.text, r.score);
         android.util.Log.i("asr_doubt", "vi score=" + Math.round(r.score * 100) / 100.0 + " words=" + AsrDoubt.words(r.text)
                 + " doubtful=" + AsrDoubt.marksVietnamese(r.text, r.score));
@@ -2599,7 +2670,7 @@ public class Recognizer extends NeuralNetworkApi {
         /** setting rustFlow: what was found out about this two-language part, for Rust; null: off */
         private RustChoice choice = null;
         /** another voice of a part answered before, heard already (SecondVoice) */
-        private ParakeetJa.Result second = null;
+        private HeardSecond second = null;
         /** the Japanese model failed on it: not run again */
         private boolean japaneseFailed = false;
 
