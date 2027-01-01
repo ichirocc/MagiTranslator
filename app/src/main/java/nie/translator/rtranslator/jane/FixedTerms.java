@@ -99,7 +99,7 @@ public final class FixedTerms {
             BEFORE_VERB = "(?:आज|हिजो|भोलि|पर्सि|अहिले|बिहान|बेलुका|राति|कहिले|कहाँ|कति|बजे|किन|पनि|त|घर|बिरामी|एकछिन|ढिलो|छिटो|सँगै|मलाई|हामीलाई|काम|फोन|[०-९0-9]+|[\\u0900-\\u097F]+मा)";
     /** a question about what somebody has done before: …たことがありますか？ */
     private static final String EVER = "(?=(?:が|は|って)?(?:ありますか|あるんですか|ございますか|(?:あります|ある)？))";
-    private static final String BITTEN = "(?:か|噛|咬)まれ(?:ました|た|て)", NEVER_BITTEN = "(?:か|噛|咬)まれ(?:て(?=い?(?:ない|ませ))|た(?=こと))",
+    private static final String BITTEN = "(?:(?<!つ)か|噛|咬)まれ(?:ました|た|て)", NEVER_BITTEN = "(?:か|噛|咬)まれ(?:て(?=い?(?:ない|ませ))|た(?=こと))",
             DOG = "(?<=(?:犬|イヌ)に[^。、]{0,10})", CAT = "(?<=(?:猫|ネコ)に[^。、]{0,10})",
             SNAKE = "(?<=(?:蛇|ヘビ|へび)に[^。、]{0,10})", TAY = "(?<!\\p{L})[Tt]ay(?!\\p{L})",
             CASE = "(?=(?:मा|को|का|की|ले|लाई|सँग)?(?![\\u0900-\\u0963\\u0966-\\u097F]))",
@@ -222,7 +222,7 @@ public final class FixedTerms {
             new Rule("ja", "ne", HOARSE, "स्वर बसेको"), new Rule("ja", "vi", HOARSE, "khàn giọng"),
             new Rule("ja", "ne", "(?:体|身体|からだ)がだる(?:いです|い|くて|く)", "जीउ गलेको"),
             new Rule("ja", "ne", LEAKED, "लुगामै पिसाब"), new Rule("ja", "vi", LEAKED, "són tiểu"), new Rule("ja", "vi", URINE + "(?:ました|ちゃい?|た|て)", "són tiểu"),
-            new Rule("ja", "ne", URINE + "(?:てしまいました|てしまった|ちゃいました|ちゃった|ました|た)", "लुगामै पिसाब भयो"), new Rule("ja", "ne", URINE + "て(?!しま)", "लुगामै पिसाब भएर"),
+            new Rule("ja", "ne", URINE + "(?:てしまいました|てしまった|ちゃいました|ちゃった|ました|た)", "लुगामै पिसाब भयो"), new Rule("ja", "ne", URINE + "て(?!しま|い)", "लुगामै पिसाब भएर"),
             new Rule("ja", "vi", "胸が(?:しめつけられる|締めつけられる|締め付けられる)", "tức ngực"),
             // 薬をやめないで came back as "please don't not-stop", 電気がついたまま as "is not on"
             new Rule("ja", "ne", "(?:(?:や|辞)めないで|(?<=(?:薬|くすり|クスリ|内服|治療|リハビリ|飲むの)を)止めないで)(?:ください|下さい)?", "नछोड्नुहोस्"),
