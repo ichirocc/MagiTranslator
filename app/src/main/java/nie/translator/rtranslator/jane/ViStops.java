@@ -21,7 +21,7 @@ final class ViStops {
     private static final Set<String> PERSON = words("bà ông cụ bác cô chú anh chị em con cháu tôi mình chúng mẹ bố ba má họ nó cậu tớ ta"),
             GOES_ON_AFTER = words("đỡ cho giúp mời tới ơi và của là thì nếu khi để đừng đã đang sẽ phải bị mà kẻo dìu nhờ xin bảo báo"),
             GOES_ON_WITH = words("nên và nhưng mà để kẻo thì là rồi hoặc hay vì do khi nếu ạ nhé nha à đấy đó sau quá một hai ba bốn năm sáu bảy tám chín mười trăm nghìn lại khoảng vậy thấp"),
-            POLITE = words("ạ nhé à ơi nha"), ASKED = words("chưa à hả nhỉ"),
+            POLITE = words("ạ nhé à ơi nha"), CANNOT_ENDS = words("# nữa luôn ạ nên vì do tại chỉ toàn phải hả à đâu chị anh"), ASKED = words("chưa à hả nhỉ"),
             DO = words("báo lấy gọi đỡ dìu dọn rót lau đo xoa thay nhắc mang đưa đắp bật tắt mở đóng cho ra xem kiểm giữ đừng để cởi mặc rửa đút mau chờ"),
             REQUEST_ENDS = words("đi với nhé em giùm ngay liền"), HELPER = words("chị anh em cô chú bạn cháu con"), AND_THEN = words("uống ăn ngủ về đi mới hãy tắm nằm ngồi ép thổi"), NUMBER = words("không một hai ba bốn năm sáu bảy tám chín mười mươi trăm nghìn"), DATE = words("năm tháng ngày thứ lúc hôm sáng trưa chiều tối đêm"), BEWARE = words("cẩn coi chào thành"),
             LAID = words("nằm ngồi uống ăn đi dậy đứng nghỉ mặc xuống ngủ"), HARM = words("ngã té cảm sặc nghẹn trượt bỏng"), SIDED = words("ngực tay chân mắt tai bên vai hông mông đùi sườn"), HEARD = words("hiểu rõ nghe thấy");
@@ -32,6 +32,7 @@ final class ViStops {
     private static final Set<String> READ = words("mạch spo2 oxy huyết nhịp đường nhiệt thân cân"), WHEN = words("hôm sáng trưa chiều tối đêm bây lúc"), WHOSE = words("của áp huyết tim thở độ nhiệt nặng ấy này kia nội ngoại"),
             OF_SHIFT = words("ai mấy khi bao có thiếu đến đã"), SPEAKER = words("em cháu con tôi mình"), SAID_ALL = words("quá rồi lắm xong"), MY_TURN = words("làm lo dọn rửa lau"), OF_TIME = words("ngày hôm tiếng giờ buổi bữa tuần tháng"), WAY = words("ra vào lên xuống"), HOLD = words("vịn bám nắm cầm tựa giữ"),
             OLD = words("bác ông bà cụ"), FEELS = words("nóng lạnh rét mệt run khát đói ướt bẩn lệch đau"), WENT_WRONG = words("lệch ướt bẩn rơi tuột nguội đổ tràn"), TO_DO = words("bỏ đắp lấy mở bật tắt thay chỉnh kéo cởi mặc lau dọn"),
+            ANY = words("nào gì đâu mấy ai sao"), FOR_ME = words("giúp hộ giùm dùm"), DONE_TO = words("đỡ dìu lau rửa cắt thay xoa chải gãi bế nâng kê kéo cởi mặc đắp gội sấy cạo bôi dán băng mang đeo tháo giữ nhấc đút đẩy"),
             BODY = words("chân tay lưng đầu bụng vai cổ người"), NOT_TOLD = words("bỏ_ăn bỏ_bữa bỏ_cơm bỏ_uống bỏ_thuốc bỏ_đi bỏ_về bỏ_ngủ bỏ_làm bỏ_cuộc bỏ_dở lấy_tay lấy_cớ bật_khóc tắt_thở kéo_dài kéo_đến kéo_theo mặc_kệ"),
             HOW_IT_IS = words("cao thấp tốt ổn tăng giảm tụt bình yếu nhanh chậm hơi rồi vẫn xuống lên đo đều đẹp kém được có không chưa đã đang");
     private static final Set<String> BED = words("phòng giường");
@@ -157,6 +158,11 @@ final class ViStops {
         if (a.equals("đi") && x.equals("nhanh") || b.equals("hôm") && (a.equals("nay") || a.equals("qua")) && PERSON.contains(x)) return true;
         // không là ngã đấy: a sentence that begins with không is read as the answer "no"
         if (x.equals("không") && (y.equals("lại") || y.equals("là") || y.equals("thì"))) return true;
+        // bà đứng dậy | không được, em mở cửa | không được nên gọi thợ: cannot; cut, it became "stand up. No!"
+        if (x.equals("không") && y.equals("được") && CANNOT_ENDS.contains(at(w, i + 2)) && !w[last].equals("đừng") && !w[last].equals("thôi")) return true;
+        // tối nào | ông cũng mất ngủ, cái gì | bà cũng ăn: every night, anything; thịt này | ôi rồi: gone bad; đỡ lưng | bà giúp em: do it to her for me
+        if (ANY.contains(a) && (y.equals("cũng") || at(w, i + 2).equals("cũng") || at(w, i + 3).equals("cũng")) || x.equals("ôi") && y.equals("rồi")) return true;
+        if (PERSON.contains(x) && FOR_ME.contains(y) && i + 3 == w.length && (SPEAKER.contains(w[i + 2]) || PERSON.contains(w[i + 2])) && DONE_TO.contains(w[last])) return true;
         // cho bà nằm xuống; đường huyết có bốn mươi, bà lơ mơ rồi
         if (PERSON.contains(a) && !a.equals("mình") && (b.equals("cho") && LAID.contains(x) || NUMBER.contains(b) || Character.isDigit(b.charAt(0)))) return true;
         // dán vào ngực phải; ngã bây giờ; bà hiểu con nói gì không

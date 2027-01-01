@@ -468,7 +468,7 @@ public final class NeEnglishNumbers {
 
     private static final String COUNT = "(?<![\\p{L}\\p{M}0-9.,/])([0-9]+(?:\\.[0-9]+)?|एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दस)", WORD_END = "(?=[^\\p{L}\\p{M}]|$|को|का|मा|ले|भन्दा|सम्म|देखि|बाट|जति|नै)", CC_WORD = "(?:सिसी|सीसी|सिसि|सि\\.? ?सि\\.?|सी\\.? ?सी\\.?)";
     /** 50 सिसी पानी came out as 50 decilitres, पिसाब 300 सिसी as 300 times, 500 सिसी as 500 pieces; right as millilitres. A small number of oil or syrup is a bottle (सिसी) */
-    private static final Pattern CC = Patterns.of(COUNT + " ?" + CC_WORD + "(?! ?(?:टिभी|टीभी|टिभि|क्याम))" + WORD_END), BOTTLES = Patterns.of("(?<![\\p{L}\\p{M}0-9.,/])([1-3]|एक|दुई|तीन) " + CC_WORD + "(?= (?:तेल|अचार|मह|सिरप|सिरफ))");
+    private static final Pattern CC = Patterns.of(COUNT + " ?" + CC_WORD + "(?! ?(?:टिभी|टीभी|टिभि|क्याम))" + WORD_END), BOTTLES = Patterns.of("(?<![\\p{L}\\p{M}0-9.,/])([1-3]|एक|दुई|तीन) " + CC_WORD + "(?= (?:तेल|अचार|मह|सिरप|सिरफ|रक्सी|बियर|बीयर|वाइन|साके|जुस))");
     /** 50 एमसीजी came out as 50 cc, दस आइयु as 100 days, तीन पुरिया as puddings, 2 ड्रप in the eye as two drips, दुई थोपा as "two points" (right in digits) */
     private static final Pattern MICRO = Patterns.of(COUNT + " ?(?:एमसीजी|एमसिजी|एम ?सी ?जी|एम ?सि ?जी)" + WORD_END), IU = Patterns.of(COUNT + " ?(?:आइ ?यु|आई ?यु|आइ ?यू|आई ?यू)" + WORD_END),
             POWDER = Patterns.of(COUNT + " ?पुरिया" + WORD_END), DROP = Patterns.of("(?<!(?:एक|दुई|तीन|चार|पाँच) )" + COUNT + " ?(?:ड्रप(?:्?स)?|थोपा)" + WORD_END), BODY = Patterns.of("(?<![\\p{L}\\p{M}])(?:आँखा|आखाँ|आँखाँ|आखा|कान|नाक|आई ड्रप)");
