@@ -288,6 +288,7 @@ public abstract class VoiceTranslationService extends GeneralService {
             if (mVoiceRecorder != null && !isMicMute) {
                 //not a restart: the end of a translation used to restart a running recorder, and the sentence the
                 //speaker was already saying was lost
+                keepAwake();
                 mVoiceRecorder.startIfIdle();
             }
             //magi.279 (desk check): onDestroy may have run between the check above and here (this runs on the
@@ -502,6 +503,7 @@ public abstract class VoiceTranslationService extends GeneralService {
             try { while (screenWakeLock.isHeld()) screenWakeLock.release(); } catch (RuntimeException ignored) {}
             screenWakeLock = null;
         }
+        if (restSince == 0) restSince = android.os.SystemClock.elapsedRealtime();
         if (!again) android.util.Log.i("background", (screenOffIdle ? (otherApp ? "another app shown" : "screen off") + " and no voice for " + screenOffStopMillis() / 60000 + " min"
                 : !settingsShown.isEmpty() ? "settings shown" : "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s") + ": recording stopped, wake lock released");
     }
@@ -523,8 +525,42 @@ public abstract class VoiceTranslationService extends GeneralService {
         }
     }
 
+    /**
+     * Since when the conversation is only open: no microphone, nothing recognised or translated, no wake lock; 0: at work. A recording by a language
+     * button ends after 10 minutes of silence, and the wake lock was still renewed for 5 hours, and the new version waited for the conversation to be
+     * closed (device magi.691, 2027-01-01 18:43 - 00:05).
+     */
+    private static volatile long restSince = 0;
+
+    /** how long the conversation has been only open, 0 while it is at work or there is none */
+    public static long restingMillis() {
+        long since = restSince;
+        return since == 0 ? 0 : Math.max(1, android.os.SystemClock.elapsedRealtime() - since);
+    }
+
+    /** the microphone is open, or opens again by itself after a reading aloud, or something is recognised or translated */
+    private boolean atWork() {
+        return isMicAutomatic && !isMicMute || lastBusyState != BUSY_IDLE || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder.anyOpen();
+    }
+
+    /** a recording begins: the phone is kept awake again if it was let go */
+    protected void keepAwake() {
+        mainHandler.post(() -> { if (screenWakeLock == null) acquireWakeLock(); });
+    }
+
+    private void renewWakeLock() {
+        if (destroyed) return;
+        if (atWork()) { acquireWakeLock(); return; }
+        PowerManager.WakeLock old = screenWakeLock;
+        screenWakeLock = null;
+        if (old != null) { try { if (old.isHeld()) old.release(); } catch (RuntimeException ignored) {} }
+        restSince = android.os.SystemClock.elapsedRealtime();
+        android.util.Log.i("background", "nothing to hear or translate: wake lock released until the next recording");
+    }
+
     private void acquireWakeLock() {
         if (destroyed) return;   //magi.212: a renewal timer firing after onDestroy took a new lock
+        restSince = 0;
         PowerManager pm = (PowerManager) this.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock old = screenWakeLock;
         screenWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speechGoogleUserEdition:screenWakeLock");
@@ -535,7 +571,7 @@ public abstract class VoiceTranslationService extends GeneralService {
         startWakeLockReactivationTimer(new OneShotTimer.Callback() {
             @Override
             public void onFinished() {
-                acquireWakeLock();
+                renewWakeLock();
             }
         });
     }
@@ -543,6 +579,7 @@ public abstract class VoiceTranslationService extends GeneralService {
     @Override
     public synchronized void onDestroy() {
         destroyed = true;
+        restSince = 0;
         try { getApplication().unregisterActivityLifecycleCallbacks(uiLifecycle); } catch (RuntimeException ignored) {}   //magi.244
         if (mainHandler != null) mainHandler.removeCallbacks(backgroundStop);
         super.onDestroy();

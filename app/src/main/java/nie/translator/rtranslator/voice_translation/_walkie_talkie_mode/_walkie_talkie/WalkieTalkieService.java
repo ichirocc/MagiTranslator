@@ -523,6 +523,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             mVoiceRecorder.setKeepListening(conversationMode());
             mVoiceRecorder.setPhraseGate(() -> nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.mayCut(
                     partsInFlight.get(), partsInFlightChanged, System.currentTimeMillis()));
+            keepAwake();
             mVoiceRecorder.startRecording();
         }
         Log.d("voice", "started manual listening " + (first ? "left" : "right"));
@@ -786,6 +787,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                     if(mVoiceRecorder != null) {
                                         mVoiceRecorder.setPhraseSplitting(false);   //two languages: one recording, one result
                                         mVoiceRecorder.setKeepListening(false);
+                                        keepAwake();
                                         mVoiceRecorder.startRecording();
                                     }
                                 }
