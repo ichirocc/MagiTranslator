@@ -685,7 +685,7 @@ jobs:
         with:
           name: MagiTranslator-apk
           path: dist/*.apk
-          retention-days: 1   # 166 MB per push: kept one day (the cleanup workflow removes any left over); main builds stay in the releases
+          retention-days: 7   # test branch only: kept until the user has tried it
           if-no-files-found: error
 
       - name: Publish GitHub Release (main / tags)
